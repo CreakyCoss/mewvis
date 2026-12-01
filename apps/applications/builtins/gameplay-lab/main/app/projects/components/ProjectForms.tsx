@@ -10,19 +10,19 @@ import {
   gameTypes,
   type FrameworkId,
   type GameTypeId,
-} from "../../../frameworks/catalog";
+} from "../../registry/catalog";
 import {
   exampleSimulator,
   simulatorName,
-} from "../../../frameworks/numeric-runtime";
-import { ApplicationForm } from "../../../shared/components/Form";
-import { type SimulatorRef } from "../../../shared/contracts";
+} from "../../../game-design/numeric/runtime";
+import { ApplicationForm } from "../../ui/components/Form";
+import { type SimulatorRef } from "../../../game-design/shared/contracts";
 import { templates, type TemplateId } from "../examples";
 import { type AnyProject, type Project } from "../model";
 import { projectDirectory, projectFile } from "../paths";
 import { projectRepository } from "../repository";
 import { FrameworkPicker } from "./FrameworkPicker";
-import { frameworkCreation } from "../../../frameworks/creation";
+import { frameworkCreation } from "../../registry/creation";
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -149,7 +149,6 @@ export function ProjectCreateForm({
                 {t.name}
               </NativeSelectOption>
             ))}
-            <NativeSelectOption disabled>塔防 · 尚未提供</NativeSelectOption>
           </NativeSelect>
         </label>
         <label className="form-field">

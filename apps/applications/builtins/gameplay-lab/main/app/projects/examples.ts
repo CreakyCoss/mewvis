@@ -1,7 +1,10 @@
-import { validateModel, type Model } from "../../domains/turn/model";
-import { copy } from "../../shared/utils";
-import combination from "./templates/combination.json";
-import development from "./templates/development.json";
+import {
+  validateModel,
+  type Model,
+} from "../../game-design/domains/turn/model";
+import { copy } from "../../game-design/shared/utils";
+import combination from "../../game-design/gameplays/card-scoring/example.json";
+import development from "../../game-design/gameplays/resource-development/example.json";
 
 export type TemplateId = "development" | "combination";
 export const templates: readonly Model[] = [

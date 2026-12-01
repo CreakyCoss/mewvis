@@ -1,9 +1,9 @@
-import type { BoardModel } from "../../frameworks/board-economy/model";
-import type { Model } from "../../domains/turn/model";
-import type { NarrativeModel } from "../../frameworks/branching-story/model";
-import type { FrameworkId, GameTypeId } from "../../frameworks/catalog";
-import type { DoudizhuModel } from "../../frameworks/doudizhu/model";
-import type { SimulatorRef } from "../../shared/contracts";
+import type { BoardModel } from "../../game-design";
+import type { Model } from "../../game-design/domains/turn/model";
+import type { NarrativeModel } from "../../game-design/gameplays/branching-story/model";
+import type { FrameworkId, GameTypeId } from "../registry/catalog";
+import type { DoudizhuModel } from "../../game-design/gameplays/doudizhu/model";
+import type { SimulatorRef } from "../../game-design/shared/contracts";
 import type { TemplateId } from "./examples";
 import type { IncompatibleData } from "./incompatible";
 export interface DesignBrief {

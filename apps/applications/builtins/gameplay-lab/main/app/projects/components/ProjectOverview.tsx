@@ -1,11 +1,11 @@
 import { CheckCircle2, Circle, Play, Plus } from "lucide-react";
-import { collectionsOf } from "../../../domains/card/collections";
-import type { Model, NodeKind } from "../../../domains/turn/model";
-import { gameTypeName, type FrameworkId } from "../../../frameworks/catalog";
+import { collectionsOf } from "../../../game-design/domains/card/collections";
+import type { Model, NodeKind } from "../../../game-design/domains/turn/model";
+import { gameTypeName, type FrameworkId } from "../../registry/catalog";
 import {
   type ReadinessIssue,
   type SimulatorRef,
-} from "../../../shared/contracts";
+} from "../../../game-design/shared/contracts";
 import { projectReadiness } from "../compatibility";
 import { templates } from "../examples";
 import type { DesignBrief, Project } from "../model";

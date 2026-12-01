@@ -1,14 +1,14 @@
-import { validateBoard } from "../../frameworks/board-economy/validation";
-import { validateModel } from "../../domains/turn/model";
-import { validateNarrative } from "../../frameworks/branching-story/validation";
+import { validateBoard } from "../../game-design";
+import { validateModel } from "../../game-design/domains/turn/model";
+import { validateNarrative } from "../../game-design/gameplays/branching-story/validation";
 import {
   frameworkDefinition,
   isFramework,
   isGameType,
-} from "../../frameworks/catalog";
-import { validateDoudizhu } from "../../frameworks/doudizhu/validation";
-import { isSimulatorRef } from "../../shared/contracts";
-import { copy } from "../../shared/utils";
+} from "../registry/catalog";
+import { validateDoudizhu } from "../../game-design/gameplays/doudizhu/validation";
+import { isSimulatorRef } from "../../game-design/shared/contracts";
+import { copy } from "../../game-design/shared/utils";
 import { isTemplateId } from "./examples";
 import type {
   AnyProject,
@@ -48,7 +48,7 @@ function typed(value: Record<string, unknown>, model: unknown) {
     return false;
   const format = value.direction
     ? frameworkDefinition(
-        value.direction as import("../../frameworks/contracts").FrameworkId,
+        value.direction as import("../../game-design/contracts").FrameworkId,
       )?.schema
     : value.gameType === "board"
       ? "gameplay-board-economy-v1"

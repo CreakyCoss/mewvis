@@ -3,9 +3,12 @@ import {
   NativeSelectOption,
 } from "design-system/components/ui/native-select";
 import type { FormEventHandler } from "react";
-import { type Model, type NodeKind } from "../../../../domains/turn/model";
-import { ApplicationForm } from "../../../../shared/components/Form";
-import { Modal } from "../../../../shared/components/Modal";
+import {
+  type Model,
+  type NodeKind,
+} from "../../../../game-design/domains/turn/model";
+import { ApplicationForm } from "../../../ui/components/Form";
+import { Modal } from "../../../ui/components/Modal";
 import { kindNames } from "../rules/Graph";
 export type WorkspaceModal = "definition" | "version" | "help" | null;
 export function WorkspaceDialogs({

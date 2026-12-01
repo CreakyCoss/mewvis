@@ -1,14 +1,14 @@
-import { cardContent } from "../../domains/card/content";
-import { turnContent } from "../../domains/turn/content";
-import { narrativeContent } from "../../frameworks/branching-story/content";
+import { cardContent } from "../../game-design/domains/card/content";
+import { turnContent } from "../../game-design/domains/turn/content";
+import { narrativeContent } from "../../game-design/gameplays/branching-story/content";
 import {
   contentKindNames,
   type ContentIndex,
   type ContentItem,
   type ContentKind,
   type ContentLocation,
-} from "../../shared/content";
-import type { Issue } from "../../shared/contracts";
+} from "../../game-design/shared/content";
+import type { Issue } from "../../game-design/shared/contracts";
 import type { DesignModel } from "./model";
 
 export function projectContent(model: DesignModel): ContentIndex {

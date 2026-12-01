@@ -13,6 +13,7 @@
     "test:projects": "pnpm --filter @mewvis/server build && node --test test/projects.mjs test/card-projects.mjs test/doudizhu-projects.mjs test/card-composition-projects.mjs test/board-projects.mjs"
   },
   "dependencies": {
+    "@cfworker/json-schema": "^4.1.7",
     "@mewvis/app-sdk": "workspace:*",
     "@mewvis/product-config": "workspace:*",
     "lucide-react": "^0.500.0",

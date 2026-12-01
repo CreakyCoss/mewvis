@@ -1,0 +1,56 @@
+.economy-editor-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.economy-tile-editor {
+  margin: 0;
+}
+.economy-tile-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.economy-event-list {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+}
+.economy-event-list .button {
+  width: 100%;
+  align-items: flex-start;
+  text-align: left;
+  flex-direction: column;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.economy-replay {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.economy-replay label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 160px;
+}
+.economy-replay input {
+  flex: 1;
+  min-width: 80px;
+}
+@media (max-width: 600px) {
+  .economy-tile-tools .button,
+  .economy-tile-tools .text-button {
+    min-height: 44px;
+  }
+  .economy-replay {
+    padding: 12px;
+  }
+}

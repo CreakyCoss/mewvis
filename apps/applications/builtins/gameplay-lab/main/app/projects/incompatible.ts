@@ -1,5 +1,5 @@
 import type { ApplicationFileClient } from "@mewvis/app-sdk/files";
-import { uid } from "../../shared/utils";
+import { uid } from "../../game-design/shared/utils";
 
 export interface IncompatibleData {
   id: string;

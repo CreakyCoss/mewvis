@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Modal } from "../../../shared/components/Modal";
+import { Modal } from "../../ui/components/Modal";
 import type { IncompatibleData } from "../incompatible";
 
 export function IncompatibleDataNotice({

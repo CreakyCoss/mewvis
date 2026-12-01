@@ -1,9 +1,9 @@
 import { CircleHelp } from "lucide-react";
 import { useEffect, useState } from "react";
 import appIcon from "../../assets/icon-sandbox.png";
-import { frameworkWorkspace } from "../frameworks/workspaces";
-import { Modal } from "../shared/components/Modal";
-import "../styles/index.css";
+import { frameworkWorkspace } from "./registry/workspaces";
+import { Modal } from "./ui/components/Modal";
+import "./styles/index.css";
 import { IncompatibleDataNotice } from "./projects/components/IncompatibleDataNotice";
 import { ProjectCreateForm } from "./projects/components/ProjectForms";
 import { ProjectLibrary } from "./projects/components/ProjectLibrary";
@@ -140,7 +140,7 @@ export default function App() {
               内容会保存到所选项目目录。就绪检查通过后可以人工试玩，运行记录冻结规则和模拟器版本；修改草稿不会改写旧记录。
             </p>
             <p>
-              棋盘经济使用独立棋盘、地产与现金流规则，支持双人试玩和冻结回放；塔防尚未提供。自动实验用于分析已支持的数值机制，叙事体验仍需人工试玩判断。
+              棋盘经济支持双人试玩和冻结回放。自动实验用于分析已支持的数值机制，叙事体验仍需人工试玩判断。
             </p>
             <button className="button primary" onClick={() => setModal(null)}>
               开始策划

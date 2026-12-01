@@ -30,11 +30,16 @@ test("first launch stays empty and only explicit creation copies a template JSON
   assert.deepEqual((await e.repo.list()).projects, []);
   assert.deepEqual(await readdir(e.projectsPath), []);
   assert.deepEqual(await e.data.storage.keys(), []);
-  const sources = await Promise.all(
-    ["development", "combination"].map((id) =>
-      readFile(join(root, "main/app/projects/templates", id + ".json"), "utf8"),
-    ),
-  );
+  const readTemplates = () =>
+    Promise.all(
+      ["resource-development", "card-scoring"].map((gameplay) =>
+        readFile(
+          join(root, "main/game-design/gameplays", gameplay, "example.json"),
+          "utf8",
+        ),
+      ),
+    );
+  const sources = await readTemplates();
   for (const id of ["development", "combination"]) {
     const p = await create(e, id, id);
     const saved = JSON.parse(await readFile(f.projectFile(p.path), "utf8"));
@@ -46,17 +51,7 @@ test("first launch stays empty and only explicit creation copies a template JSON
       "won",
     );
   }
-  assert.deepEqual(
-    await Promise.all(
-      ["development", "combination"].map((id) =>
-        readFile(
-          join(root, "main/app/projects/templates", id + ".json"),
-          "utf8",
-        ),
-      ),
-    ),
-    sources,
-  );
+  assert.deepEqual(await readTemplates(), sources);
   const index = await e.data.storage.getItem(f.LIBRARY_KEY);
   assert.equal(index.projects.length, 2);
   assert.equal(JSON.stringify(index).includes('"fields"'), false);

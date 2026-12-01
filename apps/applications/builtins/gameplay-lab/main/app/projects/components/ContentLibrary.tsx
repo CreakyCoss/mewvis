@@ -7,7 +7,7 @@ import {
   contentKindNames,
   type ContentKind,
   type ContentLocation,
-} from "../../../shared/content";
+} from "../../../game-design/shared/content";
 import {
   contentIssueLocation,
   projectContent,

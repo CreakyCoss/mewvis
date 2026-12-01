@@ -8,8 +8,8 @@ import {
   gameTypeName,
   type FrameworkId,
   type GameTypeId,
-} from "../../../frameworks/catalog";
-import type { SimulatorRef } from "../../../shared/contracts";
+} from "../../registry/catalog";
+import type { SimulatorRef } from "../../../game-design/shared/contracts";
 export function FrameworkPicker({
   gameType,
   value,

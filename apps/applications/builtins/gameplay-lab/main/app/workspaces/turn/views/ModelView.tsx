@@ -1,6 +1,6 @@
 import { Plus } from "lucide-react";
-import { type Model } from "../../../../domains/turn/model";
-import { type ReadinessIssue } from "../../../../shared/contracts";
+import { type Model } from "../../../../game-design/domains/turn/model";
+import { type ReadinessIssue } from "../../../../game-design/shared/contracts";
 import { type Project } from "../../../projects/model";
 import { Graph } from "../rules/Graph";
 import { Inspector } from "../rules/Inspector";

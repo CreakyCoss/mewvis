@@ -20,3 +20,5 @@ import "./domain/board-presentation.test.mjs";
 import "./domain/board-result.test.mjs";
 import "./domain/board-experiments.test.mjs";
 import "./domain/board-rent-scan.test.mjs";
+import "./domain/structures.test.mjs";
+import "./domain/game-design.test.mjs";

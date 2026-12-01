@@ -27,11 +27,11 @@ pnpm --filter @mewvis/gameplay-lab preview:packed
 
 ## 类型、框架与项目文件
 
-`main/frameworks/catalog.ts` 定义游戏类型、玩法框架、模型格式、验证模拟器和支持范围；`compatibility.ts` 检查这些信息是否一致。组合计分使用独立 `gameplay-card-v1`，与经营复用数值结算基础；斗地主使用独立 `gameplay-doudizhu-v1` 与专属执行器；叙事使用独立模型和执行器。卡牌规则及从零建项步骤见[组合计分说明](docs/card-scoring.md)和[斗地主说明](docs/doudizhu.md)。一个玩法框架目前对应一个内置模拟器，不提供任意跨类型自动转换。
+`main/app/registry/catalog.ts` 定义游戏类型、玩法框架、模型格式、验证模拟器和支持范围；`compatibility.ts` 检查这些信息是否一致。组合计分使用独立 `gameplay-card-v1`，与经营复用数值结算基础；斗地主使用独立 `gameplay-doudizhu-v1` 与专属执行器；叙事使用独立模型和执行器。卡牌规则及从零建项步骤见[组合计分说明](docs/card-scoring.md)和[斗地主说明](docs/doudizhu.md)。一个玩法框架目前对应一个内置模拟器，不提供任意跨类型自动转换。
 
-内置示例“多路径发展”和“组合计分”分别位于 `main/app/projects/templates/development.json` 和 `main/app/projects/templates/combination.json`，只在用户明确选择示例创建、应用或重置时复制内容。示例不会随项目编辑而变化，应用升级也不会自动覆盖项目规则。经营空白项目使用 `blankModel`，叙事使用 `blankNarrative`；组合计分框架使用 `createCardScoringModel`，准备必要计分结构及空牌库，不插入示例卡牌。纯类型建模仍可使用 `blankCardModel`。卡牌示例 JSON 直接使用独立卡牌结构，新建或明确重置时由框架注册补充组合声明，卡牌与规则内容保持示例定义。
+内置示例“多路径发展”和“组合计分”分别位于 `main/game-design/gameplays/resource-development/example.json` 和 `main/game-design/gameplays/card-scoring/example.json`，只在用户明确选择示例创建、应用或重置时复制内容。示例不会随项目编辑而变化，应用升级也不会自动覆盖项目规则。经营空白项目使用 `blankModel`，叙事使用 `blankNarrative`；组合计分框架使用 `createCardScoringModel`，准备必要计分结构及空牌库，不插入示例卡牌。纯类型建模仍可使用 `blankCardModel`。卡牌示例 JSON 直接使用独立卡牌结构，新建或明确重置时由框架注册补充组合声明，卡牌与规则内容保持示例定义。
 
-`main/frameworks/numeric-runtime.ts` 登记 `resource-turns@1`（回合发展）和 `card-combination@2`（卡牌组合），分别提供兼容性检查、初始化和推进入口；公共事务结算复用纯引擎。模拟器通过定义引用执行规则，不读取示例来源。卡牌组合要求牌库与计分行动；回合发展拒绝卡牌规则，防止静默忽略。
+`main/game-design/numeric/runtime.ts` 登记 `resource-turns@1`（回合发展）和 `card-combination@2`（卡牌组合），分别提供兼容性检查、初始化和推进入口；公共事务结算复用纯引擎。模拟器通过定义引用执行规则，不读取示例来源。卡牌组合要求牌库与计分行动；回合发展拒绝卡牌规则，防止静默忽略。
 
 ```text
 用户选择的父目录/
@@ -64,13 +64,13 @@ pnpm --filter @mewvis/gameplay-lab preview:packed
 
 ## 文字冒险
 
-`main/frameworks/branching-story/` 分别维护独立的剧情模型、校验器、执行器、记录与页面；`Workspace.tsx` 协调人物、剧情/选项、状态变量、手动试玩、结构检查、记录及命名版本。没有数值行动、回合和阈值目标要求。
+`main/game-design/gameplays/branching-story/` 维护剧情模型、校验、执行、记录计算和专属界面；`main/app/workspaces/branching-story/Workspace.tsx` 协调人物、剧情/选项、状态变量、手动试玩、结构检查、记录及命名版本。没有数值行动、回合和阈值目标要求。
 
 - 人物可以担任发言者；剧情包含正文、选项和结局标记。
 - 变量支持布尔、整数和文本，条件全部满足才可选择；后果支持类型匹配的赋值或数字加减，按顺序原子提交。
 - 每个选项明确目标剧情；结局不能带被忽略的选项，引用中的定义需要先解除引用再删除。
 - 无可用选项显示条件死路，200次选择上限单独标记，不误报为结局。
-- `gameplay-story-run-v1` 冻结人物、剧情、变量、条件、后果及模拟器版本，保存每次选择和最终状态；`main/frameworks/branching-story/repository.ts` 通过生产 SDK 保存并重算验证。
+- `gameplay-story-run-v1` 冻结人物、剧情、变量、条件、后果及模拟器版本，保存每次选择和最终状态；`main/app/projects/narrative-history.ts` 通过生产 SDK 保存并重算验证。
 - 报告提供连线结构可达性，不穷举变量条件，也不代表叙事体验质量。没有套用数值玩法的胜率实验界面。
 
 策划及叙事记录各限4MiB，超过时拒绝写入并保留原文件。命名版本最多10个，保存整份类型专属模型。
@@ -113,7 +113,7 @@ pnpm --filter @mewvis/gameplay-lab preview:packed
 
 ## 字体与布局密度
 
-参考影视工坊、设计工坊和调试台的工作区密度，应用使用系统无衬线字体，保留宿主明暗主题。`main/styles/base.css` 的 `--lab-*` 变量统一控制标题、正文、控件和面板留白，`main/styles/index.css` 按顺序加载各功能样式，适用于项目库、模型、策略、试运行、实验、版本及弹窗。
+参考影视工坊、设计工坊和调试台的工作区密度，应用使用系统无衬线字体，保留宿主明暗主题。`main/app/styles/base.css` 的 `--lab-*` 变量统一控制标题、正文、控件和面板留白，`main/app/styles/index.css` 按顺序加载各功能样式，适用于项目库、模型、策略、试运行、实验、版本及弹窗。
 
 | 用途                  | 桌面规格              |
 | --------------------- | --------------------- |
@@ -131,7 +131,7 @@ pnpm --filter @mewvis/gameplay-lab preview:packed
 
 ## 执行与数据边界
 
-`main/domains/card/model.ts` 与 `main/domains/card/validation.ts` 定义独立卡牌规则，`main/domains/turn/model.ts` 定义共享数值结构，`main/domains/turn/validation.ts` 校验经营 `gameplay-model-v1`；`main/domains/turn/engine.ts` 执行纯状态转移，先复制再整体提交，非法选择、资源不足或数值越界不会留下部分支付。回放依据固定模型、种子与动作，测试覆盖补充集合时的确定性和对象守恒。
+`main/game-design/domains/card/model.ts` 与 `main/game-design/domains/card/validation.ts` 定义独立卡牌规则，`main/game-design/domains/turn/model.ts` 定义共享数值结构，`main/game-design/domains/turn/validation.ts` 校验经营 `gameplay-model-v1`；`main/game-design/domains/turn/engine.ts` 执行纯状态转移，先复制再整体提交，非法选择、资源不足或数值越界不会留下部分支付。回放依据固定模型、种子与动作，测试覆盖补充集合时的确定性和对象守恒。
 
 首版状态使用有界非负整数，效果支持数值增加、授予能力与已登记的组合计分。目标为阈值条件，可配置多个目标；尚未实现相对领先、持续倒计时、任意表达式、通用实体组件编辑、自由机制模块加载或同时行动。集合内容和配对奖励可编辑；计分仍限于基础值、同组配对奖励与固定或状态倍率这一机制，未提供任意公式或新的计分机制编程。
 

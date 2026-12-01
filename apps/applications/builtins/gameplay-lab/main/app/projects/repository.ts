@@ -1,6 +1,6 @@
-import { createBoardModel } from "../../frameworks/board-economy/model";
-import { frameworkCreation } from "../../frameworks/creation";
-import type { Model } from "../../domains/turn/model";
+import { createBoardModel } from "../../game-design";
+import { frameworkCreation } from "../registry/creation";
+import type { Model } from "../../game-design/domains/turn/model";
 import {
   getApplicationDataClient,
   type ApplicationDataClient,
@@ -10,9 +10,9 @@ import {
   getApplicationFileClient,
   type ApplicationFileClient,
 } from "@mewvis/app-sdk/files";
-import { blankCardModel } from "../../domains/card/model";
-import { blankNarrative } from "../../frameworks/branching-story/model";
-import { cardScoringDefinition } from "../../frameworks/card-scoring/definition";
+import { blankCardModel } from "../../game-design/domains/card/model";
+import { blankNarrative } from "../../game-design/gameplays/branching-story/model";
+import { cardScoringDefinition } from "../../game-design/gameplays/card-scoring/definition";
 import {
   frameworkDefinition,
   frameworkForSimulator,
@@ -20,11 +20,17 @@ import {
   isGameType,
   type FrameworkId,
   type GameTypeId,
-} from "../../frameworks/catalog";
-import { createFrameworkModel } from "../../frameworks/factory";
-import { blankModel, exampleSimulator } from "../../frameworks/numeric-runtime";
-import { isSimulatorRef, type SimulatorRef } from "../../shared/contracts";
-import { copy, uid } from "../../shared/utils";
+} from "../registry/catalog";
+import { createFrameworkModel } from "../registry/factory";
+import {
+  blankModel,
+  exampleSimulator,
+} from "../../game-design/numeric/runtime";
+import {
+  isSimulatorRef,
+  type SimulatorRef,
+} from "../../game-design/shared/contracts";
+import { copy, uid } from "../../game-design/shared/utils";
 import { exampleModel, isTemplateId, type TemplateId } from "./examples";
 
 import {

@@ -1,0 +1,107 @@
+.economy-app .lab-brand {
+  min-width: 0;
+  flex-shrink: 1;
+}
+.economy-app .lab-brand > span:not(.save-status) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.economy-app .header-actions {
+  flex-shrink: 0;
+}
+.economy-history {
+  display: grid;
+  gap: 12px;
+}
+.economy-history .button {
+  width: 100%;
+  align-items: flex-start;
+  text-align: left;
+  flex-direction: column;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.board-experiment-fields {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.board-experiment-results progress {
+  width: 100%;
+  accent-color: var(--primary);
+  margin-bottom: 16px;
+}
+.board-experiment-table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  margin-bottom: 20px;
+}
+.board-experiment-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.board-experiment-table-scroll th,
+.board-experiment-table-scroll td {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+.board-experiment-table-scroll caption {
+  text-align: left;
+  padding-bottom: 12px;
+  color: var(--muted-foreground);
+}
+.board-paired-summary {
+  padding: 16px;
+  margin-bottom: 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--muted);
+}
+.board-experiment-results details {
+  margin-bottom: 24px;
+  overflow-wrap: anywhere;
+}
+.board-experiment-results h3 {
+  margin-bottom: 12px;
+}
+.board-experiment-samples {
+  display: grid;
+  gap: 12px;
+}
+.board-experiment-samples article,
+.board-sample-pages {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.board-experiment-samples article {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.board-sample-pages {
+  margin-top: 16px;
+}
+@media (max-width: 600px) {
+  .economy-app .lab-brand > span {
+    display: none;
+  }
+  .economy-app .header-actions .button,
+  .board-experiment-fields .button,
+  .board-experiment-results .button {
+    min-height: 44px;
+  }
+  .economy-app .lab-main input,
+  .economy-app .lab-main select,
+  .economy-app .lab-main textarea {
+    font-size: 16px;
+  }
+}

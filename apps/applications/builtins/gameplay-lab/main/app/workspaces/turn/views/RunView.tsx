@@ -7,16 +7,19 @@ import {
   Square,
 } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
-import { collectionsOf } from "../../../../domains/card/collections";
-import { selectionForAction } from "../../../../domains/card/selection";
-import { actionReason, actor } from "../../../../domains/turn/engine";
-import { type Model } from "../../../../domains/turn/model";
-import { CardZones } from "../../../../frameworks/card-scoring/play/CardZones";
-import { simulatorName } from "../../../../frameworks/numeric-runtime";
+import { collectionsOf } from "../../../../game-design/domains/card/collections";
+import { selectionForAction } from "../../../../game-design/domains/card/selection";
+import {
+  actionReason,
+  actor,
+} from "../../../../game-design/domains/turn/engine";
+import { type Model } from "../../../../game-design/domains/turn/model";
+import { CardZones } from "../../../../game-design/gameplays/card-scoring/ui/play/CardZones";
+import { simulatorName } from "../../../../game-design/numeric/runtime";
 import {
   trialStrategy,
   type Trial,
-} from "../../../../validation/records/records";
+} from "../../../../game-design/numeric/records";
 
 export function RunView({
   trial,

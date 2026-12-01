@@ -1,10 +1,13 @@
-import { validateBoard } from "../../frameworks/board-economy/validation";
-import { narrativeSimulator } from "../../frameworks/branching-story/model";
-import { validateNarrative } from "../../frameworks/branching-story/validation";
-import { frameworkDefinition } from "../../frameworks/catalog";
-import { validateDoudizhu } from "../../frameworks/doudizhu/validation";
-import { modelReadiness } from "../../frameworks/numeric-runtime";
-import { simulatorKey, type ReadinessIssue } from "../../shared/contracts";
+import { validateBoard } from "../../game-design";
+import { narrativeSimulator } from "../../game-design/gameplays/branching-story/model";
+import { validateNarrative } from "../../game-design/gameplays/branching-story/validation";
+import { frameworkDefinition } from "../registry/catalog";
+import { validateDoudizhu } from "../../game-design/gameplays/doudizhu/validation";
+import { modelReadiness } from "../../game-design/numeric/runtime";
+import {
+  simulatorKey,
+  type ReadinessIssue,
+} from "../../game-design/shared/contracts";
 import type { AnyProject } from "./model";
 export function projectReadiness(p: AnyProject): ReadinessIssue[] {
   const errors: ReadinessIssue[] =

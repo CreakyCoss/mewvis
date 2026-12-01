@@ -96,9 +96,9 @@
 
 ## 开发边界
 
-`gameplay-board-economy-v1` 与 `board-economy@1` 实现独立的 `GameRuntime`，不套用数值计分模型。通过统一框架登记进入创建页和自己的工作区；没有内置示例或额外预填地产。
+`gameplay-board-economy-v1` 与 `board-economy@1` 实现独立的 `GameRuntime`。创建页仍从空白棋盘开始。内置「港湾地产」供 `game-design` 独立运行验证，项目工作区继续读取用户自己的配置。
 
-共享 `shared/random.ts` 的整数随机序列、项目目录服务、原子文件写入、命名版本、试玩窗口和记录仓库。卡牌随机 API 保留原顺序。棋盘对局使用 `gameplay-board-economy-run-v1`，保存冻结模型、命令、手动或基础自动来源及最终状态。项目模型仍在 `models/core.json`，记录仍在 `runs/`。
+共享 `game-design/shared/random.ts` 的整数随机序列、项目目录服务、原子文件写入、命名版本、试玩窗口和记录仓库。卡牌随机 API 保留原顺序。棋盘对局使用 `gameplay-board-economy-run-v1`，保存冻结模型、命令、手动或基础自动来源及最终状态。项目模型仍在 `models/core.json`，记录仍在 `runs/`。
 
 棋盘实验使用 `gameplay-board-economy-experiment-v1`，文件保存在独立 `experiments/` 目录，单文件上限 16 MiB；普通试玩记录仍在 `runs/`，上限 4 MiB。每个版本只存一份规则，各样本保存命令与最终状态；读取时检查唯一种子单元、策略命令、版本和重算结果。仓库复用已验证样本的内容指纹，规则或样本变化时重新验证。
 
