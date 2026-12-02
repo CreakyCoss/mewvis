@@ -1,6 +1,6 @@
 import { copy, uid } from "../../shared/utils";
-import type { GameComposition } from "../../composition/contracts";
-import { sameJson } from "../../composition/resolve";
+import type { GameComposition } from "../../shared/composition/contracts";
+import { sameJson } from "../../shared/composition/resolve";
 import { resolveDoudizhuComposition } from "./composition/catalog";
 import { doudizhuDefinition } from "./definition";
 import type { DoudizhuModel } from "./model";
@@ -18,7 +18,7 @@ export interface DoudizhuRecord {
   createdAt: string;
   updatedAt: string;
   simulator: { id: "doudizhu"; version: 1 };
-  composition?: GameComposition;
+  composition: GameComposition;
   model: DoudizhuModel;
   seed: number;
   decisions: DoudizhuCommand[];
@@ -84,12 +84,8 @@ export function parseDoudizhuRecord(
     validateDoudizhu(r.model).length
   )
     throw new Error("斗地主记录无效或版本不受支持，原文件已保留。");
-  if (r.model.composition !== undefined && r.composition === undefined)
-    throw new Error("记录缺少冻结的玩法组合。");
-  if (
-    r.composition !== undefined &&
-    !sameJson(r.composition, resolveDoudizhuComposition(r.model).snapshot)
-  )
+  if (r.composition === undefined) throw new Error("记录缺少冻结的玩法组合。");
+  if (!sameJson(r.composition, resolveDoudizhuComposition(r.model).snapshot))
     throw new Error("记录的骨架、布局或模块版本与冻结规则不一致。");
   if (JSON.stringify(doudizhuReplay(r)) !== JSON.stringify(r.final))
     throw new Error("记录与冻结规则重算结果不一致。");

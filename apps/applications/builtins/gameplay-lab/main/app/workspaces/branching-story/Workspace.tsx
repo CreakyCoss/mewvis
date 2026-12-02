@@ -23,21 +23,23 @@ import { Modal } from "../../ui/components/Modal";
 import type { ContentLocation } from "../../../game-design/shared/content";
 import { useContentFocus, type ContentFocus } from "../../ui/use-content-focus";
 import { copy, uid } from "../../../game-design/shared/utils";
-import { type NarrativeModel } from "../../../game-design/gameplays/branching-story/model";
 import {
+  type NarrativeModel,
   chooseStory,
   newStoryRecord,
   type StoryRecord,
-} from "../../../game-design/gameplays/branching-story/records";
+  validateNarrative,
+} from "../../../game-design/gameplays/branching-story";
 import { narrativeHistory } from "../../projects/narrative-history";
-import { validateNarrative } from "../../../game-design/gameplays/branching-story/validation";
-import { CharactersView } from "../../../game-design/gameplays/branching-story/ui/CharactersView";
+import {
+  CharactersView,
+  NodesView,
+  PlayView,
+  VariablesView,
+} from "../../../game-design/gameplays/branching-story/ui";
 import { HistoryView } from "./HistoryView";
-import { NodesView } from "../../../game-design/gameplays/branching-story/ui/NodesView";
 import { OverviewView } from "./OverviewView";
-import { PlayView } from "../../../game-design/gameplays/branching-story/ui/PlayView";
 import { SettingsView } from "./SettingsView";
-import { VariablesView } from "../../../game-design/gameplays/branching-story/ui/VariablesView";
 import { VersionsView } from "./VersionsView";
 type View =
   | "content"

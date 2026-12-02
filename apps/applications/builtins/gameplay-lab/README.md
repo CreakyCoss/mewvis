@@ -13,6 +13,7 @@ pnpm --filter @mewvis/gameplay-lab test
 pnpm --filter @mewvis/gameplay-lab test:projects
 pnpm --filter @mewvis/gameplay-lab build
 pnpm --filter @mewvis/gameplay-lab preview:packed
+pnpm --filter @mewvis/gameplay-lab playground
 ```
 
 开发预览：`http://127.0.0.1:5192/`。工具链预览使用隔离内存，不提供完整的真实文件服务；项目目录流程使用 Mewvis 宿主或 `preview:packed` 验证，不回退到浏览器存储。
@@ -25,13 +26,19 @@ pnpm --filter @mewvis/gameplay-lab preview:packed
 
 `preview:packed` 使用生产沙盒桥接、数据服务、工作区登记、SQLite 和文件 SDK，在系统临时目录中验证；“选择”使用验收父目录，“打开项目”选择临时目录内的首个项目，目录选择器为验收替身。界面刷新会重新读取临时文件和索引；退出验收服务会清理临时目录。该服务与真实应用数据隔离；`?theme=dark` 检查深色主题。生产宿主使用真实目录选择器。
 
+## 独立试玩
+
+运行 `pnpm --filter @mewvis/gameplay-lab playground` 后，打开[试玩大厅](http://127.0.0.1:5194/)选择棋盘经济、斗地主、组合计分、回合资源发展或分支剧情。点击玩法直接开局，可随时重新开始。对局在浏览器内存中运行，返回列表或刷新页面即清空。修改玩法代码会自动重新加载试玩页面。
+
+`main/app/playground/` 直接使用 `main/game-design/` 的基准配置、执行规则和界面组件。项目创建、保存和文件流程可通过宿主或打包预览验证。
+
 ## 类型、框架与项目文件
 
 `main/app/registry/catalog.ts` 定义游戏类型、玩法框架、模型格式、验证模拟器和支持范围；`compatibility.ts` 检查这些信息是否一致。组合计分使用独立 `gameplay-card-v1`，与经营复用数值结算基础；斗地主使用独立 `gameplay-doudizhu-v1` 与专属执行器；叙事使用独立模型和执行器。卡牌规则及从零建项步骤见[组合计分说明](docs/card-scoring.md)和[斗地主说明](docs/doudizhu.md)。一个玩法框架目前对应一个内置模拟器，不提供任意跨类型自动转换。
 
-内置示例“多路径发展”和“组合计分”分别位于 `main/game-design/gameplays/resource-development/example.json` 和 `main/game-design/gameplays/card-scoring/example.json`，只在用户明确选择示例创建、应用或重置时复制内容。示例不会随项目编辑而变化，应用升级也不会自动覆盖项目规则。经营空白项目使用 `blankModel`，叙事使用 `blankNarrative`；组合计分框架使用 `createCardScoringModel`，准备必要计分结构及空牌库，不插入示例卡牌。纯类型建模仍可使用 `blankCardModel`。卡牌示例 JSON 直接使用独立卡牌结构，新建或明确重置时由框架注册补充组合声明，卡牌与规则内容保持示例定义。
+内置示例“多路径发展”和“组合计分”分别位于 `main/game-design/gameplays/resource-development/example.json` 和 `main/game-design/gameplays/card-scoring/example.json`，只在用户明确选择示例创建、应用或重置时复制内容。示例不会随项目编辑而变化，应用升级也不会自动覆盖项目规则。经营空白项目使用 `blankModel`，叙事使用 `blankNarrative`；组合计分框架使用 `createCardScoringModel`，准备必要计分结构及空牌库，不插入示例卡牌。只建模时可使用 `createBlankCardScoringModel` 创建带基础组合声明的空白模型。卡牌示例 JSON 自带玩法组合及模块配置。
 
-`main/game-design/numeric/runtime.ts` 登记 `resource-turns@1`（回合发展）和 `card-combination@2`（卡牌组合），分别提供兼容性检查、初始化和推进入口；公共事务结算复用纯引擎。模拟器通过定义引用执行规则，不读取示例来源。卡牌组合要求牌库与计分行动；回合发展拒绝卡牌规则，防止静默忽略。
+`main/game-design/gameplays/turn-simulators.ts` 登记 `resource-turns@1`（回合发展）和 `card-combination@2`（卡牌组合），分别提供兼容性检查、初始化和推进入口；公共事务结算复用纯引擎。模拟器通过定义引用执行规则，不读取示例来源。卡牌组合要求牌库与计分行动；回合发展拒绝卡牌规则，防止静默忽略。
 
 ```text
 用户选择的父目录/
@@ -56,7 +63,7 @@ pnpm --filter @mewvis/gameplay-lab preview:packed
 
 项目设置支持修改名称、查看目录与规则文件、选择当前类型的玩法框架、应用同类示例及重置当前示例。框架选择保留内容，不兼容项在概览提示。应用与重置示例需要确认，先备份当前 JSON 到 `backups/`，再替换规则并选择示例配套的模拟器；项目身份、名称、核心循环、待验证问题和命名版本保留，已经开始的运行继续使用原快照。
 
-应用只读取当前格式，不提供旧格式解析、迁移或升级入口。加载遇到不兼容的项目、命名版本、记录或数据库数据时提示并保留原件，不自动删除或裁剪版本，也不扫描清理备份。用户选择“查看并删除”后，确认框显示路径、原因和删除范围；取消不修改数据。确认删除项目会移除整个项目目录、工作区登记与索引；确认删除记录只移除选中的文件。删除前重新核对文件与读取快照，外部修改后需重新加载并再次确认。
+应用只读取当前格式，不提供旧格式解析、迁移或升级入口。加载遇到不兼容的项目、命名版本或记录时提示并保留原件，不自动删除或裁剪版本，也不扫描清理备份。用户选择“查看并删除”后，确认框显示路径、原因和删除范围；取消不修改数据。确认删除项目会移除整个项目目录、工作区登记与索引；确认删除记录只移除选中的文件。删除前重新核对文件与读取快照，外部修改后需重新加载并再次确认。
 
 对局写入 `runs/*.json`，对照实验写入 `experiments/*.json`，不再按页面会话截断保留数量。对局每次决策、实验每局样本完成后原子保存，保存失败不会把未写入的结果显示为已完成。重新打开项目后可继续未结束的对局，查看事件并逐步回放；取消或中断实验可继续剩余样本，已完成的策略/种子单元不会重复运行。
 
@@ -131,7 +138,7 @@ pnpm --filter @mewvis/gameplay-lab preview:packed
 
 ## 执行与数据边界
 
-`main/game-design/domains/card/model.ts` 与 `main/game-design/domains/card/validation.ts` 定义独立卡牌规则，`main/game-design/domains/turn/model.ts` 定义共享数值结构，`main/game-design/domains/turn/validation.ts` 校验经营 `gameplay-model-v1`；`main/game-design/domains/turn/engine.ts` 执行纯状态转移，先复制再整体提交，非法选择、资源不足或数值越界不会留下部分支付。回放依据固定模型、种子与动作，测试覆盖补充集合时的确定性和对象守恒。
+`main/game-design/shared/cards/model.ts` 与 `main/game-design/shared/cards/validation.ts` 定义独立卡牌规则，`main/game-design/shared/turns/model.ts` 定义共享数值结构，`main/game-design/shared/turns/validation.ts` 校验经营 `gameplay-model-v1`；`main/game-design/shared/turns/engine.ts` 执行纯状态转移，先复制再整体提交，非法选择、资源不足或数值越界不会留下部分支付。回放依据固定模型、种子与动作，测试覆盖补充集合时的确定性和对象守恒。
 
 首版状态使用有界非负整数，效果支持数值增加、授予能力与已登记的组合计分。目标为阈值条件，可配置多个目标；尚未实现相对领先、持续倒计时、任意表达式、通用实体组件编辑、自由机制模块加载或同时行动。集合内容和配对奖励可编辑；计分仍限于基础值、同组配对奖励与固定或状态倍率这一机制，未提供任意公式或新的计分机制编程。
 

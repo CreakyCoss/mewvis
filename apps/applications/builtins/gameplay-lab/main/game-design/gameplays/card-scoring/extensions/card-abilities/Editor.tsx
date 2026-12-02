@@ -2,8 +2,8 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "design-system/components/ui/native-select";
-import type { CardModel } from "../../../../domains/card/model";
-import type { ModuleEditorProps } from "../../../../ui/composition/slots";
+import type { CardModel } from "../../../../shared/cards/model";
+import type { ModuleEditorProps } from "../../../../shared/ui/composition/slots";
 import { cardAbilitiesConfig, newCardAbility, type CardAbility } from "./model";
 
 const number = (text: string, low: number, high: number) =>

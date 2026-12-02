@@ -1,12 +1,12 @@
 import { effectiveCardScoringRules } from "../../composition/runtime";
-import type { CardModel } from "../../../../domains/card/model";
+import type { CardModel } from "../../../../shared/cards/model";
 import {
   actionReason,
   actor,
   combinationScore,
   effectMultiplier,
   type State,
-} from "../../../../domains/turn/engine";
+} from "../../../../shared/turns/engine";
 import { scoringRules } from "../../structure";
 
 /** The game scene previews the same immutable rules used by manual and automated execution. */

@@ -1,5 +1,5 @@
 import { uid } from "../../shared/utils";
-import type { GameComposition } from "../../composition/contracts";
+import type { GameComposition } from "../../shared/composition/contracts";
 import { applyDoudizhuPreset } from "./composition/presets";
 export interface DoudizhuModuleConfigs {}
 export const patternNames = {

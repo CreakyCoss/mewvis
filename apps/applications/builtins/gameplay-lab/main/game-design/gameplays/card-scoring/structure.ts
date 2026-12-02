@@ -2,7 +2,8 @@ import {
   blankCardModel,
   newDeck,
   type CardModel,
-} from "../../domains/card/model";
+} from "../../shared/cards/model";
+import { applyCardScoringPreset } from "./composition/presets";
 import { uid } from "../../shared/utils";
 
 export function scoringRules(model: CardModel) {
@@ -64,8 +65,19 @@ export function addScoringStructure(model: CardModel) {
     threshold: 100,
   });
 }
-export function createCardScoringModel(name: string): CardModel {
+export function createBlankCardScoringModel(
+  name: string,
+  preset = "base-scoring",
+): CardModel {
   const model = blankCardModel(name);
+  applyCardScoringPreset(model, preset);
+  return model;
+}
+export function createCardScoringModel(
+  name: string,
+  preset = "paired-scoring",
+): CardModel {
+  const model = createBlankCardScoringModel(name, preset);
   addScoringStructure(model);
   return model;
 }

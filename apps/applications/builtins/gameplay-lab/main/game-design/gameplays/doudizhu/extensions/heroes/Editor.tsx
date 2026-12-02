@@ -1,5 +1,5 @@
 import type { DoudizhuModel } from "../../model";
-import { HeroesEditor as SharedEditor } from "../../../../modules/heroes/Editor";
+import { HeroesEditor as SharedEditor } from "../../../../shared/composition/modules/heroes/Editor";
 export function HeroesEditor({
   model,
   update,

@@ -1,13 +1,13 @@
-import type { CardModel } from "../../../../domains/card/model";
-import { instanceLabel } from "../../../../domains/card/collections";
+import type { CardModel } from "../../../../shared/cards/model";
+import { instanceLabel } from "../../../../shared/cards/collections";
 import type {
   ModulePresentation,
   ModulePlayProps,
   ModuleEditorProps,
-} from "../../../../ui/composition/slots";
-import { HeroesEditor } from "../../../../modules/heroes/Editor";
-import { HeroesPanel } from "../../../../modules/heroes/Panel";
-import type { HeroesConfig } from "../../../../modules/heroes/model";
+} from "../../../../shared/ui/composition/slots";
+import { HeroesEditor } from "../../../../shared/composition/modules/heroes/Editor";
+import { HeroesPanel } from "../../../../shared/composition/modules/heroes/Panel";
+import type { HeroesConfig } from "../../../../shared/composition/modules/heroes/model";
 import type {
   CardScoringCommand,
   CardScoringView,

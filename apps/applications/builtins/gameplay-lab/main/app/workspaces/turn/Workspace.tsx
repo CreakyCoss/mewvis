@@ -18,12 +18,12 @@ import appIcon from "../../../../assets/icon-sandbox.png";
 import {
   duplicateDefinition,
   removeDefinition,
-} from "../../../game-design/domains/turn/definitions";
+} from "../../../game-design/shared/turns/definitions";
 import {
   validateModel,
   type Model,
   type NodeKind,
-} from "../../../game-design/domains/turn/model";
+} from "../../../game-design/shared/turns/model";
 import { frameworkDefinition, type FrameworkId } from "../../registry/catalog";
 import { numericFrameworkUi } from "./numeric-ui";
 import type { NumericView as View } from "./numeric-ui-contracts";
@@ -37,7 +37,7 @@ import { useContentFocus, type ContentFocus } from "../../ui/use-content-focus";
 import { copy, uid } from "../../../game-design/shared/utils";
 import { useExperimentRunner } from "./experiments/use-experiment-runner";
 import { PlaytestEditor } from "./playtest/PlaytestEditor";
-import { playtestReferences } from "../../../game-design/numeric/playtest";
+import { playtestReferences } from "../../../game-design/shared/turns/playtest";
 import { playtestRepository } from "../../projects/playtest-repository";
 import { usePlaytestConfig } from "./playtest/use-playtest-config";
 import { historyRepository } from "../../projects/numeric-history";

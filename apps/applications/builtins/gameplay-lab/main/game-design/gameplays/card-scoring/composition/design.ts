@@ -1,5 +1,5 @@
-import type { CardModel } from "../../../domains/card/model";
-import type { CompositionDesign } from "../../../composition/design";
+import type { CardModel } from "../../../shared/cards/model";
+import type { CompositionDesign } from "../../../shared/composition/design";
 import {
   cardScoringLayout,
   cardScoringModules,

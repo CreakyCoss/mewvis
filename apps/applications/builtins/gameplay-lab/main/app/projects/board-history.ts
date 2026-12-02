@@ -7,7 +7,7 @@ import {
   type ApplicationFileClient,
 } from "@mewvis/app-sdk/files";
 import { createRecordStore } from "./record-store";
-import type { BoardModel } from "../../game-design";
+import type { BoardModel } from "../../game-design/gameplays/board-economy";
 import { parseBoardRecord, type BoardRecord } from "./board-records";
 export const createBoardHistory = (
   data: ApplicationDataClient,

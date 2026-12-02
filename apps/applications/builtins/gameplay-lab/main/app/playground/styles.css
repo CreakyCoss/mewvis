@@ -1,0 +1,288 @@
+@import "design-system/tokens.css";
+@import "../../game-design/gameplays/board-economy/ui/table.css";
+@import "../../game-design/gameplays/board-economy/ui/result.css";
+@import "../../game-design/gameplays/board-economy/ui/styles.css";
+@import "../../game-design/gameplays/doudizhu/ui/table.css";
+@import "../../game-design/gameplays/doudizhu/extensions/heroes/styles.css";
+@import "../../game-design/shared/composition/modules/heroes/styles.css";
+@import "../../game-design/gameplays/card-scoring/ui/play/card-table.css";
+@import "../../game-design/gameplays/card-scoring/extensions/card-abilities/styles.css";
+@import "../../game-design/gameplays/branching-story/ui/styles.css";
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: var(--foreground);
+  background: var(--background);
+  font:
+    16px/1.55 system-ui,
+    -apple-system,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(24px, 4vw, 32px);
+  line-height: 1.25;
+}
+h2 {
+  font-size: 18px;
+}
+button,
+select {
+  color: inherit;
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 4px;
+}
+main:focus {
+  outline: none;
+}
+.playground-home,
+.playground-playing {
+  width: min(100% - 32px, 1200px);
+  margin-inline: auto;
+}
+.playground-home {
+  padding: clamp(40px, 9vh, 112px) 0 48px;
+}
+.playground-heading {
+  margin-bottom: clamp(28px, 5vw, 52px);
+}
+.playground-heading h1 {
+  font-size: clamp(42px, 7vw, 72px);
+  letter-spacing: -0.06em;
+}
+.playground-heading p {
+  color: var(--muted-foreground);
+  margin-top: 12px;
+}
+.playground-games {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+}
+.playground-game {
+  --game-tone: #315c4d;
+  --game-paper: #e8f4ec;
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+  height: 100%;
+  min-height: 216px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  color: var(--foreground);
+  text-decoration: none;
+  transition:
+    background var(--motion-base),
+    border-color var(--motion-base);
+}
+.playground-game[data-game="doudizhu"] {
+  --game-tone: #902e48;
+  --game-paper: #fce8ef;
+}
+.playground-game[data-game="card-scoring"] {
+  --game-tone: #523a99;
+  --game-paper: #f0eaff;
+}
+.playground-game[data-game="resource-development"] {
+  --game-tone: #805419;
+  --game-paper: #f9efda;
+}
+.playground-game[data-game="branching-story"] {
+  --game-tone: #235786;
+  --game-paper: #e6f1ff;
+}
+.playground-game:hover {
+  border-color: var(--game-tone);
+  background: var(--game-paper);
+}
+.playground-icon {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 8px;
+  border-radius: 13px;
+  color: var(--game-tone);
+  background: var(--game-paper);
+}
+.playground-game h2 {
+  font-size: 23px;
+}
+.playground-game p {
+  color: var(--muted-foreground);
+}
+.playground-cta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--game-tone);
+}
+.playground-playing {
+  padding-block: 16px 36px;
+}
+.playground-session-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.playground-scene {
+  min-width: 0;
+  border-radius: 16px;
+}
+.playground-scene > .doudizhu-table,
+.playground-scene > .card-table,
+.playground-scene > .economy-table {
+  border-radius: 16px;
+}
+.button,
+.text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--foreground);
+  text-decoration: none;
+}
+.button:hover:not(:disabled),
+.text-button:hover:not(:disabled),
+.story-play-choice:hover:enabled {
+  border-color: var(--primary);
+}
+.text-button {
+  border-color: transparent;
+  background: transparent;
+}
+.button.primary {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.form-error,
+.readiness-success {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--error-subtle);
+  color: var(--error);
+  margin-block: 10px;
+}
+.readiness-success {
+  background: var(--success-subtle);
+  color: var(--success);
+}
+.hint {
+  color: var(--muted-foreground);
+}
+.settings-section {
+  min-width: 0;
+  padding: clamp(14px, 2.8vw, 24px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+.story-play {
+  display: grid;
+  gap: 16px;
+  max-width: 800px;
+  margin-inline: auto;
+}
+.story-play .page-heading p {
+  margin-bottom: 4px;
+  color: var(--muted-foreground);
+}
+.story-play-choice:disabled {
+  opacity: 0.65;
+}
+[data-slot="native-select-wrapper"] {
+  position: relative;
+}
+[data-slot="native-select"] {
+  appearance: none;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 32px 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-raised);
+  color: var(--foreground);
+}
+[data-slot="native-select-icon"] {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+@media (max-width: 600px) {
+  .playground-playing {
+    width: calc(100% - 20px);
+  }
+}
+@media (min-width: 1200px) {
+  .playground-games {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .playground-games {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .playground-games {
+    grid-template-columns: 1fr;
+  }
+  .playground-game {
+    min-height: 0;
+    padding: 18px 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playground-game {
+    transition: none;
+  }
+}

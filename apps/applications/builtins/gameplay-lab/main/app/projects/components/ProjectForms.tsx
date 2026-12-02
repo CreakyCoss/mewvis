@@ -11,13 +11,10 @@ import {
   type FrameworkId,
   type GameTypeId,
 } from "../../registry/catalog";
-import {
-  exampleSimulator,
-  simulatorName,
-} from "../../../game-design/numeric/runtime";
+import { simulatorName } from "../../../game-design/gameplays/turn-simulators";
 import { ApplicationForm } from "../../ui/components/Form";
 import { type SimulatorRef } from "../../../game-design/shared/contracts";
-import { templates, type TemplateId } from "../examples";
+import { exampleSimulator, templates, type TemplateId } from "../examples";
 import { type AnyProject, type Project } from "../model";
 import { projectDirectory, projectFile } from "../paths";
 import { projectRepository } from "../repository";

@@ -3,14 +3,14 @@ import {
   NativeSelectOption,
 } from "design-system/components/ui/native-select";
 import { Copy, Plus, Trash2 } from "lucide-react";
-import { type Model } from "../../../../game-design/domains/turn/model";
-import { amount } from "../../../../game-design/ui/turn/EffectsEditor";
+import { type Model } from "../../../../game-design/shared/turns/model";
+import { amount } from "../../../../game-design/shared/ui/turn/EffectsEditor";
 import { copy, uid } from "../../../../game-design/shared/utils";
 import {
   allStrategies,
   initialPlayer,
   type PlaytestConfig,
-} from "../../../../game-design/numeric/playtest";
+} from "../../../../game-design/shared/turns/playtest";
 import { selectOptions as select } from "./options";
 export function ScenarioEditor({
   model,

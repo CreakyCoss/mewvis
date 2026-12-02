@@ -1,6 +1,6 @@
 import { IncompatibleDataNotice } from "../../projects/components/IncompatibleDataNotice";
 import type { IncompatibleData } from "../../projects/incompatible";
-import type { DoudizhuRecord } from "../../../game-design/gameplays/doudizhu/records";
+import type { DoudizhuRecord } from "../../../game-design/gameplays/doudizhu";
 export function DoudizhuHistoryView({
   records,
   ready,

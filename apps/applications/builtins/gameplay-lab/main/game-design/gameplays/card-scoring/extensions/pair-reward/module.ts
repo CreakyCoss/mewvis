@@ -1,6 +1,6 @@
-import type { CardModel } from "../../../../domains/card/model";
-import type { Entry, Run } from "../../../../domains/turn/engine";
-import type { ModuleRuntime } from "../../../../composition/contracts";
+import type { CardModel } from "../../../../shared/cards/model";
+import type { Entry, Run } from "../../../../shared/turns/engine";
+import type { ModuleRuntime } from "../../../../shared/composition/contracts";
 import type {
   CardScoringCommand,
   CardScoringView,

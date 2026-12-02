@@ -1,6 +1,6 @@
 import { FrameworkPicker } from "../../projects/components/FrameworkPicker";
 import { type Project } from "../../projects/model";
-import { type NarrativeModel } from "../../../game-design/gameplays/branching-story/model";
+import { type NarrativeModel } from "../../../game-design/gameplays/branching-story";
 
 export function SettingsView({
   project,

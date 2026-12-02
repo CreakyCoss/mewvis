@@ -7,15 +7,17 @@ import {
   Settings2,
 } from "lucide-react";
 import type { NumericFrameworkUi } from "./numeric-ui-contracts";
-import { CardScoringEditor } from "../../../game-design/gameplays/card-scoring/ui/editor/CardScoringEditor";
-import { CardScoringOverview } from "../../../game-design/gameplays/card-scoring/ui/editor/CardScoringOverview";
 import {
+  CardScoringEditor,
+  CardScoringOverview,
   ComposedCardTable,
   cardScoringModuleEditors,
-} from "../../../game-design/gameplays/card-scoring/ui/composition";
-import { CompositionEditor } from "../../../game-design/ui/composition/Editor";
-import { cardScoringDesign } from "../../../game-design/gameplays/card-scoring/composition/design";
-import { scoringRules } from "../../../game-design/gameplays/card-scoring/structure";
+} from "../../../game-design/gameplays/card-scoring/ui";
+import { CompositionEditor } from "../../../game-design/shared/ui/composition/Editor";
+import {
+  cardScoringDesign,
+  scoringRules,
+} from "../../../game-design/gameplays/card-scoring";
 export const cardScoringUi: NumericFrameworkUi = {
   navigation: (model) => [
     { id: "composition", name: "玩法组合", icon: Boxes },
@@ -88,5 +90,7 @@ export const cardScoringUi: NumericFrameworkUi = {
       return <CardScoringEditor model={model} tab={view} update={change} />;
     return null;
   },
-  renderScene: (props) => <ComposedCardTable {...props} />,
+  renderScene: ({ trial, ...props }) => (
+    <ComposedCardTable run={trial.run} {...props} />
+  ),
 };

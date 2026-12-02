@@ -1,6 +1,6 @@
-import type { CardModel } from "../../../domains/card/model";
-import type { GameComposition } from "../../../composition/contracts";
-import { componentRef } from "../../../composition/resolve";
+import type { CardModel } from "../../../shared/cards/model";
+import type { GameComposition } from "../../../shared/composition/contracts";
+import { componentRef } from "../../../shared/composition/resolve";
 import {
   cardScoringConfigs,
   cardScoringLayout,

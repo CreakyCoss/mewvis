@@ -1,23 +1,22 @@
-import { createBoardModel } from "../../game-design";
+import { createBoardModel } from "../../game-design/gameplays/board-economy";
 import type { DesignModel } from "../projects/model";
-import type { CardModel } from "../../game-design/domains/card/model";
-import { blankNarrative } from "../../game-design/gameplays/branching-story/model";
+import { blankNarrative } from "../../game-design/gameplays/branching-story";
 import {
   cardScoringPresets,
-  applyCardScoringPreset,
-} from "../../game-design/gameplays/card-scoring/composition/presets";
-import { createCardScoringModel } from "../../game-design/gameplays/card-scoring/structure";
-import type { PresetSummary } from "../../game-design/composition/contracts";
-import type { FrameworkId } from "../../game-design/contracts";
-import { doudizhuPresets } from "../../game-design/gameplays/doudizhu/composition/presets";
-import { createDoudizhuModel } from "../../game-design/gameplays/doudizhu/model";
-import { blankModel } from "../../game-design/numeric/runtime";
+  createCardScoringModel,
+} from "../../game-design/gameplays/card-scoring";
+import type { PresetSummary } from "../../game-design/shared/composition/contracts";
+import type { FrameworkId } from "../../game-design/shared/gameplay-contracts";
+import {
+  doudizhuPresets,
+  createDoudizhuModel,
+} from "../../game-design/gameplays/doudizhu";
+import { blankModel } from "../../game-design/gameplays/resource-development";
 
 export interface FrameworkCreation {
   presets: readonly PresetSummary[];
   hint: string;
   create(name: string, presetId?: string): DesignModel;
-  prepareExample?(model: DesignModel): DesignModel;
 }
 const registrations: Record<FrameworkId, FrameworkCreation> = {
   "board-economy": {
@@ -33,18 +32,7 @@ const registrations: Record<FrameworkId, FrameworkCreation> = {
   "card-scoring": {
     presets: cardScoringPresets,
     hint: "准备计分结构与空牌库，填写自己的卡牌，按需启用兼容模块。",
-    create: (name, preset = "paired-scoring") => {
-      const model = createCardScoringModel(name);
-      applyCardScoringPreset(model, preset);
-      return model;
-    },
-    prepareExample: (input) => {
-      const model = structuredClone(input) as CardModel;
-      if (model.format !== "gameplay-card-v1")
-        throw new Error("示例与玩法框架不兼容。");
-      applyCardScoringPreset(model, "paired-scoring");
-      return model;
-    },
+    create: createCardScoringModel,
   },
   "resource-development": {
     presets: [],

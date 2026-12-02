@@ -9,8 +9,8 @@ import {
   MAX_DECK_SIZE,
   type CardModel,
   type DeckDefinition,
-} from "../../../../../domains/card/model";
-import { amount } from "../../../../../ui/turn/EffectsEditor";
+} from "../../../../../shared/cards/model";
+import { amount } from "../../../../../shared/ui/turn/EffectsEditor";
 import { copy, uid } from "../../../../../shared/utils";
 
 export const refillNames = {

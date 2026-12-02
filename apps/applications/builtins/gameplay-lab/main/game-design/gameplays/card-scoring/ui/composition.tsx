@@ -1,9 +1,9 @@
-import type { CardModel } from "../../../domains/card/model";
-import type { Choice } from "../../../domains/turn/engine";
+import type { CardModel } from "../../../shared/cards/model";
+import type { Choice } from "../../../shared/turns/engine";
 import {
   assembledModuleEditors,
   renderModuleSlot,
-} from "../../../ui/composition/slots";
+} from "../../../shared/ui/composition/slots";
 import { cardAbilitiesPresentation } from "../extensions/card-abilities/ui";
 import { cardHeroesPresentation } from "../extensions/heroes/ui";
 import { pairRewardPresentation } from "../extensions/pair-reward/ui";
@@ -28,7 +28,7 @@ export function ComposedCardTable(
     executeChoice(choice: Choice): void;
   },
 ) {
-  const run = props.trial.run;
+  const { run } = props;
   if (run.model.format !== "gameplay-card-v1") return null;
   const model = run.model,
     composition = resolveCardScoringComposition(model);

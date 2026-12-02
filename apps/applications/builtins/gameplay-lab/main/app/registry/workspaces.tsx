@@ -9,7 +9,7 @@ import {
 import BoardWorkspace from "../workspaces/board-economy/Workspace";
 import NumericWorkspace from "../workspaces/turn/Workspace";
 import NarrativeWorkspace from "../workspaces/branching-story/Workspace";
-import type { FrameworkId } from "../../game-design/contracts";
+import type { FrameworkId } from "../../game-design/shared/gameplay-contracts";
 import DoudizhuWorkspace from "../workspaces/doudizhu/Workspace";
 export interface FrameworkWorkspaceProps {
   initialProject: AnyProject;

@@ -1,5 +1,5 @@
-import type { GameComposition } from "../../../composition/contracts";
-import { componentRef, sameJson } from "../../../composition/resolve";
+import type { GameComposition } from "../../../shared/composition/contracts";
+import { componentRef, sameJson } from "../../../shared/composition/resolve";
 import type { DoudizhuModel } from "../model";
 import {
   doudizhuLayout,

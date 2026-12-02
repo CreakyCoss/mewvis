@@ -21,7 +21,7 @@ import {
   trialDocument,
   type Experiment,
   type Trial,
-} from "../../game-design/numeric/records";
+} from "../../game-design/shared/turns/records";
 type Files = Pick<
   ApplicationFileClient,
   "mkdir" | "list" | "stat" | "readText" | "writeText" | "remove"

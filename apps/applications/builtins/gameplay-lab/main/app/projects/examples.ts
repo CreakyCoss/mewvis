@@ -1,15 +1,21 @@
 import {
   validateModel,
   type Model,
-} from "../../game-design/domains/turn/model";
+} from "../../game-design/shared/turns/model";
 import { copy } from "../../game-design/shared/utils";
-import combination from "../../game-design/gameplays/card-scoring/example.json";
-import development from "../../game-design/gameplays/resource-development/example.json";
+import {
+  cardScoringDefinition,
+  cardScoringExample,
+} from "../../game-design/gameplays/card-scoring";
+import {
+  resourceDevelopmentDefinition,
+  resourceDevelopmentExample,
+} from "../../game-design/gameplays/resource-development";
 
 export type TemplateId = "development" | "combination";
 export const templates: readonly Model[] = [
-  development,
-  combination,
+  resourceDevelopmentExample,
+  cardScoringExample,
 ] as Model[];
 export function isTemplateId(value: unknown): value is TemplateId {
   return value === "development" || value === "combination";
@@ -21,3 +27,10 @@ export function makeTemplate(id: TemplateId = "development"): Model {
   return copy(template);
 }
 export const exampleModel = makeTemplate;
+export const exampleSimulator = (id: TemplateId) =>
+  copy(
+    (id === "combination"
+      ? cardScoringDefinition
+      : resourceDevelopmentDefinition
+    ).simulator,
+  );

@@ -1,4 +1,4 @@
-import { assembleGameRuntime } from "../../../composition/runtime";
+import { assembleGameRuntime } from "../../../shared/composition/runtime";
 import { chooseDoudizhuCore } from "../bots/core";
 import {
   doudizhuModules,

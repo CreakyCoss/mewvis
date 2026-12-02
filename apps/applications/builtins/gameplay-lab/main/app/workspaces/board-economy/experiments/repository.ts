@@ -8,7 +8,7 @@ import {
 } from "@mewvis/app-sdk/files";
 import type { Project } from "../../../projects/model";
 import { createRecordStore } from "../../../projects/record-store";
-import type { BoardModel } from "../../../../game-design";
+import type { BoardModel } from "../../../../game-design/gameplays/board-economy";
 import {
   boardExperimentAfterLoad,
   type BoardExperiment,

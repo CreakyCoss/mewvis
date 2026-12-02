@@ -9,7 +9,7 @@ import {
 } from "../../../../game-design/gameplays/board-economy/experiments/model";
 import { boardExperimentHistory } from "./repository";
 import { runBoardExperimentBatch } from "./runner";
-import type { BoardModel } from "../../../../game-design";
+import type { BoardModel } from "../../../../game-design/gameplays/board-economy";
 interface Job {
   cancelled: boolean;
   done: Promise<boolean>;

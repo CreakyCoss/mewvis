@@ -1,5 +1,5 @@
-import { visibleCardZone } from "../../../domains/card/primitives";
-import type { CardModel } from "../../../domains/card/model";
+import { visibleCardZone } from "../../../shared/cards/primitives";
+import type { CardModel } from "../../../shared/cards/model";
 import {
   actionReason,
   choose,
@@ -9,12 +9,12 @@ import {
   type Entry,
   type Run,
   type State,
-} from "../../../domains/turn/engine";
-import { validateModel } from "../../../domains/turn/model";
+} from "../../../shared/turns/engine";
+import { validateModel } from "../../../shared/turns/model";
 import { copy } from "../../../shared/utils";
-import type { InitialPlayer } from "../../../numeric/playtest";
-import { assembleGameRuntime } from "../../../composition/runtime";
-import { sameJson } from "../../../composition/resolve";
+import type { InitialPlayer } from "../../../shared/turns/playtest";
+import { assembleGameRuntime } from "../../../shared/composition/runtime";
+import { sameJson } from "../../../shared/composition/resolve";
 import {
   cardScoringConfigs,
   cardScoringModules,
@@ -178,10 +178,10 @@ export function createCardScoringRuntime(
 }
 export const cardScoringRuntime = createCardScoringRuntime();
 export const effectiveCardScoringRules = (model: CardModel) =>
-  model.composition ? cardScoringRuntime.projectRules(model) : model;
+  cardScoringRuntime.projectRules(model);
 export function cardScoringDecisionRun(run: Run): Run {
-  if (run.model.format !== "gameplay-card-v1" || !run.model.composition)
-    return run;
+  if (run.model.format !== "gameplay-card-v1")
+    throw new Error("组合计分需要卡牌模型。");
   const player = current(run).actor;
   const safe = copy(run);
   const view = cardScoringRuntime.observe(run.model, run, player);
@@ -207,8 +207,8 @@ export function cardScoringDecisionRun(run: Run): Run {
   };
 }
 export function cardScoringRunSnapshot(run: Run) {
-  if (run.model.format !== "gameplay-card-v1" || !run.model.composition)
-    return {};
+  if (run.model.format !== "gameplay-card-v1")
+    throw new Error("组合计分需要卡牌模型。");
   const resolved = resolveCardScoringComposition(run.model);
   if (
     resolved.issues.length ||
@@ -231,7 +231,6 @@ export function cardScoringRunSnapshot(run: Run) {
 export function checkpointCardScoringRun(run: Run): Run {
   const snapshot = cardScoringRunSnapshot(run);
   if (
-    !snapshot.moduleStates ||
     run.model.format !== "gameplay-card-v1" ||
     !resolveCardScoringComposition(run.model).modules.some(
       (m) => m.commandTypes.length,
@@ -254,8 +253,8 @@ export function cardScoringRunAtStep(run: Run, index: number): Run {
   );
 }
 export const cardScoringModuleChoice = (run: Run) => {
-  if (run.model.format !== "gameplay-card-v1" || !run.model.composition)
-    return undefined;
+  if (run.model.format !== "gameplay-card-v1")
+    throw new Error("组合计分需要卡牌模型。");
   if (current(run).outcome) return undefined;
   const view = cardScoringRuntime.observe(run.model, run, current(run).actor);
   const command = cardScoringRuntime.chooseModule(run.model, view);

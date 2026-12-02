@@ -6,7 +6,7 @@ import type { FormEventHandler } from "react";
 import {
   type Model,
   type NodeKind,
-} from "../../../../game-design/domains/turn/model";
+} from "../../../../game-design/shared/turns/model";
 import { ApplicationForm } from "../../../ui/components/Form";
 import { Modal } from "../../../ui/components/Modal";
 import { kindNames } from "../rules/Graph";

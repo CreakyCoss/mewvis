@@ -1,6 +1,6 @@
-import { startRun, step } from "../../domains/turn/engine";
+import { startRun, step } from "../../shared/turns/engine";
 import type { ReadinessIssue } from "../../shared/contracts";
-import type { SimulatorDefinition } from "../../numeric/runtime";
+import type { SimulatorDefinition } from "../../shared/turns/simulator";
 export const resourceSimulator: SimulatorDefinition = {
   ref: { id: "resource-turns", version: 1 },
   name: "回合发展",

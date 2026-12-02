@@ -2,24 +2,24 @@ import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useState } from "react";
 import { type Project } from "../../../projects/model";
 import { projectRepository } from "../../../projects/repository";
-import { selectionForAction } from "../../../../game-design/domains/card/selection";
+import { selectionForAction } from "../../../../game-design/shared/cards/selection";
 import {
   choose,
   current,
   type Choice,
-} from "../../../../game-design/domains/turn/engine";
-import { advanceSimulatedRun } from "../../../../game-design/numeric/runtime";
+} from "../../../../game-design/shared/turns/engine";
+import { advanceSimulatedRun } from "../../../../game-design/shared/turns/simulation";
 import { copy } from "../../../../game-design/shared/utils";
 import {
   experimentVariants,
   sampleModel,
-} from "../../../../game-design/numeric/comparison";
-import type { PlaytestConfig } from "../../../../game-design/numeric/playtest";
+} from "../../../../game-design/shared/turns/comparison";
 import {
+  type PlaytestConfig,
   initialOf,
   selectedSetup,
   type RunSetup,
-} from "../../../../game-design/numeric/playtest";
+} from "../../../../game-design/shared/turns/playtest";
 import { playtestRepository } from "../../../projects/playtest-repository";
 import {
   experimentPolicyName,
@@ -29,7 +29,7 @@ import {
   type Experiment,
   type Sample,
   type Trial,
-} from "../../../../game-design/numeric/records";
+} from "../../../../game-design/shared/turns/records";
 import { historyRepository } from "../../../projects/numeric-history";
 export function useRunSession({
   project,

@@ -1,4 +1,4 @@
-import type { Choice, Run, State } from "../../../domains/turn/engine";
+import type { Choice, Run, State } from "../../../shared/turns/engine";
 export interface CardActionCommand {
   type: "action";
   player: number;

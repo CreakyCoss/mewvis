@@ -1,9 +1,9 @@
-import type { CardModel } from "../../../domains/card/model";
+import type { CardModel } from "../../../shared/cards/model";
 import type {
   SkeletonDefinition,
   LayoutDefinition,
-} from "../../../composition/contracts";
-import { resolveGameComposition } from "../../../composition/resolve";
+} from "../../../shared/composition/contracts";
+import { resolveGameComposition } from "../../../shared/composition/resolve";
 import { cardAbilitiesModule } from "../extensions/card-abilities/module";
 import { cardHeroesModule } from "../extensions/heroes/module";
 import { pairRewardModule } from "../extensions/pair-reward/module";
@@ -53,12 +53,7 @@ export const cardScoringModuleReferences = (model: CardModel) =>
       : [];
   });
 export function cardScoringConfigs(model: CardModel): Record<string, unknown> {
-  if (model.extensions !== undefined) return model.extensions;
-  if (model.composition !== undefined) return {};
-  const enabled = model.actions?.some((a) =>
-    a.effects?.some((e) => e.type === "combination" && (e.pairBonus ?? 15) > 0),
-  );
-  return enabled ? { "pair-reward": pairRewardModule.createConfig() } : {};
+  return model.extensions === undefined ? {} : model.extensions;
 }
 export const resolveCardScoringComposition = (
   model: CardModel,

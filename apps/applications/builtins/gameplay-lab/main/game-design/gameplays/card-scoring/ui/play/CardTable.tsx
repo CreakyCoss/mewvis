@@ -4,8 +4,7 @@ import {
   NativeSelectOption,
 } from "design-system/components/ui/native-select";
 import { useState } from "react";
-import { actionReason, actor } from "../../../../domains/turn/engine";
-import type { Trial } from "../../../../numeric/records";
+import { actionReason, actor, type Run } from "../../../../shared/turns/engine";
 import { scoringRules } from "../../structure";
 import { scoringPreview } from "./preview";
 
@@ -17,7 +16,7 @@ function groupStyle(group: string) {
   return { color: colors[index] };
 }
 export interface CardTableProps {
-  trial: Trial;
+  run: Run;
   cursor: number;
   cards: string[];
   busy: boolean;
@@ -35,7 +34,7 @@ export interface CardTableProps {
 }
 
 export function CardTable({
-  trial,
+  run,
   cursor,
   cards,
   busy,
@@ -48,8 +47,7 @@ export function CardTable({
   slots = {},
 }: CardTableProps) {
   const [selectedAction, setSelectedAction] = useState("");
-  const run = trial.run,
-    model = run.model;
+  const model = run.model;
   if (model.format !== "gameplay-card-v1") return null;
   const index =
       cursor >= 0

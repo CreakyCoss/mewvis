@@ -3,9 +3,9 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "design-system/components/ui/native-select";
-import type { CardModel } from "../../../../domains/card/model";
-import { instanceLabel } from "../../../../domains/card/collections";
-import type { ModulePlayProps } from "../../../../ui/composition/slots";
+import type { CardModel } from "../../../../shared/cards/model";
+import { instanceLabel } from "../../../../shared/cards/collections";
+import type { ModulePlayProps } from "../../../../shared/ui/composition/slots";
 import type {
   CardScoringCommand,
   CardScoringView,

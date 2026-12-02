@@ -3,8 +3,8 @@ import { useState } from "react";
 import {
   MAX_CARD_DEFINITIONS,
   type CardModel,
-} from "../../../../../domains/card/model";
-import { amount } from "../../../../../ui/turn/EffectsEditor";
+} from "../../../../../shared/cards/model";
+import { amount } from "../../../../../shared/ui/turn/EffectsEditor";
 import { copy, uid } from "../../../../../shared/utils";
 
 export function CardLibraryEditor({

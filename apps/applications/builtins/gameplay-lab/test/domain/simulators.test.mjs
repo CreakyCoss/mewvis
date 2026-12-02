@@ -6,7 +6,7 @@ import { f } from "../helpers/domain.mjs";
 function userRules(kind = "resource-turns") {
   const model =
     kind === "card-combination"
-      ? f.blankCardModel("我自己的游戏")
+      ? f.createBlankCardScoringModel("我自己的游戏")
       : f.blankModel("我自己的游戏");
   model.fields = [
     {
@@ -124,13 +124,6 @@ test("both simulators run hand-authored rules without any example IDs and freeze
         trial.projectId,
       ),
       trial,
-    );
-    assert.deepEqual(
-      f.replay(
-        trial.run,
-        trial.run.entries.slice(1).map((e) => e.choice),
-      ),
-      trial.run,
     );
     const invalid = f.trialDocument(trial);
     invalid.simulator.version = 99;

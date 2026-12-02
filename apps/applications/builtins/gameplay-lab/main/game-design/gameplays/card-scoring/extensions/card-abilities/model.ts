@@ -1,4 +1,4 @@
-import type { CardModel } from "../../../../domains/card/model";
+import type { CardModel } from "../../../../shared/cards/model";
 import type { Issue } from "../../../../shared/contracts";
 import { uid } from "../../../../shared/utils";
 

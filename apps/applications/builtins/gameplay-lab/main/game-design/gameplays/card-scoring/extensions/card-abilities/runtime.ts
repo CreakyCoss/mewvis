@@ -1,22 +1,22 @@
-import type { CardModel } from "../../../../domains/card/model";
+import type { CardModel } from "../../../../shared/cards/model";
 import {
   drawCardItems,
   moveOwnedCards,
-} from "../../../../domains/card/primitives";
-import { instanceLabel } from "../../../../domains/card/collections";
+} from "../../../../shared/cards/primitives";
+import { instanceLabel } from "../../../../shared/cards/collections";
 import {
   current,
   type Run,
   type Entry,
   type State,
-} from "../../../../domains/turn/engine";
+} from "../../../../shared/turns/engine";
 import { copy } from "../../../../shared/utils";
 import {
   activeAbilityCommands,
   resolveActiveAbility,
   type AbilityCommand,
   type AbilityWindow,
-} from "../../../../composition/abilities";
+} from "../../../../shared/composition/abilities";
 import type { CardScoringView } from "../../composition/contracts";
 import type { CardAbility, CardAbilitiesState } from "./model";
 

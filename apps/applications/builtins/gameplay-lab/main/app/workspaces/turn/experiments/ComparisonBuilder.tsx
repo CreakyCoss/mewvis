@@ -5,15 +5,15 @@ import {
 import { FlaskConical } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Project } from "../../../projects/model";
-import { amount } from "../../../../game-design/ui/turn/EffectsEditor";
-import type { PlaytestConfig } from "../../../../game-design/numeric/playtest";
-import type { Experiment } from "../../../../game-design/numeric/records";
+import { amount } from "../../../../game-design/shared/ui/turn/EffectsEditor";
+import type { PlaytestConfig } from "../../../../game-design/shared/turns/playtest";
+import type { Experiment } from "../../../../game-design/shared/turns/records";
 import {
   experimentTotal,
   MAX_COMPARISON_SAMPLES,
   parameterOptions,
   type ParameterOption,
-} from "../../../../game-design/numeric/comparison";
+} from "../../../../game-design/shared/turns/comparison";
 import {
   prepareComparison,
   ruleSources,

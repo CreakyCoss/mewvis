@@ -1,6 +1,6 @@
-import { cardContent } from "../../game-design/domains/card/content";
-import { turnContent } from "../../game-design/domains/turn/content";
-import { narrativeContent } from "../../game-design/gameplays/branching-story/content";
+import { cardContent } from "../../game-design/shared/cards/content";
+import { turnContent } from "../../game-design/shared/turns/content";
+import { narrativeContent } from "../../game-design/gameplays/branching-story";
 import {
   contentKindNames,
   type ContentIndex,

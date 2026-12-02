@@ -204,7 +204,7 @@ test("an independently registered module runs through the real Doudizhu core wit
   );
 });
 
-test("records freeze the resolved assembly and reject tampered references while pre-composition records remain readable", () => {
+test("records freeze the resolved assembly and reject tampered references and pre-composition records", () => {
   const m = f.createDoudizhuModel("快照", "hero-doudizhu");
   let r = f.newDoudizhuRecord("p", m);
   r = f.advanceDoudizhuRecord(r, { type: "bid", player: 0, value: 3 });
@@ -224,9 +224,7 @@ test("records freeze the resolved assembly and reject tampered references while 
   const legacy = structuredClone(r);
   delete legacy.composition;
   delete legacy.model.composition;
-  const before = JSON.stringify(legacy);
-  assert.deepEqual(f.parseDoudizhuRecord(legacy, "p"), legacy);
-  assert.equal(JSON.stringify(legacy), before);
+  assert.throws(() => f.parseDoudizhuRecord(legacy, "p"), /记录无效/);
   f.setDoudizhuModuleEnabled(m, "heroes", false);
   assert.equal(r.composition.modules.length, 1);
   assert.deepEqual(f.doudizhuReplay(r), r.final);

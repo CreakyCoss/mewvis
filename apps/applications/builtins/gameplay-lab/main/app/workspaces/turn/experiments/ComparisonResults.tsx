@@ -9,7 +9,7 @@ import {
   experimentRows,
   type Experiment,
   type Sample,
-} from "../../../../game-design/numeric/records";
+} from "../../../../game-design/shared/turns/records";
 import {
   experimentTotal,
   experimentVariants,
@@ -17,7 +17,7 @@ import {
   round,
   ruleChanges,
   variantModel,
-} from "../../../../game-design/numeric/comparison";
+} from "../../../../game-design/shared/turns/comparison";
 const signed = (v: number | null, unit = "") =>
   v === null ? "—" : `${v > 0 ? "+" : ""}${v}${unit}`;
 const rate = (n: number, total: number) =>

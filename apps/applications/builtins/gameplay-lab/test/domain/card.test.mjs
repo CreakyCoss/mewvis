@@ -18,7 +18,7 @@ const play = (run, count = 2) =>
   });
 
 test("card drafts have their own schema and do not contain example cards or legacy collections", () => {
-  const model = f.blankCardModel("空白卡牌");
+  const model = f.createBlankCardScoringModel("空白卡牌");
   assert.equal(model.format, "gameplay-card-v1");
   for (const key of ["cards", "decks", "fields", "actions", "goals"])
     assert.deepEqual(model[key], []);
@@ -52,7 +52,7 @@ test("quantities create deterministic distinct instances for each participant wi
 test("after-play refill consumes actual instances and a finite deck stops without creating cards", () => {
   const model = cardGame();
   model.decks[0].recycle = "stop";
-  let run = f.startRun(model, 2);
+  let run = f.createSimulatedRun(f.cardSimulator, model, 2);
   const original = ids(pile(run));
   for (let i = 0; i < 3; i++) {
     run = play(run);
@@ -76,7 +76,7 @@ test("after-play refill consumes actual instances and a finite deck stops withou
 test("discard recycling preserves instance identity and emits reproducible zone movements", () => {
   const model = cardGame();
   model.decks[0].entries = [{ card: "sun", count: 2 }];
-  let run = f.startRun(model, 9);
+  let run = f.createSimulatedRun(f.cardSimulator, model, 9);
   const original = ids(pile(run));
   for (let i = 0; i < 4; i++) {
     run = play(run);
@@ -88,19 +88,13 @@ test("discard recycling preserves instance identity and emits reproducible zone 
       /弃牌洗回|弃牌区|洗回抽牌区/,
     );
   }
-  assert.deepEqual(
-    f.replay(
-      run,
-      run.entries.slice(1).map((entry) => entry.choice),
-    ),
-    run,
-  );
+  assert.deepEqual(f.restoreLog(model, 9, 1, f.runLog(run)), run);
 });
 test("turn-start refill respects player rotation and opening draws rather than topping up immediately", () => {
   const model = cardGame();
   model.decks[0].handSize = 3;
   model.decks[0].refill = "turn-start";
-  let run = f.startRun(model, 8, 2);
+  let run = f.createSimulatedRun(f.cardSimulator, model, 8, 2);
   run = play(run, 1);
   assert.equal(f.current(run).players[0].collections.deck.hand.length, 1);
   assert.equal(f.current(run).players[1].collections.deck.hand.length, 2);
@@ -115,7 +109,7 @@ test("turn-start refill respects player rotation and opening draws rather than t
 test("no-refill and terminal turns never perform implicit extra draws", () => {
   const model = cardGame();
   model.decks[0].refill = "none";
-  let run = play(f.startRun(model, 3), 1);
+  let run = play(f.createSimulatedRun(f.cardSimulator, model, 3), 1);
   run = f.step(run, { action: "__end_turn" });
   assert.equal(pile(run).hand.length, 1);
   assert.equal(pile(run).draw.length, 4);
@@ -123,7 +117,7 @@ test("no-refill and terminal turns never perform implicit extra draws", () => {
   ending.decks[0].refill = "turn-start";
   ending.flow.actionsPerTurn = 1;
   ending.goals[0].threshold = 1;
-  const won = play(f.startRun(ending), 1);
+  const won = play(f.createSimulatedRun(f.cardSimulator, ending), 1);
   assert.equal(f.current(won).outcome.kind, "won");
   assert.equal(pile(won).hand.length, 1);
 });
@@ -138,7 +132,7 @@ test("minimum selections, foreign instances and overflow reject atomically befor
     role: "stock",
   });
   model.actions[0].costs = [{ field: "coins", value: 1 }];
-  const run = f.startRun(model),
+  const run = f.createSimulatedRun(f.cardSimulator, model),
     original = structuredClone(run),
     selected = pile(run).hand[0].id;
   for (const cards of [
@@ -152,7 +146,7 @@ test("minimum selections, foreign instances and overflow reject atomically befor
   const overflow = cardGame();
   overflow.fields[0].initial = 999_999;
   overflow.goals[0].threshold = 1_000_000;
-  const before = f.startRun(overflow);
+  const before = f.createSimulatedRun(f.cardSimulator, overflow);
   assert.throws(() => play(before), /数值范围/);
   assert.equal(pile(before).discard.length, 0);
 });
@@ -220,7 +214,7 @@ test("card validation preserves incomplete drafts and rejects malformed, duplica
   orphan.decks[0].entries[0].card = "missing";
   assert.deepEqual(f.validateModel(orphan, true), []);
   assert.throws(() => f.startRun(orphan), /不存在/);
-  const empty = f.blankCardModel("尚未完成");
+  const empty = f.createBlankCardScoringModel("尚未完成");
   empty.decks.push(f.newDeck());
   assert.deepEqual(f.validateModel(empty, true), []);
   const legacy = f.blankModel("经营模型");
@@ -269,7 +263,7 @@ test("each manual action takes selections from its own deck without consuming an
     id: "other",
     name: "另一牌库",
   });
-  const run = f.startRun(model),
+  const run = f.createSimulatedRun(f.cardSimulator, model),
     state = f.current(run),
     first = state.players[0].collections.deck,
     other = state.players[0].collections.other;

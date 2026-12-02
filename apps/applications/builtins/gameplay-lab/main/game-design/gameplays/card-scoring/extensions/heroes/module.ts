@@ -1,16 +1,16 @@
-import { queryHandCards } from "../../../../domains/card/primitives";
-import { current, type Entry, type Run } from "../../../../domains/turn/engine";
-import type { Card } from "../../../../domains/turn/model";
-import type { CardModel } from "../../../../domains/card/model";
+import { queryHandCards } from "../../../../shared/cards/primitives";
+import { current, type Entry, type Run } from "../../../../shared/turns/engine";
+import type { Card } from "../../../../shared/turns/model";
+import type { CardModel } from "../../../../shared/cards/model";
 import { copy } from "../../../../shared/utils";
 import {
   createHeroesModule,
   type HeroCommand,
-} from "../../../../modules/heroes/runtime";
+} from "../../../../shared/composition/modules/heroes/runtime";
 import type {
   HeroesConfig,
   HeroesView,
-} from "../../../../modules/heroes/model";
+} from "../../../../shared/composition/modules/heroes/model";
 import type {
   CardActionCommand,
   CardScoringView,

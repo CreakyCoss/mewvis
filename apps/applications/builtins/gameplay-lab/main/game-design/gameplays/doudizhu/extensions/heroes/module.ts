@@ -1,5 +1,5 @@
-import { queryHandCards } from "../../../../domains/card/primitives";
-import { createHeroesModule } from "../../../../modules/heroes/runtime";
+import { queryHandCards } from "../../../../shared/cards/primitives";
+import { createHeroesModule } from "../../../../shared/composition/modules/heroes/runtime";
 import type { DoudizhuModel } from "../../model";
 import type {
   DoudizhuCommand,

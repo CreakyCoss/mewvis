@@ -23,9 +23,24 @@ test("the game design entrance plays a complete baseline game without the applic
     ),
     [],
   );
-  const f = await import(
+  const {
+    boardEconomy: f,
+    branchingStory,
+    cardScoring,
+    doudizhu,
+    resourceDevelopment,
+    structures,
+  } = await import(
     `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
   );
+  assert.equal(branchingStory.branchingStoryDefinition.id, "branching-story");
+  assert.equal(cardScoring.cardScoringDefinition.id, "card-scoring");
+  assert.equal(doudizhu.doudizhuDefinition.id, "doudizhu");
+  assert.equal(
+    resourceDevelopment.resourceDevelopmentDefinition.id,
+    "resource-development",
+  );
+  assert.equal(typeof structures.createStructureRegistry, "function");
   const model = f.createBoardBaseline();
   const original = structuredClone(model);
   assert.deepEqual(f.validateBoard(model), []);

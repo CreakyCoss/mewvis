@@ -1,8 +1,10 @@
 import { Play } from "lucide-react";
 import { useMemo } from "react";
-import { narrativeAnalysis } from "../../../game-design/gameplays/branching-story/analysis";
-import { type NarrativeModel } from "../../../game-design/gameplays/branching-story/model";
-import { type StoryRecord } from "../../../game-design/gameplays/branching-story/records";
+import {
+  narrativeAnalysis,
+  type NarrativeModel,
+  type StoryRecord,
+} from "../../../game-design/gameplays/branching-story";
 
 export function HistoryView({
   model,

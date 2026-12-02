@@ -13,7 +13,7 @@ import {
   nodesOf,
   type Model,
   type NodeKind,
-} from "../../../../game-design/domains/turn/model";
+} from "../../../../game-design/shared/turns/model";
 
 export const kindNames: Record<NodeKind, string> = {
   state: "状态",

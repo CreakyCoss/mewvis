@@ -1,9 +1,11 @@
-import { validateBoard } from "../../game-design";
-import { narrativeSimulator } from "../../game-design/gameplays/branching-story/model";
-import { validateNarrative } from "../../game-design/gameplays/branching-story/validation";
+import { validateBoard } from "../../game-design/gameplays/board-economy";
+import {
+  narrativeSimulator,
+  validateNarrative,
+} from "../../game-design/gameplays/branching-story";
 import { frameworkDefinition } from "../registry/catalog";
-import { validateDoudizhu } from "../../game-design/gameplays/doudizhu/validation";
-import { modelReadiness } from "../../game-design/numeric/runtime";
+import { validateDoudizhu } from "../../game-design/gameplays/doudizhu";
+import { modelReadiness } from "../../game-design/shared/turns/simulation";
 import {
   simulatorKey,
   type ReadinessIssue,

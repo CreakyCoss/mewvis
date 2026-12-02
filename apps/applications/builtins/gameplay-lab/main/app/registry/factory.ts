@@ -1,4 +1,4 @@
-import type { FrameworkId } from "../../game-design/contracts";
+import type { FrameworkId } from "../../game-design/shared/gameplay-contracts";
 import { frameworkCreation } from "./creation";
 export function createFrameworkModel(
   id: FrameworkId,

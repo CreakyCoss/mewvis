@@ -4,8 +4,8 @@ import {
 } from "design-system/components/ui/native-select";
 import { Copy, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import { type Model } from "../../../../game-design/domains/turn/model";
-import { amount } from "../../../../game-design/ui/turn/EffectsEditor";
+import { type Model } from "../../../../game-design/shared/turns/model";
+import { amount } from "../../../../game-design/shared/ui/turn/EffectsEditor";
 import { copy, uid } from "../../../../game-design/shared/utils";
 import {
   allStrategies,
@@ -13,7 +13,7 @@ import {
   type Condition,
   type PlaytestConfig,
   type Strategy,
-} from "../../../../game-design/numeric/playtest";
+} from "../../../../game-design/shared/turns/playtest";
 import { selectOptions as select } from "./options";
 export function StrategyEditor({
   model,

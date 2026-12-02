@@ -4,7 +4,7 @@ import {
   experimentRows,
   type Experiment,
   type Sample,
-} from "../../../../game-design/numeric/records";
+} from "../../../../game-design/shared/turns/records";
 
 export function StrategyResults({
   experiment: e,

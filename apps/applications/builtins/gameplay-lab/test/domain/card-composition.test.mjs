@@ -176,12 +176,8 @@ test("old card snapshots keep their original scoring and serialized form; incomp
   const legacy = composedCards();
   delete legacy.composition;
   delete legacy.extensions;
-  const before = JSON.stringify(legacy),
-    trial = f.newTrial("p", legacy, 5, 1),
-    doc = f.trialDocument(trial);
-  assert.equal(doc.log.composition, undefined);
-  assert.deepEqual(f.parseRecord(doc, "p"), trial);
-  assert.equal(JSON.stringify(legacy), before);
+  assert.throws(() => f.newTrial("p", legacy, 5, 1), /组合结构/);
+  assert.ok(f.validateDesign(legacy, true).length);
   for (const change of [
     (m) => (m.composition.layout.id = "three-player-table"),
     (m) => (m.composition.modules[0].id = "heroes"),

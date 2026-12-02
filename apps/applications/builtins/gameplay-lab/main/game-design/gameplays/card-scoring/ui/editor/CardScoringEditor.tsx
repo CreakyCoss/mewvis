@@ -7,8 +7,11 @@ import {
   MAX_DECKS,
   newDeck,
   type CardModel,
-} from "../../../../domains/card/model";
-import { amount, EffectsEditor } from "../../../../ui/turn/EffectsEditor";
+} from "../../../../shared/cards/model";
+import {
+  amount,
+  EffectsEditor,
+} from "../../../../shared/ui/turn/EffectsEditor";
 import { addScoringStructure, scoringRules } from "../../structure";
 import { CardLibraryEditor } from "./components/CardLibraryEditor";
 import { DeckEditor } from "./components/DeckEditor";

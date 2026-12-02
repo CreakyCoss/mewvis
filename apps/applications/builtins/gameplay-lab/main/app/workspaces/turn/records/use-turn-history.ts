@@ -4,7 +4,7 @@ import { type Project } from "../../../projects/model";
 import {
   type Experiment,
   type Trial,
-} from "../../../../game-design/numeric/records";
+} from "../../../../game-design/shared/turns/records";
 import { historyRepository } from "../../../projects/numeric-history";
 export function useTurnHistory(project: Project) {
   const [trials, setTrials] = useState<Trial[]>([]);

@@ -321,7 +321,7 @@ test("configured bots and experiments execute both authored rule sets through th
   }
 });
 
-test("disabled abilities preserve content, old games and legacy scoring while unsupported skeletons reject ports", () => {
+test("disabled abilities preserve their configuration and frozen games while unsupported skeletons reject ports", () => {
   const m = abilityGame(),
     run = f.createSimulatedRun(f.cardSimulator, m),
     config = structuredClone(m.extensions["card-abilities"]);

@@ -46,7 +46,7 @@ test("registered frameworks bind a type, model format and fixed simulator", () =
 });
 test("the card table preview agrees with deterministic scoring and leaves the frozen run untouched", () => {
   const model = cardGame(),
-    run = f.startRun(model, 42, 1),
+    run = f.createSimulatedRun(f.cardSimulator, model, 42, 1),
     original = structuredClone(run),
     state = f.current(run);
   model.cards[0].value = 999;

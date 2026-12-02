@@ -69,6 +69,7 @@ export function BoardTable({
   result,
   replay,
   returnDesign,
+  returnLabel,
 }: {
   model: BoardModel;
   state: BoardState;
@@ -87,6 +88,7 @@ export function BoardTable({
   result: BoardResultSummary | null;
   replay(): void;
   returnDesign(): void;
+  returnLabel?: string;
 }) {
   const board = useRef<HTMLDivElement>(null);
   const [resultBoard, setResultBoard] = useState<BoardState | null>(null);
@@ -161,6 +163,7 @@ export function BoardTable({
           replay();
         }}
         returnDesign={returnDesign}
+        returnLabel={returnLabel}
         inspectBoard={() => setResultBoard(state)}
       />
     );

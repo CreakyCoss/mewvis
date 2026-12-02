@@ -3,7 +3,7 @@ import {
   shuffleCardItems,
   ownedCardSelection,
   moveOwnedCards,
-} from "../../../domains/card/primitives";
+} from "../../../shared/cards/primitives";
 import { copy } from "../../../shared/utils";
 import {
   pokerDeck,

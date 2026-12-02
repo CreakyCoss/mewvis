@@ -7,11 +7,11 @@ import {
   type ApplicationFileClient,
 } from "@mewvis/app-sdk/files";
 import { createRecordStore } from "./record-store";
-import type { DoudizhuModel } from "../../game-design/gameplays/doudizhu/model";
 import {
+  type DoudizhuModel,
   parseDoudizhuRecord,
   type DoudizhuRecord,
-} from "../../game-design/gameplays/doudizhu/records";
+} from "../../game-design/gameplays/doudizhu";
 export function createDoudizhuHistory(
   data: ApplicationDataClient,
   files: ApplicationFileClient,

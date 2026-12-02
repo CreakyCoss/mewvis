@@ -1,19 +1,19 @@
 import type { Project } from "../../../projects/model";
-import { assertSimulator } from "../../../../game-design/numeric/runtime";
+import { assertSimulator } from "../../../../game-design/shared/turns/simulation";
 import { simulatorKey } from "../../../../game-design/shared/contracts";
 import { copy } from "../../../../game-design/shared/utils";
 import {
   selectedSetup,
   type ExperimentSetup,
   type PlaytestConfig,
-} from "../../../../game-design/numeric/playtest";
-import { newComparisonExperiment } from "../../../../game-design/numeric/records";
+} from "../../../../game-design/shared/turns/playtest";
+import { newComparisonExperiment } from "../../../../game-design/shared/turns/records";
 import {
   parameterPlan,
   versionPlan,
   type ParameterRef,
   type RuleVariant,
-} from "../../../../game-design/numeric/comparison";
+} from "../../../../game-design/shared/turns/comparison";
 export interface ComparisonRequest {
   mode: "versions" | "parameter";
   baseline: string;

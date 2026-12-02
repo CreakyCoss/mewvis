@@ -15,31 +15,29 @@ import { isDoudizhuProject, type Project } from "../../projects/model";
 import { projectRepository } from "../../projects/repository";
 import { PlayWindow } from "../../ui/components/PlayWindow";
 import { copy, uid } from "../../../game-design/shared/utils";
-import { chooseDoudizhu } from "../../../game-design/gameplays/doudizhu/bots/basic";
-import { DoudizhuOverview } from "./Overview";
-import { DoudizhuProjectSettings } from "./ProjectSettings";
-import { DoudizhuRulesEditor } from "../../../game-design/gameplays/doudizhu/ui/RulesEditor";
-import { DoudizhuVersions } from "./Versions";
-import { DoudizhuCompositionEditor } from "../../../game-design/gameplays/doudizhu/ui/CompositionEditor";
 import {
-  ComposedDoudizhuTable,
-  doudizhuModuleEditors,
-} from "../../../game-design/gameplays/doudizhu/ui/composition";
-import type { DoudizhuModel } from "../../../game-design/gameplays/doudizhu/model";
-import { DoudizhuHistoryView } from "./HistoryView";
-import { DoudizhuInspection } from "../../../game-design/gameplays/doudizhu/ui/Inspection";
-import {
+  chooseDoudizhu,
+  type DoudizhuModel,
   advanceDoudizhuRecord,
   doudizhuReplay,
   newDoudizhuRecord,
   type DoudizhuRecord,
-} from "../../../game-design/gameplays/doudizhu/records";
-import { doudizhuHistory } from "../../projects/doudizhu-history";
-import {
   observeDoudizhu,
   type DoudizhuCommand,
-} from "../../../game-design/gameplays/doudizhu/runtime/game";
-import { validateDoudizhu } from "../../../game-design/gameplays/doudizhu/validation";
+  validateDoudizhu,
+} from "../../../game-design/gameplays/doudizhu";
+import { DoudizhuOverview } from "./Overview";
+import { DoudizhuProjectSettings } from "./ProjectSettings";
+import {
+  DoudizhuRulesEditor,
+  DoudizhuCompositionEditor,
+  ComposedDoudizhuTable,
+  doudizhuModuleEditors,
+  DoudizhuInspection,
+} from "../../../game-design/gameplays/doudizhu/ui";
+import { DoudizhuVersions } from "./Versions";
+import { DoudizhuHistoryView } from "./HistoryView";
+import { doudizhuHistory } from "../../projects/doudizhu-history";
 type View = string;
 const nav = [
   { id: "overview", name: "玩法概览", icon: LayoutGrid },

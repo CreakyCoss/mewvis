@@ -1,7 +1,7 @@
 import type { Project } from "../../../projects/model";
 import type { IncompatibleData } from "../../../projects/incompatible";
 import { IncompatibleDataNotice } from "../../../projects/components/IncompatibleDataNotice";
-import type { BoardModel } from "../../../../game-design";
+import type { BoardModel } from "../../../../game-design/gameplays/board-economy";
 import type { BoardRecord } from "../../../projects/board-records";
 
 export function BoardHistoryView({

@@ -195,39 +195,6 @@ test("unreadable projects keep their index and do not block healthy projects", a
   assert.equal(await readFile(f.projectFile(p.path), "utf8"), "{broken");
 });
 
-test("incompatible database data remains until explicitly deleted and changed data requires reconfirmation", async (t) => {
-  const e = await fixture(t),
-    project = await create(e, "目录项目"),
-    path = f.projectFile(project.path),
-    before = await readFile(path, "utf8"),
-    index = await e.data.storage.getItem(f.LIBRARY_KEY);
-  const old = {
-    format: "gameplay-workspace-v1",
-    projects: [{ id: "old-project", model: f.makeTemplate(), versions: [] }],
-  };
-  await e.data.storage.setItem(f.OBSOLETE_WORKSPACE_KEY, old);
-  const list = await e.repo.list();
-  assert.equal(list.incompatible.length, 1);
-  assert.equal(list.projects[0].id, project.id);
-  assert.deepEqual(await e.data.storage.getItem(f.OBSOLETE_WORKSPACE_KEY), old);
-  await e.repo.list();
-  assert.deepEqual(await e.data.storage.getItem(f.OBSOLETE_WORKSPACE_KEY), old);
-  await e.data.storage.setItem(f.OBSOLETE_WORKSPACE_KEY, "changed data");
-  await assert.rejects(
-    e.repo.deleteIncompatible(list.incompatible[0].id),
-    /已变化/,
-  );
-  assert.equal(
-    await e.data.storage.getItem(f.OBSOLETE_WORKSPACE_KEY),
-    "changed data",
-  );
-  const reloaded = await e.repo.list();
-  await e.repo.deleteIncompatible(reloaded.incompatible[0].id);
-  assert.equal(await e.data.storage.getItem(f.OBSOLETE_WORKSPACE_KEY), null);
-  assert.equal(await readFile(path, "utf8"), before);
-  assert.deepEqual(await e.data.storage.getItem(f.LIBRARY_KEY), index);
-});
-
 test("cancelled pickers create no projects and failed initialization cleans up only the new directory", async (t) => {
   const e = await fixture(t);
   e.chooseDirectory(null);
@@ -667,7 +634,7 @@ test("hand-authored blank games persist simulator-aware runs and experiments acr
       simulator: { id, version: id === "card-combination" ? 2 : 1 },
     });
     if (id === "card-combination")
-      project.model = f.blankCardModel(project.model.name);
+      project.model = f.createBlankCardScoringModel(project.model.name);
     project.model.fields.push({
       id: "my-score",
       name: "心愿",

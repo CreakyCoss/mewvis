@@ -1,12 +1,12 @@
 import type { CardScoringCommand } from "./composition/contracts";
-import { cardSimulator } from "../../domains/card/model";
-import { startRun, step } from "../../domains/turn/engine";
-import type { SimulatorDefinition } from "../../numeric/runtime";
+import { cardSimulator } from "../../shared/cards/model";
+import type { SimulatorDefinition } from "../../shared/turns/simulator";
 import { copy } from "../../shared/utils";
-import { sameJson } from "../../composition/resolve";
+import { sameJson } from "../../shared/composition/resolve";
 import { resolveCardScoringComposition } from "./composition/catalog";
 import {
   cardScoringDecisionRun,
+  cardScoringRunSnapshot,
   checkpointCardScoringRun,
   cardScoringModuleChoice,
   createCardScoringRuntime,
@@ -44,8 +44,8 @@ export const cardScoringSimulator: SimulatorDefinition = {
     ];
   },
   initialize: (model, seed = 42, players = 1, initial) => {
-    if (model.format !== "gameplay-card-v1" || !model.composition)
-      return startRun(model, seed, players, initial);
+    if (model.format !== "gameplay-card-v1")
+      throw new Error("组合计分需要卡牌模型。");
     const run = createCardScoringRuntime(players, initial).initialize(
       model,
       seed,
@@ -57,8 +57,8 @@ export const cardScoringSimulator: SimulatorDefinition = {
     });
   },
   advance: (run, choice) => {
-    if (run.model.format !== "gameplay-card-v1" || !run.model.composition)
-      return step(run, choice);
+    if (run.model.format !== "gameplay-card-v1")
+      throw new Error("组合计分需要卡牌模型。");
     const expected = resolveCardScoringComposition(run.model).snapshot;
     if (!sameJson(run.composition, expected))
       throw new Error("对局组合快照与冻结规则不一致。");
@@ -89,4 +89,5 @@ export const cardScoringSimulator: SimulatorDefinition = {
   },
   prepareDecision: cardScoringDecisionRun,
   chooseModule: cardScoringModuleChoice,
+  snapshot: cardScoringRunSnapshot,
 };

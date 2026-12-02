@@ -1,14 +1,14 @@
 import { ChevronRight, FlaskConical, Play } from "lucide-react";
-import { current } from "../../../../game-design/domains/turn/engine";
+import { current } from "../../../../game-design/shared/turns/engine";
 import { ComparisonBuilder } from "../experiments/ComparisonBuilder";
 import { ComparisonResults } from "../experiments/ComparisonResults";
 import { StrategyResults } from "../experiments/StrategyResults";
-import { type PlaytestConfig } from "../../../../game-design/numeric/playtest";
+import { type PlaytestConfig } from "../../../../game-design/shared/turns/playtest";
 import {
   type Experiment,
   type Sample,
   type Trial,
-} from "../../../../game-design/numeric/records";
+} from "../../../../game-design/shared/turns/records";
 import { type Project } from "../../../projects/model";
 
 export function HistoryView({

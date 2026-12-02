@@ -20,7 +20,7 @@
 
 @import "../../game-design/gameplays/doudizhu/ui/table.css";
 @import "../../game-design/gameplays/doudizhu/extensions/heroes/styles.css";
-@import "../../game-design/modules/heroes/styles.css";
+@import "../../game-design/shared/composition/modules/heroes/styles.css";
 
 @import "../workspaces/board-economy/styles.css";
 @import "../../game-design/gameplays/board-economy/ui/styles.css";

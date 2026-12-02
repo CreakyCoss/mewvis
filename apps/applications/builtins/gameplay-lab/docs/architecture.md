@@ -1,11 +1,12 @@
 # 代码结构与框架边界
 
-应用入口在 `app.config.ts` 指定 `main/app/App.tsx`。源码分成 `app/` 和 `game-design/`。应用层负责项目和流程，设计层提供玩法、规则校验和可复用界面。
+应用层有两个入口。`app.config.ts` 指定 `main/app/App.tsx` 作为项目管理入口。`main/app/playground/main.tsx` 是独立试玩入口，直接调用设计层，在浏览器内存中推进对局。设计层提供玩法、规则校验和可复用界面。
 
 ```text
 main/
   app/
-    App.tsx                # 应用入口、项目库和导航
+    App.tsx                # 项目管理入口、项目库和导航
+    playground/            # 独立试玩入口与临时对局
     registry/              # 玩法登记、创建方式与工作区分派
     projects/              # 项目与版本、试玩记录和配置文件存取
     workspaces/
@@ -16,7 +17,7 @@ main/
     ui/                    # 项目与工作区共用的表单、弹窗和试玩窗口
     styles/                # 应用全局样式和统一加载入口
   game-design/
-    index.ts               # 结构声明和棋盘执行入口
+    index.ts               # 五个玩法和结构声明的入口
     structures/            # JSON 结构注册、引用和校验
     gameplays/
       board-economy/       # 基础配置、执行、对局、实验计算及专属 UI
@@ -24,18 +25,18 @@ main/
       card-scoring/        # 计分、示例、组合模块、编辑器和牌桌
       resource-development/ # 回合经营规则与示例
       branching-story/     # 叙事模型、执行、路径分析和专属 UI
-    domains/               # 卡牌与回合规则原语
-    numeric/               # 数值执行、策略、实验计算和冻结记录解析
-    composition/           # 玩法组合契约、校验及运行时装配
-    modules/               # 跨玩法复用的扩展，如英雄洞察
-    ui/                    # 多个玩法共用的编辑和界面装配组件
-    shared/                # 随机数、数据工具和接口类型
+      turn-simulators.ts    # 组合计分与资源发展的模拟器登记
+    shared/
+      cards/               # 卡牌模型、牌区和选择原语
+      turns/               # 回合模型、执行、策略、实验和记录
+      composition/         # 组合校验、运行装配及共享模块
+      ui/                  # 共用编辑组件和界面装配
 ```
 
 ## 修改约定
 
 - `app/` 调用 `game-design/`。工作区协调保存、切换页面和试玩；编辑及试玩组件通过数据和回调与宿主交互。
-- `game-design/gameplays/*/definition.ts` 声明玩法范围。在对应玩法目录维护配置、执行规则和专属界面；新增跨玩法公共组件时再放进 `game-design/ui/`。
+- 每个玩法通过自己的 `index.ts` 提供定义、配置与执行入口，专属界面由同目录的 `ui/index.ts` 提供。共享组件放在 `game-design/shared/ui/`。
 - 玩法规则、结构校验、记录重算和实验计算可直接调用。文件存取由 `app/projects/` 处理，`app/workspaces/` 管理会话与实验进度。
 - 游戏场景与自动玩家均调用相同的确定性执行器。组合计分的 `ui/play/preview.ts` 负责得分预估，最终结算、成本与越界检查由执行器完成。
 - 数值试玩会话在 `app/workspaces/turn/records/use-run-session.ts` 管理。每次操作保存成功后更新可见状态；关闭游戏窗口保留记录。
@@ -64,7 +65,7 @@ main/
   workspace.db            # 宿主工作区数据库
 ```
 
-本轮整理应用源代码，不在加载时移动用户目录或转换 JSON。项目元数据中的 `direction` 保存玩法框架标识，模拟器引用保存执行版本；目录项目、数值对局和实验继续使用当前的 v4/v3/v4 格式，斗地主模型使用 `gameplay-doudizhu-v1`，对局使用 `gameplay-doudizhu-run-v1`。不兼容内容提示并保留，只有用户确认后才可删除。
+项目元数据中的 `direction` 保存玩法框架标识，模拟器引用保存执行版本。目录项目、数值对局和实验分别接受 v4、v3 和 v4 格式，斗地主模型及对局分别使用 `gameplay-doudizhu-v1` 和 `gameplay-doudizhu-run-v1`。组合玩法的项目和对局均要求显式组合声明。
 
 ## 结构声明
 
@@ -108,11 +109,11 @@ pnpm --filter @mewvis/gameplay-lab preview:packed
 
 隔离预览使用生产 SDK、文件与数据库服务，目录选择器为测试替身，不访问真实用户项目。基础编辑能力与剩余缺口见[能力盘点](foundations.md)。
 
-创建表单只读取 `app/registry/creation.ts` 的预设与描述，项目仓库通过相同注册创建或准备示例。斗地主和组合计分共用 `game-design/ui/composition/Editor.tsx`，各自提供 `CompositionDesign`。
+创建表单只读取 `app/registry/creation.ts` 的预设与描述，项目仓库通过同一注册创建空白项目，示例声明由玩法直接提供。斗地主和组合计分共用 `game-design/shared/ui/composition/Editor.tsx`，各自提供 `CompositionDesign`。
 
 卡牌能力模块以自己的目标接入主动能力契约，使用共享抽牌和牌区移动原语；配置、引用检查、运行、编辑和面板放在 `game-design/gameplays/card-scoring/extensions/card-abilities/`。命令后的 `afterAdvance` 结算按依赖顺序执行，和原命令处于同一原子操作；组合计分据此处理自己的阶段结束和专注时限。具体语义见[卡牌能力](card-abilities.md)。
 
-棋盘经济以 `board-economy` 登记，实现独立的 `BoardModel / BoardState / BoardCommand / BoardView` 与 `GameRuntime`。从 `game-design/index.ts` 调用 `createBoardBaseline()`、`newBoardSession()` 和 `advanceBoardSession()`，即可使用内置「港湾地产」在内存中完成一局。该入口依赖配置、校验和执行规则，界面由玩法的 `ui/` 另行导入。
+棋盘经济以 `board-economy` 登记，实现独立的 `BoardModel / BoardState / BoardCommand / BoardView` 与 `GameRuntime`。从 `game-design/gameplays/board-economy/index.ts` 调用 `createBoardBaseline()`、`newBoardSession()` 和 `advanceBoardSession()`，即可使用内置「港湾地产」在内存中完成一局。该入口依赖配置、校验和执行规则，界面由玩法的 `ui/` 另行导入。
 
 应用记录层为内存对局附加项目标识和时间，通过 `createRecordStore` 保存既有格式的棋盘记录。创建空白棋盘项目仍使用 `createBoardModel()`。基础配置加载时同时执行结构校验和棋盘就绪检查。
 

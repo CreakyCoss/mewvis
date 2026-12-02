@@ -5,7 +5,7 @@ import {
 } from "design-system/components/ui/native-select";
 import { IncompatibleDataNotice } from "../../../projects/components/IncompatibleDataNotice";
 import type { Project } from "../../../projects/model";
-import type { BoardModel } from "../../../../game-design";
+import type { BoardModel } from "../../../../game-design/gameplays/board-economy";
 import {
   boardExperimentIssues,
   boardExperimentTotal,

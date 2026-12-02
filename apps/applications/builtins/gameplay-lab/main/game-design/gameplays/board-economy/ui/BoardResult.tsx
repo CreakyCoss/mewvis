@@ -22,6 +22,7 @@ export function BoardResult({
   newGame,
   replay,
   returnDesign,
+  returnLabel = "返回设计",
   inspectBoard,
 }: {
   result: BoardResultSummary;
@@ -32,6 +33,7 @@ export function BoardResult({
   newGame(): void;
   replay(): void;
   returnDesign(): void;
+  returnLabel?: string;
   inspectBoard(): void;
 }) {
   const titleId = useId(),
@@ -194,7 +196,7 @@ export function BoardResult({
             </button>
             <button className="button" disabled={busy} onClick={returnDesign}>
               <ArrowLeft aria-hidden="true" />
-              返回设计
+              {returnLabel}
             </button>
           </div>
           <button

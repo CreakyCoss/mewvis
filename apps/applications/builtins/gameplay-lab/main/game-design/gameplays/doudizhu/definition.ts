@@ -1,4 +1,4 @@
-import type { FrameworkDefinition } from "../../contracts";
+import type { FrameworkDefinition } from "../../shared/gameplay-contracts";
 export const doudizhuDefinition = {
   id: "doudizhu",
   gameType: "card",

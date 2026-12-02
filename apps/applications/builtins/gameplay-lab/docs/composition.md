@@ -36,7 +36,7 @@
 
 ## 通用装配契约
 
-`main/game-design/composition/` 提供通用契约、解析器和运行装配器。`main/game-design/ui/composition/` 提供界面装配工具。
+`main/game-design/shared/composition/` 提供通用契约、解析器和运行装配器。`main/game-design/shared/ui/composition/` 提供界面装配工具。
 
 - `SkeletonDefinition` 声明版本、能力、允许的时机、基础命令和保留状态字段。
 - `LayoutDefinition` 声明支持的骨架与区域。
@@ -65,7 +65,7 @@
 
 新对局同时冻结模型配置和解析后的骨架、模块、布局版本。组合计分在 `RunLog` 中保存组合与模块状态，试玩记录和实验样本均按相同信息重算。重算先校验组合，再使用同一装配器重放命令；修改草稿或应用其他预设不改变旧局。
 
-原有未记录 `composition` 的 v1 项目和对局按已有配置在内存中解析组合，读取不会补写或转换磁盘文件。新格式记录缺少组合快照，或快照与冻结模型不一致时会拒绝加载并保留原文件。
+项目必须显式声明 `composition`，对局必须携带与冻结模型一致的组合快照。缺少声明或快照时，校验会拒绝加载。
 
 测试还会将一个仅用于测试的独立模块注册到真实斗地主核心，验证它能与英雄模块共同初始化、运行和隔离视图；该模块不作为产品玩法提供。
 
@@ -79,11 +79,11 @@
 
 ## 已确认的共享能力
 
-两种骨架复用 `game-design/domains/card/primitives.ts` 中的整数随机序列、确定性洗牌与实体牌选择校验，保留各自的种子初始化和牌实例定义。叫分、跟牌、阵营结算与数值计分、抽补牌仍分别由各自骨架处理。组合管理页面也通过 `CompositionDesign` 共用，不复制框架专用表单。
+两种骨架复用 `game-design/shared/cards/primitives.ts` 中的整数随机序列、确定性洗牌与实体牌选择校验，保留各自的种子初始化和牌实例定义。叫分、跟牌、阵营结算与数值计分、抽补牌仍分别由各自骨架处理。组合管理页面也通过 `CompositionDesign` 共用，不复制框架专用表单。
 
 ## 跨骨架洞察与主动能力
 
-`game-design/modules/heroes/` 保存同一份英雄配置、校验、洞察执行、编辑器与技能面板。斗地主和组合计分只提供适配器：当前行动窗口、手牌读取、确定性种子位置与公开事件。模块依赖 `turns`、`player-observation`、`opponent-target`、`deterministic-random`、`hand-zones`，不再固定某个骨架；能力、时机和布局区域必须全部满足。已有固定骨架模块仍检查骨架及版本，依赖排序和命令所有权规则保持不变。
+`game-design/shared/composition/modules/heroes/` 保存同一份英雄配置、校验、洞察执行、编辑器与技能面板。斗地主和组合计分只提供适配器：当前行动窗口、手牌读取、确定性种子位置与公开事件。模块依赖 `turns`、`player-observation`、`opponent-target`、`deterministic-random`、`hand-zones`，不再固定某个骨架；能力、时机和布局区域必须全部满足。已有固定骨架模块仍检查骨架及版本，依赖排序和命令所有权规则保持不变。
 
 `composition/abilities.ts` 统一生成合法目标并校验使用时机、身份和剩余次数。效果完整成功后才返回新的使用次数，装配器在状态副本上执行，保存成功后工作区才发布新对局。洞察使用默认对手目标，卡牌能力使用自己作为目标；当前不包含任意触发链。
 

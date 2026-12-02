@@ -1,7 +1,7 @@
 import { Copy, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { referencesTo } from "../../../../game-design/domains/turn/definitions";
-import { type Model } from "../../../../game-design/domains/turn/model";
+import { referencesTo } from "../../../../game-design/shared/turns/definitions";
+import { type Model } from "../../../../game-design/shared/turns/model";
 export function DefinitionActions({
   model,
   id,

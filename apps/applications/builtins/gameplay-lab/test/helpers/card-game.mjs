@@ -1,7 +1,7 @@
 import { f } from "./domain.mjs";
 
 export function cardGame() {
-  const model = f.blankCardModel("流光牌局");
+  const model = f.createBlankCardScoringModel("流光牌局", "paired-scoring");
   model.fields.push({
     id: "score",
     name: "得分",

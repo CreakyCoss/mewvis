@@ -7,11 +7,11 @@ import {
   type ApplicationFileClient,
 } from "@mewvis/app-sdk/files";
 import { createRecordStore } from "./record-store";
-import type { NarrativeModel } from "../../game-design/gameplays/branching-story/model";
 import {
+  type NarrativeModel,
   parseStoryRecord,
   type StoryRecord,
-} from "../../game-design/gameplays/branching-story/records";
+} from "../../game-design/gameplays/branching-story";
 export function createNarrativeHistory(
   data: ApplicationDataClient,
   files: Pick<

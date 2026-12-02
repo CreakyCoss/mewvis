@@ -11,8 +11,8 @@ import {
   validateModel,
   type Action,
   type Model,
-} from "../../../../game-design/domains/turn/model";
-import { EffectsEditor } from "../../../../game-design/ui/turn/EffectsEditor";
+} from "../../../../game-design/shared/turns/model";
+import { EffectsEditor } from "../../../../game-design/shared/ui/turn/EffectsEditor";
 import { DefinitionActions } from "./DefinitionActions";
 import { KindIcon, kindNames } from "./Graph";
 

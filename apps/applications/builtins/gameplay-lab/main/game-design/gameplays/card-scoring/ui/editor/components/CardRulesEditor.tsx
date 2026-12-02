@@ -3,9 +3,9 @@ import {
   MAX_DECKS,
   newDeck,
   type CardModel,
-} from "../../../../../domains/card/model";
-import { validateCardModel } from "../../../../../domains/card/validation";
-import { FlowEditor } from "../../../../../ui/turn/FlowEditor";
+} from "../../../../../shared/cards/model";
+import { validateCardModel } from "../../../../../shared/cards/validation";
+import { FlowEditor } from "../../../../../shared/ui/turn/FlowEditor";
 import { CardLibraryEditor } from "./CardLibraryEditor";
 import { DeckEditor } from "./DeckEditor";
 

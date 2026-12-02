@@ -1,7 +1,7 @@
 import {
   assembledModuleEditors,
   renderModuleSlot,
-} from "../../../ui/composition/slots";
+} from "../../../shared/ui/composition/slots";
 import { heroesPresentation } from "../extensions/heroes/ui";
 import type { DoudizhuModel } from "../model";
 import { DoudizhuTable, type DoudizhuTableProps } from "./Table";

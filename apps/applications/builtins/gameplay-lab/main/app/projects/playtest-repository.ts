@@ -14,7 +14,7 @@ import {
   defaultPlaytest,
   parsePlaytest,
   type PlaytestConfig,
-} from "../../game-design/numeric/playtest";
+} from "../../game-design/shared/turns/playtest";
 export const PLAYTEST_FILE = "configs/playtest.json";
 type Files = Pick<
   ApplicationFileClient,

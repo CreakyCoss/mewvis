@@ -1,6 +1,6 @@
-import { instanceLabel } from "../../../../domains/card/collections";
-import type { CardModel } from "../../../../domains/card/model";
-import type { State } from "../../../../domains/turn/engine";
+import { instanceLabel } from "../../../../shared/cards/collections";
+import type { CardModel } from "../../../../shared/cards/model";
+import type { State } from "../../../../shared/turns/engine";
 
 export function CardZones({
   model,

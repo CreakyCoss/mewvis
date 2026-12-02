@@ -1,4 +1,4 @@
-import type { CardModel } from "../../../../domains/card/model";
+import type { CardModel } from "../../../../shared/cards/model";
 import type { ReadinessIssue } from "../../../../shared/contracts";
 import { cardScoringDefinition } from "../../definition";
 import type { CardDesignTab } from "./CardScoringEditor";

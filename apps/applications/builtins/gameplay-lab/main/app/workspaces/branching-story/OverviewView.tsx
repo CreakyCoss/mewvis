@@ -3,7 +3,7 @@ import { FrameworkPicker } from "../../projects/components/FrameworkPicker";
 import { type Project } from "../../projects/model";
 import type { ReadinessIssue } from "../../../game-design/shared/contracts";
 import { frameworkDefinition, gameTypeName } from "../../registry/catalog";
-import { type NarrativeModel } from "../../../game-design/gameplays/branching-story/model";
+import { type NarrativeModel } from "../../../game-design/gameplays/branching-story";
 
 export function OverviewView({
   project,

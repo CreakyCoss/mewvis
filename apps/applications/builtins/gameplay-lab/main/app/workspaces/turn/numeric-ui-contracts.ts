@@ -1,11 +1,11 @@
-import type { Choice } from "../../../game-design/domains/turn/engine";
+import type { Choice } from "../../../game-design/shared/turns/engine";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import type { DesignBrief } from "../../projects/model";
-import type { Model } from "../../../game-design/domains/turn/model";
+import type { Model } from "../../../game-design/shared/turns/model";
 import type { ContentLocation } from "../../../game-design/shared/content";
 import type { ReadinessIssue } from "../../../game-design/shared/contracts";
-import type { Trial } from "../../../game-design/numeric/records";
+import type { Trial } from "../../../game-design/shared/turns/records";
 /** Only numerical workspaces use this adapter; unrelated games have their own workspace and state. */
 export type NumericView =
   | "composition"

@@ -1,4 +1,4 @@
-import type { FrameworkDefinition } from "../../contracts";
+import type { FrameworkDefinition } from "../../shared/gameplay-contracts";
 export const branchingStoryDefinition = {
   id: "branching-story",
   gameType: "narrative",

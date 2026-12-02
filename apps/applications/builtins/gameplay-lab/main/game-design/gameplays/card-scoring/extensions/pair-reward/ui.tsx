@@ -1,9 +1,9 @@
-import type { CardModel } from "../../../../domains/card/model";
+import type { CardModel } from "../../../../shared/cards/model";
 import type {
   ModuleEditorProps,
   ModulePlayProps,
   ModulePresentation,
-} from "../../../../ui/composition/slots";
+} from "../../../../shared/ui/composition/slots";
 import type {
   CardScoringCommand,
   CardScoringView,

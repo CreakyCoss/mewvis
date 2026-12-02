@@ -1,6 +1,6 @@
-import { CompositionEditor } from "../../../ui/composition/Editor";
-import type { CompositionDesign } from "../../../composition/design";
-import type { ModuleEditorProps } from "../../../ui/composition/slots";
+import { CompositionEditor } from "../../../shared/ui/composition/Editor";
+import type { CompositionDesign } from "../../../shared/composition/design";
+import type { ModuleEditorProps } from "../../../shared/ui/composition/slots";
 import type { DoudizhuModel } from "../model";
 import {
   doudizhuLayout,

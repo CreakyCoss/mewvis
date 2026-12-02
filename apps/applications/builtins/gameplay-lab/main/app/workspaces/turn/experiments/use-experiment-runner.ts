@@ -2,21 +2,21 @@ import type { Dispatch, SetStateAction } from "react";
 import { useEffect, useRef, useState } from "react";
 import { type Project } from "../../../projects/model";
 import { projectRepository } from "../../../projects/repository";
-import { validateModel } from "../../../../game-design/domains/turn/model";
+import { validateModel } from "../../../../game-design/shared/turns/model";
 import { copy } from "../../../../game-design/shared/utils";
 import {
   selectedSetup,
   type ExperimentSetup,
   type PlaytestConfig,
-} from "../../../../game-design/numeric/playtest";
+} from "../../../../game-design/shared/turns/playtest";
 import { playtestRepository } from "../../../projects/playtest-repository";
 import {
   newConfiguredExperiment,
   nextSample,
   type Experiment,
-} from "../../../../game-design/numeric/records";
+} from "../../../../game-design/shared/turns/records";
 import { historyRepository } from "../../../projects/numeric-history";
-import { experimentTotal } from "../../../../game-design/numeric/comparison";
+import { experimentTotal } from "../../../../game-design/shared/turns/comparison";
 export function useExperimentRunner({
   project,
   config,

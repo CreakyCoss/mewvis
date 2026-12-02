@@ -1,7 +1,7 @@
 import { Save } from "lucide-react";
 import { type Project } from "../../projects/model";
 import { copy } from "../../../game-design/shared/utils";
-import { type NarrativeModel } from "../../../game-design/gameplays/branching-story/model";
+import { type NarrativeModel } from "../../../game-design/gameplays/branching-story";
 
 export function VersionsView({
   project,

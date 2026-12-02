@@ -3,7 +3,7 @@ import { type Project } from "../../../projects/model";
 import {
   selectedSetup,
   type PlaytestConfig,
-} from "../../../../game-design/numeric/playtest";
+} from "../../../../game-design/shared/turns/playtest";
 import { playtestRepository } from "../../../projects/playtest-repository";
 export function usePlaytestConfig(project: Project, busy: boolean) {
   const model = project.model;

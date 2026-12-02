@@ -8,7 +8,7 @@ import {
   type BoardModel,
   type BoardCommand,
   type BoardSession,
-} from "../../game-design";
+} from "../../game-design/gameplays/board-economy";
 import type {
   BoardExperiment,
   BoardSample,

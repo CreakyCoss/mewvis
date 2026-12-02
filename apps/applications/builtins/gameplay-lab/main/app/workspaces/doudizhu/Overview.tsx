@@ -1,7 +1,9 @@
 import type { Project } from "../../projects/model";
 import type { ReadinessIssue } from "../../../game-design/shared/contracts";
-import { doudizhuDefinition } from "../../../game-design/gameplays/doudizhu/definition";
-import type { DoudizhuModel } from "../../../game-design/gameplays/doudizhu/model";
+import {
+  doudizhuDefinition,
+  type DoudizhuModel,
+} from "../../../game-design/gameplays/doudizhu";
 export function DoudizhuOverview({
   project,
   issues,

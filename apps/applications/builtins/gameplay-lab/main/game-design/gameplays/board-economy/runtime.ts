@@ -1,7 +1,7 @@
 import { nextRandomSeed } from "../../shared/random";
 import { copy } from "../../shared/utils";
 import { sameJson } from "../../shared/json";
-import type { GameRuntime } from "../../runtime-contracts";
+import type { GameRuntime } from "../../shared/runtime-contracts";
 import type { BoardModel } from "./model";
 import { validateBoard } from "./validation";
 export interface BoardCommand {

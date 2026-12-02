@@ -1,6 +1,5 @@
-import { createBoardModel } from "../../game-design";
+import { createBoardModel } from "../../game-design/gameplays/board-economy";
 import { frameworkCreation } from "../registry/creation";
-import type { Model } from "../../game-design/domains/turn/model";
 import {
   getApplicationDataClient,
   type ApplicationDataClient,
@@ -10,9 +9,11 @@ import {
   getApplicationFileClient,
   type ApplicationFileClient,
 } from "@mewvis/app-sdk/files";
-import { blankCardModel } from "../../game-design/domains/card/model";
-import { blankNarrative } from "../../game-design/gameplays/branching-story/model";
-import { cardScoringDefinition } from "../../game-design/gameplays/card-scoring/definition";
+import { blankNarrative } from "../../game-design/gameplays/branching-story";
+import {
+  cardScoringDefinition,
+  createBlankCardScoringModel,
+} from "../../game-design/gameplays/card-scoring";
 import {
   frameworkDefinition,
   frameworkForSimulator,
@@ -22,16 +23,18 @@ import {
   type GameTypeId,
 } from "../registry/catalog";
 import { createFrameworkModel } from "../registry/factory";
-import {
-  blankModel,
-  exampleSimulator,
-} from "../../game-design/numeric/runtime";
+import { blankModel } from "../../game-design/gameplays/resource-development";
 import {
   isSimulatorRef,
   type SimulatorRef,
 } from "../../game-design/shared/contracts";
 import { copy, uid } from "../../game-design/shared/utils";
-import { exampleModel, isTemplateId, type TemplateId } from "./examples";
+import {
+  exampleModel,
+  exampleSimulator,
+  isTemplateId,
+  type TemplateId,
+} from "./examples";
 
 import {
   identifier,
@@ -57,7 +60,6 @@ import {
 } from "./model";
 import { normalize, projectDirectory, projectFile } from "./paths";
 export const LIBRARY_KEY = "gameplay-lab:library:v2";
-export const OBSOLETE_WORKSPACE_KEY = "gameplay-lab:workspace:v1";
 const json = (value: unknown) => {
   const text = JSON.stringify(value, null, 2) + "\n";
   if (new TextEncoder().encode(text).byteLength > 4 * 1024 * 1024)
@@ -88,10 +90,6 @@ export function createProjectRepository(
   const incompatibleProjects = new Map<
     string,
     { item: IncompatibleData; workspaceId: string; snapshot: FileSnapshot }
-  >();
-  const incompatibleStorage = new Map<
-    string,
-    { item: IncompatibleData; value: ApplicationStorageValue }
   >();
   const serialize = <T>(operation: () => Promise<T>): Promise<T> => {
     const result = writes.catch(() => {}).then(operation);
@@ -229,19 +227,6 @@ export function createProjectRepository(
       return serialize(async () => {
         const state = initialWorkspace<DesignModel>(),
           records = await references();
-        const oldStorage = await data.storage.getItem(OBSOLETE_WORKSPACE_KEY);
-        if (oldStorage !== null) {
-          const item: IncompatibleData = {
-            id: uid("incompatible"),
-            name: "不兼容的数据库项目",
-            path: OBSOLETE_WORKSPACE_KEY,
-            reason: "此数据格式无法由当前应用读取。",
-            consequence:
-              "将永久删除这份数据库项目数据，目录项目及其文件会保留。",
-          };
-          incompatibleStorage.set(item.id, { item, value: copy(oldStorage) });
-          state.incompatible.push(item);
-        }
         for (const reference of records) {
           try {
             const project = await read(reference.workspaceId, reference.id);
@@ -260,18 +245,6 @@ export function createProjectRepository(
     },
     deleteIncompatible(id: string) {
       return serialize(async () => {
-        const stored = incompatibleStorage.get(id);
-        if (stored) {
-          if (
-            JSON.stringify(
-              await data.storage.getItem(OBSOLETE_WORKSPACE_KEY),
-            ) !== JSON.stringify(stored.value)
-          )
-            throw new Error("数据已变化，请重新加载后再次确认删除。");
-          await data.storage.removeItem(OBSOLETE_WORKSPACE_KEY);
-          incompatibleStorage.delete(id);
-          return;
-        }
         const candidate = incompatibleProjects.get(id);
         if (!candidate)
           throw new Error("待删除项目已变化，请重新加载后再次确认。");
@@ -380,9 +353,7 @@ export function createProjectRepository(
           throw new Error("预设不受支持或与玩法框架不兼容。");
         const model =
           source === "example"
-            ? (frameworkCreation(direction)?.prepareExample?.(
-                exampleModel(input.exampleId!),
-              ) ?? exampleModel(input.exampleId!))
+            ? exampleModel(input.exampleId!)
             : direction
               ? createFrameworkModel(direction, name, input.presetId)
               : gameType === "board"
@@ -390,7 +361,7 @@ export function createProjectRepository(
                 : gameType === "narrative"
                   ? blankNarrative(name)
                   : gameType === "card"
-                    ? blankCardModel(name)
+                    ? createBlankCardScoringModel(name)
                     : blankModel(name);
         const directory = projectDirectory(input.parent, name);
         const workspace = await data.workspaces.create({
@@ -489,13 +460,7 @@ export function createProjectRepository(
         const backup = `${snapshot.path}/backups/${new Date().toISOString().replaceAll(":", "-")}-${uid("rules")}.json`;
         await files.mkdir(`${snapshot.path}/backups`);
         await files.writeText(backup, json(projectDocument(snapshot)));
-        const example = exampleModel(exampleId);
-        const selectedFramework = frameworkForSimulator(
-          exampleSimulator(exampleId),
-        );
-        const model = (frameworkCreation(selectedFramework)?.prepareExample?.(
-          example,
-        ) ?? example) as Model;
+        const model = exampleModel(exampleId);
         model.id = snapshot.model.id;
         model.name = snapshot.model.name;
         const next = {

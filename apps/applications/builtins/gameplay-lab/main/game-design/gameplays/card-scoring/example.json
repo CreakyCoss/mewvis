@@ -3,6 +3,15 @@
   "id": "combination",
   "name": "组合计分",
   "description": "选择同类组合，还是投资倍率？用同一个运行器验证组合策略。",
+  "composition": {
+    "version": 1,
+    "skeleton": { "id": "card-scoring", "version": 1 },
+    "layout": { "id": "scoring-table", "version": 1 },
+    "modules": [{ "id": "pair-reward", "version": 1 }]
+  },
+  "extensions": {
+    "pair-reward": { "version": 1, "enabled": true }
+  },
   "fields": [
     {
       "id": "coins",

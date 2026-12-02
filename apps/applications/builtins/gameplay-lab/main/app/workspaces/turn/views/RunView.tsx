@@ -7,19 +7,19 @@ import {
   Square,
 } from "lucide-react";
 import type { Dispatch, SetStateAction } from "react";
-import { collectionsOf } from "../../../../game-design/domains/card/collections";
-import { selectionForAction } from "../../../../game-design/domains/card/selection";
+import { collectionsOf } from "../../../../game-design/shared/cards/collections";
+import { selectionForAction } from "../../../../game-design/shared/cards/selection";
 import {
   actionReason,
   actor,
-} from "../../../../game-design/domains/turn/engine";
-import { type Model } from "../../../../game-design/domains/turn/model";
-import { CardZones } from "../../../../game-design/gameplays/card-scoring/ui/play/CardZones";
-import { simulatorName } from "../../../../game-design/numeric/runtime";
+} from "../../../../game-design/shared/turns/engine";
+import { type Model } from "../../../../game-design/shared/turns/model";
+import { CardZones } from "../../../../game-design/gameplays/card-scoring/ui";
+import { simulatorName } from "../../../../game-design/gameplays/turn-simulators";
 import {
   trialStrategy,
   type Trial,
-} from "../../../../game-design/numeric/records";
+} from "../../../../game-design/shared/turns/records";
 
 export function RunView({
   trial,

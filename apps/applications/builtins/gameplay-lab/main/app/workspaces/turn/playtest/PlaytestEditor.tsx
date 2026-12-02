@@ -1,11 +1,11 @@
 import { Play } from "lucide-react";
 import { useState } from "react";
-import { type Model } from "../../../../game-design/domains/turn/model";
+import { type Model } from "../../../../game-design/shared/turns/model";
 import {
   allStrategies,
   selectedSetup,
   type PlaytestConfig,
-} from "../../../../game-design/numeric/playtest";
+} from "../../../../game-design/shared/turns/playtest";
 import { ScenarioEditor } from "./ScenarioEditor";
 import { StrategyEditor } from "./StrategyEditor";
 export function PlaytestEditor({

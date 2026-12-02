@@ -24,7 +24,7 @@ import {
   validateBoard,
   type BoardCommand,
   type BoardModel,
-} from "../../../game-design";
+} from "../../../game-design/gameplays/board-economy";
 import {
   BoardEditor,
   BoardInspection,

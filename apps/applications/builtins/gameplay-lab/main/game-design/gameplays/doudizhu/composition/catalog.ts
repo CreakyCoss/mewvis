@@ -1,8 +1,8 @@
 import type {
   LayoutDefinition,
   SkeletonDefinition,
-} from "../../../composition/contracts";
-import { resolveGameComposition } from "../../../composition/resolve";
+} from "../../../shared/composition/contracts";
+import { resolveGameComposition } from "../../../shared/composition/resolve";
 import { heroesModule } from "../extensions/heroes/module";
 import type { DoudizhuModel } from "../model";
 

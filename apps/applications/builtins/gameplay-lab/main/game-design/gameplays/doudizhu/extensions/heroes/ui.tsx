@@ -1,7 +1,7 @@
 import type {
   ModulePlayProps,
   ModulePresentation,
-} from "../../../../ui/composition/slots";
+} from "../../../../shared/ui/composition/slots";
 import type { DoudizhuModel } from "../../model";
 import type { DoudizhuCommand, DoudizhuView } from "../../runtime/contracts";
 import { HeroesEditor } from "./Editor";

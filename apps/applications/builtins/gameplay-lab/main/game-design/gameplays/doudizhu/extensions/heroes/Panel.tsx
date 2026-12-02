@@ -1,6 +1,6 @@
 import { rankLabel, type DoudizhuModel } from "../../model";
 import type { DoudizhuCommand, DoudizhuView } from "../../runtime/game";
-import { HeroesPanel as SharedPanel } from "../../../../modules/heroes/Panel";
+import { HeroesPanel as SharedPanel } from "../../../../shared/composition/modules/heroes/Panel";
 export function HeroesPanel(props: {
   model: DoudizhuModel;
   view: DoudizhuView;

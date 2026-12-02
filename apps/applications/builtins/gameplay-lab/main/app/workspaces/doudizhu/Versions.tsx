@@ -1,5 +1,5 @@
 import type { Project } from "../../projects/model";
-import type { DoudizhuModel } from "../../../game-design/gameplays/doudizhu/model";
+import type { DoudizhuModel } from "../../../game-design/gameplays/doudizhu";
 export function DoudizhuVersions({
   project,
   name,

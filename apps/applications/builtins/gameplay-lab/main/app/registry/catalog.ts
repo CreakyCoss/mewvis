@@ -1,15 +1,18 @@
 import type { SimulatorRef } from "../../game-design/shared/contracts";
-import { boardEconomyDefinition } from "../../game-design";
-import { branchingStoryDefinition } from "../../game-design/gameplays/branching-story/definition";
-import { cardScoringDefinition } from "../../game-design/gameplays/card-scoring/definition";
+import { boardEconomyDefinition } from "../../game-design/gameplays/board-economy";
+import { branchingStoryDefinition } from "../../game-design/gameplays/branching-story";
+import { cardScoringDefinition } from "../../game-design/gameplays/card-scoring";
 import type {
   FrameworkDefinition,
   FrameworkId,
   GameTypeId,
-} from "../../game-design/contracts";
-import { doudizhuDefinition } from "../../game-design/gameplays/doudizhu/definition";
-import { resourceDevelopmentDefinition } from "../../game-design/gameplays/resource-development/definition";
-export type { FrameworkId, GameTypeId } from "../../game-design/contracts";
+} from "../../game-design/shared/gameplay-contracts";
+import { doudizhuDefinition } from "../../game-design/gameplays/doudizhu";
+import { resourceDevelopmentDefinition } from "../../game-design/gameplays/resource-development";
+export type {
+  FrameworkId,
+  GameTypeId,
+} from "../../game-design/shared/gameplay-contracts";
 export const gameTypes = [
   { id: "card", name: "卡牌", description: "用卡牌与牌库设计自己的玩法方案。" },
   {
