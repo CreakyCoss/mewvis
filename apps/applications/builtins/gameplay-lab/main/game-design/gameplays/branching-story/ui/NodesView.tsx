@@ -2,225 +2,322 @@ import {
   NativeSelect,
   NativeSelectOption,
 } from "design-system/components/ui/native-select";
-import { Plus } from "lucide-react";
-import { uid } from "../../../shared/utils";
-import { ChoiceEditor } from "./components/ChoiceEditor";
-import { type NarrativeModel } from "../model";
+import { Flag, GitBranch, Plus, Trophy } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import type { Issue } from "../../../shared/contracts";
+import { EditorViewport } from "../../../shared/ui/editor/EditorViewport";
+import {
+  EditorWorkbench,
+  useEditorViewport,
+} from "../../../shared/ui/editor/EditorWorkbench";
+import {
+  useEditHistory,
+  type UpdateModel,
+} from "../../../shared/ui/editor/use-edit-history";
+import { newStoryNode, type NarrativeModel } from "../model";
+import { StoryGraph } from "./StoryGraph";
+import { StoryNodeFields } from "./StoryNodeFields";
+import { storyGraphLayout } from "./story-graph-layout";
 
 export function NodesView({
   model,
+  issues,
   selected,
   setSelected,
   update,
   setError,
-  addNode,
+  fix,
 }: {
   model: NarrativeModel;
+  issues: Issue[];
   selected: string;
   setSelected(id: string): void;
-  update(change: (model: NarrativeModel) => void): void;
+  update: UpdateModel<NarrativeModel>;
   setError(message: string): void;
-  addNode(): void;
+  fix(path: string): void;
 }) {
-  const node = model.nodes.find((n) => n.id === selected);
+  const history = useEditHistory(model, update);
+  const viewport = useEditorViewport();
+  const graphRef = useRef<HTMLDivElement>(null);
+  const startControl = useRef<HTMLLabelElement>(null);
+  const addControl = useRef<HTMLButtonElement>(null);
+  const [connection, setConnection] = useState<{
+    sourceId: string;
+    choiceId: string;
+  }>();
+  const [notice, setNotice] = useState("");
+  const layout = useMemo(() => storyGraphLayout(model), [model]);
+  const node =
+    model.nodes.find(({ id }) => id === selected) ??
+    model.nodes.find(({ id }) => id === model.startNode) ??
+    model.nodes[0];
+  const linking =
+    node?.id === connection?.sourceId
+      ? node?.choices.find(({ id }) => id === connection?.choiceId)
+      : undefined;
+
+  function addNode() {
+    const next = newStoryNode();
+    history.edit((draft) => {
+      draft.nodes.push(next);
+      if (!draft.startNode) draft.startNode = next.id;
+    });
+    setSelected(next.id);
+    setConnection(undefined);
+    setNotice("已添加剧情");
+  }
+
   function deleteNode() {
     if (!node) return;
-    const refs = model.nodes.filter((n) =>
-      n.choices.some((c) => c.target === node.id),
-    );
-    if (refs.length || model.startNode === node.id) {
-      setError("请先更换起始剧情并解除指向本节点的选项，再删除剧情。");
+    if (
+      model.startNode === node.id ||
+      model.nodes.some(
+        (other) =>
+          other.id !== node.id &&
+          other.choices.some(({ target }) => target === node.id),
+      )
+    ) {
+      setError("请先更换起始剧情并解除其他节点指向本剧情的选项，再删除。");
       return;
     }
-    update((m) => {
-      m.nodes = m.nodes.filter((n) => n.id !== node.id);
+    history.edit((draft) => {
+      draft.nodes = draft.nodes.filter(({ id }) => id !== node.id);
     });
     setSelected("");
+    setConnection(undefined);
+    setNotice("已删除剧情");
+  }
+
+  function selectNode(id: string) {
+    if (node && linking) {
+      history.edit((draft) => {
+        const choice = draft.nodes
+          .find((item) => item.id === node.id)
+          ?.choices.find(({ id }) => id === linking.id);
+        if (choice) choice.target = id;
+      });
+      setNotice(
+        `已连接到${model.nodes.find((item) => item.id === id)?.title || "未命名剧情"}`,
+      );
+      setConnection(undefined);
+      return;
+    }
+    setConnection(undefined);
+    setSelected(id);
+    setNotice("");
+  }
+
+  function changeHistory(direction: "undo" | "redo") {
+    setConnection(undefined);
+    history[direction]();
+    setNotice(direction === "undo" ? "已撤销" : "已重做");
+  }
+
+  function focusIssue(path: string) {
+    if (path === "起始剧情") {
+      startControl.current?.querySelector("select")?.focus();
+    } else if (path === "剧情" || path === "nodes") {
+      addControl.current?.focus();
+    } else {
+      fix(path);
+    }
   }
 
   return (
-    <section className="page-content">
-      <div className="page-heading">
-        <div>
-          <h1>剧情与选择</h1>
-          <p>
-            选择目标剧情形成分支，条件决定选项是否可用，后果在跳转前按顺序执行。
-          </p>
-        </div>
+    <EditorWorkbench
+      className="story-workbench"
+      title="剧情编辑器"
+      history={{
+        ...history,
+        undo: () => changeHistory("undo"),
+        redo: () => changeHistory("redo"),
+      }}
+      viewport={viewport}
+      chooseTool={(pan) => {
+        setConnection(undefined);
+        viewport.setPan(pan);
+      }}
+      onEscape={(event) => {
+        if (!linking) return;
+        event.preventDefault();
+        setConnection(undefined);
+      }}
+      actions={
         <button
+          ref={addControl}
+          type="button"
           className="button primary"
           disabled={model.nodes.length >= 80}
           onClick={addNode}
         >
-          <Plus size={15} />
+          <Plus size={15} aria-hidden="true" />
           添加剧情
         </button>
-      </div>
-      <label className="form-field" data-content-key="flow:flow" tabIndex={-1}>
-        起始剧情
-        <NativeSelect
-          aria-label="起始剧情"
-          value={model.startNode}
-          onChange={(event) =>
-            update((m) => {
-              m.startNode = event.target.value;
-            })
-          }
-          size="sm"
-        >
-          <NativeSelectOption value="">请选择起始剧情</NativeSelectOption>
-          {model.nodes.map((n) => (
-            <NativeSelectOption key={n.id} value={n.id}>
-              {n.title}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
-      </label>
-      <div className="story-editor-layout">
-        <nav className="story-node-list" aria-label="剧情列表">
-          {model.nodes.map((n) => (
-            <button
-              className={selected === n.id ? "active" : ""}
-              key={n.id}
-              onClick={() => setSelected(n.id)}
-            >
-              <span>{n.title}</span>
-              <small>
-                {n.ending ? "结局" : `${n.choices.length} 个选项`}
-                {n.id === model.startNode ? " · 起点" : ""}
-              </small>
-            </button>
-          ))}
-        </nav>
-        <div>
-          {node ? (
-            <section
-              className="settings-section story-node-editor"
-              data-content-key={`node:${node.id}`}
+      }
+      outliner={{
+        label: "剧情列表",
+        title: "剧情顺序",
+        detail: `${model.nodes.length} / 80`,
+        content: (
+          <>
+            <label
+              ref={startControl}
+              className="form-field story-start-control"
+              data-content-key="flow:flow"
               tabIndex={-1}
             >
-              <label className="form-field">
-                剧情标题
-                <input
-                  aria-label="剧情标题"
-                  maxLength={300}
-                  value={node.title}
-                  onChange={(e) =>
-                    update((m) => {
-                      m.nodes.find((n) => n.id === node.id)!.title =
-                        e.target.value;
-                    })
-                  }
-                />
-              </label>
-              <label className="form-field">
-                发言人物
-                <NativeSelect
-                  aria-label="发言人物"
-                  value={node.speaker}
-                  onChange={(event) =>
-                    update((m) => {
-                      m.nodes.find((n) => n.id === node.id)!.speaker =
-                        event.target.value;
-                    })
-                  }
-                  size="sm"
-                >
-                  <NativeSelectOption value="">旁白</NativeSelectOption>
-                  {model.characters.map((c) => (
-                    <NativeSelectOption key={c.id} value={c.id}>
-                      {c.name}
+              起始剧情
+              <NativeSelect
+                aria-label="起始剧情"
+                value={model.startNode}
+                size="sm"
+                onChange={(event) => {
+                  const id = event.target.value;
+                  setConnection(undefined);
+                  history.edit((draft) => {
+                    draft.startNode = id;
+                  });
+                }}
+              >
+                <NativeSelectOption value="">请选择起始剧情</NativeSelectOption>
+                {model.startNode &&
+                  !model.nodes.some(({ id }) => id === model.startNode) && (
+                    <NativeSelectOption value={model.startNode}>
+                      起始剧情已缺失
                     </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </label>
-              <label className="form-field">
-                剧情正文
-                <textarea
-                  aria-label="剧情正文"
-                  rows={6}
-                  maxLength={8000}
-                  value={node.text}
-                  onChange={(e) =>
-                    update((m) => {
-                      m.nodes.find((n) => n.id === node.id)!.text =
-                        e.target.value;
-                    })
-                  }
+                  )}
+                {model.nodes.map(({ id, title }) => (
+                  <NativeSelectOption key={id} value={id}>
+                    {title || "未命名剧情"}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </label>
+            <ol className="story-outliner-list">
+              {layout.nodes.map(({ node: item, reachable, unresolved }) => {
+                const Icon =
+                  item.id === model.startNode
+                    ? Flag
+                    : item.ending
+                      ? Trophy
+                      : GitBranch;
+                return (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      aria-current={item.id === node?.id ? "true" : undefined}
+                      onClick={() => {
+                        selectNode(item.id);
+                        graphRef.current
+                          ?.querySelector(
+                            `[data-story-node="${CSS.escape(item.id)}"]`,
+                          )
+                          ?.scrollIntoView({
+                            block: "nearest",
+                            inline: "nearest",
+                          });
+                      }}
+                    >
+                      <Icon size={15} aria-hidden="true" />
+                      <span>
+                        <strong>{item.title || "未命名剧情"}</strong>
+                        <small>
+                          {!reachable
+                            ? "未接入"
+                            : item.ending
+                              ? "结局"
+                              : item.id === model.startNode
+                                ? "起点"
+                                : `${item.choices.length} 个选项`}
+                          {unresolved ? ` · ${unresolved} 个未连接` : ""}
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
+        ),
+      }}
+      canvas={{
+        label: "剧情关系图",
+        title: "剧情关系图",
+        detail: "从起点向右展开",
+        content: (
+          <>
+            <EditorViewport
+              width={layout.width}
+              height={layout.height}
+              label="剧情画布"
+              align="start"
+              zoom={viewport.zoom}
+              pan={viewport.pan}
+              setFit={viewport.setFit}
+            >
+              {(scale) => (
+                <StoryGraph
+                  layout={layout}
+                  startNode={model.startNode}
+                  selectedId={node?.id ?? ""}
+                  linking={!!linking}
+                  pan={viewport.pan}
+                  scale={scale}
+                  graphRef={graphRef}
+                  select={selectNode}
                 />
-              </label>
-              <label className="story-checkbox">
-                <input
-                  type="checkbox"
-                  checked={node.ending}
-                  onChange={(e) =>
-                    update((m) => {
-                      m.nodes.find((n) => n.id === node.id)!.ending =
-                        e.target.checked;
-                    })
-                  }
-                />
-                这是结局节点
-              </label>
-              {node.ending && !!node.choices.length && (
-                <p className="form-error">
-                  结局节点仍有选项，请移除选项或取消结局标记。选项不会被自动删除。
-                </p>
               )}
-              {node.choices.map((c, i) => (
-                <ChoiceEditor
-                  key={c.id}
-                  choice={c}
-                  index={i}
-                  model={model}
-                  change={(fn) =>
-                    update((m) => {
-                      fn(m.nodes.find((n) => n.id === node.id)!.choices[i]);
-                    })
-                  }
-                  remove={() =>
-                    update((m) => {
-                      m.nodes
-                        .find((n) => n.id === node.id)!
-                        .choices.splice(i, 1);
-                    })
-                  }
-                />
-              ))}
-              <div className="settings-actions">
+            </EditorViewport>
+            <div className="story-canvas-status">
+              <p className="hint" role="status">
+                {linking
+                  ? `选择「${linking.label || "未命名选项"}」要跳转的剧情。`
+                  : notice ||
+                    "点击节点查看属性，选项可以直接连接到图上的节点。"}
+              </p>
+              {linking && (
                 <button
-                  className="button"
-                  disabled={node.ending || node.choices.length >= 20}
-                  onClick={() =>
-                    update((m) => {
-                      m.nodes
-                        .find((n) => n.id === node.id)!
-                        .choices.push({
-                          id: uid("choice"),
-                          label: "",
-                          target: "",
-                          conditions: [],
-                          effects: [],
-                        });
-                    })
-                  }
+                  className="text-button"
+                  type="button"
+                  onClick={() => setConnection(undefined)}
                 >
-                  <Plus size={14} />
-                  添加选项
+                  取消连接
                 </button>
-                <button
-                  className="text-button danger-text"
-                  onClick={deleteNode}
-                >
-                  删除剧情
-                </button>
-              </div>
-            </section>
-          ) : (
-            <p className="hint">添加剧情或从列表中选择节点。</p>
-          )}
-        </div>
-      </div>
-    </section>
+              )}
+            </div>
+          </>
+        ),
+      }}
+      inspector={{
+        label: "剧情属性",
+        title: "检查器",
+        content: node ? (
+          <StoryNodeFields
+            model={model}
+            node={node}
+            update={(change) => {
+              setConnection(undefined);
+              setNotice("");
+              history.edit(change);
+            }}
+            deleteNode={deleteNode}
+            linking={linking?.id}
+            connect={(choiceId) => {
+              viewport.setPan(false);
+              setConnection(
+                linking?.id === choiceId
+                  ? undefined
+                  : { sourceId: node.id, choiceId },
+              );
+            }}
+          />
+        ) : (
+          <p className="hint">添加剧情后可以编辑标题、正文和选项。</p>
+        ),
+      }}
+      issues={issues}
+      onIssue={focusIssue}
+      selection={node?.title || (node ? "未命名剧情" : "未选中剧情")}
+    />
   );
 }

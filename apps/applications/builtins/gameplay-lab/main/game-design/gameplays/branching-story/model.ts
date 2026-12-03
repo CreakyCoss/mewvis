@@ -32,6 +32,17 @@ export interface StoryNode {
   ending: boolean;
   choices: StoryChoice[];
 }
+export function newStoryNode(): StoryNode {
+  return {
+    id: uid("scene"),
+    title: "新剧情",
+    text: "",
+    speaker: "",
+    ending: false,
+    choices: [],
+  };
+}
+
 export interface NarrativeModel {
   format: "gameplay-narrative-v1";
   id: string;

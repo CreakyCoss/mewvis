@@ -17,12 +17,16 @@ export function ChoiceEditor({
   model,
   change,
   remove,
+  connect,
+  connecting,
 }: {
   choice: StoryChoice;
   index: number;
   model: NarrativeModel;
   change(change: (choice: StoryChoice) => void): void;
   remove(): void;
+  connect(): void;
+  connecting: boolean;
 }) {
   const first = model.variables[0];
   function ruleItem(
@@ -161,14 +165,21 @@ export function ChoiceEditor({
         <NativeSelect
           aria-label={`选项 ${index + 1} 目标`}
           value={choice.target}
-          onChange={(event) =>
+          onChange={(event) => {
+            const target = event.target.value;
             change((c) => {
-              c.target = event.target.value;
-            })
-          }
+              c.target = target;
+            });
+          }}
           size="sm"
         >
           <NativeSelectOption value="">请选择目标剧情</NativeSelectOption>
+          {choice.target &&
+            !model.nodes.some(({ id }) => id === choice.target) && (
+              <NativeSelectOption value={choice.target}>
+                目标剧情已缺失
+              </NativeSelectOption>
+            )}
           {model.nodes.map((n) => (
             <NativeSelectOption key={n.id} value={n.id}>
               {n.title}
@@ -177,6 +188,14 @@ export function ChoiceEditor({
           ))}
         </NativeSelect>
       </label>
+      <button
+        className="button story-connect-button"
+        type="button"
+        aria-pressed={connecting}
+        onClick={connect}
+      >
+        {connecting ? "取消连接" : "在图上连接"}
+      </button>
       <h3>可选条件 · 全部满足</h3>
       {choice.conditions.map((r, i) => ruleItem(r, i, "conditions"))}
       <button

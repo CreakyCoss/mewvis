@@ -47,12 +47,10 @@ try {
 } finally {
   await rm(temporary, { recursive: true, force: true });
 }
-const document = sandboxDocument({
-  script: await readFile(join(app, "dist/mewvis/app-ui.js"), "utf8"),
-  style: await readFile(join(app, "dist/mewvis/app-ui.css"), "utf8"),
-});
 const services = await createProjectHost();
-const html = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>游戏沙盘 · 沉浸式沙盒验收</title>
+const previewHtml = (
+  document,
+) => `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>游戏沙盘 · 沉浸式沙盒验收</title>
 <style>html,body{height:100%;margin:0;overflow:hidden;background:#f7f8fc}iframe{position:absolute;inset:0;border:0;width:100%;height:100%}header{position:absolute;inset:0 0 auto;height:40px;z-index:2;display:flex;align-items:center;justify-content:space-between;box-sizing:border-box;padding:0 10px;background:#f0f2f8dd;color:#656978;font:12px sans-serif}button{font:inherit;padding:5px 9px;background:#fff;border:1px solid #dde0e9;border-radius:6px;color:#23232d}</style>
 <header><span>隔离文件验收 · 选择目录使用临时父目录</span><button id="layout">切换普通布局</button></header><iframe id="app" title="游戏沙盘" sandbox="allow-scripts"></iframe>
 <script type="module">
@@ -81,8 +79,15 @@ const server = createServer(async (request, response) => {
       request.method === "GET" &&
       new URL(request.url, "http://127.0.0.1").pathname === "/"
     ) {
-      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      response.end(html);
+      const [script, style] = await Promise.all([
+        readFile(join(app, "dist/mewvis/app-ui.js"), "utf8"),
+        readFile(join(app, "dist/mewvis/app-ui.css"), "utf8"),
+      ]);
+      response.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+      });
+      response.end(previewHtml(sandboxDocument({ script, style })));
       return;
     }
     if (request.url === "/favicon.ico") {

@@ -323,7 +323,7 @@ export default function BoardWorkspace({
     });
   }
   return (
-    <div className="lab-app economy-app">
+    <div className="lab-app economy-app" data-board-design={view === "design"}>
       <header className="lab-header">
         <div className="lab-brand">
           <strong>游戏沙盘</strong>
@@ -388,6 +388,8 @@ export default function BoardWorkspace({
             {nav.map((item) => (
               <button
                 key={item.id}
+                aria-label={item.name}
+                title={item.name}
                 className={view === item.id ? "active" : ""}
                 disabled={
                   busy || (experiments.running && item.id !== "experiments")
@@ -400,24 +402,25 @@ export default function BoardWorkspace({
             ))}
           </nav>
         </aside>
-        <main className="lab-main" inert={busy}>
+        <main
+          className={`lab-main ${view === "design" ? "editor-host-main" : ""}`}
+          inert={busy}
+        >
           {error && (
             <p className="form-error" role="alert">
               {error}
             </p>
           )}
           {view === "design" && (
-            <>
-              <BoardEditor
-                model={project.model}
-                issues={issues}
-                update={update}
-                seed={seed}
-                setSeed={setSeed}
-              />
-              <section className="page-content">
-                <details className="settings-section">
-                  <summary>记录本次要验证的设计问题</summary>
+            <BoardEditor
+              key={revision}
+              model={project.model}
+              issues={issues}
+              update={update}
+              seed={seed}
+              setSeed={setSeed}
+              brief={
+                <>
                   <label className="form-field">
                     核心循环
                     <textarea
@@ -446,9 +449,9 @@ export default function BoardWorkspace({
                       }
                     />
                   </label>
-                </details>
-              </section>
-            </>
+                </>
+              }
+            />
           )}
           {view === "history" && (
             <BoardHistoryView

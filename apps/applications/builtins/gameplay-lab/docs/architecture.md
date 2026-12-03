@@ -37,6 +37,7 @@ main/
 
 - `app/` 调用 `game-design/`。工作区协调保存、切换页面和试玩；编辑及试玩组件通过数据和回调与宿主交互。
 - 每个玩法通过自己的 `index.ts` 提供定义、配置与执行入口，专属界面由同目录的 `ui/index.ts` 提供。共享组件放在 `game-design/shared/ui/`。
+- 棋盘和剧情编辑器通过 `game-design/shared/ui/editor/` 共用三栏工作台、画布操作和撤销重做。棋盘提供地块布局与编辑操作，剧情提供节点关系图与连接操作，分别编辑各自的玩法模型。
 - 玩法规则、结构校验、记录重算和实验计算可直接调用。文件存取由 `app/projects/` 处理，`app/workspaces/` 管理会话与实验进度。
 - 游戏场景与自动玩家均调用相同的确定性执行器。组合计分的 `ui/play/preview.ts` 负责得分预估，最终结算、成本与越界检查由执行器完成。
 - 数值试玩会话在 `app/workspaces/turn/records/use-run-session.ts` 管理。每次操作保存成功后更新可见状态；关闭游戏窗口保留记录。

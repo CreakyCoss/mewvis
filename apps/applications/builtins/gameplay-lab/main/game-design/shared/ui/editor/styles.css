@@ -1,0 +1,195 @@
+.editor-workbench {
+  container: workbench / inline-size;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.editor-layout {
+  display: grid;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  grid-template-columns: 196px minmax(0, 1fr) var(
+      --editor-inspector-width,
+      272px
+    );
+  grid-template-areas: "outliner canvas inspector";
+}
+.editor-toolbar,
+.editor-status,
+.editor-pane-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--surface-raised);
+}
+.editor-toolbar,
+.editor-pane-heading {
+  border-bottom: 1px solid var(--border);
+}
+.editor-toolbar {
+  flex-wrap: wrap;
+}
+.editor-toolbar h1 {
+  font-size: 15px;
+  white-space: nowrap;
+}
+.editor-controls,
+.editor-tool-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.editor-controls {
+  gap: 10px;
+}
+.editor-tool-group + .editor-tool-group {
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid var(--border);
+}
+.editor-tool-group .button {
+  min-width: 32px;
+  padding: 5px;
+}
+.editor-tool-group output {
+  min-width: 4ch;
+  text-align: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.editor-pane-heading {
+  flex: none;
+  min-height: 41px;
+}
+.editor-pane-heading h2 {
+  font-size: 13px;
+}
+.editor-pane-heading span,
+.editor-status {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.editor-outliner,
+.editor-canvas,
+.editor-inspector {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.editor-outliner {
+  grid-area: outliner;
+  background: var(--surface-raised);
+  border-inline-end: 1px solid var(--border);
+}
+.editor-canvas {
+  grid-area: canvas;
+}
+.editor-inspector {
+  grid-area: inspector;
+  background: var(--surface-raised);
+  border-inline-start: 1px solid var(--border);
+}
+.editor-inspector-body {
+  overflow: auto;
+  padding: 12px;
+}
+.editor-status {
+  align-items: baseline;
+  border-top: 1px solid var(--border);
+}
+.editor-status summary {
+  cursor: pointer;
+}
+.editor-status ul {
+  margin: 4px 0 0;
+  padding-inline-start: 20px;
+}
+.editor-viewport {
+  flex: 1;
+  min-height: 320px;
+  overflow: auto;
+  background-color: var(--editor-canvas-bg, var(--surface));
+  background-image: radial-gradient(
+    var(--editor-canvas-grid, var(--border)) 1px,
+    transparent 1.2px
+  );
+  background-size: 16px 16px;
+}
+.editor-viewport-content {
+  display: grid;
+  place-items: center;
+  height: 100%;
+}
+.editor-viewport[data-pan="true"] {
+  cursor: grab;
+}
+.editor-viewport[data-moving="true"] {
+  cursor: grabbing;
+}
+@container workbench (max-width: 870px) {
+  .editor-layout {
+    grid-template-columns: 158px minmax(0, 1fr) 224px;
+  }
+}
+@container workbench (max-width: 700px) {
+  .editor-layout {
+    grid-template-columns: 140px minmax(0, 1fr);
+    grid-template-areas: "outliner canvas" "inspector inspector";
+    grid-template-rows: auto auto;
+    flex: none;
+  }
+  .editor-inspector {
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+@container workbench (max-width: 490px) {
+  .editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "canvas" "outliner" "inspector";
+    grid-template-rows: auto auto auto;
+  }
+  .editor-toolbar,
+  .editor-controls,
+  .editor-status {
+    gap: 6px;
+  }
+  .editor-tool-group + .editor-tool-group {
+    padding-inline-start: 5px;
+  }
+  .editor-outliner {
+    border-inline-end: 0;
+    border-top: 1px solid var(--border);
+  }
+  .editor-viewport {
+    min-height: 258px;
+  }
+}
+
+.editor-actions {
+  margin-inline-start: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.editor-controls {
+  margin-inline: auto;
+}
+.editor-status .text-button {
+  text-align: start;
+  white-space: normal;
+}
+@media (pointer: coarse) {
+  .editor-tool-group .button {
+    min-width: 44px;
+  }
+  .editor-workbench .button,
+  .editor-workbench .text-button {
+    min-height: 44px;
+  }
+}

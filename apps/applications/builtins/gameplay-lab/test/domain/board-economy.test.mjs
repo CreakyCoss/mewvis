@@ -100,6 +100,60 @@ test("seeded rolling, purchase and bankruptcy complete a deterministic cash and 
   assert.deepEqual(m, source);
 });
 
+test("the map editor inserts and moves tiles after their anchors while preserving the start and capacity", () => {
+  const model = boardGame();
+  const ids = () => model.tiles.map(({ id }) => id);
+  const addition = {
+    kind: "insert",
+    tile: { id: "square", name: "新广场", type: "rest", price: 0, rent: 0 },
+  };
+  f.placeBoardTile(model, addition, "dock");
+  assert.deepEqual(ids(), ["start", "dock", "square", "market", "park"]);
+  const move = { kind: "move", tileId: "dock" };
+  f.placeBoardTile(model, move, "park");
+  assert.deepEqual(ids(), ["start", "square", "market", "park", "dock"]);
+  f.placeBoardTile(model, move, "square");
+  assert.deepEqual(ids(), ["start", "square", "dock", "market", "park"]);
+  f.placeBoardTile(model, { kind: "move", tileId: "start" }, "park");
+  f.placeBoardTile(model, move, "dock");
+  f.placeBoardTile(model, move, "missing");
+  f.placeBoardTile(model, addition, "start");
+  assert.deepEqual(ids(), ["start", "square", "dock", "market", "park"]);
+  while (model.tiles.length < 20) {
+    const id = "tile-" + model.tiles.length;
+    f.placeBoardTile(
+      model,
+      { ...addition, tile: { ...addition.tile, id } },
+      "park",
+    );
+  }
+  const full = ids();
+  f.placeBoardTile(
+    model,
+    { ...addition, tile: { ...addition.tile, id: "extra" } },
+    "park",
+  );
+  assert.deepEqual(ids(), full);
+});
+
+test("editor rent preview uses the same landing settlement and leaves the board intact", () => {
+  const model = boardGame();
+  for (const rent of [10, 20, 30]) {
+    model.tiles[1].rent = rent;
+    const before = structuredClone(model);
+    const initial = f.startBoard(model, 42);
+    initial.actor = 1;
+    initial.owners.dock = 0;
+    const actual = step(model, initial, "roll");
+    const preview = f.previewBoardRent(model, "dock");
+    assert.deepEqual(preview.players, actual.players);
+    assert.deepEqual(preview.events, actual.events.slice(1));
+    assert.deepEqual(preview.outcome, actual.outcome);
+    assert.deepEqual(model, before);
+  }
+  assert.throws(() => f.previewBoardRent(model, "start"), /地产/);
+});
+
 test("invalid actors, phases, extra command fields and purchases reject atomically", () => {
   const m = boardGame(),
     initial = f.startBoard(m),

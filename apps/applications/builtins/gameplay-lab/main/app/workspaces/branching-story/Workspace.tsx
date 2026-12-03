@@ -27,6 +27,7 @@ import {
   type NarrativeModel,
   chooseStory,
   newStoryRecord,
+  newStoryNode,
   type StoryRecord,
   validateNarrative,
 } from "../../../game-design/gameplays/branching-story";
@@ -175,19 +176,12 @@ export default function NarrativeWorkspace({
     };
   }, [project.id, historyRevision]);
   function addNode() {
-    const id = uid("scene");
+    const node = newStoryNode();
     update((m) => {
-      m.nodes.push({
-        id,
-        title: "新剧情",
-        text: "",
-        speaker: "",
-        ending: false,
-        choices: [],
-      });
-      if (!m.startNode) m.startNode = id;
+      m.nodes.push(node);
+      if (!m.startNode) m.startNode = node.id;
     });
-    setSelected(id);
+    setSelected(node.id);
     setView("nodes");
   }
   function openContent(location: ContentLocation) {
@@ -242,7 +236,10 @@ export default function NarrativeWorkspace({
     setCursor(-1);
   }
   return (
-    <div className="lab-app narrative-workspace">
+    <div
+      className="lab-app narrative-workspace"
+      data-editor-view={view === "nodes"}
+    >
       <header className="lab-header">
         <div className="lab-brand">
           <img className="lab-brand-icon" src={appIcon} alt="" />
@@ -308,6 +305,8 @@ export default function NarrativeWorkspace({
             {navigation.map((n) => (
               <button
                 key={n.id}
+                aria-label={n.name}
+                title={n.name}
                 className={view === n.id ? "active" : ""}
                 disabled={busy}
                 onClick={() => setView(n.id)}
@@ -322,7 +321,11 @@ export default function NarrativeWorkspace({
             <span>条件分支叙事</span>
           </div>
         </aside>
-        <main ref={mainRef} className={`lab-main view-${view}`} inert={busy}>
+        <main
+          ref={mainRef}
+          className={`lab-main view-${view}${view === "nodes" ? " editor-host-main" : ""}`}
+          inert={busy}
+        >
           {error && (
             <div className="error-banner" role="alert">
               {error}
@@ -365,11 +368,12 @@ export default function NarrativeWorkspace({
           {view === "nodes" && (
             <NodesView
               model={model}
+              issues={issues}
               selected={selected}
               setSelected={setSelected}
               update={update}
               setError={setError}
-              addNode={addNode}
+              fix={fix}
             />
           )}
           {view === "play" && record && (

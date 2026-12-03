@@ -53,6 +53,36 @@ function storyFixture() {
   ];
   return m;
 }
+test("story graph lays out loops and groups duplicate links while exposing disconnected nodes", () => {
+  const model = storyFixture();
+  const [dock, ending] = model.nodes;
+  dock.choices.push(
+    { ...dock.choices[1], id: "depart-again" },
+    { ...dock.choices[1], id: "missing", target: "removed" },
+  );
+  model.nodes.push({ ...ending, id: "unreachable" });
+  const before = structuredClone(model);
+
+  const { nodes, edges } = f.storyGraphLayout(model);
+  assert.deepEqual(
+    nodes.map(({ reachable }) => reachable),
+    [true, true, false],
+  );
+  assert.deepEqual(
+    nodes.map(({ unresolved }) => unresolved),
+    [1, 0, 0],
+  );
+  assert.ok(nodes[0].x < nodes[1].x && nodes[1].x < nodes[2].x);
+  assert.deepEqual(
+    edges.map(({ from, to }) => [from.node.id, to.node.id]),
+    [
+      ["dock", "dock"],
+      ["dock", "end"],
+    ],
+  );
+  assert.deepEqual(model, before);
+});
+
 test("type-specific blank narrative is independent from numeric turn schemas", () => {
   const m = f.blankNarrative("我的冒险");
   assert.deepEqual(f.validateNarrative(m, true), []);

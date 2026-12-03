@@ -134,6 +134,76 @@ function money(player: BoardPlayer, delta: number) {
     throw new Error("资金结算越界，本次操作未提交。");
   player.cash = next;
 }
+function settleLanding(model: BoardModel, state: BoardState) {
+  const player = state.actor,
+    p = state.players[player],
+    tile = model.tiles[p.position];
+  const owner = state.owners[tile.id];
+  if (tile.type === "property" && owner !== null && owner !== player) {
+    if (!state.players[owner]) throw new Error("地产归属无效。");
+    const bankrupt = p.cash < tile.rent,
+      payment = Math.min(p.cash, tile.rent);
+    money(p, -payment);
+    money(state.players[owner], payment);
+    state.events.push({
+      type: "rent",
+      player,
+      other: owner,
+      tile: tile.id,
+      amount: payment,
+      text: `${p.name} 向 ${state.players[owner].name} 支付「${tile.name}」租金 ${payment}（应付 ${tile.rent}）。`,
+    });
+    if (bankrupt) {
+      p.bankrupt = true;
+      for (const id of Object.keys(state.owners))
+        if (state.owners[id] === player) state.owners[id] = owner;
+      state.outcome = {
+        kind: "won",
+        winner: owner,
+        bankrupt: player,
+        reason: `${p.name} 现金不足支付租金，支付余额并移交地产；${state.players[owner].name} 获胜。`,
+      };
+      state.phase = "finished";
+      state.pending = null;
+      state.events.push({
+        type: "bankrupt",
+        player,
+        other: owner,
+        text: state.outcome.reason,
+      });
+    } else finishTurn(model, state);
+  } else if (
+    tile.type === "property" &&
+    owner === null &&
+    p.cash >= tile.price
+  ) {
+    state.phase = "purchase";
+    state.pending = tile.id;
+  } else {
+    if (tile.type === "property" && owner === null)
+      state.events.push({
+        type: "skip",
+        player,
+        tile: tile.id,
+        text: `${p.name} 现金不足购买「${tile.name}」，本回合结束。`,
+      });
+    finishTurn(model, state);
+  }
+}
+
+/** Resolve one rival-owned landing at the starting cash balance. */
+export function previewBoardRent(model: BoardModel, tileId: string) {
+  const position = model.tiles.findIndex((tile) => tile.id === tileId);
+  const tile = model.tiles[position];
+  if (tile?.type !== "property") throw new Error("请选择一处地产。");
+  const state = startBoard(model);
+  state.actor = 1;
+  state.players[1].position = position;
+  state.owners[tileId] = 0;
+  state.events = [];
+  settleLanding(model, state);
+  return state;
+}
 export function advanceBoard(
   model: BoardModel,
   state: BoardState,
@@ -200,57 +270,7 @@ export function advanceBoard(
         text: `经过起点 ${laps} 次，领取收入 ${income}，资金 ${p.cash}。`,
       });
     }
-    const owner = next.owners[tile.id];
-    if (tile.type === "property" && owner !== null && owner !== player) {
-      if (!next.players[owner]) throw new Error("地产归属无效。");
-      const bankrupt = p.cash < tile.rent,
-        payment = Math.min(p.cash, tile.rent);
-      money(p, -payment);
-      money(next.players[owner], payment);
-      next.events.push({
-        type: "rent",
-        player,
-        other: owner,
-        tile: tile.id,
-        amount: payment,
-        text: `${p.name} 向 ${next.players[owner].name} 支付「${tile.name}」租金 ${payment}（应付 ${tile.rent}）。`,
-      });
-      if (bankrupt) {
-        p.bankrupt = true;
-        for (const id of Object.keys(next.owners))
-          if (next.owners[id] === player) next.owners[id] = owner;
-        next.outcome = {
-          kind: "won",
-          winner: owner,
-          bankrupt: player,
-          reason: `${p.name} 现金不足支付租金，支付余额并移交地产；${next.players[owner].name} 获胜。`,
-        };
-        next.phase = "finished";
-        next.pending = null;
-        next.events.push({
-          type: "bankrupt",
-          player,
-          other: owner,
-          text: next.outcome.reason,
-        });
-      } else finishTurn(model, next);
-    } else if (
-      tile.type === "property" &&
-      owner === null &&
-      p.cash >= tile.price
-    ) {
-      next.phase = "purchase";
-      next.pending = tile.id;
-    } else {
-      if (tile.type === "property" && owner === null)
-        next.events.push({
-          type: "skip",
-          player,
-          tile: tile.id,
-          text: `${p.name} 现金不足购买「${tile.name}」，本回合结束。`,
-        });
-      finishTurn(model, next);
-    }
+    settleLanding(model, next);
   }
   return { state: next, events: copy(next.events) };
 }

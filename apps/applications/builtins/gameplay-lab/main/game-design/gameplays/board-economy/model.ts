@@ -1,4 +1,6 @@
 import { uid } from "../../shared/utils";
+export const BOARD_TILE_LIMIT = 20;
+
 export type BoardTileType = "start" | "property" | "rest";
 export interface BoardTile {
   id: string;
@@ -37,12 +39,12 @@ export function createBoardModel(name: string): BoardModel {
     },
   };
 }
-export const newBoardTile = (first = false): BoardTile => ({
+export const newBoardTile = (type: BoardTileType = "property"): BoardTile => ({
   id: uid("tile"),
-  name: first ? "起点" : "新地块",
-  type: first ? "start" : "property",
-  price: first ? 0 : 20,
-  rent: first ? 0 : 5,
+  name: type === "start" ? "起点" : `新${boardTileNames[type]}`,
+  type,
+  price: type === "property" ? 20 : 0,
+  rent: type === "property" ? 5 : 0,
 });
 export const boardTileNames: Record<BoardTileType, string> = {
   start: "起点",

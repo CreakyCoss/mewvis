@@ -20,6 +20,7 @@ import {
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { boardCashChanges, type BoardPresentationFrame } from "./presentation";
 import { BoardResult } from "./BoardResult";
+import { boardPositions } from "./board-layout";
 import type { BoardResultSummary } from "./result";
 import { boardTileNames, type BoardModel } from "../model";
 import {
@@ -33,24 +34,6 @@ const diceIcons = [Dices, Dice1, Dice2, Dice3, Dice4, Dice5, Dice6];
 const tileIcons = { start: Flag, property: Warehouse, rest: Trees };
 const number = (n: number) => n.toLocaleString("zh-CN");
 
-export function boardPositions(count: number) {
-  const edge = Math.ceil(count / 4),
-    side = edge + 1,
-    perimeter = edge * 4;
-  return {
-    side,
-    positions: Array.from({ length: count }, (_, i) => {
-      const at = Math.floor((i * perimeter) / count);
-      return at < edge
-        ? { row: 1, column: at + 1 }
-        : at < 2 * edge
-          ? { row: at - edge + 1, column: side }
-          : at < 3 * edge
-            ? { row: side, column: side - (at - 2 * edge) }
-            : { row: side - (at - 3 * edge), column: 1 };
-    }),
-  };
-}
 export function BoardTable({
   model,
   state,

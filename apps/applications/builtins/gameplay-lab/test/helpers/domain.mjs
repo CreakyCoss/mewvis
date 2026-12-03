@@ -11,6 +11,8 @@ const entry = join(temporary, "domain.mjs");
 after(() => rm(temporary, { recursive: true, force: true }));
 const modules = [
   "game-design/gameplays/board-economy/index",
+  "game-design/gameplays/board-economy/editing",
+  "game-design/gameplays/board-economy/runtime",
   "game-design/structures/index",
   "game-design/gameplays/resource-development/index",
   "game-design/gameplays/turn-simulators",
@@ -86,6 +88,7 @@ const modules = [
   "game-design/gameplays/branching-story/engine",
   "game-design/gameplays/branching-story/analysis",
   "game-design/gameplays/branching-story/records",
+  "game-design/gameplays/branching-story/ui/story-graph-layout",
   "app/projects/narrative-history",
 ];
 await build({

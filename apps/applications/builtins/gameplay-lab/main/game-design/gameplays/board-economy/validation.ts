@@ -1,5 +1,5 @@
 import type { Issue } from "../../shared/contracts";
-import type { BoardModel } from "./model";
+import { BOARD_TILE_LIMIT, type BoardModel } from "./model";
 const object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 const keys = (v: Record<string, unknown>, allowed: string[]) =>
@@ -48,8 +48,11 @@ export function validateBoard(input: unknown, draft = false): Issue[] {
     );
   else if (!draft && r.players[0].trim() === r.players[1].trim())
     add("棋盘规则", "请为两位玩家使用不同名称。");
-  if (!Array.isArray(input.tiles) || input.tiles.length > 20)
-    return [...issues, { path: "棋盘", message: "棋盘最多包含 20 个地块。" }];
+  if (!Array.isArray(input.tiles) || input.tiles.length > BOARD_TILE_LIMIT)
+    return [
+      ...issues,
+      { path: "棋盘", message: `棋盘最多包含 ${BOARD_TILE_LIMIT} 个地块。` },
+    ];
   const ids = new Set<string>();
   for (const t of input.tiles) {
     if (

@@ -1,6 +1,7 @@
 export { branchingStoryDefinition } from "./definition";
 export {
   blankNarrative,
+  newStoryNode,
   narrativeSimulator,
   type NarrativeModel,
 } from "./model";

@@ -216,3 +216,35 @@
   flex-direction: column;
   overflow: hidden;
 }
+
+@media (min-width: 1101px) {
+  [data-editor-view="true"] .lab-sidebar {
+    width: 56px;
+    flex-basis: 56px;
+    padding: 12px 6px;
+  }
+  [data-editor-view="true"] .lab-sidebar .back-button,
+  [data-editor-view="true"] .project-name,
+  [data-editor-view="true"] .stage-label {
+    display: none;
+  }
+  [data-editor-view="true"] .lab-sidebar nav button {
+    justify-content: center;
+    padding: 10px;
+    font-size: 0;
+  }
+  [data-editor-view="true"] .lab-sidebar nav button svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+}
+
+.editor-host-main {
+  display: flex;
+  flex-direction: column;
+}
+.editor-host-main > .editor-workbench {
+  flex: 1;
+  min-height: 0;
+}
