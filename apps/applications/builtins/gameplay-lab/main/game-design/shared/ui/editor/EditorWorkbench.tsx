@@ -38,7 +38,7 @@ export function EditorWorkbench({
   className = "",
   history,
   viewport,
-  chooseTool = viewport.setPan,
+  chooseTool,
   actions,
   outliner,
   canvas,
@@ -51,7 +51,7 @@ export function EditorWorkbench({
   title: string;
   className?: string;
   history: HistoryControls;
-  viewport: ReturnType<typeof useEditorViewport>;
+  viewport?: ReturnType<typeof useEditorViewport>;
   chooseTool?(pan: boolean): void;
   actions?: ReactNode;
   outliner: EditorPane;
@@ -62,7 +62,7 @@ export function EditorWorkbench({
   selection: ReactNode;
   onEscape?(event: KeyboardEvent): void;
 }) {
-  const scale = viewport.zoom ?? viewport.fit;
+  const scale = viewport?.zoom ?? viewport?.fit ?? 1;
   function shortcuts(event: KeyboardEvent) {
     if (event.key === "Escape") onEscape?.(event);
     if (
@@ -121,60 +121,78 @@ export function EditorWorkbench({
               <Redo2 size={16} aria-hidden="true" />
             </button>
           </div>
-          <div className="editor-tool-group" role="group" aria-label="画布工具">
-            <button
-              type="button"
-              className="button"
-              aria-label="选择工具"
-              title="选择对象"
-              aria-pressed={!viewport.pan}
-              onClick={() => chooseTool(false)}
-            >
-              <MousePointer2 size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="button"
-              aria-label="抓手工具"
-              title="拖动画布"
-              aria-pressed={viewport.pan}
-              onClick={() => chooseTool(true)}
-            >
-              <Hand size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <div className="editor-tool-group" role="group" aria-label="视图缩放">
-            <button
-              type="button"
-              className="button"
-              aria-label="缩小"
-              title="缩小"
-              disabled={scale <= 0.5}
-              onClick={() => viewport.setZoom(clampEditorScale(scale - 0.15))}
-            >
-              <Minus size={16} aria-hidden="true" />
-            </button>
-            <output aria-label="缩放比例">{Math.round(scale * 100)}%</output>
-            <button
-              type="button"
-              className="button"
-              aria-label="放大"
-              title="放大"
-              disabled={scale >= 1.8}
-              onClick={() => viewport.setZoom(clampEditorScale(scale + 0.15))}
-            >
-              <Plus size={16} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="button"
-              aria-label="适配画布"
-              title="适配画布"
-              onClick={() => viewport.setZoom(null)}
-            >
-              <LocateFixed size={16} aria-hidden="true" />
-            </button>
-          </div>
+          {viewport && (
+            <>
+              <div
+                className="editor-tool-group"
+                role="group"
+                aria-label="画布工具"
+              >
+                <button
+                  type="button"
+                  className="button"
+                  aria-label="选择工具"
+                  title="选择对象"
+                  aria-pressed={!viewport.pan}
+                  onClick={() => (chooseTool ?? viewport.setPan)(false)}
+                >
+                  <MousePointer2 size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  aria-label="抓手工具"
+                  title="拖动画布"
+                  aria-pressed={viewport.pan}
+                  onClick={() => (chooseTool ?? viewport.setPan)(true)}
+                >
+                  <Hand size={16} aria-hidden="true" />
+                </button>
+              </div>
+              <div
+                className="editor-tool-group"
+                role="group"
+                aria-label="视图缩放"
+              >
+                <button
+                  type="button"
+                  className="button"
+                  aria-label="缩小"
+                  title="缩小"
+                  disabled={scale <= 0.5}
+                  onClick={() =>
+                    viewport.setZoom(clampEditorScale(scale - 0.15))
+                  }
+                >
+                  <Minus size={16} aria-hidden="true" />
+                </button>
+                <output aria-label="缩放比例">
+                  {Math.round(scale * 100)}%
+                </output>
+                <button
+                  type="button"
+                  className="button"
+                  aria-label="放大"
+                  title="放大"
+                  disabled={scale >= 1.8}
+                  onClick={() =>
+                    viewport.setZoom(clampEditorScale(scale + 0.15))
+                  }
+                >
+                  <Plus size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="button"
+                  aria-label="适配画布"
+                  title="适配画布"
+                  onClick={() => viewport.setZoom(null)}
+                >
+                  <LocateFixed size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </>
+          )}
         </div>
         {actions && <div className="editor-actions">{actions}</div>}
       </header>

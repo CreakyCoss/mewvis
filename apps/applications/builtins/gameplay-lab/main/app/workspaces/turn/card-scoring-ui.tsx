@@ -11,6 +11,7 @@ import {
   CardScoringEditor,
   CardScoringOverview,
   ComposedCardTable,
+  DeckWorkbench,
   cardScoringModuleEditors,
 } from "../../../game-design/gameplays/card-scoring/ui";
 import { CompositionEditor } from "../../../game-design/shared/ui/composition/Editor";
@@ -64,7 +65,7 @@ export const cardScoringUi: NumericFrameworkUi = {
             ? "cards"
             : null;
   },
-  renderDesign({ model, view, update, ...props }) {
+  renderDesign({ model, view, update, focusKey, ...props }) {
     if (model.format !== "gameplay-card-v1") return null;
     const change: import("react").ComponentProps<
       typeof CardScoringEditor
@@ -86,7 +87,22 @@ export const cardScoringUi: NumericFrameworkUi = {
     if (ModuleEditor) return <ModuleEditor model={model} update={change} />;
     if (view === "overview")
       return <CardScoringOverview model={model} update={change} {...props} />;
-    if (view === "cards" || view === "decks" || view === "scoring")
+    if (view === "decks")
+      return (
+        <DeckWorkbench
+          model={model}
+          update={change}
+          initialDeckId={
+            focusKey?.startsWith("deck:") ? focusKey.slice(5) : undefined
+          }
+          issues={props.issues}
+          fix={(path) => {
+            const issue = props.issues.find((value) => value.path === path);
+            if (issue) props.fix(issue);
+          }}
+        />
+      );
+    if (view === "cards" || view === "scoring")
       return <CardScoringEditor model={model} tab={view} update={change} />;
     return null;
   },

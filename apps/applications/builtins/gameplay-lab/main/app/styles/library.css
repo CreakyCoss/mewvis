@@ -1,3 +1,21 @@
+.library-navigation {
+  display: flex;
+  gap: 6px;
+}
+.library-navigation .button[aria-current="page"] {
+  color: var(--primary);
+  background: var(--primary-subtle);
+  border-color: var(--primary-subtle);
+}
+.library-home .playground-home {
+  padding-block: clamp(24px, 6vh, 64px) 36px;
+}
+@media (max-width: 460px) {
+  .library-home .library-navigation .button svg {
+    display: none;
+  }
+}
+
 .page-content {
   padding: var(--lab-page-padding);
   max-width: 1240px;

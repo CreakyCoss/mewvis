@@ -3,20 +3,15 @@ import {
   NativeSelectOption,
 } from "design-system/components/ui/native-select";
 import { Plus } from "lucide-react";
-import {
-  MAX_DECKS,
-  newDeck,
-  type CardModel,
-} from "../../../../shared/cards/model";
+import type { CardModel } from "../../../../shared/cards/model";
 import {
   amount,
   EffectsEditor,
 } from "../../../../shared/ui/turn/EffectsEditor";
 import { addScoringStructure, scoringRules } from "../../structure";
 import { CardLibraryEditor } from "./components/CardLibraryEditor";
-import { DeckEditor } from "./components/DeckEditor";
 
-export type CardDesignTab = "cards" | "decks" | "scoring";
+type CardDesignTab = "cards" | "scoring";
 export function CardScoringEditor({
   model,
   tab,
@@ -47,35 +42,6 @@ export function CardScoringEditor({
           </div>
         </div>
         <CardLibraryEditor model={model} update={update} />
-      </section>
-    );
-  if (tab === "decks")
-    return (
-      <section className="page-content">
-        <div className="page-heading">
-          <div>
-            <h1>牌库</h1>
-            <p>将自己的卡牌加入牌库，设置数量、手牌容量及抽补牌方式。</p>
-          </div>
-          <button
-            className="button"
-            disabled={model.decks.length >= MAX_DECKS}
-            onClick={() =>
-              update((model) => {
-                model.decks.push(newDeck());
-              })
-            }
-          >
-            <Plus size={15} />
-            添加牌库
-          </button>
-        </div>
-        {!model.decks.length && (
-          <p className="hint">添加牌库后，将卡牌加入其中。</p>
-        )}
-        {model.decks.map((deck) => (
-          <DeckEditor key={deck.id} model={model} deck={deck} update={update} />
-        ))}
       </section>
     );
   return (

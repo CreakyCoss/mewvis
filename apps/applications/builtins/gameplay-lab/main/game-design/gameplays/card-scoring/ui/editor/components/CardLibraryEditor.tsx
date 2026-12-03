@@ -2,6 +2,7 @@ import { Copy, Plus } from "lucide-react";
 import { useState } from "react";
 import {
   MAX_CARD_DEFINITIONS,
+  newCard,
   type CardModel,
 } from "../../../../../shared/cards/model";
 import { amount } from "../../../../../shared/ui/turn/EffectsEditor";
@@ -24,13 +25,7 @@ export function CardLibraryEditor({
           disabled={model.cards.length >= MAX_CARD_DEFINITIONS}
           onClick={() =>
             update((model) => {
-              model.cards.push({
-                id: uid("card"),
-                name: "新卡牌",
-                description: "",
-                group: "默认",
-                value: 1,
-              });
+              model.cards.push(newCard());
             })
           }
         >

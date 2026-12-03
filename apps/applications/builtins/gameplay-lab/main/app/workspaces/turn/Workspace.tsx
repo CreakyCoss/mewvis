@@ -468,7 +468,7 @@ export default function TurnWorkspace({
     setNotice("模型版本已保存，后续编辑不会覆盖它。");
   }
   return (
-    <div className="lab-app">
+    <div className="lab-app" data-editor-view={view === "decks"}>
       <header className="lab-header">
         <div className="lab-brand">
           <img
@@ -554,21 +554,28 @@ export default function TurnWorkspace({
               <LayoutGrid size={16} />
               项目库
             </button>
-            {(frameworkUi?.navigation(model) ?? nav).map((item) => (
-              <button
-                key={item.id}
-                disabled={busy}
-                className={view === item.id ? "active" : ""}
-                onClick={() => setView(item.id)}
-              >
-                <item.icon size={16} />
-                {item.id === "rules"
+            {(frameworkUi?.navigation(model) ?? nav).map((item) => {
+              const name =
+                item.id === "rules"
                   ? project.gameType === "card"
                     ? "卡牌与回合"
                     : "流程与产出"
-                  : item.name}
-              </button>
-            ))}
+                  : item.name;
+              return (
+                <button
+                  key={item.id}
+                  disabled={busy}
+                  aria-label={name}
+                  title={name}
+                  aria-current={view === item.id ? "page" : undefined}
+                  className={view === item.id ? "active" : ""}
+                  onClick={() => setView(item.id)}
+                >
+                  <item.icon size={16} aria-hidden="true" />
+                  {name}
+                </button>
+              );
+            })}
           </nav>
           <div className="stage-label">
             <FlaskConical size={17} />
@@ -577,7 +584,11 @@ export default function TurnWorkspace({
             </span>
           </div>
         </aside>
-        <main ref={mainRef} className={`lab-main view-${view}`} inert={busy}>
+        <main
+          ref={mainRef}
+          className={`lab-main view-${view}${view === "decks" ? " editor-host-main" : ""}`}
+          inert={busy}
+        >
           {project.id &&
             historyError &&
             historyReady !== project.id &&
@@ -650,6 +661,7 @@ export default function TurnWorkspace({
           {frameworkUi?.renderDesign({
             model,
             view,
+            focusKey: contentFocus?.key,
             issues,
             disabled:
               busy ||

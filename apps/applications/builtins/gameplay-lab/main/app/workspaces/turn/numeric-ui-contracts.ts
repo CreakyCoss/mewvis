@@ -43,6 +43,7 @@ export interface NumericFrameworkUi {
   renderDesign(props: {
     model: Model;
     view: NumericView;
+    focusKey?: string;
     issues: ReadinessIssue[];
     disabled: boolean;
     brief: DesignBrief;

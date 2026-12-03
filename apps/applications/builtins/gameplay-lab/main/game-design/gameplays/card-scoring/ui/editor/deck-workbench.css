@@ -1,0 +1,225 @@
+.deck-workbench {
+  --editor-inspector-width: 320px;
+}
+.deck-workbench .editor-pane-heading h2,
+.deck-workbench .editor-status > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deck-workbench .editor-pane-heading > span {
+  flex: none;
+}
+.deck-workbench-list,
+.deck-workbench-grid {
+  list-style: none;
+  margin: 0;
+}
+.deck-workbench-list {
+  overflow: auto;
+  padding: 6px;
+}
+.deck-workbench-list li + li {
+  margin-top: 4px;
+}
+.deck-workbench-list button {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px;
+  min-height: 48px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  text-align: start;
+  color: inherit;
+  background: transparent;
+}
+.deck-workbench-list button:hover,
+.deck-workbench-list button[aria-current="true"] {
+  background: var(--primary-subtle);
+  color: var(--primary);
+}
+.deck-workbench-list button svg {
+  flex: none;
+}
+.deck-workbench-list button > span {
+  min-width: 0;
+  display: grid;
+}
+.deck-workbench-list strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deck-workbench-list small,
+.deck-workbench-card small {
+  color: var(--muted-foreground);
+}
+.deck-workbench-catalog {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+}
+.deck-workbench-toolbar,
+.deck-workbench-add {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: none;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-raised);
+}
+.deck-workbench-search {
+  display: flex;
+  align-items: center;
+  flex: 1 0 min(100%, 152px);
+  min-width: 0;
+  gap: 7px;
+  color: var(--muted-foreground);
+}
+.deck-workbench-search svg {
+  flex: none;
+}
+.deck-workbench-search input {
+  width: 100%;
+  min-width: 0;
+}
+.deck-workbench-add {
+  background: var(--primary-subtle);
+}
+.deck-workbench-add .form-field {
+  flex: 1 1 min(220px, 100%);
+  margin: 0;
+}
+.deck-workbench-add .settings-actions {
+  margin: 0;
+}
+.deck-workbench-grid {
+  display: grid;
+  align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(140px, 100%), 1fr));
+  grid-auto-rows: minmax(126px, auto);
+  gap: 12px;
+  padding: 14px;
+}
+.deck-workbench-grid li {
+  min-width: 0;
+}
+.deck-workbench-card {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 9px;
+  width: 100%;
+  height: 100%;
+  padding: 12px;
+  text-align: start;
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: linear-gradient(
+    155deg,
+    var(--success-subtle),
+    var(--surface-raised) 70%
+  );
+}
+.deck-workbench-card:hover,
+.deck-workbench-card[aria-pressed="true"] {
+  border-color: var(--primary);
+}
+.deck-workbench-card[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+.deck-workbench-card[data-missing="true"] {
+  background: var(--warning-subtle);
+}
+.deck-workbench-card-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--success);
+  font-size: 12px;
+}
+.deck-workbench-card[data-missing="true"] .deck-workbench-card-meta {
+  color: var(--warning);
+}
+.deck-workbench-card-meta b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.deck-workbench-card-meta > span,
+.deck-workbench-card > :is(strong, small) {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.deck-workbench-empty {
+  padding: 20px 14px;
+}
+.deck-workbench .editor-inspector-body > .settings-section {
+  padding: 0;
+  border: 0;
+}
+.deck-workbench .editor-inspector .rule-grid,
+.deck-card-inspector-stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.deck-workbench .editor-inspector :is(.form-field, input, textarea) {
+  min-width: 0;
+}
+.deck-card-inspector {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.deck-card-inspector-section + .deck-card-inspector-section {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.deck-card-inspector-section h3 {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.deck-card-references {
+  margin-bottom: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--primary-subtle);
+  color: var(--foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.deck-workbench .editor-status details ul {
+  max-height: min(35vh, 280px);
+  overflow: auto;
+}
+@container workbench (max-width: 700px) {
+  .deck-workbench-catalog {
+    max-height: 400px;
+  }
+}
+@container workbench (max-width: 490px) {
+  .deck-workbench .editor-layout {
+    grid-template-areas: "outliner" "canvas" "inspector";
+  }
+  .deck-workbench-list {
+    max-height: 140px;
+  }
+  .deck-workbench-catalog {
+    max-height: 340px;
+  }
+}

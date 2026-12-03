@@ -2,6 +2,7 @@ import type { Issue } from "../contracts";
 import { isNumber } from "../utils";
 import { validateTurnRules } from "../turns/validation";
 import {
+  MAX_CARD_COPIES,
   MAX_CARD_DEFINITIONS,
   MAX_DECKS,
   MAX_DECK_SIZE,
@@ -163,9 +164,9 @@ export function validateCardModel(input: unknown, draft = false): Issue[] {
       if (
         !object(entry) ||
         !identifier(entry.card) ||
-        !integer(entry.count, 1, 100)
+        !integer(entry.count, 1, MAX_CARD_COPIES)
       ) {
-        add(path, "牌库每种卡牌需引用有效标识，数量为 1–100。");
+        add(path, `牌库每种卡牌需引用有效标识，数量为 1–${MAX_CARD_COPIES}。`);
         continue;
       }
       keys(entry, ["card", "count"], path);

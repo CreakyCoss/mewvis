@@ -5,6 +5,7 @@ import {
 import { Copy, Plus } from "lucide-react";
 import { useState } from "react";
 import {
+  MAX_CARD_COPIES,
   MAX_DECKS,
   MAX_DECK_SIZE,
   type CardModel,
@@ -27,10 +28,12 @@ export function DeckEditor({
   model,
   deck,
   update,
+  showEntries = true,
 }: {
   model: CardModel;
   deck: DeckDefinition;
   update(change: (model: CardModel) => void): void;
+  showEntries?: boolean;
 }) {
   const [error, setError] = useState("");
   const patch = (change: (deck: DeckDefinition) => void) =>
@@ -56,8 +59,8 @@ export function DeckEditor({
     <section
       className="settings-section"
       aria-label={`牌库 ${deck.name}`}
-      data-content-key={`deck:${deck.id}`}
-      tabIndex={-1}
+      data-content-key={showEntries ? `deck:${deck.id}` : undefined}
+      tabIndex={showEntries ? -1 : undefined}
     >
       <div className="section-title">
         <h2>{deck.name || "未命名牌库"}</h2>
@@ -140,84 +143,92 @@ export function DeckEditor({
       <p className="hint">
         开局只按“开局抽牌数”抽牌。出牌进入弃牌区；阶段开始补牌发生在该玩家下一次开始行动时。抽牌不足时保留已有手牌，少于最少出牌数时不能提交组合。
       </p>
-      <h3>牌库组成</h3>
-      {deck.entries.map((entry, i) => {
-        const known = model.cards.some((card) => card.id === entry.card);
-        return (
-          <div className="deck-entry" key={i}>
-            <label className="form-field">
-              卡牌
-              <NativeSelect
-                aria-label={`牌库卡牌 ${i + 1}`}
-                size="sm"
-                value={entry.card}
-                onChange={(event) =>
-                  patch((deck) => {
-                    deck.entries[i].card = event.target.value;
-                  })
-                }
-              >
-                {!known && (
-                  <NativeSelectOption value={entry.card}>
-                    缺失定义：{entry.card}
-                  </NativeSelectOption>
-                )}
-                {model.cards
-                  .filter(
-                    (card) =>
-                      card.id === entry.card ||
-                      !deck.entries.some((other) => other.card === card.id),
-                  )
-                  .map((card) => (
-                    <NativeSelectOption key={card.id} value={card.id}>
-                      {card.name} · {card.group} · {card.value}
-                    </NativeSelectOption>
-                  ))}
-              </NativeSelect>
-            </label>
-            <label className="form-field">
-              数量
-              <input
-                aria-label={`牌库卡牌 ${i + 1} 数量`}
-                type="number"
-                min={1}
-                max={100}
-                value={entry.count}
-                onChange={(event) =>
-                  patch((deck) => {
-                    deck.entries[i].count = amount(event.target.value, 1, 100);
-                  })
-                }
-              />
-            </label>
-            <button
-              className="text-button danger-text"
-              aria-label={`移除牌库卡牌 ${i + 1}`}
-              onClick={() =>
-                patch((deck) => {
-                  deck.entries.splice(i, 1);
-                })
-              }
-            >
-              移除
-            </button>
-          </div>
-        );
-      })}
-      <button
-        className="text-button"
-        disabled={!unused.length}
-        onClick={() =>
-          patch((deck) => {
-            deck.entries.push({ card: unused[0].id, count: 1 });
-          })
-        }
-      >
-        <Plus size={14} />
-        添加卡牌到牌库
-      </button>
-      {!model.cards.length && (
-        <p className="hint">先在“卡牌定义”中创建自己的卡牌。</p>
+      {showEntries && (
+        <>
+          <h3>牌库组成</h3>
+          {deck.entries.map((entry, i) => {
+            const known = model.cards.some((card) => card.id === entry.card);
+            return (
+              <div className="deck-entry" key={i}>
+                <label className="form-field">
+                  卡牌
+                  <NativeSelect
+                    aria-label={`牌库卡牌 ${i + 1}`}
+                    size="sm"
+                    value={entry.card}
+                    onChange={(event) =>
+                      patch((deck) => {
+                        deck.entries[i].card = event.target.value;
+                      })
+                    }
+                  >
+                    {!known && (
+                      <NativeSelectOption value={entry.card}>
+                        缺失定义：{entry.card}
+                      </NativeSelectOption>
+                    )}
+                    {model.cards
+                      .filter(
+                        (card) =>
+                          card.id === entry.card ||
+                          !deck.entries.some((other) => other.card === card.id),
+                      )
+                      .map((card) => (
+                        <NativeSelectOption key={card.id} value={card.id}>
+                          {card.name} · {card.group} · {card.value}
+                        </NativeSelectOption>
+                      ))}
+                  </NativeSelect>
+                </label>
+                <label className="form-field">
+                  数量
+                  <input
+                    aria-label={`牌库卡牌 ${i + 1} 数量`}
+                    type="number"
+                    min={1}
+                    max={MAX_CARD_COPIES}
+                    value={entry.count}
+                    onChange={(event) =>
+                      patch((deck) => {
+                        deck.entries[i].count = amount(
+                          event.target.value,
+                          1,
+                          MAX_CARD_COPIES,
+                        );
+                      })
+                    }
+                  />
+                </label>
+                <button
+                  className="text-button danger-text"
+                  aria-label={`移除牌库卡牌 ${i + 1}`}
+                  onClick={() =>
+                    patch((deck) => {
+                      deck.entries.splice(i, 1);
+                    })
+                  }
+                >
+                  移除
+                </button>
+              </div>
+            );
+          })}
+          <button
+            className="text-button"
+            disabled={!unused.length}
+            onClick={() =>
+              patch((deck) => {
+                deck.entries.push({ card: unused[0].id, count: 1 });
+              })
+            }
+          >
+            <Plus size={14} />
+            添加卡牌到牌库
+          </button>
+          {!model.cards.length && (
+            <p className="hint">先在“卡牌定义”中创建自己的卡牌。</p>
+          )}
+        </>
       )}
       {error && (
         <p className="form-error" role="alert">

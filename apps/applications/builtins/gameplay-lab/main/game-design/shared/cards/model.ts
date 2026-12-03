@@ -43,6 +43,17 @@ export const cardSimulator: SimulatorRef = {
 export const MAX_CARD_DEFINITIONS = 100;
 export const MAX_DECKS = 20;
 export const MAX_DECK_SIZE = 500;
+export const MAX_CARD_COPIES = 100;
+
+export function newCard(): CardDefinition {
+  return {
+    id: uid("card"),
+    name: "新卡牌",
+    description: "",
+    group: "默认",
+    value: 1,
+  };
+}
 
 export function blankCardModel(name: string): CardModel {
   return {

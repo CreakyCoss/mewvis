@@ -1,7 +1,6 @@
 import type { CardModel } from "../../../../shared/cards/model";
 import type { ReadinessIssue } from "../../../../shared/contracts";
 import { cardScoringDefinition } from "../../definition";
-import type { CardDesignTab } from "./CardScoringEditor";
 export function CardScoringOverview({
   model,
   issues,
@@ -16,7 +15,7 @@ export function CardScoringOverview({
   model: CardModel;
   issues: ReadinessIssue[];
   disabled: boolean;
-  open(tab: CardDesignTab): void;
+  open(tab: "cards" | "decks" | "scoring"): void;
   play(): void;
   fix(issue: ReadinessIssue): void;
   brief: { coreLoop: string; question: string };
