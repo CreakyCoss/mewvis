@@ -1,6 +1,7 @@
-import { CircleHelp, Gamepad2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CircleHelp, Gamepad2, Layers3 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import appIcon from "../../assets/icon-sandbox.png";
+import { Editor } from "../editor/Editor";
 import { Playground, type PlaygroundGameId } from "./playground/Playground";
 import type { TemplateId } from "../game-design/registry";
 import { frameworkWorkspace } from "./registry/workspaces";
@@ -27,6 +28,8 @@ export default function App() {
     [error, setError] = useState(""),
     [revision, setRevision] = useState(0);
   const [preset, setPreset] = useState<TemplateId>();
+  const [editorOpen, setEditorOpen] = useState(false);
+  const editorButton = useRef<HTMLButtonElement>(null);
   const [modal, setModal] = useState<"project" | "help" | null>(null);
   const [home, setHome] = useState<"library" | "playground" | PlaygroundGameId>(
     "library",
@@ -88,6 +91,16 @@ export default function App() {
     const Workspace = frameworkWorkspace(active);
     return <Workspace key={active.id} initialProject={active} onExit={exit} />;
   }
+  if (editorOpen) {
+    return (
+      <Editor
+        close={() => {
+          setEditorOpen(false);
+          requestAnimationFrame(() => editorButton.current?.focus());
+        }}
+      />
+    );
+  }
   return (
     <div className="lab-app library-home">
       <header className="lab-header">
@@ -115,6 +128,20 @@ export default function App() {
           </button>
         </nav>
         <div className="header-actions">
+          {inLibrary && (
+            <button
+              type="button"
+              className="button"
+              ref={editorButton}
+              aria-label="试用场景编辑器"
+              title="试用场景编辑器"
+              disabled={busy}
+              onClick={() => setEditorOpen(true)}
+            >
+              <Layers3 size={16} aria-hidden="true" />
+              <span>试用场景编辑器</span>
+            </button>
+          )}
           <button
             className="button"
             aria-label="使用指南"
