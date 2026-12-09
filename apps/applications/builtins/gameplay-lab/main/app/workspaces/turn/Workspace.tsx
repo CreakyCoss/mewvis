@@ -25,18 +25,12 @@ import {
   type Model,
   type NodeKind,
 } from "../../../game-design/shared/turns/model";
-import {
-  frameworkDefinition,
-  type FrameworkId,
-} from "../../../game-design/registry";
+import { GamePlayer } from "../../../game-editor/GamePlayer";
 import { numericFrameworkUi } from "./numeric-ui";
 import type { NumericView as View } from "./numeric-ui-contracts";
 import { PlayWindow } from "../../ui/components/PlayWindow";
 import type { ContentLocation } from "../../../game-design/shared/content";
-import {
-  type ReadinessIssue,
-  type SimulatorRef,
-} from "../../../game-design/shared/contracts";
+import type { ReadinessIssue } from "../../../game-design/shared/contracts";
 import { useContentFocus, type ContentFocus } from "../../ui/use-content-focus";
 import { copy, uid } from "../../../game-design/shared/utils";
 import { useExperimentRunner } from "./experiments/use-experiment-runner";
@@ -54,11 +48,7 @@ import { ProjectSettings } from "../../projects/components/ProjectForms";
 import { ProjectOverview } from "../../projects/components/ProjectOverview";
 import { projectContent } from "../../projects/content";
 import { type TemplateId } from "../../../game-design/registry";
-import {
-  isCardScoringProject,
-  isTurnProject,
-  type Project,
-} from "../../projects/model";
+import { isTurnProject, type Project } from "../../projects/model";
 import { ExportDesignNotice } from "../../projects/components/ExportDesignNotice";
 import { exportProjectDesign } from "../../projects/export-design";
 import { projectRepository } from "../../projects/repository";
@@ -229,24 +219,10 @@ export default function TurnWorkspace({
       return { ...project, model };
     });
   }
-  function metadata(
-    patch: Partial<
-      Pick<Project, "simulator" | "brief" | "direction" | "gameType">
-    >,
-  ) {
+  function metadata(patch: Pick<Project, "brief">) {
     setProject((project) => ({ ...project, ...copy(patch) }));
   }
 
-  function selectSimulator(
-    ref: SimulatorRef | null,
-    direction: FrameworkId | null,
-  ) {
-    if (direction && frameworkDefinition(direction)?.schema !== model.format) {
-      setError("该玩法需要不同的模型结构，请另建项目。");
-      return;
-    }
-    metadata({ simulator: ref, direction });
-  }
   function openDefinition(type: NodeKind) {
     setKind(type);
     setLabel("");
@@ -376,8 +352,7 @@ export default function TurnWorkspace({
       setBusy(false);
     }
   }
-  async function exportCardDesign() {
-    if (!isCardScoringProject(project)) return;
+  async function exportDesign() {
     setBusy(true);
     try {
       setExportPath(await exportProjectDesign(project));
@@ -514,16 +489,14 @@ export default function TurnWorkspace({
           草稿 · {saveStatus}
         </span>
         <div className="header-actions">
-          {isCardScoringProject(project) && (
-            <button
-              className="button"
-              disabled={busy || !!issues.length}
-              onClick={() => void exportCardDesign()}
-            >
-              <Download size={17} />
-              导出方案
-            </button>
-          )}
+          <button
+            className="button"
+            disabled={busy || !!issues.length}
+            onClick={() => void exportDesign()}
+          >
+            <Download size={17} />
+            导出方案
+          </button>
           {trial && (
             <button
               className="button"
@@ -728,7 +701,6 @@ export default function TurnWorkspace({
               }
               update={update}
               brief={(brief) => metadata({ brief })}
-              selectSimulator={selectSimulator}
               add={openDefinition}
               fix={fixReadiness}
               run={() => void begin()}
@@ -766,7 +738,6 @@ export default function TurnWorkspace({
               }
               reload={reloadProject}
               reset={resetProject}
-              selectSimulator={selectSimulator}
             />
           )}
           {view === "rules" && <RulesEditor model={model} update={update} />}
@@ -857,34 +828,45 @@ export default function TurnWorkspace({
           busy={busy}
           error={error}
           close={() => setPlayOpen(false)}
+          sceneName={
+            model.format === "gameplay-model-v1" ? "资源试玩" : undefined
+          }
           scene={
-            frameworkUi ? (
-              <>
-                {JSON.stringify(trial.run.model) !== JSON.stringify(model) && (
-                  <p className="play-window-notice">
-                    设计方案已修改，本局继续使用开局时的规则。新开局时使用当前方案。
-                  </p>
-                )}
-                {frameworkUi.renderScene({
-                  trial,
-                  cursor,
-                  cards,
-                  busy,
-                  readOnly: !!previewTrial,
-                  setCursor,
-                  setCards,
-                  execute: (action, automatic) =>
-                    void execute(action, automatic),
-                  executeChoice: (choice) => void executeChoice(choice),
-                  newGame: () => void begin(),
-                  newGameDisabled:
-                    !!issues.length ||
-                    !!configError ||
-                    !!setupValidation.runError ||
-                    historyReady !== project.id,
-                })}
-              </>
-            ) : undefined
+            <>
+              {JSON.stringify(trial.run.model) !== JSON.stringify(model) && (
+                <p className="play-window-notice">
+                  设计方案已修改，本局继续使用开局时的规则。新开局时使用当前方案。
+                </p>
+              )}
+              {frameworkUi?.renderScene({
+                trial,
+                cursor,
+                cards,
+                busy,
+                readOnly: !!previewTrial,
+                setCursor,
+                setCards,
+                execute: (action, automatic) => void execute(action, automatic),
+                executeChoice: (choice) => void executeChoice(choice),
+                newGame: () => void begin(),
+                newGameDisabled:
+                  !!issues.length ||
+                  !!configError ||
+                  !!setupValidation.runError ||
+                  historyReady !== project.id,
+              }) ?? (
+                <GamePlayer
+                  gameplayId="resource-development"
+                  run={trial.run}
+                  busy={busy}
+                  readOnly={!!previewTrial}
+                  cursor={cursor}
+                  setCursor={setCursor}
+                  execute={(action) => void execute(action)}
+                  autoStep={() => void execute("", true)}
+                />
+              )}
+            </>
           }
           inspection={
             <RunView

@@ -19,8 +19,8 @@ import {
 import { simulatorName } from "../../../game-design/gameplays/turn-simulators";
 import { ApplicationForm } from "../../ui/components/Form";
 import { type SimulatorRef } from "../../../game-design/shared/contracts";
-import { isCardScoringProject, type AnyProject, type Project } from "../model";
-import { projectDesignFile, projectDirectory, projectFile } from "../paths";
+import type { AnyProject, Project } from "../model";
+import { projectDesignFile, projectDirectory } from "../paths";
 import { projectRepository } from "../repository";
 import { FrameworkPicker } from "./FrameworkPicker";
 import { frameworkCreation } from "../../../game-design/registry";
@@ -312,17 +312,12 @@ export function ProjectSettings({
   rename,
   reload,
   reset,
-  selectSimulator,
 }: {
   project: Project;
   busy: boolean;
   rename(name: string): void;
   reload(): Promise<void>;
   reset(exampleId: TemplateId): Promise<void>;
-  selectSimulator(
-    ref: SimulatorRef | null,
-    direction: FrameworkId | null,
-  ): void;
 }) {
   const [exampleId, setTemplateId] = useState<TemplateId | "">(
     project.exampleId ?? "",
@@ -381,14 +376,7 @@ export function ProjectSettings({
           </label>
           <label className="form-field">
             模型文件
-            <input
-              readOnly
-              value={
-                isCardScoringProject(project)
-                  ? projectDesignFile(project.path)
-                  : projectFile(project.path)
-              }
-            />
+            <input readOnly value={projectDesignFile(project.path)} />
           </label>
           <button className="button" onClick={() => setConfirm("reload")}>
             <FolderOpen size={16} />
@@ -398,18 +386,11 @@ export function ProjectSettings({
         <section className="settings-section">
           <h2>玩法框架与兼容模拟器</h2>
           <FrameworkPicker
-            disabled={isCardScoringProject(project)}
-            schema={project.model.format}
             gameType={project.gameType}
             value={project.direction}
             simulator={project.simulator}
-            change={selectSimulator}
           />
-          <p className="hint">
-            {isCardScoringProject(project)
-              ? "组合计分方案使用创建时选定的内置规则。"
-              : "更换模拟器保留当前规则；不兼容项会在策划概览中提示。已有运行保留原模拟器快照。"}
-          </p>
+          <p className="hint">项目使用创建时选定的玩法框架。</p>
         </section>
         <section className="settings-section">
           <h2>示例方案</h2>

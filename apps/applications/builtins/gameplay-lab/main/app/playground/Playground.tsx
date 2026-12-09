@@ -31,10 +31,8 @@ import {
 import { TemporaryCard } from "../../game-editor/scenes/card-scoring/TemporaryCard";
 import { TemporaryStory } from "../../game-editor/scenes/branching-story/TemporaryStory";
 import { TemporaryBoard } from "../../game-editor/TemporaryBoard";
-import {
-  DoudizhuGame,
-  ResourceGame,
-} from "../../game-editor/scenes/TemporaryGames";
+import { DoudizhuGame } from "../../game-editor/scenes/TemporaryGames";
+import { TemporaryResource } from "../../game-editor/scenes/resource-development/TemporaryResource";
 import "./styles.css";
 
 const icons = {
@@ -100,10 +98,7 @@ function GameSession({
   const controls = { seed: (42 + attempt) >>> 0, restart, exit, perform };
   const design =
     document ??
-    (game &&
-    (game.gameplayId === "board-economy" ||
-      game.gameplayId === "branching-story" ||
-      game.gameplayId === "card-scoring")
+    (game && game.gameplayId !== "doudizhu"
       ? designDocument(game.create())
       : undefined);
   let scene: ReactNode;
@@ -118,11 +113,12 @@ function GameSession({
       case "card-scoring":
         scene = <TemporaryCard document={design} {...controls} />;
         break;
+      case "resource-development":
+        scene = <TemporaryResource document={design} {...controls} />;
+        break;
     }
   } else if (game?.gameplayId === "doudizhu") {
     scene = <DoudizhuGame create={game.create} {...controls} />;
-  } else if (game?.gameplayId === "resource-development") {
-    scene = <ResourceGame create={game.create} {...controls} />;
   }
   return (
     <>

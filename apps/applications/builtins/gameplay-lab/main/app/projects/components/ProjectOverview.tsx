@@ -1,11 +1,8 @@
 import { CheckCircle2, Circle, Play, Plus } from "lucide-react";
 import { collectionsOf } from "../../../game-design/shared/cards/collections";
 import type { Model, NodeKind } from "../../../game-design/shared/turns/model";
-import { gameTypeName, type FrameworkId } from "../../../game-design/registry";
-import {
-  type ReadinessIssue,
-  type SimulatorRef,
-} from "../../../game-design/shared/contracts";
+import { gameTypeName } from "../../../game-design/registry";
+import type { ReadinessIssue } from "../../../game-design/shared/contracts";
 import { projectReadiness } from "../compatibility";
 import { playablePresets } from "../../../game-design/registry";
 import type { DesignBrief, Project } from "../model";
@@ -16,7 +13,6 @@ export function ProjectOverview({
   runDisabled,
   update,
   brief,
-  selectSimulator,
   add,
   fix,
   run,
@@ -26,10 +22,6 @@ export function ProjectOverview({
   runDisabled: boolean;
   update(change: (m: Model) => void): void;
   brief(value: DesignBrief): void;
-  selectSimulator(
-    ref: SimulatorRef | null,
-    direction: FrameworkId | null,
-  ): void;
   add(kind: NodeKind): void;
   fix(issue: ReadinessIssue): void;
   run(): void;
@@ -66,14 +58,11 @@ export function ProjectOverview({
       </div>
       <div className="overview-grid">
         <section className="settings-section">
-          <h2>玩法选择</h2>
+          <h2>项目玩法</h2>
           <FrameworkPicker
-            schema={project.model.format}
             gameType={project.gameType}
             value={project.direction}
             simulator={project.simulator}
-            change={selectSimulator}
-            disabled={busy}
           />
           <p className="hint">
             示例是可选的创建起点。当前工作区按游戏类型组织，规则只有通过玩法框架及模拟器的兼容性检查后才能运行。

@@ -21,7 +21,7 @@ import type {
 import {
   blankModel,
   resourceDevelopmentDefinition,
-  resourceDevelopmentExample,
+  createResourceBaseline,
 } from "./gameplays/resource-development";
 import {
   cardScoringDefinition,
@@ -38,7 +38,7 @@ import {
 } from "./gameplays/doudizhu";
 import { copy } from "./shared/utils";
 
-import type { Model, NumericModel } from "./shared/turns/model";
+import type { Model } from "./shared/turns/model";
 
 export type GameplayModel = Model | BoardModel | NarrativeModel | DoudizhuModel;
 export type { FrameworkId, GameTypeId } from "./shared/gameplay-contracts";
@@ -165,7 +165,7 @@ export const playablePresets = [
     gameplayId: "resource-development",
     name: "回合资源发展",
     description: "在提升产能和推进研究之间做取舍。",
-    create: () => copy(resourceDevelopmentExample) as NumericModel,
+    create: createResourceBaseline,
   },
   {
     id: "mist-harbor",

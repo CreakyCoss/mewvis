@@ -8,14 +8,6 @@ import {
   type DoudizhuCommand,
 } from "../../game-design/gameplays/doudizhu";
 import { ComposedDoudizhuTable } from "./doudizhu";
-import { resourceSimulator } from "../../game-design/gameplays/resource-development";
-import { ResourceTable } from "./resource-development";
-import { choose } from "../../game-design/shared/turns/engine";
-import type { NumericModel } from "../../game-design/shared/turns/model";
-import {
-  advanceSimulatedRun,
-  createSimulatedRun,
-} from "../../game-design/shared/turns/simulation";
 
 export interface GameProps<Model> {
   create(): Model;
@@ -75,27 +67,6 @@ export function DoudizhuGame({
           const command = chooseDoudizhu(model, view, false);
           setSelected(command.type === "play" ? command.cards : []);
         })
-      }
-    />
-  );
-}
-
-export function ResourceGame({
-  create,
-  seed,
-  perform,
-}: GameProps<NumericModel>) {
-  const [run, setRun] = useState(() =>
-    createSimulatedRun(resourceSimulator.ref, create(), seed),
-  );
-  return (
-    <ResourceTable
-      run={run}
-      execute={(action) =>
-        perform(() => setRun(advanceSimulatedRun(run, { action })))
-      }
-      autoStep={() =>
-        perform(() => setRun(advanceSimulatedRun(run, choose(run, "goal"))))
       }
     />
   );

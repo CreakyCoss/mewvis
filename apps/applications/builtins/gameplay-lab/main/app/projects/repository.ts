@@ -1,4 +1,3 @@
-import { createBoardModel } from "../../game-design/gameplays/board-economy";
 import {
   defaultFramework,
   frameworkCreation,
@@ -12,8 +11,6 @@ import {
   getApplicationFileClient,
   type ApplicationFileClient,
 } from "@mewvis/app-sdk/files";
-import { blankNarrative } from "../../game-design/gameplays/branching-story";
-import { createBlankCardScoringModel } from "../../game-design/gameplays/card-scoring";
 import {
   frameworkDefinition,
   frameworkForSimulator,
@@ -24,7 +21,6 @@ import {
   type GameTypeId,
 } from "../../game-design/registry";
 import { createFrameworkModel } from "../../game-design/registry";
-import { blankModel } from "../../game-design/gameplays/resource-development";
 import {
   isSimulatorRef,
   type SimulatorRef,
@@ -321,8 +317,11 @@ export function createProjectRepository(
           source === "example" ? playablePreset(input.exampleId!) : undefined;
         const gameType =
           input.gameType ??
-          frameworkDefinition(input.direction ?? example?.gameplayId)
-            ?.gameType ??
+          frameworkDefinition(
+            input.direction ??
+              example?.gameplayId ??
+              frameworkForSimulator(input.simulator),
+          )?.gameType ??
           (input.simulator?.id === "card-combination" ? "card" : "systems");
         if (!isGameType(gameType)) throw new Error("请选择可用的游戏类型。");
         if (
@@ -336,33 +335,24 @@ export function createProjectRepository(
               ? exampleSimulator(input.exampleId!)
               : input.direction
                 ? (frameworkDefinition(input.direction)?.simulator ?? null)
-                : gameType !== "systems"
-                  ? defaultFramework(gameType).simulator
-                  : null
+                : defaultFramework(gameType).simulator
             : input.simulator;
         const direction =
           input.direction === undefined
             ? frameworkForSimulator(simulator)
             : input.direction;
-        const fixedFramework =
-          gameType !== "systems" && direction !== "doudizhu"
-            ? defaultFramework(gameType)
-            : undefined;
         if (
-          direction !== null &&
-          (!isFramework(direction) ||
-            frameworkDefinition(direction)?.gameType !== gameType)
+          !isFramework(direction) ||
+          frameworkDefinition(direction)?.gameType !== gameType
         )
           throw new Error("玩法框架与游戏类型不兼容。");
+        const framework = frameworkDefinition(direction)!;
         if (
-          fixedFramework &&
-          (direction !== fixedFramework.id ||
-            simulator?.id !== fixedFramework.simulator.id ||
-            simulator.version !== fixedFramework.simulator.version)
+          direction !== "doudizhu" &&
+          (simulator?.id !== framework.simulator.id ||
+            simulator.version !== framework.simulator.version)
         )
-          throw new Error(
-            `项目需使用「${fixedFramework.name}」的内置规则版本。`,
-          );
+          throw new Error(`项目需使用「${framework.name}」的内置规则版本。`);
         if (
           source === "example" &&
           direction &&
@@ -381,15 +371,7 @@ export function createProjectRepository(
         const model =
           source === "example"
             ? exampleModel(input.exampleId!)
-            : direction
-              ? createFrameworkModel(direction, name, input.presetId)
-              : gameType === "board"
-                ? createBoardModel(name)
-                : gameType === "narrative"
-                  ? blankNarrative(name)
-                  : gameType === "card"
-                    ? createBlankCardScoringModel(name)
-                    : blankModel(name);
+            : createFrameworkModel(direction, name, input.presetId);
         const directory = projectDirectory(input.parent, name);
         const workspace = await data.workspaces.create({
           name,
@@ -494,22 +476,13 @@ export function createProjectRepository(
             "项目文件已在外部修改，请重新读取后再切换模板或重置。",
           );
         }
-        const backupRoot = `${snapshot.path}/backups`;
-        const backupName = `${new Date().toISOString().replaceAll(":", "-")}-${uid("rules")}`;
-        let backup: string;
-        if (usesDesignFiles(actual)) {
-          backup = `${backupRoot}/${backupName}`;
-          await files.mkdir(backup);
-          for (const { path, text } of documents)
-            await files.writeText(
-              backup + path.slice(snapshot.path.length),
-              text,
-            );
-        } else {
-          backup = `${backupRoot}/${backupName}.json`;
-          await files.mkdir(backupRoot);
-          await files.writeText(backup, documents[0].text);
-        }
+        const backup = `${snapshot.path}/backups/${new Date().toISOString().replaceAll(":", "-")}-${uid("rules")}`;
+        await files.mkdir(backup);
+        for (const { path, text } of documents)
+          await files.writeText(
+            backup + path.slice(snapshot.path.length),
+            text,
+          );
         model.id = snapshot.model.id;
         model.name = snapshot.model.name;
         const next = {

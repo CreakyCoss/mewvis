@@ -2,7 +2,6 @@ import { ArrowRight, Flag } from "lucide-react";
 import {
   actionReason,
   actor,
-  current,
   type Run,
 } from "../../../game-design/shared/turns/engine";
 import "./table.css";
@@ -11,15 +10,27 @@ export function ResourceTable({
   run,
   execute,
   autoStep,
+  busy = false,
+  readOnly = false,
+  cursor = -1,
+  setCursor,
 }: {
   run: Run;
   execute(action: string): void;
   autoStep(): void;
+  busy?: boolean;
+  readOnly?: boolean;
+  cursor?: number;
+  setCursor?(step: number): void;
 }) {
   const { model } = run;
-  const state = current(run);
+  const replaying = cursor >= 0;
+  const latest = run.entries.length - 1;
+  const index = replaying ? Math.min(cursor, latest) : latest;
+  const entry = run.entries[index];
+  const state = entry.state;
   const player = actor(state);
-  const entry = run.entries.at(-1)!;
+  const locked = busy || readOnly || replaying;
   return (
     <section className="resource-table" aria-label="资源发展试玩">
       <header className="resource-table-header">
@@ -31,6 +42,29 @@ export function ResourceTable({
         </div>
         <strong>剩余 {state.remaining} 次行动</strong>
       </header>
+      {(replaying || readOnly) && setCursor && (
+        <div className="notice-banner">
+          <strong>
+            {readOnly ? "实验样本回放" : "历史回放"} · 第 {index} 步
+          </strong>
+          <input
+            type="range"
+            aria-label="资源试玩回放步骤"
+            min={0}
+            max={latest}
+            value={index}
+            disabled={busy}
+            onChange={(event) => setCursor(Number(event.target.value))}
+          />
+          <button
+            className="text-button"
+            disabled={busy || (readOnly && index === latest)}
+            onClick={() => setCursor(readOnly ? latest : -1)}
+          >
+            {readOnly ? "查看结算" : "返回最新状态"}
+          </button>
+        </div>
+      )}
       <div className="resource-table-layout">
         <section className="settings-section">
           <h2>资源与进度</h2>
@@ -70,7 +104,7 @@ export function ResourceTable({
               return (
                 <button
                   key={action.id}
-                  disabled={!!reason}
+                  disabled={locked || !!reason}
                   onClick={() => execute(action.id)}
                 >
                   <span>
@@ -85,14 +119,14 @@ export function ResourceTable({
           <div className="resource-tools">
             <button
               className="button"
-              disabled={!!state.outcome}
+              disabled={locked || !!state.outcome}
               onClick={() => execute("__end_turn")}
             >
               结束行动
             </button>
             <button
               className="button"
-              disabled={!!state.outcome}
+              disabled={locked || !!state.outcome}
               onClick={autoStep}
             >
               策略单步

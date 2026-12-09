@@ -33,7 +33,7 @@ test("first launch stays empty and only explicit creation copies a template JSON
   const readTemplates = () =>
     Promise.all(
       [
-        "resource-development/example.json",
+        "resource-development/presets/development.json",
         "card-scoring/presets/combination.json",
       ].map((file) =>
         readFile(join(root, "main/game-design/gameplays", file), "utf8"),
@@ -163,44 +163,47 @@ test("applying and resetting a card preset backs up the design and preserves pro
 test("external JSON changes block stale saves and resets until explicit reload", async (t) => {
   const e = await fixture(t),
     p = await create(e),
-    path = f.projectFile(p.path);
+    path = f.projectDesignFile(p.path);
   const disk = JSON.parse(await readFile(path, "utf8"));
-  disk.fields[0].initial = 77;
+  disk.model.fields[0].initial = 77;
   await externalWrite(path, disk);
   p.model.fields[0].initial = 66;
-  await assert.rejects(
-    e.repo.saveProject(p),
-    (error) => error.code === "FILE_CHANGED",
+  await assert.rejects(e.repo.saveProject(p), /外部修改/);
+  assert.equal(
+    JSON.parse(await readFile(path, "utf8")).model.fields[0].initial,
+    77,
   );
-  assert.equal(JSON.parse(await readFile(path, "utf8")).fields[0].initial, 77);
-  await assert.rejects(
-    e.repo.reset(p, "development"),
-    (error) => error.code === "FILE_CHANGED",
-  );
+  await assert.rejects(e.repo.reset(p, "development"), /外部修改/);
   const restored = await e.repo.reload(p);
   assert.equal(restored.model.fields[0].initial, 77);
   restored.model.fields[0].initial = 88;
   await e.repo.saveProject(restored);
-  assert.equal(JSON.parse(await readFile(path, "utf8")).fields[0].initial, 88);
+  assert.equal(
+    JSON.parse(await readFile(path, "utf8")).model.fields[0].initial,
+    88,
+  );
 });
 
 test("unchanged UI state cannot bypass external-change checks during reset", async (t) => {
   const e = await fixture(t),
     p = await create(e),
-    path = f.projectFile(p.path);
+    path = f.projectDesignFile(p.path);
   const disk = JSON.parse(await readFile(path, "utf8"));
-  disk.fields[0].initial = 101;
+  disk.model.fields[0].initial = 101;
   await externalWrite(path, disk);
   await assert.rejects(e.repo.reset(p, "development"), /外部修改/);
   p.model.fields[0].initial = 66;
   await assert.rejects(e.repo.saveProject(p), /重新打开/);
-  assert.equal(JSON.parse(await readFile(path, "utf8")).fields[0].initial, 101);
+  assert.equal(
+    JSON.parse(await readFile(path, "utf8")).model.fields[0].initial,
+    101,
+  );
 });
 
 test("unreadable projects keep their index and do not block healthy projects", async (t) => {
   const e = await fixture(t),
     p = await create(e, "损坏项目");
-  await writeFile(f.projectFile(p.path), "{broken");
+  await writeFile(f.projectDesignFile(p.path), "{broken");
   const list = await f.createProjectRepository(e.data, e.files).list();
   assert.equal(list.incompatible.length, 1);
   assert.equal(list.projects.length, 0);
@@ -209,7 +212,7 @@ test("unreadable projects keep their index and do not block healthy projects", a
     (await e.data.storage.getItem(f.LIBRARY_KEY)).projects.length,
     2,
   );
-  assert.equal(await readFile(f.projectFile(p.path), "utf8"), "{broken");
+  assert.equal(await readFile(f.projectDesignFile(p.path), "utf8"), "{broken");
 });
 
 test("cancelled pickers create no projects and failed initialization cleans up only the new directory", async (t) => {
@@ -239,10 +242,9 @@ test("cancelled pickers create no projects and failed initialization cleans up o
 test("a failed reload of a replaced project cannot authorize stale UI writes", async (t) => {
   const e = await fixture(t),
     p = await create(e),
-    path = f.projectFile(p.path);
+    path = f.projectMetadataFile(p.path);
   const disk = JSON.parse(await readFile(path, "utf8"));
-  disk.project.id = "replacement-project";
-  disk.fields[0].initial = 203;
+  disk.id = "replacement-project";
   await externalWrite(path, disk);
   await assert.rejects(e.repo.reload(p), /标识/);
   p.model.fields[0].initial = 66;
@@ -493,10 +495,10 @@ test("configuration writes protect external edits, exclusive creation and corrup
   await settings.load(other);
   await settings.save(other, fresh);
   const document = JSON.parse(
-    await readFile(f.projectFile(other.path), "utf8"),
+    await readFile(f.projectMetadataFile(other.path), "utf8"),
   );
-  document.project.id = "project-replaced";
-  await externalWrite(f.projectFile(other.path), document);
+  document.id = "project-replaced";
+  await externalWrite(f.projectMetadataFile(other.path), document);
   fresh.scenarios[0].name = "stale";
   await assert.rejects(settings.save(other, fresh), /标识/);
 });
@@ -529,7 +531,7 @@ test("version and parameter comparisons persist, resume and replay their own rul
   });
   project.model.actions[1].costs[0].value = 16;
   await repo.saveProject(project);
-  const core = await readFile(f.projectFile(project.path), "utf8"),
+  const core = await readFile(f.projectDesignFile(project.path), "utf8"),
     settingsText = await readFile(join(project.path, f.PLAYTEST_FILE), "utf8");
   const versions = f.prepareComparison(project, config, {
     mode: "versions",
@@ -551,7 +553,7 @@ test("version and parameter comparisons persist, resume and replay their own rul
     e.samples.push(f.nextSample(e));
     await history.save(project, e);
   }
-  assert.equal(await readFile(f.projectFile(project.path), "utf8"), core);
+  assert.equal(await readFile(f.projectDesignFile(project.path), "utf8"), core);
   assert.equal(
     await readFile(join(project.path, f.PLAYTEST_FILE), "utf8"),
     settingsText,
@@ -619,7 +621,8 @@ test("blank project creation writes no example content and unfinished drafts reo
       source: "blank",
     });
   assert.equal(project.exampleId, null);
-  assert.equal(project.simulator, null);
+  assert.equal(project.direction, "resource-development");
+  assert.deepEqual(project.simulator, f.resourceSimulator.ref);
   for (const key of [
     "fields",
     "capabilities",
@@ -631,23 +634,21 @@ test("blank project creation writes no example content and unfinished drafts reo
   project.brief = { coreLoop: "尝试自己的循环", question: "最短几步结束？" };
   project.model.description = "自己定义目标";
   await env.repo.saveProject(project);
-  const document = JSON.parse(
-    await readFile(f.projectFile(project.path), "utf8"),
+  const metadata = JSON.parse(
+    await readFile(f.projectMetadataFile(project.path), "utf8"),
   );
-  assert.equal(document.project.format, "gameplay-project-v4");
-  assert.equal(document.project.exampleId, null);
-  assert.equal(document.project.templateId, undefined);
+  assert.equal(metadata.format, "gameplay-resource-project-v1");
+  assert.equal(metadata.presetId, null);
+  const document = JSON.parse(
+    await readFile(f.projectDesignFile(project.path), "utf8"),
+  );
+  assert.equal(document.gameplayId, "resource-development");
+  assert.deepEqual(document.model, project.model);
   const listed = await env.repo.list();
   assert.deepEqual(listed.errors, []);
   assert.deepEqual(listed.projects[0], project);
   assert.ok(f.modelReadiness(project.model, project.simulator).length);
-  const legacy = structuredClone(document);
-  legacy.project.format = "gameplay-project-v2";
-  legacy.project.templateId = null;
-  delete legacy.project.exampleId;
-  delete legacy.project.simulator;
-  delete legacy.project.brief;
-  assert.throws(() => f.parseProjectDocument(legacy, project));
+  await assert.rejects(f.exportProjectDesign(project, env.files), /至少定义/);
 });
 test("hand-authored blank games persist simulator-aware runs and experiments across host restarts", async (t) => {
   const host = await createProjectHost();
@@ -754,18 +755,13 @@ test("hand-authored blank games persist simulator-aware runs and experiments acr
     trial.run = f.advanceSimulatedRun(trial.run, f.trialChoice(trial).choice);
     trial.drivers.push("manual");
     await history.save(project, trial);
-    if (id === "card-combination") {
-      await assert.rejects(
-        repo.saveProject({
-          ...project,
-          simulator: { id: "resource-turns", version: 1 },
-        }),
-        /内置规则版本/,
-      );
-      project.model.goals[0].threshold = 99;
-    } else {
-      project.simulator = { id: "card-combination", version: 2 };
-    }
+    const otherSimulator =
+      id === "card-combination" ? f.resourceSimulator.ref : f.cardSimulator;
+    await assert.rejects(
+      repo.saveProject({ ...project, simulator: otherSimulator }),
+      /内置规则版本/,
+    );
+    project.model.goals[0].threshold = 99;
     await repo.saveProject(project);
     ids.push({ project: project.id, simulator: id });
   }
@@ -784,14 +780,9 @@ test("hand-authored blank games persist simulator-aware runs and experiments acr
     assert.deepEqual(hist.errors, []);
     let trial = hist.trials[0];
     assert.equal(trial.run.simulator.id, record.simulator);
-    if (record.simulator === "card-combination") {
-      assert.equal(project.simulator.id, record.simulator);
-      assert.equal(project.model.goals[0].threshold, 99);
-      assert.notEqual(trial.run.model.goals[0].threshold, 99);
-    } else {
-      assert.notEqual(project.simulator.id, record.simulator);
-      assert.ok(f.modelReadiness(project.model, project.simulator).length);
-    }
+    assert.equal(project.simulator.id, record.simulator);
+    assert.equal(project.model.goals[0].threshold, 99);
+    assert.notEqual(trial.run.model.goals[0].threshold, 99);
     trial = {
       ...trial,
       run: f.advanceSimulatedRun(trial.run, f.trialChoice(trial).choice),
@@ -1069,4 +1060,88 @@ test("a copied story preset can be edited, exported, and played without the proj
     "你改写了送信结局。",
   );
   assert.deepEqual(f.createStoryBaseline(), baseline);
+});
+
+test("a resource preset can compare research costs and reproduce each turn from an exported design", async (t) => {
+  const env = await fixture(t);
+  const project = await create(env, "研究成本对照");
+  const baseline = structuredClone(project.model);
+  const researchCost = (model) =>
+    model.actions.find(({ id }) => id === "study").costs[0];
+  assert.equal(researchCost(baseline).value, 8);
+  project.versions.push({
+    id: "research-cost-8",
+    name: "研究成本 8",
+    gameType: project.gameType,
+    direction: project.direction,
+    simulator: project.simulator,
+    brief: project.brief,
+    model: baseline,
+    createdAt: project.createdAt,
+  });
+  researchCost(project.model).value = 16;
+  await env.repo.saveProject(project);
+  const loaded = await env.repo.reload(project);
+  const settings = f.createPlaytestRepository(env.data, env.files);
+  const config = await settings.load(loaded);
+  config.scenarios[0].seedCount = 1;
+  config.comparedStrategies = ["goal"];
+  const comparison = f.prepareComparison(loaded, config, {
+    mode: "versions",
+    baseline: "research-cost-8",
+    candidate: "draft",
+  });
+  let sample;
+  while ((sample = f.nextSample(comparison))) comparison.samples.push(sample);
+  const [cheap, expensive] = comparison.samples;
+  assert.equal(cheap.seed, 42);
+  assert.equal(expensive.seed, cheap.seed);
+  assert.equal(cheap.policy, expensive.policy);
+  assert.equal(cheap.error, undefined);
+  assert.equal(expensive.error, undefined);
+  for (const { log } of comparison.samples) {
+    assert.equal(log.final.outcome.kind, "won");
+    assert.equal(log.final.players[0].values.research, 90);
+  }
+  assert.ok(expensive.log.final.round > cheap.log.final.round);
+
+  const exportPath = await f.exportProjectDesign(loaded, env.files);
+  const exported = JSON.parse(await readFile(exportPath, "utf8"));
+  const design = f.parseDesignDocument(exported);
+  assert.equal(design.gameplayId, "resource-development");
+  assert.equal(design.rulesVersion, 1);
+  assert.deepEqual(design.model, loaded.model);
+  assert.equal(researchCost(f.makeTemplate()).value, 8);
+  assert.throws(
+    () => f.parseDesignDocument({ ...exported, rulesVersion: 2 }),
+    /规则版本/,
+  );
+  assert.throws(
+    () =>
+      f.parseDesignDocument({
+        ...exported,
+        model: f.makeTemplate("combination"),
+      }),
+    /数值模型/,
+  );
+
+  let projectRun = f.newTrial(
+    loaded.id,
+    loaded.model,
+    42,
+    1,
+    f.selectedSetup(config, loaded.model),
+    loaded.simulator,
+  ).run;
+  let portableRun = f.createSimulatedRun(
+    f.resourceSimulator.ref,
+    design.model,
+    42,
+  );
+  for (const choice of expensive.log.choices) {
+    projectRun = f.advanceSimulatedRun(projectRun, choice);
+    portableRun = f.advanceSimulatedRun(portableRun, choice);
+    assert.deepEqual(f.current(portableRun), f.current(projectRun));
+  }
+  assert.deepEqual(f.runLog(portableRun), expensive.log);
 });

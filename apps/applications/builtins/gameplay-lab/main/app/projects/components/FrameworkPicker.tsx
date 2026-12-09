@@ -16,52 +16,50 @@ export function FrameworkPicker({
   simulator,
   change,
   disabled = false,
-  schema,
 }: {
   gameType: GameTypeId;
   value: FrameworkId | null;
   simulator: SimulatorRef | null;
-  change(ref: SimulatorRef | null, direction: FrameworkId | null): void;
   disabled?: boolean;
-  schema?: string;
+  change?(ref: SimulatorRef | null, direction: FrameworkId | null): void;
 }) {
   const current = frameworkDefinition(value);
   return (
     <div className="simulator-choice" id="simulator-choice">
       <p className="hint">游戏类型：{gameTypeName(gameType)}</p>
-      <label className="form-field">
-        玩法框架
-        <NativeSelect
-          aria-label="玩法框架"
-          disabled={disabled}
-          value={value ?? ""}
-          onChange={(event) => {
-            const d = frameworkDefinition(event.target.value as FrameworkId);
-            change(d?.simulator ?? null, d?.id ?? null);
-          }}
-          size="sm"
-        >
-          <NativeSelectOption value="" disabled>
-            请选择玩法框架
-          </NativeSelectOption>
-          {current && current.gameType !== gameType && (
-            <NativeSelectOption value={current.id}>
-              {current.name} · 与当前类型不兼容
+      {change ? (
+        <label className="form-field">
+          玩法框架
+          <NativeSelect
+            aria-label="玩法框架"
+            disabled={disabled}
+            value={value ?? ""}
+            onChange={(event) => {
+              const d = frameworkDefinition(event.target.value as FrameworkId);
+              change(d?.simulator ?? null, d?.id ?? null);
+            }}
+            size="sm"
+          >
+            <NativeSelectOption value="" disabled>
+              请选择玩法框架
             </NativeSelectOption>
-          )}
-          {frameworks
-            .filter((d) => d.gameType === gameType)
-            .map((d) => (
-              <NativeSelectOption
-                key={d.id}
-                value={d.id}
-                disabled={!!schema && schema !== d.schema}
-              >
-                {d.name}
+            {current && current.gameType !== gameType && (
+              <NativeSelectOption value={current.id}>
+                {current.name} · 与当前类型不兼容
               </NativeSelectOption>
-            ))}
-        </NativeSelect>
-      </label>
+            )}
+            {frameworks
+              .filter((d) => d.gameType === gameType)
+              .map((d) => (
+                <NativeSelectOption key={d.id} value={d.id}>
+                  {d.name}
+                </NativeSelectOption>
+              ))}
+          </NativeSelect>
+        </label>
+      ) : (
+        <p>玩法框架：{current?.name}</p>
+      )}
       {current ? (
         <>
           <p>{current.description}</p>

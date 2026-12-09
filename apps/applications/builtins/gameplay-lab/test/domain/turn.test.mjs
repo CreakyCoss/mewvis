@@ -132,15 +132,13 @@ test("unfinished project JSON persists structurally, while malformed data is rej
   project.model.actions = [];
   project.model.goals = [];
   project.model.flow.income = [];
-  const document = f.projectDocument(project);
-  assert.doesNotThrow(() => f.parseProjectDocument(document, project));
+  const { metadata, design } = f.designProjectDocuments(project);
+  assert.doesNotThrow(() => f.parseDesignProject(metadata, design, project));
   assert.throws(() => f.startRun(project.model), /至少/);
-  document.project.versions = [
-    { id: "v", name: "bad", createdAt: "now", model: {} },
-  ];
+  metadata.versions = [{ id: "v", name: "bad", createdAt: "now", model: {} }];
   assert.throws(
-    () => f.parseProjectDocument(document, project),
-    /格式|无法读取/,
+    () => f.parseDesignProject(metadata, design, project),
+    /命名版本/,
   );
   assert.deepEqual(f.initialWorkspace().projects, []);
 });

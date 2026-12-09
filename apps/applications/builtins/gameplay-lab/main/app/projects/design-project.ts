@@ -13,8 +13,8 @@ import { copy } from "../../game-design/shared/utils";
 import { identifier, object, validBrief, validateVersions } from "./document";
 import {
   isBoardProject,
-  isCardScoringProject,
   isNarrativeProject,
+  isTurnProject,
   type AnyProject,
   type Project,
 } from "./model";
@@ -24,6 +24,7 @@ const projectFormats = {
   "board-economy": "gameplay-board-project-v1",
   "branching-story": "gameplay-story-project-v1",
   "card-scoring": "gameplay-card-project-v1",
+  "resource-development": "gameplay-resource-project-v1",
 } as const;
 
 export function usesDesignFiles(
@@ -32,7 +33,7 @@ export function usesDesignFiles(
   return (
     isBoardProject(project) ||
     isNarrativeProject(project) ||
-    isCardScoringProject(project)
+    isTurnProject(project)
   );
 }
 

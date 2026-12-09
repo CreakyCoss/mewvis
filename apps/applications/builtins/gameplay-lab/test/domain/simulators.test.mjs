@@ -173,7 +173,7 @@ test("card scoring supports neutral fixed multipliers and scanning without a mul
   ambiguous.actions[0].effects[0].multiplier = "user-points";
   assert.ok(f.validateModel(ambiguous).length);
 });
-test("project source and selected simulator are independent and comparisons check runtime identity", () => {
+test("custom resource designs use a fixed simulator and comparisons check runtime identity", () => {
   const project = {
     id: "user-project",
     gameType: "systems",
@@ -187,11 +187,11 @@ test("project source and selected simulator are independent and comparisons chec
     path: "/user/project",
     createdAt: new Date().toISOString(),
   };
-  const doc = f.projectDocument(project);
-  assert.equal(doc.project.format, "gameplay-project-v4");
-  assert.equal(doc.project.exampleId, null);
-  assert.equal(doc.project.templateId, undefined);
-  assert.deepEqual(f.parseProjectDocument(doc, project), project);
+  const { metadata, design } = f.designProjectDocuments(project);
+  assert.equal(metadata.format, "gameplay-resource-project-v1");
+  assert.equal(metadata.presetId, null);
+  assert.equal(design.rulesVersion, 1);
+  assert.deepEqual(f.parseDesignProject(metadata, design, project), project);
   project.versions.push({
     id: "version-user",
     name: "v1",

@@ -6,6 +6,10 @@ import type { NarrativeModel } from "./gameplays/branching-story/model";
 import { validateNarrative } from "./gameplays/branching-story/validation";
 import { cardScoringDefinition } from "./gameplays/card-scoring/definition";
 import { cardScoringSimulator } from "./gameplays/card-scoring/runtime";
+import { resourceDevelopmentDefinition } from "./gameplays/resource-development/definition";
+import { resourceSimulator } from "./gameplays/resource-development/runtime";
+import type { NumericModel } from "./shared/turns/model";
+import { validateNumericModel } from "./shared/turns/validation";
 import type { CardModel } from "./shared/cards/model";
 import { validateCardModel } from "./shared/cards/validation";
 import type { Issue } from "./shared/contracts";
@@ -27,8 +31,15 @@ export type StoryDesignDocument = DocumentEnvelope<
   NarrativeModel
 >;
 export type CardDesignDocument = DocumentEnvelope<"card-scoring", CardModel>;
+export type ResourceDesignDocument = DocumentEnvelope<
+  "resource-development",
+  NumericModel
+>;
 export type DesignDocument =
-  BoardDesignDocument | StoryDesignDocument | CardDesignDocument;
+  | BoardDesignDocument
+  | StoryDesignDocument
+  | CardDesignDocument
+  | ResourceDesignDocument;
 export type DocumentModel = DesignDocument["model"];
 
 const gameplays = {
@@ -47,6 +58,15 @@ const gameplays = {
       return draft || issues.length
         ? issues
         : cardScoringSimulator.validate(model as CardModel);
+    },
+  },
+  "resource-development": {
+    definition: resourceDevelopmentDefinition,
+    validate(model: unknown, draft: boolean) {
+      const issues = validateNumericModel(model, draft);
+      return draft || issues.length
+        ? issues
+        : resourceSimulator.validate(model as NumericModel);
     },
   },
 };
@@ -76,6 +96,10 @@ export function cardDesign(model: CardModel): CardDesignDocument {
   return envelope("card-scoring", model);
 }
 
+export function resourceDesign(model: NumericModel): ResourceDesignDocument {
+  return envelope("resource-development", model);
+}
+
 export function designDocument(model: DocumentModel): DesignDocument {
   switch (model.format) {
     case "gameplay-board-economy-v1":
@@ -84,6 +108,8 @@ export function designDocument(model: DocumentModel): DesignDocument {
       return storyDesign(model);
     case "gameplay-card-v1":
       return cardDesign(model);
+    case "gameplay-model-v1":
+      return resourceDesign(model);
   }
 }
 
@@ -95,7 +121,8 @@ export function validateDesignDocument(input: unknown, draft = false): Issue[] {
   const gameplay =
     value.gameplayId === "board-economy" ||
     value.gameplayId === "branching-story" ||
-    value.gameplayId === "card-scoring"
+    value.gameplayId === "card-scoring" ||
+    value.gameplayId === "resource-development"
       ? gameplays[value.gameplayId]
       : undefined;
   if (

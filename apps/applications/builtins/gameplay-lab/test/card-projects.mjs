@@ -285,10 +285,10 @@ test("changed project or history data invalidates a pending deletion", async (t)
       parent: host.projectsPath,
       exampleId: "development",
     });
-  const path = f.projectFile(p.path),
+  const path = f.projectMetadataFile(p.path),
     current = await readFile(path, "utf8"),
     document = JSON.parse(current);
-  document.project.format = "gameplay-project-v3";
+  document.format = "gameplay-project-v3";
   await writeFile(path, JSON.stringify(document));
   const library = await repo.list();
   await writeFile(path, current);
@@ -327,9 +327,24 @@ test("opening an incompatible directory reports a deletable candidate without de
       parent: host.projectsPath,
       exampleId: "development",
     });
-  const document = f.projectDocument(p);
-  document.project.format = "gameplay-project-v3";
+  const document = {
+    ...p.model,
+    project: {
+      format: "gameplay-project-v4",
+      id: p.id,
+      gameType: p.gameType,
+      direction: p.direction,
+      simulator: p.simulator,
+      brief: p.brief,
+      exampleId: p.exampleId,
+      createdAt: p.createdAt,
+      versions: p.versions,
+    },
+  };
   const text = JSON.stringify(document);
+  await rm(f.projectMetadataFile(p.path));
+  await rm(f.projectDesignFile(p.path));
+  await mkdir(join(p.path, "models"));
   await writeFile(f.projectFile(p.path), text);
   await host.data.storage.removeItem(f.LIBRARY_KEY);
   let issue;
@@ -338,6 +353,7 @@ test("opening an incompatible directory reports a deletable candidate without de
     return !!issue;
   });
   assert.equal(issue.path, p.path);
+  assert.match(issue.reason, /design.json/);
   assert.equal(await readFile(f.projectFile(p.path), "utf8"), text);
   assert.equal(await host.data.storage.getItem(f.LIBRARY_KEY), null);
   await repo.deleteIncompatible(issue.id);
