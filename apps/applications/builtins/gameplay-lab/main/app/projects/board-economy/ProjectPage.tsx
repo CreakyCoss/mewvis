@@ -584,6 +584,7 @@ export default function BoardProjectPage({
                 />
               )}
               <GamePlayer
+                gameplayId="board-economy"
                 session={record}
                 cursor={cursor}
                 motion={presentation.frame}

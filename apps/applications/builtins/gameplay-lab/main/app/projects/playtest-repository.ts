@@ -6,9 +6,8 @@ import {
   getApplicationFileClient,
   type ApplicationFileClient,
 } from "@mewvis/app-sdk/files";
-import { parseProjectDocument } from "./document";
+import { readProjectFiles } from "./project-files";
 import { type Project } from "./model";
-import { projectFile } from "./paths";
 import { copy } from "../../game-design/shared/utils";
 import {
   defaultPlaytest,
@@ -42,14 +41,7 @@ export function createPlaytestRepository(
       p.path.replace(/\/$/, "")
     )
       throw new Error("项目目录已变化，请重新打开。");
-    const actual = parseProjectDocument(
-      JSON.parse(
-        await files.readText(projectFile(p.path), {
-          maxBytes: 4 * 1024 * 1024,
-        }),
-      ),
-      p,
-    );
+    const actual = await readProjectFiles(files, p);
     if (actual.id !== p.id) throw new Error("项目标识已变化，请重新打开。");
   }
   return {

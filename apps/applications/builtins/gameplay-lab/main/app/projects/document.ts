@@ -102,9 +102,12 @@ export function parseProjectDocument(
     throw new Error("项目 JSON 无法读取，或项目类型与模型不一致。");
   if (
     model.format === "gameplay-board-economy-v1" ||
-    model.format === "gameplay-narrative-v1"
+    model.format === "gameplay-narrative-v1" ||
+    model.format === "gameplay-card-v1"
   )
-    throw new Error("棋盘经济和分支剧情项目使用 project.json 和 design.json。");
+    throw new Error(
+      "棋盘经济、分支剧情和组合计分项目使用 project.json 和 design.json。",
+    );
   if (
     (metadata.exampleId !== null &&
       playablePreset(metadata.exampleId).gameplayId !== metadata.direction) ||

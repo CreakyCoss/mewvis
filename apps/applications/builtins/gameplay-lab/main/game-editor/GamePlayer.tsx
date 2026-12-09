@@ -7,6 +7,7 @@ import {
   StoryPlayer,
   type StoryPlayerProps,
 } from "./scenes/branching-story/StoryPlayer";
+import { ComposedCardTable } from "./scenes/card-scoring/composition";
 import { BoardTable } from "./scenes/board-economy/BoardTable";
 import { boardResultSummary } from "./scenes/board-economy/result";
 import "./scenes/board-economy/table.css";
@@ -22,12 +23,20 @@ type BoardPlayerProps = SceneControls & {
   cursor?: number;
 };
 
-export function GamePlayer(props: BoardPlayerProps | StoryPlayerProps) {
-  return "record" in props ? (
-    <StoryPlayer {...props} />
-  ) : (
-    <BoardPlayer {...props} />
-  );
+type GamePlayerProps =
+  | ({ gameplayId: "board-economy" } & BoardPlayerProps)
+  | ({ gameplayId: "branching-story" } & StoryPlayerProps)
+  | ({ gameplayId: "card-scoring" } & ComponentProps<typeof ComposedCardTable>);
+
+export function GamePlayer(props: GamePlayerProps) {
+  switch (props.gameplayId) {
+    case "board-economy":
+      return <BoardPlayer {...props} />;
+    case "branching-story":
+      return <StoryPlayer {...props} />;
+    case "card-scoring":
+      return <ComposedCardTable {...props} />;
+  }
 }
 
 function BoardPlayer({ session, cursor = -1, ...controls }: BoardPlayerProps) {

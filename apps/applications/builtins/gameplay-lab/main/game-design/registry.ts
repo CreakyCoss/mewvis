@@ -25,7 +25,7 @@ import {
 } from "./gameplays/resource-development";
 import {
   cardScoringDefinition,
-  cardScoringExample,
+  createCardBaseline,
   cardScoringPresets,
   createCardScoringModel,
 } from "./gameplays/card-scoring";
@@ -39,7 +39,6 @@ import {
 import { copy } from "./shared/utils";
 
 import type { Model, NumericModel } from "./shared/turns/model";
-import type { CardModel } from "./shared/cards/model";
 
 export type GameplayModel = Model | BoardModel | NarrativeModel | DoudizhuModel;
 export type { FrameworkId, GameTypeId } from "./shared/gameplay-contracts";
@@ -159,7 +158,7 @@ export const playablePresets = [
     gameplayId: "card-scoring",
     name: "组合计分",
     description: "从手牌里凑组合，利用配对和倍率达到目标分。",
-    create: () => copy(cardScoringExample) as CardModel,
+    create: createCardBaseline,
   },
   {
     id: "development",

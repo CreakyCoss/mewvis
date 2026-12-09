@@ -13,10 +13,7 @@ import {
   type ApplicationFileClient,
 } from "@mewvis/app-sdk/files";
 import { blankNarrative } from "../../game-design/gameplays/branching-story";
-import {
-  cardScoringDefinition,
-  createBlankCardScoringModel,
-} from "../../game-design/gameplays/card-scoring";
+import { createBlankCardScoringModel } from "../../game-design/gameplays/card-scoring";
 import {
   frameworkDefinition,
   frameworkForSimulator,
@@ -333,24 +330,24 @@ export function createProjectRepository(
           frameworkDefinition(example.gameplayId)?.gameType !== gameType
         )
           throw new Error("示例与游戏类型不兼容。");
-        const fixedFramework =
-          gameType === "board" || gameType === "narrative"
-            ? defaultFramework(gameType)
-            : undefined;
         const simulator =
           input.simulator === undefined
             ? source === "example"
               ? exampleSimulator(input.exampleId!)
               : input.direction
                 ? (frameworkDefinition(input.direction)?.simulator ?? null)
-                : gameType === "card"
-                  ? cardScoringDefinition.simulator
-                  : (fixedFramework?.simulator ?? null)
+                : gameType !== "systems"
+                  ? defaultFramework(gameType).simulator
+                  : null
             : input.simulator;
         const direction =
           input.direction === undefined
             ? frameworkForSimulator(simulator)
             : input.direction;
+        const fixedFramework =
+          gameType !== "systems" && direction !== "doudizhu"
+            ? defaultFramework(gameType)
+            : undefined;
         if (
           direction !== null &&
           (!isFramework(direction) ||
@@ -481,26 +478,38 @@ export function createProjectRepository(
       return serialize(async () => {
         if (!isTemplateId(exampleId)) throw new Error("请选择内置示例。");
         const model = exampleModel(exampleId);
-        if (
-          !isTurnProject(snapshot) ||
-          (model.format !== "gameplay-model-v1" &&
-            model.format !== "gameplay-card-v1")
-        )
+        if (!isTurnProject(snapshot) || model.format !== snapshot.model.format)
           throw new Error(
             `${frameworkDefinition(snapshot.direction)?.name ?? "当前玩法"}不能应用其他玩法框架的示例，请另建项目。`,
           );
         await save(snapshot);
         // Back up the actual file after checking for external edits, before replacement.
         const actual = await read(snapshot.workspaceId, snapshot.id);
-        if (json(projectDocument(actual)) !== json(projectDocument(snapshot))) {
+        const documents = projectFiles(actual);
+        if (
+          JSON.stringify(documents) !== JSON.stringify(projectFiles(snapshot))
+        ) {
           cache.delete(snapshot.workspaceId);
           throw new Error(
             "项目文件已在外部修改，请重新读取后再切换模板或重置。",
           );
         }
-        const backup = `${snapshot.path}/backups/${new Date().toISOString().replaceAll(":", "-")}-${uid("rules")}.json`;
-        await files.mkdir(`${snapshot.path}/backups`);
-        await files.writeText(backup, json(projectDocument(snapshot)));
+        const backupRoot = `${snapshot.path}/backups`;
+        const backupName = `${new Date().toISOString().replaceAll(":", "-")}-${uid("rules")}`;
+        let backup: string;
+        if (usesDesignFiles(actual)) {
+          backup = `${backupRoot}/${backupName}`;
+          await files.mkdir(backup);
+          for (const { path, text } of documents)
+            await files.writeText(
+              backup + path.slice(snapshot.path.length),
+              text,
+            );
+        } else {
+          backup = `${backupRoot}/${backupName}.json`;
+          await files.mkdir(backupRoot);
+          await files.writeText(backup, documents[0].text);
+        }
         model.id = snapshot.model.id;
         model.name = snapshot.model.name;
         const next = {

@@ -10,15 +10,13 @@ import type { NumericFrameworkUi } from "./numeric-ui-contracts";
 import {
   CardScoringEditor,
   CardScoringOverview,
-  ComposedCardTable,
-  DeckWorkbench,
   cardScoringModuleEditors,
 } from "../../../game-editor/scenes/card-scoring";
-import { CompositionEditor } from "../../../game-editor/tools/composition/Editor";
-import {
-  cardScoringDesign,
-  scoringRules,
-} from "../../../game-design/gameplays/card-scoring";
+import { GameEditor } from "../../../game-editor/GameEditor";
+import { GamePlayer } from "../../../game-editor/GamePlayer";
+import type { CardEditorView } from "../../../game-editor/tools/cards/CardEditor";
+import { cardDesign } from "../../../game-design/document";
+import { scoringRules } from "../../../game-design/gameplays/card-scoring";
 export const cardScoringUi: NumericFrameworkUi = {
   navigation: (model) => [
     { id: "composition", name: "玩法组合", icon: Boxes },
@@ -73,40 +71,29 @@ export const cardScoringUi: NumericFrameworkUi = {
       update((model) => {
         if (model.format === "gameplay-card-v1") fn(model);
       });
-    if (view === "composition")
-      return (
-        <CompositionEditor
-          model={model}
-          update={change}
-          definition={cardScoringDesign}
-        />
-      );
-    const ModuleEditor = cardScoringModuleEditors(model).find(
-      (entry) => view === "module/" + entry.id,
-    )?.Editor;
-    if (ModuleEditor) return <ModuleEditor model={model} update={change} />;
     if (view === "overview")
       return <CardScoringOverview model={model} update={change} {...props} />;
-    if (view === "decks")
+    if (
+      view === "composition" ||
+      view === "decks" ||
+      view === "cards" ||
+      view === "scoring" ||
+      view.startsWith("module/")
+    ) {
       return (
-        <DeckWorkbench
-          model={model}
+        <GameEditor
+          document={cardDesign(model)}
+          cardView={view as CardEditorView}
           update={change}
-          initialDeckId={
-            focusKey?.startsWith("deck:") ? focusKey.slice(5) : undefined
-          }
+          focusKey={focusKey}
           issues={props.issues}
-          fix={(path) => {
-            const issue = props.issues.find((value) => value.path === path);
-            if (issue) props.fix(issue);
-          }}
+          fix={props.fix}
         />
       );
-    if (view === "cards" || view === "scoring")
-      return <CardScoringEditor model={model} tab={view} update={change} />;
+    }
     return null;
   },
   renderScene: ({ trial, ...props }) => (
-    <ComposedCardTable run={trial.run} {...props} />
+    <GamePlayer gameplayId="card-scoring" run={trial.run} {...props} />
   ),
 };

@@ -78,6 +78,7 @@ export function TemporaryBoard({
         />
       )}
       <GamePlayer
+        gameplayId="board-economy"
         session={session}
         cursor={cursor}
         motion={frame}

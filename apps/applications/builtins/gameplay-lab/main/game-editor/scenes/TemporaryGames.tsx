@@ -8,23 +8,13 @@ import {
   type DoudizhuCommand,
 } from "../../game-design/gameplays/doudizhu";
 import { ComposedDoudizhuTable } from "./doudizhu";
-import { cardScoringSimulator } from "../../game-design/gameplays/card-scoring";
-import { ComposedCardTable } from "./card-scoring";
 import { resourceSimulator } from "../../game-design/gameplays/resource-development";
 import { ResourceTable } from "./resource-development";
-import type { CardModel } from "../../game-design/shared/cards/model";
-import { selectionForAction } from "../../game-design/shared/cards/selection";
-import {
-  choose,
-  current,
-  type Choice,
-} from "../../game-design/shared/turns/engine";
+import { choose } from "../../game-design/shared/turns/engine";
 import type { NumericModel } from "../../game-design/shared/turns/model";
 import {
   advanceSimulatedRun,
-  chooseSimulatedModule,
   createSimulatedRun,
-  prepareDecisionRun,
 } from "../../game-design/shared/turns/simulation";
 
 export interface GameProps<Model> {
@@ -86,57 +76,6 @@ export function DoudizhuGame({
           setSelected(command.type === "play" ? command.cards : []);
         })
       }
-    />
-  );
-}
-
-export function CardScoringGame({
-  create,
-  seed,
-  restart,
-  perform,
-}: GameProps<CardModel>) {
-  const [run, setRun] = useState(() =>
-    createSimulatedRun(cardScoringSimulator.ref, create(), seed),
-  );
-  const [cards, setCards] = useState<string[]>([]);
-  const [cursor, setCursor] = useState(-1);
-  function advance(choice: Choice) {
-    setRun(advanceSimulatedRun(run, choice));
-    setCards([]);
-  }
-  return (
-    <ComposedCardTable
-      run={run}
-      cursor={cursor}
-      cards={cards}
-      busy={false}
-      readOnly={false}
-      setCursor={(step) => {
-        setCursor(step);
-        setCards([]);
-      }}
-      setCards={setCards}
-      execute={(action, automatic) =>
-        perform(() =>
-          advance(
-            automatic
-              ? (chooseSimulatedModule(run) ??
-                  choose(prepareDecisionRun(run), "goal"))
-              : {
-                  action,
-                  cards: selectionForAction(
-                    current(run),
-                    run.model.actions.find((item) => item.id === action),
-                    cards,
-                  ),
-                },
-          ),
-        )
-      }
-      executeChoice={(choice) => perform(() => advance(choice))}
-      newGame={restart}
-      newGameDisabled={false}
     />
   );
 }

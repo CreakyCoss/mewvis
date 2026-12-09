@@ -4,6 +4,10 @@ import { validateBoard } from "./gameplays/board-economy/validation";
 import { branchingStoryDefinition } from "./gameplays/branching-story/definition";
 import type { NarrativeModel } from "./gameplays/branching-story/model";
 import { validateNarrative } from "./gameplays/branching-story/validation";
+import { cardScoringDefinition } from "./gameplays/card-scoring/definition";
+import { cardScoringSimulator } from "./gameplays/card-scoring/runtime";
+import type { CardModel } from "./shared/cards/model";
+import { validateCardModel } from "./shared/cards/validation";
 import type { Issue } from "./shared/contracts";
 import { copy } from "./shared/utils";
 
@@ -22,7 +26,9 @@ export type StoryDesignDocument = DocumentEnvelope<
   "branching-story",
   NarrativeModel
 >;
-export type DesignDocument = BoardDesignDocument | StoryDesignDocument;
+export type CardDesignDocument = DocumentEnvelope<"card-scoring", CardModel>;
+export type DesignDocument =
+  BoardDesignDocument | StoryDesignDocument | CardDesignDocument;
 export type DocumentModel = DesignDocument["model"];
 
 const gameplays = {
@@ -33,6 +39,15 @@ const gameplays = {
   "branching-story": {
     definition: branchingStoryDefinition,
     validate: validateNarrative,
+  },
+  "card-scoring": {
+    definition: cardScoringDefinition,
+    validate(model: unknown, draft: boolean) {
+      const issues = validateCardModel(model, draft);
+      return draft || issues.length
+        ? issues
+        : cardScoringSimulator.validate(model as CardModel);
+    },
   },
 };
 
@@ -57,10 +72,19 @@ export function storyDesign(model: NarrativeModel): StoryDesignDocument {
   return envelope("branching-story", model);
 }
 
+export function cardDesign(model: CardModel): CardDesignDocument {
+  return envelope("card-scoring", model);
+}
+
 export function designDocument(model: DocumentModel): DesignDocument {
-  return model.format === "gameplay-board-economy-v1"
-    ? boardDesign(model)
-    : storyDesign(model);
+  switch (model.format) {
+    case "gameplay-board-economy-v1":
+      return boardDesign(model);
+    case "gameplay-narrative-v1":
+      return storyDesign(model);
+    case "gameplay-card-v1":
+      return cardDesign(model);
+  }
 }
 
 export function validateDesignDocument(input: unknown, draft = false): Issue[] {
@@ -70,7 +94,8 @@ export function validateDesignDocument(input: unknown, draft = false): Issue[] {
   const value = input as Partial<DesignDocument>;
   const gameplay =
     value.gameplayId === "board-economy" ||
-    value.gameplayId === "branching-story"
+    value.gameplayId === "branching-story" ||
+    value.gameplayId === "card-scoring"
       ? gameplays[value.gameplayId]
       : undefined;
   if (

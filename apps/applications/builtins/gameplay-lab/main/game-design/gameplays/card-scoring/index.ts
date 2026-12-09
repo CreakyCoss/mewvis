@@ -10,4 +10,4 @@ export {
   applyCardScoringPreset,
 } from "./composition/presets";
 export { cardScoringDesign } from "./composition/design";
-export { default as cardScoringExample } from "./example.json";
+export { createCardBaseline } from "./baseline";

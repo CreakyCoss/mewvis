@@ -32,20 +32,20 @@ test("first launch stays empty and only explicit creation copies a template JSON
   assert.deepEqual(await e.data.storage.keys(), []);
   const readTemplates = () =>
     Promise.all(
-      ["resource-development", "card-scoring"].map((gameplay) =>
-        readFile(
-          join(root, "main/game-design/gameplays", gameplay, "example.json"),
-          "utf8",
-        ),
+      [
+        "resource-development/example.json",
+        "card-scoring/presets/combination.json",
+      ].map((file) =>
+        readFile(join(root, "main/game-design/gameplays", file), "utf8"),
       ),
     );
   const sources = await readTemplates();
   for (const id of ["development", "combination"]) {
     const p = await create(e, id, id);
-    const saved = JSON.parse(await readFile(f.projectFile(p.path), "utf8"));
-    assert.deepEqual(saved.fields, f.makeTemplate(id).fields);
-    assert.equal(saved.project.exampleId, id);
-    assert.equal(saved.project.id, p.id);
+    const loaded = await e.repo.reload(p);
+    assert.deepEqual(loaded.model.fields, f.makeTemplate(id).fields);
+    assert.equal(loaded.exampleId, id);
+    assert.equal(loaded.id, p.id);
     assert.equal(
       f.current(f.simulate(p.model, 42, "goal")).outcome.kind,
       "won",
@@ -72,7 +72,7 @@ test("project edits and named versions survive a host restart without modifying 
     parent: e.projectsPath,
     exampleId: "combination",
   });
-  const untouched = await readFile(f.projectFile(b.path), "utf8");
+  const untouched = await readFile(f.projectDesignFile(b.path), "utf8");
   a.model.actions[0].costs[0].value = 17;
   a.versions.push({
     id: "version-one",
@@ -96,7 +96,7 @@ test("project edits and named versions survive a host restart without modifying 
     17,
   );
   assert.equal(list.projects.find((p) => p.id === a.id).versions.length, 1);
-  assert.equal(await readFile(f.projectFile(b.path), "utf8"), untouched);
+  assert.equal(await readFile(f.projectDesignFile(b.path), "utf8"), untouched);
 });
 
 test("existing directories are never overwritten during project creation", async (t) => {
@@ -109,10 +109,19 @@ test("existing directories are never overwritten during project creation", async
   assert.deepEqual((await e.repo.list()).projects, []);
 });
 
-test("switch and reset back up the user's JSON and preserve project identity and versions", async (t) => {
+test("applying and resetting a card preset backs up the design and preserves project identity and versions", async (t) => {
   const e = await fixture(t),
-    p = await create(e);
-  p.model.actions[0].costs[0].value = 27;
+    p = await e.repo.create({
+      name: "计分设计",
+      parent: e.projectsPath,
+      gameType: "card",
+    });
+  p.model = {
+    ...f.makeTemplate("combination"),
+    id: p.model.id,
+    name: p.model.name,
+  };
+  p.model.fields[0].initial = 27;
   p.versions.push({
     id: "saved-design",
     gameType: p.gameType,
@@ -124,20 +133,28 @@ test("switch and reset back up the user's JSON and preserve project identity and
     createdAt: new Date().toISOString(),
   });
   const oldRun = f.startRun(p.model);
+  await assert.rejects(e.repo.reset(p, "development"), /不能应用/);
   const switched = await e.repo.reset(p, "combination");
-  const backup = JSON.parse(await readFile(switched.backup, "utf8"));
-  assert.equal(backup.actions[0].costs[0].value, 27);
-  assert.equal(backup.project.exampleId, "development");
+  const backup = JSON.parse(
+    await readFile(f.projectDesignFile(switched.backup), "utf8"),
+  );
+  const metadata = JSON.parse(
+    await readFile(f.projectMetadataFile(switched.backup), "utf8"),
+  );
+  assert.equal(backup.model.fields[0].initial, 27);
+  assert.equal(metadata.presetId, null);
+  assert.deepEqual(metadata.versions, p.versions);
   assert.equal(switched.project.id, p.id);
   assert.equal(switched.project.model.name, p.model.name);
   assert.equal(switched.project.versions.length, 1);
   assert.equal(switched.project.exampleId, "combination");
-  assert.equal(oldRun.model.actions[0].costs[0].value, 27);
+  assert.equal(oldRun.model.fields[0].initial, 27);
   switched.project.model.fields[0].initial = 99;
   const reset = await e.repo.reset(switched.project, "combination");
   assert.equal(reset.project.model.fields[0].initial, 4);
   assert.equal(
-    JSON.parse(await readFile(reset.backup, "utf8")).fields[0].initial,
+    JSON.parse(await readFile(f.projectDesignFile(reset.backup), "utf8")).model
+      .fields[0].initial,
     99,
   );
   assert.equal((await readdir(join(p.path, "backups"))).length, 2);
@@ -157,7 +174,7 @@ test("external JSON changes block stale saves and resets until explicit reload",
   );
   assert.equal(JSON.parse(await readFile(path, "utf8")).fields[0].initial, 77);
   await assert.rejects(
-    e.repo.reset(p, "combination"),
+    e.repo.reset(p, "development"),
     (error) => error.code === "FILE_CHANGED",
   );
   const restored = await e.repo.reload(p);
@@ -174,7 +191,7 @@ test("unchanged UI state cannot bypass external-change checks during reset", asy
   const disk = JSON.parse(await readFile(path, "utf8"));
   disk.fields[0].initial = 101;
   await externalWrite(path, disk);
-  await assert.rejects(e.repo.reset(p, "combination"), /外部修改/);
+  await assert.rejects(e.repo.reset(p, "development"), /外部修改/);
   p.model.fields[0].initial = 66;
   await assert.rejects(e.repo.saveProject(p), /重新打开/);
   assert.equal(JSON.parse(await readFile(path, "utf8")).fields[0].initial, 101);
@@ -273,7 +290,8 @@ test("run and experiment files survive a host restart, keep frozen rules, and re
   assert.equal(document.log.choices.length, 3);
   assert.equal(document.log.events[1].state, undefined);
   const originalModel = structuredClone(cardModel);
-  await repo.reset(p, "development");
+  p.model.decks[0].entries[0].count = 5;
+  await repo.saveProject(p);
   await host.close(false);
   const restarted = await createProjectHost(host.root);
   t.after(() => restarted.close());
@@ -285,7 +303,11 @@ test("run and experiment files survive a host restart, keep frozen rules, and re
   assert.deepEqual(restored.errors, []);
   assert.deepEqual(restored.trials[0], trial);
   assert.deepEqual(restored.trials[0].run.model, originalModel);
-  assert.notDeepEqual(project.model, originalModel);
+  assert.equal(project.model.decks[0].entries[0].count, 5);
+  assert.notEqual(
+    project.model.decks[0].entries[0].count,
+    originalModel.decks[0].entries[0].count,
+  );
   const resumed = restored.experiments[0];
   assert.equal(resumed.status, "interrupted");
   assert.equal(resumed.samples.length, 1);
@@ -362,7 +384,14 @@ test("playtest settings and configured histories survive restart and template ch
   s.name = "资源不对称";
   s.seedCount = 2;
   s.participants.push(f.initialPlayer(1));
+  p.model.fields.push({
+    ...p.model.fields[0],
+    id: "custom-budget",
+    name: "自定义预算",
+  });
+  await repo.saveProject(p);
   s.participants[0].values.materials = 70;
+  s.participants[0].values["custom-budget"] = 1;
   s.participants[1].values.materials = 20;
   const strategy = {
     ...structuredClone(f.builtinStrategies[0]),
@@ -406,7 +435,7 @@ test("playtest settings and configured histories survive restart and template ch
   );
   experiment.samples.push(f.nextSample(experiment));
   await history.save(p, experiment);
-  const next = await repo.reset(p, "combination");
+  const next = await repo.reset(p, "development");
   assert.equal(await readFile(file, "utf8"), saved);
   await host.close(false);
   const restarted = await createProjectHost(host.root);
@@ -487,6 +516,7 @@ test("version and parameter comparisons persist, resume and replay their own rul
   config.scenarios[0].seedCount = 2;
   config.comparedStrategies = ["goal"];
   await settings.save(project, config);
+  project.model.description = "验证不同研究成本下的进度。";
   project.versions.push({
     id: "version-baseline",
     gameType: project.gameType,
@@ -526,7 +556,7 @@ test("version and parameter comparisons persist, resume and replay their own rul
     await readFile(join(project.path, f.PLAYTEST_FILE), "utf8"),
     settingsText,
   );
-  const replaced = await repo.reset(project, "combination");
+  const replaced = await repo.reset(project, "development");
   await host.close(false);
   const restarted = await createProjectHost(host.root);
   t.after(() => restarted.close());
@@ -724,11 +754,18 @@ test("hand-authored blank games persist simulator-aware runs and experiments acr
     trial.run = f.advanceSimulatedRun(trial.run, f.trialChoice(trial).choice);
     trial.drivers.push("manual");
     await history.save(project, trial);
-    // Changing the current selection is a draft edit; old runs keep the recorded simulator.
-    project.simulator = {
-      id: id === "resource-turns" ? "card-combination" : "resource-turns",
-      version: id === "resource-turns" ? 2 : 1,
-    };
+    if (id === "card-combination") {
+      await assert.rejects(
+        repo.saveProject({
+          ...project,
+          simulator: { id: "resource-turns", version: 1 },
+        }),
+        /内置规则版本/,
+      );
+      project.model.goals[0].threshold = 99;
+    } else {
+      project.simulator = { id: "card-combination", version: 2 };
+    }
     await repo.saveProject(project);
     ids.push({ project: project.id, simulator: id });
   }
@@ -747,8 +784,14 @@ test("hand-authored blank games persist simulator-aware runs and experiments acr
     assert.deepEqual(hist.errors, []);
     let trial = hist.trials[0];
     assert.equal(trial.run.simulator.id, record.simulator);
-    assert.notEqual(project.simulator.id, record.simulator);
-    assert.ok(f.modelReadiness(project.model, project.simulator).length);
+    if (record.simulator === "card-combination") {
+      assert.equal(project.simulator.id, record.simulator);
+      assert.equal(project.model.goals[0].threshold, 99);
+      assert.notEqual(trial.run.model.goals[0].threshold, 99);
+    } else {
+      assert.notEqual(project.simulator.id, record.simulator);
+      assert.ok(f.modelReadiness(project.model, project.simulator).length);
+    }
     trial = {
       ...trial,
       run: f.advanceSimulatedRun(trial.run, f.trialChoice(trial).choice),

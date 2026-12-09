@@ -19,8 +19,8 @@ import {
 import { simulatorName } from "../../../game-design/gameplays/turn-simulators";
 import { ApplicationForm } from "../../ui/components/Form";
 import { type SimulatorRef } from "../../../game-design/shared/contracts";
-import { type AnyProject, type Project } from "../model";
-import { projectDirectory, projectFile } from "../paths";
+import { isCardScoringProject, type AnyProject, type Project } from "../model";
+import { projectDesignFile, projectDirectory, projectFile } from "../paths";
 import { projectRepository } from "../repository";
 import { FrameworkPicker } from "./FrameworkPicker";
 import { frameworkCreation } from "../../../game-design/registry";
@@ -381,7 +381,14 @@ export function ProjectSettings({
           </label>
           <label className="form-field">
             模型文件
-            <input readOnly value={projectFile(project.path)} />
+            <input
+              readOnly
+              value={
+                isCardScoringProject(project)
+                  ? projectDesignFile(project.path)
+                  : projectFile(project.path)
+              }
+            />
           </label>
           <button className="button" onClick={() => setConfirm("reload")}>
             <FolderOpen size={16} />
@@ -391,6 +398,7 @@ export function ProjectSettings({
         <section className="settings-section">
           <h2>玩法框架与兼容模拟器</h2>
           <FrameworkPicker
+            disabled={isCardScoringProject(project)}
             schema={project.model.format}
             gameType={project.gameType}
             value={project.direction}
@@ -398,7 +406,9 @@ export function ProjectSettings({
             change={selectSimulator}
           />
           <p className="hint">
-            更换模拟器保留当前规则；不兼容项会在策划概览中提示。已有运行保留原模拟器快照。
+            {isCardScoringProject(project)
+              ? "组合计分方案使用创建时选定的内置规则。"
+              : "更换模拟器保留当前规则；不兼容项会在策划概览中提示。已有运行保留原模拟器快照。"}
           </p>
         </section>
         <section className="settings-section">

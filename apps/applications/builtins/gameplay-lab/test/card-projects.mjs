@@ -92,8 +92,8 @@ test("independent card rules, instances, versions and configured experiments sur
   assert.equal(exp.samples[0].error, undefined);
   assert.deepEqual((await nextHistory.list(loaded)).experiments[0], exp);
   const document = JSON.parse(
-    await readFile(f.projectFile(loaded.path), "utf8"),
-  );
+    await readFile(f.projectDesignFile(loaded.path), "utf8"),
+  ).model;
   assert.equal(document.collections, undefined);
   assert.equal(document.decks[0].entries[0].count, 3);
   assert.equal(document.cards[0].definitionId, undefined);
@@ -103,13 +103,29 @@ test("loading incompatible projects preserves bytes, directories and index until
   t.after(() => host.close());
   const repo = f.createProjectRepository(host.data, host.files),
     old = [];
-  for (const kind of ["v2", "v3", "old-card", "future"]) {
+  for (const kind of ["v2", "v3", "old-card", "future", "v4"]) {
     const p = await repo.create({
       name: `不兼容-${kind}`,
       parent: host.projectsPath,
       exampleId: "combination",
     });
-    const document = f.projectDocument(p);
+    const document = {
+      ...p.model,
+      project: {
+        format: "gameplay-project-v4",
+        id: p.id,
+        gameType: p.gameType,
+        direction: p.direction,
+        simulator: p.simulator,
+        brief: p.brief,
+        exampleId: p.exampleId,
+        createdAt: p.createdAt,
+        versions: [],
+      },
+    };
+    await rm(f.projectMetadataFile(p.path));
+    await rm(f.projectDesignFile(p.path));
+    await mkdir(join(p.path, "models"));
     if (kind === "v2" || kind === "v3")
       document.project.format = `gameplay-project-${kind}`;
     if (kind === "future") document.project.format = "gameplay-project-v99";
@@ -133,7 +149,11 @@ test("loading incompatible projects preserves bytes, directories and index until
     );
   const index = await host.data.storage.getItem(f.LIBRARY_KEY);
   const library = await repo.list();
-  assert.equal(library.incompatible.length, 4);
+  assert.equal(library.incompatible.length, old.length);
+  assert.match(
+    library.incompatible.find((item) => item.path === old.at(-1).p.path).reason,
+    /design.json/,
+  );
   assert.deepEqual(library.errors, []);
   assert.deepEqual(
     library.projects.map((p) => p.id),
@@ -174,26 +194,29 @@ test("incompatible named versions block opening without pruning versions or back
       parent: host.projectsPath,
       exampleId: "combination",
     });
-  const document = f.projectDocument(p);
-  document.project.versions.push({
-    id: "untyped",
-    name: "旧版",
-    createdAt: p.createdAt,
-    model: f.makeTemplate(),
-  });
-  const text = JSON.stringify(document);
-  await writeFile(f.projectFile(p.path), text);
+  const { metadata } = f.designProjectDocuments(p);
+  metadata.versions = [
+    {
+      id: "untyped",
+      name: "旧版",
+      createdAt: p.createdAt,
+      model: f.makeTemplate(),
+    },
+  ];
+  const text = JSON.stringify(metadata);
+  const file = f.projectMetadataFile(p.path);
+  await writeFile(file, text);
   await mkdir(`${p.path}/backups`);
   await writeFile(`${p.path}/backups/old.json`, text);
   const library = await repo.list();
   assert.equal(library.projects.length, 0);
   assert.equal(library.incompatible.length, 1);
   assert.match(library.incompatible[0].reason, /命名版本/);
-  assert.equal(await readFile(f.projectFile(p.path), "utf8"), text);
+  assert.equal(await readFile(file, "utf8"), text);
   assert.equal(await readFile(`${p.path}/backups/old.json`, "utf8"), text);
   await assert.rejects(repo.reload(p), /已保留/);
   await assert.rejects(repo.saveProject(p), /重新打开/);
-  assert.equal(await readFile(f.projectFile(p.path), "utf8"), text);
+  assert.equal(await readFile(file, "utf8"), text);
 });
 test("incompatible histories are reported and only the explicitly selected file is deleted", async (t) => {
   const host = await createProjectHost();
@@ -228,7 +251,7 @@ test("incompatible histories are reported and only the explicitly selected file 
     await writeFile(path, text);
     paths.push({ path, text });
   }
-  const core = await readFile(f.projectFile(p.path), "utf8"),
+  const core = await readFile(f.projectDesignFile(p.path), "utf8"),
     records = await history.list(p);
   assert.equal(records.incompatible.length, paths.length);
   assert.equal(records.errors.length, paths.length);
@@ -246,7 +269,7 @@ test("incompatible histories are reported and only the explicitly selected file 
   await assert.rejects(access(paths[0].path), { code: "ENOENT" });
   for (const { path, text } of paths.slice(1))
     assert.equal(await readFile(path, "utf8"), text);
-  assert.equal(await readFile(f.projectFile(p.path), "utf8"), core);
+  assert.equal(await readFile(f.projectDesignFile(p.path), "utf8"), core);
   assert.equal(
     await readFile(`${p.path}/backups/old.json`, "utf8"),
     '{"project":{"format":"gameplay-project-v3"}}',
@@ -373,8 +396,9 @@ test("unfinished card quantities and orphan references save as drafts but cross-
   bad.gameType = "systems";
   bad.direction = "resource-development";
   await assert.rejects(repo.saveProject(bad), /不一致/);
-  const document = f.projectDocument(loaded);
-  document.project.versions = [
+  const { metadata, design } = f.designProjectDocuments(loaded);
+  await assert.rejects(f.exportProjectDesign(loaded, host.files), /牌库引用/);
+  metadata.versions = [
     {
       id: "invalid",
       name: "跨类型",
@@ -384,10 +408,7 @@ test("unfinished card quantities and orphan references save as drafts but cross-
       simulator: f.cardSimulator,
     },
   ];
-  assert.throws(
-    () => f.parseProjectDocument(document, loaded),
-    /无法读取|不一致/,
-  );
+  assert.throws(() => f.parseDesignProject(metadata, design, loaded), /不匹配/);
 });
 
 test("a framework-created blank project can be authored and played without building numeric definitions", async (t) => {
@@ -453,5 +474,62 @@ test("a framework-created blank project can be authored and played without build
   assert.equal(
     f.current(trial.run).players[0].collections[deck.id].discard.length,
     4,
+  );
+});
+
+test("exported card quantities and pair rewards reproduce project play with the same seed", async (t) => {
+  const host = await createProjectHost();
+  t.after(() => host.close());
+  const repo = f.createProjectRepository(host.data, host.files);
+  const project = await repo.create({
+    name: "组合计分方案",
+    parent: host.projectsPath,
+    exampleId: "combination",
+  });
+  const baseline = f.exampleModel("combination");
+  const deck = project.model.decks[0];
+  deck.entries[0].count = 4;
+  f.scoringRules(project.model)[0].effect.pairBonus = 19;
+  await repo.saveProject(project);
+  const loaded = await repo.reload(project);
+  const path = await f.exportProjectDesign(loaded, host.files);
+  const exported = JSON.parse(await readFile(path, "utf8"));
+  const document = f.parseDesignDocument(exported);
+  assert.equal(document.gameplayId, "card-scoring");
+  assert.equal(document.rulesVersion, f.cardSimulator.version);
+  assert.deepEqual(document.model, loaded.model);
+  assert.deepEqual(f.exampleModel("combination"), baseline);
+  assert.throws(
+    () => f.parseDesignDocument({ ...exported, rulesVersion: 1 }),
+    /规则版本/,
+  );
+
+  const projectRun = f.newTrial(
+    loaded.id,
+    loaded.model,
+    42,
+    1,
+    undefined,
+    loaded.simulator,
+  ).run;
+  const portableRun = f.createSimulatedRun(f.cardSimulator, document.model, 42);
+  const hand = f.current(projectRun).players[0].collections[deck.id].hand;
+  assert.deepEqual(
+    f.current(portableRun).players[0].collections[deck.id].hand,
+    hand,
+  );
+  const first = hand.find((card, index) =>
+    hand.slice(index + 1).some((other) => card.group === other.group),
+  );
+  const second = hand.find(
+    (card) => card.id !== first.id && card.group === first.group,
+  );
+  const choice = { action: "play", cards: [first.id, second.id] };
+  const projectResult = f.current(f.advanceSimulatedRun(projectRun, choice));
+  const portableResult = f.current(f.advanceSimulatedRun(portableRun, choice));
+  assert.deepEqual(portableResult, projectResult);
+  assert.equal(
+    portableResult.players[0].values.score,
+    first.value + second.value + 19,
   );
 });

@@ -8,10 +8,12 @@ import {
   isTemplateId,
   playablePreset,
 } from "../../game-design/registry";
+import { simulatorKey } from "../../game-design/shared/contracts";
 import { copy } from "../../game-design/shared/utils";
 import { identifier, object, validBrief, validateVersions } from "./document";
 import {
   isBoardProject,
+  isCardScoringProject,
   isNarrativeProject,
   type AnyProject,
   type Project,
@@ -21,12 +23,17 @@ import { normalize } from "./paths";
 const projectFormats = {
   "board-economy": "gameplay-board-project-v1",
   "branching-story": "gameplay-story-project-v1",
+  "card-scoring": "gameplay-card-project-v1",
 } as const;
 
 export function usesDesignFiles(
   project: AnyProject,
 ): project is Project<DocumentModel> {
-  return isBoardProject(project) || isNarrativeProject(project);
+  return (
+    isBoardProject(project) ||
+    isNarrativeProject(project) ||
+    isCardScoringProject(project)
+  );
 }
 
 export function parseDesignProject(
@@ -50,10 +57,11 @@ export function parseDesignProject(
         playablePreset(metadata.presetId).gameplayId === document.gameplayId)
     ) ||
     metadata.versions.some(
-      ({ model, direction, gameType }) =>
+      ({ model, direction, gameType, simulator }) =>
         model.format !== document.model.format ||
         direction !== document.gameplayId ||
-        gameType !== framework.gameType,
+        gameType !== framework.gameType ||
+        simulatorKey(simulator) !== simulatorKey(framework.simulator),
     )
   ) {
     throw new Error("项目类型、方案标识、预设来源或命名版本不匹配。");
@@ -75,6 +83,15 @@ export function parseDesignProject(
 
 export function designProjectDocuments(project: Project<DocumentModel>) {
   const design = designDocument(project.model);
+  const framework = frameworkDefinition(design.gameplayId)!;
+  if (
+    project.direction !== design.gameplayId ||
+    project.gameType !== framework.gameType ||
+    simulatorKey(project.simulator) !== simulatorKey(framework.simulator)
+  )
+    throw new Error(
+      `项目类型或模拟器与「${framework.name}」的内置规则版本不一致。`,
+    );
   const metadata = {
     format: projectFormats[design.gameplayId],
     id: project.id,

@@ -30,9 +30,9 @@ pnpm --filter @mewvis/gameplay-lab playground
 
 打开游戏沙盘后，点击首页顶部的「全部玩法」，选择棋盘经济、斗地主、组合计分、回合资源发展或分支剧情。点击玩法直接开局，可随时重新开始。对局在页面内存中运行，返回列表或刷新页面即清空。
 
-开发时也可以运行 `pnpm --filter @mewvis/gameplay-lab playground`，打开[独立试玩页面](http://127.0.0.1:5194/)。修改玩法代码会自动重新加载试玩页面。通过「打开方案文件」可加载导出的棋盘或剧情方案。
+开发时也可以运行 `pnpm --filter @mewvis/gameplay-lab playground`，打开[独立试玩页面](http://127.0.0.1:5194/)。修改玩法代码会自动重新加载试玩页面。通过「打开方案文件」可加载导出的棋盘、剧情或组合计分方案。
 
-`main/app/playground/` 直接使用 `main/game-design/` 的基准配置、执行规则和界面组件。项目创建、保存和文件流程可通过宿主或打包预览验证。
+`main/app/playground/` 使用 `main/game-design/` 的预设和执行规则，以及 `main/game-editor/` 的试玩界面。项目创建、保存和文件流程可通过宿主或打包预览验证。
 
 ## 类型、框架与项目文件
 
@@ -59,9 +59,9 @@ pnpm --filter @mewvis/gameplay-lab playground
     workspace.db                 # 宿主维护的工作区数据库
 ```
 
-棋盘和剧情项目将管理信息保存到 `project.json`，玩法内容、规则与版本信息保存到 `design.json`。在项目里点击「导出方案」，应用校验当前草稿并保存到 `exports/<时间与标识>/design.json`。独立试玩页可以直接读回导出文件。
+棋盘、剧情和组合计分项目将管理信息保存到 `project.json`，玩法内容、规则与版本信息保存到 `design.json`。在项目里点击「导出方案」，应用校验当前草稿并保存到 `exports/<时间与标识>/design.json`。独立试玩页可以直接读回导出文件。
 
-`models/core.json` 的顶层字段是资源发展 `gameplay-model-v1`、组合计分 `gameplay-card-v1` 或斗地主 `gameplay-doudizhu-v1` 模型，`project` 字段保存 `gameplay-project-v4` 元数据（项目 ID、游戏类型、玩法框架、可空示例来源、可空模拟器标识与版本、核心循环、待验证问题、创建时间、命名版本）。解析时分离元数据，运行时由模拟器检查并执行规则。只接受 v4 元数据和对应类型的当前模型，不推断或转换旧格式。规则与元数据在同一个文件中原子保存，模型可由外部编辑器修改。
+`models/core.json` 的顶层字段是资源发展 `gameplay-model-v1` 或斗地主 `gameplay-doudizhu-v1` 模型，`project` 字段保存 `gameplay-project-v4` 元数据（项目 ID、游戏类型、玩法框架、可空示例来源、可空模拟器标识与版本、核心循环、待验证问题、创建时间、命名版本）。解析时分离元数据，运行时由模拟器检查并执行规则。只接受 v4 元数据和对应类型的当前模型，不推断或转换旧格式。规则与元数据在同一个文件中原子保存，模型可由外部编辑器修改。
 
 宿主的 `application-data` 只保存 `gameplay-lab:library:v2` 项目索引（ID、登记工作区、名称和路径），不保存当前规则和命名版本。打开项目会重新读取 JSON；自动保存携带文件修改时间，外部变更后拒绝覆盖，可在项目设置确认后重新读取。
 

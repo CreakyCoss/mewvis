@@ -3,6 +3,7 @@ import {
   Boxes,
   Check,
   CircleHelp,
+  Download,
   FileText,
   FlaskConical,
   History,
@@ -53,7 +54,13 @@ import { ProjectSettings } from "../../projects/components/ProjectForms";
 import { ProjectOverview } from "../../projects/components/ProjectOverview";
 import { projectContent } from "../../projects/content";
 import { type TemplateId } from "../../../game-design/registry";
-import { isTurnProject, type Project } from "../../projects/model";
+import {
+  isCardScoringProject,
+  isTurnProject,
+  type Project,
+} from "../../projects/model";
+import { ExportDesignNotice } from "../../projects/components/ExportDesignNotice";
+import { exportProjectDesign } from "../../projects/export-design";
 import { projectRepository } from "../../projects/repository";
 import {
   WorkspaceDialogs,
@@ -96,6 +103,7 @@ export default function TurnWorkspace({
     [kind, setKind] = useState<NodeKind>("state");
   const [busy, setBusy] = useState(false);
   const [playOpen, setPlayOpen] = useState(false);
+  const [exportPath, setExportPath] = useState("");
   useEffect(() => {
     if (
       view.startsWith("module/") &&
@@ -368,6 +376,18 @@ export default function TurnWorkspace({
       setBusy(false);
     }
   }
+  async function exportCardDesign() {
+    if (!isCardScoringProject(project)) return;
+    setBusy(true);
+    try {
+      setExportPath(await exportProjectDesign(project));
+      setError("");
+    } catch (cause) {
+      setError((cause as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
   async function resetProject(exampleId: TemplateId) {
     setBusy(true);
     try {
@@ -494,6 +514,16 @@ export default function TurnWorkspace({
           草稿 · {saveStatus}
         </span>
         <div className="header-actions">
+          {isCardScoringProject(project) && (
+            <button
+              className="button"
+              disabled={busy || !!issues.length}
+              onClick={() => void exportCardDesign()}
+            >
+              <Download size={17} />
+              导出方案
+            </button>
+          )}
           {trial && (
             <button
               className="button"
@@ -640,6 +670,12 @@ export default function TurnWorkspace({
                 <X size={17} />
               </button>
             </div>
+          )}
+          {exportPath && (
+            <ExportDesignNotice
+              path={exportPath}
+              close={() => setExportPath("")}
+            />
           )}
           {notice && (
             <div className="notice-banner" role="status">

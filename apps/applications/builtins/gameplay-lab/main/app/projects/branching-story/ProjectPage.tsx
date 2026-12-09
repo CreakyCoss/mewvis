@@ -391,6 +391,7 @@ export default function NarrativeProjectPage({
           )}
           {view === "play" && record && (
             <GamePlayer
+              gameplayId="branching-story"
               record={record}
               cursor={cursor}
               busy={busy}

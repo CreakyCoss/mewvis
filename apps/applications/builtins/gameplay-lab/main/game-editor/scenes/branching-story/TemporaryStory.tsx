@@ -21,6 +21,7 @@ export function TemporaryStory({
   );
   return (
     <GamePlayer
+      gameplayId="branching-story"
       record={record}
       decide={(id) => perform(() => setRecord(chooseStory(record, id)))}
     />

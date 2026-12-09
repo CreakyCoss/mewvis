@@ -1,4 +1,5 @@
 import type { BoardModel } from "../../game-design/gameplays/board-economy";
+import type { CardModel } from "../../game-design/shared/cards/model";
 import type { Model } from "../../game-design/shared/turns/model";
 import type { NarrativeModel } from "../../game-design/gameplays/branching-story";
 import type {
@@ -45,6 +46,8 @@ export type AnyProject = Project<DesignModel>;
 export const isNarrativeProject = (
   p: AnyProject,
 ): p is Project<NarrativeModel> => p.model.format === "gameplay-narrative-v1";
+export const isCardScoringProject = (p: AnyProject): p is Project<CardModel> =>
+  p.model.format === "gameplay-card-v1";
 export const isTurnProject = (p: AnyProject): p is Project<Model> =>
   p.model.format === "gameplay-model-v1" ||
   p.model.format === "gameplay-card-v1";

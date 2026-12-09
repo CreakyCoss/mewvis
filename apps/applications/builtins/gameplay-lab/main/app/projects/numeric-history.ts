@@ -7,14 +7,13 @@ import {
   type ApplicationFileClient,
   type ApplicationFileInfo,
 } from "@mewvis/app-sdk/files";
-import { parseProjectDocument } from "./document";
+import { readProjectFiles } from "./project-files";
 import {
   incompatibleFiles,
   readSnapshot,
   type IncompatibleData,
 } from "./incompatible";
 import { type Project } from "./model";
-import { projectFile } from "./paths";
 import { copy } from "../../game-design/shared/utils";
 import {
   parseRecord,
@@ -46,14 +45,7 @@ export function createHistoryRepository(
       project.path.replace(/\/$/, "")
     )
       throw new Error("项目路径已变化，请重新打开项目。");
-    const actual = parseProjectDocument(
-      JSON.parse(
-        await files.readText(projectFile(project.path), {
-          maxBytes: 4 * 1024 * 1024,
-        }),
-      ),
-      project,
-    );
+    const actual = await readProjectFiles(files, project);
     if (actual.id !== project.id)
       throw new Error("项目标识已变化，请重新打开项目。");
   }

@@ -18,8 +18,7 @@ import {
   type ReactNode,
 } from "react";
 import {
-  boardDesign,
-  storyDesign,
+  designDocument,
   DESIGN_FILE_MAX_BYTES,
   parseDesignDocument,
   type DesignDocument,
@@ -29,10 +28,10 @@ import {
   type PlayablePreset,
   type TemplateId,
 } from "../../game-design/registry";
+import { TemporaryCard } from "../../game-editor/scenes/card-scoring/TemporaryCard";
 import { TemporaryStory } from "../../game-editor/scenes/branching-story/TemporaryStory";
 import { TemporaryBoard } from "../../game-editor/TemporaryBoard";
 import {
-  CardScoringGame,
   DoudizhuGame,
   ResourceGame,
 } from "../../game-editor/scenes/TemporaryGames";
@@ -99,39 +98,31 @@ function GameSession({
     }
   }, []);
   const controls = { seed: (42 + attempt) >>> 0, restart, exit, perform };
+  const design =
+    document ??
+    (game &&
+    (game.gameplayId === "board-economy" ||
+      game.gameplayId === "branching-story" ||
+      game.gameplayId === "card-scoring")
+      ? designDocument(game.create())
+      : undefined);
   let scene: ReactNode;
-  if (document) {
-    scene =
-      document.gameplayId === "board-economy" ? (
-        <TemporaryBoard document={document} {...controls} />
-      ) : (
-        <TemporaryStory document={document} perform={perform} />
-      );
-  } else if (game) {
-    switch (game.gameplayId) {
+  if (design) {
+    switch (design.gameplayId) {
       case "board-economy":
-        scene = (
-          <TemporaryBoard document={boardDesign(game.create())} {...controls} />
-        );
-        break;
-      case "doudizhu":
-        scene = <DoudizhuGame create={game.create} {...controls} />;
-        break;
-      case "card-scoring":
-        scene = <CardScoringGame create={game.create} {...controls} />;
-        break;
-      case "resource-development":
-        scene = <ResourceGame create={game.create} {...controls} />;
+        scene = <TemporaryBoard document={design} {...controls} />;
         break;
       case "branching-story":
-        scene = (
-          <TemporaryStory
-            document={storyDesign(game.create())}
-            perform={perform}
-          />
-        );
+        scene = <TemporaryStory document={design} perform={perform} />;
+        break;
+      case "card-scoring":
+        scene = <TemporaryCard document={design} {...controls} />;
         break;
     }
+  } else if (game?.gameplayId === "doudizhu") {
+    scene = <DoudizhuGame create={game.create} {...controls} />;
+  } else if (game?.gameplayId === "resource-development") {
+    scene = <ResourceGame create={game.create} {...controls} />;
   }
   return (
     <>
