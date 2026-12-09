@@ -136,3 +136,15 @@
     flex-wrap: wrap;
   }
 }
+
+.project-export-notice {
+  align-items: flex-end;
+}
+.project-export-notice .form-field {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.project-export-notice .text-button {
+  flex: none;
+}

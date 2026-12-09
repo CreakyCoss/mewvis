@@ -1,3 +1,8 @@
+import {
+  boardPropertyFields,
+  boardRuleFields,
+  boardTileTypes,
+} from "./definition";
 import type { Issue } from "../../shared/contracts";
 import { BOARD_TILE_LIMIT, type BoardModel } from "./model";
 const object = (v: unknown): v is Record<string, unknown> =>
@@ -37,10 +42,7 @@ export function validateBoard(input: unknown, draft = false): Issue[] {
     !Array.isArray(r.players) ||
     r.players.length !== 2 ||
     !r.players.every((p) => name(p, 40)) ||
-    !number(r.initialCash, 1, 1_000_000) ||
-    !number(r.salary, 0, 1_000_000) ||
-    !number(r.diceSides, 2, 6) ||
-    !number(r.maxTurns, 1, 200)
+    boardRuleFields.some(({ key, min, max }) => !number(r[key], min, max))
   )
     add(
       "棋盘规则",
@@ -61,9 +63,8 @@ export function validateBoard(input: unknown, draft = false): Issue[] {
       !id(t.id) ||
       ids.has(t.id) ||
       !name(t.name, 40) ||
-      !["start", "property", "rest"].includes(String(t.type)) ||
-      !number(t.price, 0, 1_000_000) ||
-      !number(t.rent, 0, 1_000_000)
+      !boardTileTypes.some((type) => t.type === type) ||
+      boardPropertyFields.some(({ key, max }) => !number(t[key], 0, max))
     ) {
       add(
         "棋盘",
@@ -74,7 +75,11 @@ export function validateBoard(input: unknown, draft = false): Issue[] {
     ids.add(t.id);
     if (t.type !== "property" && (t.price !== 0 || t.rent !== 0))
       add(t.id, "起点和休息地的价格与租金须为 0。");
-    if (!draft && t.type === "property" && (!t.price || !t.rent))
+    if (
+      !draft &&
+      t.type === "property" &&
+      boardPropertyFields.some(({ key, min, max }) => !number(t[key], min, max))
+    )
       add(t.id, "地产的价格和租金须为 1–1,000,000。");
   }
   if (!draft) {

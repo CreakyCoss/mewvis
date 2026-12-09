@@ -1,6 +1,6 @@
 import type { Model } from "../../../../game-design/shared/turns/model";
-import { CardRulesEditor } from "../../../../game-design/gameplays/card-scoring/ui";
-import { FlowEditor } from "../../../../game-design/shared/ui/turn/FlowEditor";
+import { CardRulesEditor } from "../../../../game-editor/scenes/card-scoring";
+import { FlowEditor } from "../../../../game-editor/tools/turn/FlowEditor";
 export function RulesEditor({
   model,
   update,

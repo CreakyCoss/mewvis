@@ -5,6 +5,10 @@ export const normalize = (path: string) => {
 };
 export const projectFile = (path: string) =>
   `${normalize(path).replace(/\/$/, "")}/${MODEL_FILE}`;
+export const projectMetadataFile = (path: string) =>
+  normalize(path).replace(/\/$/, "") + "/project.json";
+export const projectDesignFile = (path: string) =>
+  normalize(path).replace(/\/$/, "") + "/design.json";
 export function projectDirectory(parent: string, name: string) {
   const root = normalize(parent.trim());
   if (!parent.trim() || !/^(\/|[a-z]:\/)/i.test(root))

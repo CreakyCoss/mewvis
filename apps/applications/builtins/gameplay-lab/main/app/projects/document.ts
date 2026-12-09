@@ -5,11 +5,11 @@ import {
   frameworkDefinition,
   isFramework,
   isGameType,
-} from "../registry/catalog";
+} from "../../game-design/registry";
 import { validateDoudizhu } from "../../game-design/gameplays/doudizhu";
 import { isSimulatorRef } from "../../game-design/shared/contracts";
 import { copy } from "../../game-design/shared/utils";
-import { isTemplateId } from "./examples";
+import { isTemplateId, playablePreset } from "../../game-design/registry";
 import type {
   AnyProject,
   DesignBrief,
@@ -23,7 +23,7 @@ export const object = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 export const identifier = (value: unknown): value is string =>
   typeof value === "string" && /^[a-zA-Z0-9_-]{1,100}$/.test(value);
-const validBrief = (value: unknown): value is DesignBrief =>
+export const validBrief = (value: unknown): value is DesignBrief =>
   object(value) &&
   ["coreLoop", "question"].every(
     (key) =>
@@ -63,7 +63,9 @@ function typed(value: Record<string, unknown>, model: unknown) {
       frameworkDefinition(value.direction)?.gameType === value.gameType)
   );
 }
-function validateVersions(value: unknown): value is Version<DesignModel>[] {
+export function validateVersions(
+  value: unknown,
+): value is Version<DesignModel>[] {
   if (!Array.isArray(value) || value.length > 10) return false;
   const ids = new Set<string>();
   return value.every((version) => {
@@ -98,24 +100,23 @@ export function parseProjectDocument(
     validateDesign(model, true).length
   )
     throw new Error("项目 JSON 无法读取，或项目类型与模型不一致。");
-  const story = model.format === "gameplay-narrative-v1";
   if (
-    (story && metadata.exampleId !== null) ||
-    (model.format === "gameplay-board-economy-v1" &&
-      metadata.exampleId !== null) ||
+    model.format === "gameplay-board-economy-v1" ||
+    model.format === "gameplay-narrative-v1"
+  )
+    throw new Error("棋盘经济和分支剧情项目使用 project.json 和 design.json。");
+  if (
+    (metadata.exampleId !== null &&
+      playablePreset(metadata.exampleId).gameplayId !== metadata.direction) ||
     metadata.versions.some(
       (v) =>
-        (v.model.format === "gameplay-board-economy-v1") !==
-        (model.format === "gameplay-board-economy-v1"),
+        v.model.format === "gameplay-board-economy-v1" ||
+        v.model.format === "gameplay-narrative-v1",
     ) ||
-    (model.format === "gameplay-doudizhu-v1" && metadata.exampleId !== null) ||
     metadata.versions.some(
       (v) =>
         (v.model.format === "gameplay-doudizhu-v1") !==
         (model.format === "gameplay-doudizhu-v1"),
-    ) ||
-    metadata.versions.some(
-      (v) => (v.model.format === "gameplay-narrative-v1") !== story,
     )
   )
     throw new Error("项目类型、玩法框架与策划模型不一致。");

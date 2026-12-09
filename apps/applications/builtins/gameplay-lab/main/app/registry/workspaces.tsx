@@ -6,9 +6,9 @@ import {
   isNarrativeProject,
   isTurnProject,
 } from "../projects/model";
-import BoardWorkspace from "../workspaces/board-economy/Workspace";
+import BoardProjectPage from "../projects/board-economy/ProjectPage";
 import NumericWorkspace from "../workspaces/turn/Workspace";
-import NarrativeWorkspace from "../workspaces/branching-story/Workspace";
+import NarrativeProjectPage from "../projects/branching-story/ProjectPage";
 import type { FrameworkId } from "../../game-design/shared/gameplay-contracts";
 import DoudizhuWorkspace from "../workspaces/doudizhu/Workspace";
 export interface FrameworkWorkspaceProps {
@@ -24,7 +24,7 @@ const numeric: ComponentType<FrameworkWorkspaceProps> = (props) =>
   ) : null;
 const story: ComponentType<FrameworkWorkspaceProps> = (props) =>
   isNarrativeProject(props.initialProject) ? (
-    <NarrativeWorkspace
+    <NarrativeProjectPage
       initialProject={props.initialProject}
       onExit={props.onExit}
     />
@@ -38,7 +38,7 @@ const landlord: ComponentType<FrameworkWorkspaceProps> = (props) =>
   ) : null;
 const board: ComponentType<FrameworkWorkspaceProps> = (props) =>
   isBoardProject(props.initialProject) ? (
-    <BoardWorkspace
+    <BoardProjectPage
       initialProject={props.initialProject}
       onExit={props.onExit}
     />

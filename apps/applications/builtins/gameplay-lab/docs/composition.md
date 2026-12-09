@@ -17,7 +17,7 @@
 
 ## 项目描述
 
-创建页通过 `app/registry/creation.ts` 读取框架的预设与创建方式，不在表单中判断具体框架。斗地主可以选择经典或英雄斗地主，组合计分可以选择基础或配对计分。在“玩法组合”中增减兼容模块，在“牌型与结算”和动态出现的模块页面中编辑内容。更改参数后，方案标记为自定义组合；不需要切换另一套运行器。
+创建页通过 `game-design/registry.ts` 读取框架的预设与创建方式，不在表单中判断具体框架。斗地主可以选择经典或英雄斗地主，组合计分可以选择基础或配对计分。在“玩法组合”中增减兼容模块，在“牌型与结算”和动态出现的模块页面中编辑内容。更改参数后，方案标记为自定义组合；不需要切换另一套运行器。
 
 模型中的组合示例：
 
@@ -36,7 +36,7 @@
 
 ## 通用装配契约
 
-`main/game-design/shared/composition/` 提供通用契约、解析器和运行装配器。`main/game-design/shared/ui/composition/` 提供界面装配工具。
+`main/game-design/shared/composition/` 提供通用契约、解析器和运行装配器。`main/game-editor/tools/composition/` 提供界面装配工具。
 
 - `SkeletonDefinition` 声明版本、能力、允许的时机、基础命令和保留状态字段。
 - `LayoutDefinition` 声明支持的骨架与区域。
@@ -55,7 +55,7 @@
 1. 在所属框架或共享模块目录提供配置及校验、运行实现和配套界面。
 2. 实现 `ModuleRuntime`，声明依赖、时机、状态字段与命令所有权；自动决策只读取玩家视图。
 3. 实现 `ModulePresentation`，提供编辑器和布局区域组件。
-4. 在框架的运行与界面注册表登记模块，两套卡牌骨架都通过自身的 `composition/catalog.ts` 和 `ui/composition.tsx` 接入。项目创建能力与预设在 `app/registry/creation.ts` 登记。
+4. 在框架的运行与界面注册表登记模块，两套卡牌骨架都通过自身的 `composition/catalog.ts` 和 `game-editor/scenes/` 下对应的界面装配入口接入。项目创建能力与预设在 `game-design/registry.ts` 登记。
 5. 如有经典组合，在预设中引用模块标识；无须给工作区、斗地主核心执行器或基础牌桌逐处添加该模块的条件分支。
 6. 验证合法操作、信息隔离、模块关闭、组合依赖、保存恢复和冻结回放。
 
@@ -83,7 +83,7 @@
 
 ## 跨骨架洞察与主动能力
 
-`game-design/shared/composition/modules/heroes/` 保存同一份英雄配置、校验、洞察执行、编辑器与技能面板。斗地主和组合计分只提供适配器：当前行动窗口、手牌读取、确定性种子位置与公开事件。模块依赖 `turns`、`player-observation`、`opponent-target`、`deterministic-random`、`hand-zones`，不再固定某个骨架；能力、时机和布局区域必须全部满足。已有固定骨架模块仍检查骨架及版本，依赖排序和命令所有权规则保持不变。
+`game-design/shared/composition/modules/heroes/` 保存英雄配置、校验与洞察执行，`game-editor/extensions/shared/heroes/` 提供编辑器与技能面板。斗地主和组合计分只提供适配器：当前行动窗口、手牌读取、确定性种子位置与公开事件。模块依赖 `turns`、`player-observation`、`opponent-target`、`deterministic-random`、`hand-zones`，不再固定某个骨架；能力、时机和布局区域必须全部满足。已有固定骨架模块仍检查骨架及版本，依赖排序和命令所有权规则保持不变。
 
 `composition/abilities.ts` 统一生成合法目标并校验使用时机、身份和剩余次数。效果完整成功后才返回新的使用次数，装配器在状态副本上执行，保存成功后工作区才发布新对局。洞察使用默认对手目标，卡牌能力使用自己作为目标；当前不包含任意触发链。
 

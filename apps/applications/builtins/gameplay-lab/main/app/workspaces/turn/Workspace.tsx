@@ -24,7 +24,10 @@ import {
   type Model,
   type NodeKind,
 } from "../../../game-design/shared/turns/model";
-import { frameworkDefinition, type FrameworkId } from "../../registry/catalog";
+import {
+  frameworkDefinition,
+  type FrameworkId,
+} from "../../../game-design/registry";
 import { numericFrameworkUi } from "./numeric-ui";
 import type { NumericView as View } from "./numeric-ui-contracts";
 import { PlayWindow } from "../../ui/components/PlayWindow";
@@ -49,7 +52,7 @@ import { IncompatibleDataNotice } from "../../projects/components/IncompatibleDa
 import { ProjectSettings } from "../../projects/components/ProjectForms";
 import { ProjectOverview } from "../../projects/components/ProjectOverview";
 import { projectContent } from "../../projects/content";
-import { type TemplateId } from "../../projects/examples";
+import { type TemplateId } from "../../../game-design/registry";
 import { isTurnProject, type Project } from "../../projects/model";
 import { projectRepository } from "../../projects/repository";
 import {

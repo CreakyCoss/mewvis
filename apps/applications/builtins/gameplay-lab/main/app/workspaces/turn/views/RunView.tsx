@@ -14,7 +14,7 @@ import {
   actor,
 } from "../../../../game-design/shared/turns/engine";
 import { type Model } from "../../../../game-design/shared/turns/model";
-import { CardZones } from "../../../../game-design/gameplays/card-scoring/ui";
+import { CardZones } from "../../../../game-editor/scenes/card-scoring";
 import { simulatorName } from "../../../../game-design/gameplays/turn-simulators";
 import {
   trialStrategy,

@@ -93,7 +93,7 @@ test("board projects coexist with existing types and reject incompatible version
   assert.deepEqual(all.errors, []);
   assert.deepEqual(all.incompatible, []);
   assert.equal(all.projects.length, 5);
-  const before = await readFile(join(p.path, "models/core.json"), "utf8"),
+  const before = await readFile(join(p.path, "design.json"), "utf8"),
     dirs = await readdir(host.projectsPath);
   await assert.rejects(repo.reset(p, "combination"), /不能应用/);
   await assert.rejects(
@@ -116,10 +116,7 @@ test("board projects coexist with existing types and reject incompatible version
     /不兼容/,
   );
   assert.deepEqual(await readdir(host.projectsPath), dirs);
-  assert.equal(
-    await readFile(join(p.path, "models/core.json"), "utf8"),
-    before,
-  );
+  assert.equal(await readFile(join(p.path, "design.json"), "utf8"), before);
   const bad = structuredClone(p);
   bad.versions.push({
     id: "card",
@@ -131,11 +128,8 @@ test("board projects coexist with existing types and reject incompatible version
     brief: bad.brief,
     model: f.createFrameworkModel("card-scoring", "卡牌"),
   });
-  assert.throws(() => f.projectDocument(bad));
-  assert.equal(
-    await readFile(join(p.path, "models/core.json"), "utf8"),
-    before,
-  );
+  assert.throws(() => f.designProjectDocuments(bad));
+  assert.equal(await readFile(join(p.path, "design.json"), "utf8"), before);
 });
 
 test("failed board writes do not spend money, publish a roll or change the next seeded result", async (t) => {
@@ -190,29 +184,55 @@ test("board histories protect external edits and preserve tampered snapshots unt
   assert.deepEqual(JSON.parse(await readFile(path, "utf8")), corrupt);
 });
 
-test("a valid external change of model type cannot authorize overwriting it through the old board workspace", async (t) => {
+test("externally changed board files cannot be overwritten by the open project", async (t) => {
   const host = await createProjectHost();
   t.after(() => host.close());
   const repo = f.createProjectRepository(host.data, host.files),
     p = await create(host, repo);
-  const replacement = {
-    ...structuredClone(p),
-    gameType: "card",
-    direction: "card-scoring",
-    simulator: f.cardSimulator,
-    versions: [],
-    model: f.createFrameworkModel("card-scoring", "新的卡牌方案"),
-  };
-  const path = join(p.path, "models/core.json"),
-    text = JSON.stringify(f.projectDocument(replacement));
+  const path = join(p.path, "design.json");
+  const unsupported = JSON.parse(await readFile(path, "utf8"));
+  unsupported.rulesVersion++;
+  const text = JSON.stringify(unsupported);
   await writeFile(path, text);
-  await assert.rejects(repo.reload(p), /项目类型已变化/);
-  p.model.name = "旧棋盘编辑";
+  p.model.name = "外部修改前打开的方案";
+  await assert.rejects(repo.saveProject(p), /外部修改/);
+  await assert.rejects(repo.reload(p), /规则版本/);
   await assert.rejects(repo.saveProject(p), /重新打开/);
   assert.equal(await readFile(path, "utf8"), text);
-  const opened = (await repo.list()).projects[0];
-  assert.equal(opened.model.format, "gameplay-card-v1");
-  assert.equal(f.isBoardProject(opened), false);
+  assert.equal((await repo.list()).incompatible.length, 1);
+});
+
+test("a copied harbor preset and its export share the standalone design contract", async (t) => {
+  const host = await createProjectHost();
+  t.after(() => host.close());
+  const repo = f.createProjectRepository(host.data, host.files);
+  const baseline = f.createBoardBaseline();
+  const p = await repo.create({
+    name: "自己的港湾",
+    parent: host.projectsPath,
+    exampleId: "harbor",
+  });
+  const metadata = JSON.parse(
+    await readFile(join(p.path, "project.json"), "utf8"),
+  );
+  assert.equal(metadata.presetId, "harbor");
+  assert.equal(metadata.designId, p.model.id);
+  assert.deepEqual(p.model.tiles, baseline.tiles);
+  p.model.tiles.find(({ type }) => type === "property").rent = 63;
+  await repo.saveProject(p);
+
+  const file = await f.exportProjectDesign(p, host.files);
+  const exported = await readFile(file, "utf8");
+  assert.equal(exported, await readFile(join(p.path, "design.json"), "utf8"));
+  const standalone = f.parseDesignDocument(JSON.parse(exported));
+  assert.deepEqual(standalone.model, (await repo.reload(p)).model);
+  assert.deepEqual(f.createBoardBaseline(), baseline);
+  assert.equal(
+    f
+      .newBoardSession(standalone.model)
+      .model.tiles.find(({ type }) => type === "property").rent,
+    63,
+  );
 });
 
 test("board experiment checkpoints survive restart, freeze edited rules, resume missing cells and stay out of ordinary runs", async (t) => {

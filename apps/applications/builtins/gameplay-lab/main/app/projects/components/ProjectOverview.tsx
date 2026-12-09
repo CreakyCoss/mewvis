@@ -1,13 +1,13 @@
 import { CheckCircle2, Circle, Play, Plus } from "lucide-react";
 import { collectionsOf } from "../../../game-design/shared/cards/collections";
 import type { Model, NodeKind } from "../../../game-design/shared/turns/model";
-import { gameTypeName, type FrameworkId } from "../../registry/catalog";
+import { gameTypeName, type FrameworkId } from "../../../game-design/registry";
 import {
   type ReadinessIssue,
   type SimulatorRef,
 } from "../../../game-design/shared/contracts";
 import { projectReadiness } from "../compatibility";
-import { templates } from "../examples";
+import { playablePresets } from "../../../game-design/registry";
 import type { DesignBrief, Project } from "../model";
 import { FrameworkPicker } from "./FrameworkPicker";
 export function ProjectOverview({
@@ -35,7 +35,7 @@ export function ProjectOverview({
   run(): void;
 }) {
   const issues = projectReadiness(project);
-  const source = templates.find((t) => t.id === project.exampleId);
+  const source = playablePresets.find((t) => t.id === project.exampleId);
   const label = (issue: ReadinessIssue) =>
     [
       ...project.model.fields,

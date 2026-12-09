@@ -18,9 +18,9 @@ export interface FileSnapshot {
   modifiedAt: number;
   size: number;
 }
-type Files = Pick<ApplicationFileClient, "stat" | "readText" | "remove">;
+type ReadFiles = Pick<ApplicationFileClient, "stat" | "readText">;
 export async function readSnapshot(
-  files: Files,
+  files: ReadFiles,
   path: string,
   maxBytes: number,
 ): Promise<FileSnapshot> {
@@ -32,9 +32,10 @@ export async function readSnapshot(
   return { text, modifiedAt: after.modifiedAt, size: after.size };
 }
 export async function verifySnapshot(
-  files: Files,
+  files: ReadFiles,
   path: string,
   expected: FileSnapshot,
+  message = "数据已在外部修改，请重新加载后再次确认删除。",
 ) {
   const actual = await readSnapshot(files, path, 16 * 1024 * 1024);
   if (
@@ -42,10 +43,12 @@ export async function verifySnapshot(
     actual.modifiedAt !== expected.modifiedAt ||
     actual.size !== expected.size
   )
-    throw new Error("数据已在外部修改，请重新加载后再次确认删除。");
+    throw new Error(message);
 }
 /** A failed read only records a candidate. Deletion is a separate, explicit operation. */
-export function incompatibleFiles(files: Files) {
+export function incompatibleFiles(
+  files: ReadFiles & Pick<ApplicationFileClient, "remove">,
+) {
   const candidates = new Map<
     string,
     { item: IncompatibleData; snapshot: FileSnapshot }

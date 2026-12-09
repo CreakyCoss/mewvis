@@ -5,7 +5,7 @@ import {
 import { FlaskConical } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Project } from "../../../projects/model";
-import { amount } from "../../../../game-design/shared/ui/turn/EffectsEditor";
+import { amount } from "../../../../game-editor/tools/turn/EffectsEditor";
 import type { PlaytestConfig } from "../../../../game-design/shared/turns/playtest";
 import type { Experiment } from "../../../../game-design/shared/turns/records";
 import {

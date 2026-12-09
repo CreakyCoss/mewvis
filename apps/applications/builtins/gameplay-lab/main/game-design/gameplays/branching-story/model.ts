@@ -1,5 +1,7 @@
 import type { SimulatorRef } from "../../shared/contracts";
 import { uid } from "../../shared/utils";
+export const STORY_NUMBER_LIMIT = 1_000_000;
+
 export type StoryValue = boolean | number | string;
 export interface StoryVariable {
   id: string;

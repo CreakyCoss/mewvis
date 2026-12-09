@@ -1,5 +1,10 @@
 import type { Issue } from "../../shared/contracts";
-import type { NarrativeModel, StoryValue, StoryVariable } from "./model";
+import {
+  STORY_NUMBER_LIMIT,
+  type NarrativeModel,
+  type StoryValue,
+  type StoryVariable,
+} from "./model";
 export const object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 const text = (v: unknown, max = 300): v is string =>
@@ -9,7 +14,9 @@ export const identifier = (v: unknown): v is string =>
   /^[a-zA-Z0-9_-]{1,100}$/.test(v) &&
   !["__proto__", "constructor", "prototype"].includes(v);
 const number = (v: unknown): v is number =>
-  typeof v === "number" && Number.isSafeInteger(v) && Math.abs(v) <= 1_000_000;
+  typeof v === "number" &&
+  Number.isSafeInteger(v) &&
+  Math.abs(v) <= STORY_NUMBER_LIMIT;
 const storyValue = (value: unknown): value is StoryValue =>
   typeof value === "boolean" || number(value) || text(value, 1000);
 export const valueMatches = (

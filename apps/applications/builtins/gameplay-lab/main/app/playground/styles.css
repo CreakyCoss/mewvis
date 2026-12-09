@@ -145,3 +145,20 @@
     transition: none;
   }
 }
+
+.playground-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.playground-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.playground-import input {
+  max-width: 100%;
+}

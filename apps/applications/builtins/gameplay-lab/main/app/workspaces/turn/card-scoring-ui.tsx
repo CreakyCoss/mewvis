@@ -13,8 +13,8 @@ import {
   ComposedCardTable,
   DeckWorkbench,
   cardScoringModuleEditors,
-} from "../../../game-design/gameplays/card-scoring/ui";
-import { CompositionEditor } from "../../../game-design/shared/ui/composition/Editor";
+} from "../../../game-editor/scenes/card-scoring";
+import { CompositionEditor } from "../../../game-editor/tools/composition/Editor";
 import {
   cardScoringDesign,
   scoringRules,

@@ -1,5 +1,8 @@
 import { createBoardModel } from "../../game-design/gameplays/board-economy";
-import { frameworkCreation } from "../registry/creation";
+import {
+  defaultFramework,
+  frameworkCreation,
+} from "../../game-design/registry";
 import {
   getApplicationDataClient,
   type ApplicationDataClient,
@@ -19,10 +22,11 @@ import {
   frameworkForSimulator,
   isFramework,
   isGameType,
+  playablePreset,
   type FrameworkId,
   type GameTypeId,
-} from "../registry/catalog";
-import { createFrameworkModel } from "../registry/factory";
+} from "../../game-design/registry";
+import { createFrameworkModel } from "../../game-design/registry";
 import { blankModel } from "../../game-design/gameplays/resource-development";
 import {
   isSimulatorRef,
@@ -34,19 +38,12 @@ import {
   exampleSimulator,
   isTemplateId,
   type TemplateId,
-} from "./examples";
+} from "../../game-design/registry";
 
-import {
-  identifier,
-  object,
-  parseProjectDocument,
-  projectDocument,
-} from "./document";
+import { identifier, object, projectDocument } from "./document";
 import {
   IncompatibleDataError,
-  readSnapshot,
   verifySnapshot,
-  type FileSnapshot,
   type IncompatibleData,
 } from "./incompatible";
 import {
@@ -58,7 +55,15 @@ import {
   type Project,
   type Workspace,
 } from "./model";
-import { normalize, projectDirectory, projectFile } from "./paths";
+import {
+  projectDesignFile,
+  projectMetadataFile,
+  normalize,
+  projectDirectory,
+  projectFile,
+} from "./paths";
+import { designProjectDocuments, usesDesignFiles } from "./design-project";
+import { readProjectFiles, type ProjectFileSnapshot } from "./project-files";
 export const LIBRARY_KEY = "gameplay-lab:library:v2";
 const json = (value: unknown) => {
   const text = JSON.stringify(value, null, 2) + "\n";
@@ -83,13 +88,14 @@ export function createProjectRepository(
   files: Files,
 ) {
   let writes: Promise<unknown> = Promise.resolve();
-  const cache = new Map<
-    string,
-    { id: string; text: string; modifiedAt: number }
-  >();
+  const cache = new Map<string, { id: string; files: ProjectFileSnapshot[] }>();
   const incompatibleProjects = new Map<
     string,
-    { item: IncompatibleData; workspaceId: string; snapshot: FileSnapshot }
+    {
+      item: IncompatibleData;
+      workspaceId: string;
+      snapshots: ProjectFileSnapshot[];
+    }
   >();
   const serialize = <T>(operation: () => Promise<T>): Promise<T> => {
     const result = writes.catch(() => {}).then(operation);
@@ -148,43 +154,34 @@ export function createProjectRepository(
       projects: [...remaining, record],
     } as unknown as ApplicationStorageValue);
   }
+  function projectFiles(project: AnyProject) {
+    if (usesDesignFiles(project)) {
+      const { metadata, design } = designProjectDocuments(project);
+      return [
+        { path: projectMetadataFile(project.path), text: json(metadata) },
+        { path: projectDesignFile(project.path), text: json(design) },
+      ];
+    }
+    return [
+      { path: projectFile(project.path), text: json(projectDocument(project)) },
+    ];
+  }
   async function read(
     workspaceId: string,
     expectedId?: string,
   ): Promise<AnyProject> {
     const workspace = await data.workspaces.get(workspaceId);
-    const path = projectFile(workspace.path);
-    const snapshot = await readSnapshot(files, path, 4 * 1024 * 1024);
-    const { text, modifiedAt } = snapshot;
-    let value: unknown;
-    try {
-      value = JSON.parse(text);
-    } catch {
-      value = undefined;
-    }
-    if (
-      object(value) &&
-      object(value.project) &&
-      expectedId &&
-      value.project.id !== expectedId
-    ) {
-      if (identifier(value.project.id))
-        cache.set(workspaceId, {
-          id: value.project.id,
-          text,
-          modifiedAt,
-        });
-      else cache.delete(workspaceId);
-      throw new Error("项目标识已变化，请从项目库重新打开。");
-    }
+    const snapshots: ProjectFileSnapshot[] = [];
     let project: AnyProject;
     try {
-      project = parseProjectDocument(value, {
-        workspaceId,
-        path: workspace.path,
-      });
+      project = await readProjectFiles(
+        files,
+        { workspaceId, path: workspace.path },
+        snapshots,
+      );
     } catch (error) {
       cache.delete(workspaceId);
+      if (!snapshots.length) throw error;
       const item: IncompatibleData = {
         id: uid("incompatible"),
         name: workspace.name,
@@ -192,35 +189,49 @@ export function createProjectRepository(
         reason: `项目文件或命名版本无法读取：${error instanceof Error ? error.message : String(error)}`,
         consequence: "将永久删除整个项目目录及其中的所有文件，并移除项目登记。",
       };
-      incompatibleProjects.set(item.id, { item, workspaceId, snapshot });
+      incompatibleProjects.set(item.id, { item, workspaceId, snapshots });
       throw new IncompatibleDataError(item);
     }
-    cache.set(workspaceId, {
-      id: project.id,
-      text: json(projectDocument(project)),
-      modifiedAt,
-    });
+    cache.set(workspaceId, { id: project.id, files: snapshots });
+    if (expectedId && project.id !== expectedId)
+      throw new Error("项目标识已变化，请从项目库重新打开。");
     return project;
   }
-  async function save(project: Project<DesignModel>) {
-    const text = json(projectDocument(project));
+  async function save(project: AnyProject) {
+    const documents = projectFiles(project);
     const previous = cache.get(project.workspaceId);
     if (previous && previous.id !== project.id)
       throw new Error("项目文件的标识已变化，请从项目库重新打开。");
-    if (previous?.text === text) return;
     if (!previous) throw new Error("请先重新打开项目，再保存修改。");
+    const changes = documents.flatMap(({ path, text }) => {
+      const snapshot = previous.files.find((file) => file.path === path);
+      if (!snapshot) throw new Error("项目文件结构已变化，请重新打开。");
+      return snapshot.text === text ? [] : [{ snapshot, text }];
+    });
+    if (!changes.length) return;
     const workspace = await data.workspaces.get(project.workspaceId);
     if (normalize(workspace.path) !== project.path)
       throw new Error("项目目录已变化，请重新打开。");
-    const info = await files.writeText(projectFile(project.path), text, {
-      overwrite: true,
-      expectedModifiedAt: previous.modifiedAt,
-    });
-    cache.set(project.workspaceId, {
-      id: project.id,
-      text,
-      modifiedAt: info.modifiedAt,
-    });
+    if (documents.length > 1) {
+      for (const file of previous.files)
+        await verifySnapshot(
+          files,
+          file.path,
+          file,
+          "项目文件已在外部修改，请重新读取后再保存。",
+        );
+    }
+    for (const { snapshot, text } of changes) {
+      const info = await files.writeText(snapshot.path, text, {
+        overwrite: true,
+        expectedModifiedAt: snapshot.modifiedAt,
+      });
+      Object.assign(snapshot, {
+        text,
+        modifiedAt: info.modifiedAt,
+        size: info.size,
+      });
+    }
   }
   return {
     list(): Promise<Workspace<DesignModel>> {
@@ -251,11 +262,19 @@ export function createProjectRepository(
         const workspace = await data.workspaces.get(candidate.workspaceId);
         if (normalize(workspace.path) !== candidate.item.path)
           throw new Error("项目目录已变化，请重新加载后再次确认。");
-        await verifySnapshot(
+        const current: ProjectFileSnapshot[] = [];
+        const repaired = await readProjectFiles(
           files,
-          projectFile(workspace.path),
-          candidate.snapshot,
+          { workspaceId: workspace.id, path: workspace.path },
+          current,
+        ).then(
+          () => true,
+          () => false,
         );
+        if (repaired || current.length !== candidate.snapshots.length)
+          throw new Error("项目文件已在外部修改，请重新加载后再次确认。");
+        for (const file of candidate.snapshots)
+          await verifySnapshot(files, file.path, file);
         const remaining = (await references()).filter(
           (reference) => reference.workspaceId !== workspace.id,
         );
@@ -301,21 +320,23 @@ export function createProjectRepository(
           !isSimulatorRef(input.simulator)
         )
           throw new Error("模拟器选择格式无效。");
+        const example =
+          source === "example" ? playablePreset(input.exampleId!) : undefined;
         const gameType =
           input.gameType ??
-          frameworkDefinition(input.direction)?.gameType ??
-          (input.exampleId === "combination" ||
-          input.simulator?.id === "card-combination"
-            ? "card"
-            : "systems");
+          frameworkDefinition(input.direction ?? example?.gameplayId)
+            ?.gameType ??
+          (input.simulator?.id === "card-combination" ? "card" : "systems");
         if (!isGameType(gameType)) throw new Error("请选择可用的游戏类型。");
         if (
-          source === "example" &&
-          (gameType === "narrative" ||
-            (input.exampleId === "combination" ? "card" : "systems") !==
-              gameType)
+          example &&
+          frameworkDefinition(example.gameplayId)?.gameType !== gameType
         )
           throw new Error("示例与游戏类型不兼容。");
+        const fixedFramework =
+          gameType === "board" || gameType === "narrative"
+            ? defaultFramework(gameType)
+            : undefined;
         const simulator =
           input.simulator === undefined
             ? source === "example"
@@ -324,7 +345,7 @@ export function createProjectRepository(
                 ? (frameworkDefinition(input.direction)?.simulator ?? null)
                 : gameType === "card"
                   ? cardScoringDefinition.simulator
-                  : null
+                  : (fixedFramework?.simulator ?? null)
             : input.simulator;
         const direction =
           input.direction === undefined
@@ -336,6 +357,15 @@ export function createProjectRepository(
             frameworkDefinition(direction)?.gameType !== gameType)
         )
           throw new Error("玩法框架与游戏类型不兼容。");
+        if (
+          fixedFramework &&
+          (direction !== fixedFramework.id ||
+            simulator?.id !== fixedFramework.simulator.id ||
+            simulator.version !== fixedFramework.simulator.version)
+        )
+          throw new Error(
+            `项目需使用「${fixedFramework.name}」的内置规则版本。`,
+          );
         if (
           source === "example" &&
           direction &&
@@ -386,14 +416,20 @@ export function createProjectRepository(
           versions: [],
         } as AnyProject;
         try {
-          await files.mkdir(`${project.path}/models`);
-          const text = json(projectDocument(project));
-          const info = await files.writeText(projectFile(project.path), text);
-          cache.set(workspace.id, {
-            id: project.id,
-            text,
-            modifiedAt: info.modifiedAt,
-          });
+          const documents = projectFiles(project);
+          if (!usesDesignFiles(project))
+            await files.mkdir(`${project.path}/models`);
+          const snapshots: ProjectFileSnapshot[] = [];
+          for (const { path, text } of documents) {
+            const info = await files.writeText(path, text);
+            snapshots.push({
+              path,
+              text,
+              modifiedAt: info.modifiedAt,
+              size: info.size,
+            });
+          }
+          cache.set(workspace.id, { id: project.id, files: snapshots });
         } catch (error) {
           await data.workspaces
             .remove({ id: workspace.id, deleteContent: true })
@@ -444,7 +480,12 @@ export function createProjectRepository(
       const snapshot = copy(project);
       return serialize(async () => {
         if (!isTemplateId(exampleId)) throw new Error("请选择内置示例。");
-        if (!isTurnProject(snapshot))
+        const model = exampleModel(exampleId);
+        if (
+          !isTurnProject(snapshot) ||
+          (model.format !== "gameplay-model-v1" &&
+            model.format !== "gameplay-card-v1")
+        )
           throw new Error(
             `${frameworkDefinition(snapshot.direction)?.name ?? "当前玩法"}不能应用其他玩法框架的示例，请另建项目。`,
           );
@@ -460,7 +501,6 @@ export function createProjectRepository(
         const backup = `${snapshot.path}/backups/${new Date().toISOString().replaceAll(":", "-")}-${uid("rules")}.json`;
         await files.mkdir(`${snapshot.path}/backups`);
         await files.writeText(backup, json(projectDocument(snapshot)));
-        const model = exampleModel(exampleId);
         model.id = snapshot.model.id;
         model.name = snapshot.model.name;
         const next = {

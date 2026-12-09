@@ -1,17 +1,21 @@
 import type { BoardModel } from "../../game-design/gameplays/board-economy";
 import type { Model } from "../../game-design/shared/turns/model";
 import type { NarrativeModel } from "../../game-design/gameplays/branching-story";
-import type { FrameworkId, GameTypeId } from "../registry/catalog";
+import type {
+  FrameworkId,
+  GameTypeId,
+  GameplayModel,
+  TemplateId,
+} from "../../game-design/registry";
 import type { DoudizhuModel } from "../../game-design/gameplays/doudizhu";
 import type { SimulatorRef } from "../../game-design/shared/contracts";
-import type { TemplateId } from "./examples";
 import type { IncompatibleData } from "./incompatible";
 export interface DesignBrief {
   coreLoop: string;
   question: string;
 }
 export const emptyBrief = (): DesignBrief => ({ coreLoop: "", question: "" });
-export type DesignModel = Model | NarrativeModel | DoudizhuModel | BoardModel;
+export type DesignModel = GameplayModel;
 export const isDoudizhuProject = (p: AnyProject): p is Project<DoudizhuModel> =>
   p.model.format === "gameplay-doudizhu-v1";
 export interface Version<M extends DesignModel = Model> {

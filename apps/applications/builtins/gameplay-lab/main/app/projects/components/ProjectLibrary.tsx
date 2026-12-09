@@ -1,6 +1,9 @@
 import { ArrowRight, FolderOpen, Layers3, Network, Plus } from "lucide-react";
 import { useId } from "react";
-import { frameworkDefinition, gameTypeName } from "../../registry/catalog";
+import {
+  frameworkDefinition,
+  gameTypeName,
+} from "../../../game-design/registry";
 import type { AnyProject } from "../model";
 
 function ProjectRow({

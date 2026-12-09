@@ -104,10 +104,24 @@ test("type-specific blank narrative is independent from numeric turn schemas", (
     createdAt: "now",
   };
   assert.deepEqual(f.projectReadiness(p), []);
-  const document = f.projectDocument(p);
-  assert.deepEqual(f.parseProjectDocument(document, p), p);
-  document.project.gameType = "card";
-  assert.throws(() => f.parseProjectDocument(document, p), /类型/);
+  const { metadata, design } = f.designProjectDocuments(p);
+  assert.deepEqual(f.parseDesignProject(metadata, design, p), p);
+  assert.throws(
+    () =>
+      f.parseDesignProject(
+        { ...metadata, format: "gameplay-board-project-v1" },
+        design,
+        p,
+      ),
+    /类型/,
+  );
+  assert.throws(() =>
+    f.parseDesignDocument({ ...design, gameplayId: "board-economy" }),
+  );
+  assert.throws(
+    () => f.parseDesignDocument({ ...design, rulesVersion: 2 }),
+    /规则版本/,
+  );
   p.simulator = { id: "card-combination", version: 1 };
   assert.ok(f.projectReadiness(p).some((e) => e.path === "模拟器"));
 });
@@ -210,7 +224,7 @@ test("narrative validators reject malformed mechanisms, missing references, and 
     path: "/story",
     createdAt: "now",
   };
-  assert.throws(() => f.projectDocument(p), /类型/);
+  assert.throws(() => f.designProjectDocuments(p), /类型/);
 });
 
 test("orphan narrative drafts reject values that cannot survive JSON serialization", () => {

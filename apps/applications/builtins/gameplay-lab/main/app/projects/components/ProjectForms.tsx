@@ -7,19 +7,23 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   defaultFramework,
   frameworkForSimulator,
+  frameworkDefinition,
+  playablePreset,
   gameTypes,
+  exampleSimulator,
+  playablePresets,
+  type TemplateId,
   type FrameworkId,
   type GameTypeId,
-} from "../../registry/catalog";
+} from "../../../game-design/registry";
 import { simulatorName } from "../../../game-design/gameplays/turn-simulators";
 import { ApplicationForm } from "../../ui/components/Form";
 import { type SimulatorRef } from "../../../game-design/shared/contracts";
-import { exampleSimulator, templates, type TemplateId } from "../examples";
 import { type AnyProject, type Project } from "../model";
 import { projectDirectory, projectFile } from "../paths";
 import { projectRepository } from "../repository";
 import { FrameworkPicker } from "./FrameworkPicker";
-import { frameworkCreation } from "../../registry/creation";
+import { frameworkCreation } from "../../../game-design/registry";
 
 const message = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
@@ -28,25 +32,27 @@ export function ProjectCreateForm({
   close,
   busyChanged,
   beforeCreate,
+  initialPreset,
 }: {
+  initialPreset?: TemplateId;
   created(project: AnyProject): void;
   close(): void;
   busyChanged(busy: boolean): void;
   beforeCreate(): Promise<void>;
 }) {
+  const start = initialPreset ? playablePreset(initialPreset) : undefined;
+  const framework =
+    frameworkDefinition(start?.gameplayId) ?? defaultFramework("card");
   const [name, setName] = useState("");
   const [presetId, setPresetId] = useState("");
-  const [gameType, setGameType] = useState<GameTypeId>("card");
-  const [direction, setDirection] = useState<FrameworkId | null>(
-    "card-scoring",
-  );
+  const [gameType, setGameType] = useState<GameTypeId>(framework.gameType);
+  const [direction, setDirection] = useState<FrameworkId | null>(framework.id);
   const creation = frameworkCreation(direction);
   const selectedPreset = creation?.presets.some((p) => p.id === presetId)
     ? presetId
     : creation?.presets[0]?.id;
-  const availableExamples = templates.filter(
-    (t) =>
-      frameworkForSimulator(exampleSimulator(t.id as TemplateId)) === direction,
+  const availableExamples = playablePresets.filter(
+    (t) => t.gameplayId === direction,
   );
   function chooseType(id: GameTypeId) {
     setGameType(id);
@@ -62,12 +68,16 @@ export function ProjectCreateForm({
     if (id !== frameworkForSimulator(exampleSimulator(exampleId)))
       setSource("blank");
   }
-  const [source, setSource] = useState<"blank" | "example">("blank");
+  const [source, setSource] = useState<"blank" | "example">(
+    start ? "example" : "blank",
+  );
   const [simulator, setSimulator] = useState<SimulatorRef | null>(
-    defaultFramework("card").simulator,
+    framework.simulator,
   );
   const [parent, setParent] = useState("");
-  const [exampleId, setTemplateId] = useState<TemplateId>("combination");
+  const [exampleId, setTemplateId] = useState<TemplateId>(
+    initialPreset ?? "combination",
+  );
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   const setWorking = (value: boolean) => {
@@ -133,107 +143,121 @@ export function ProjectCreateForm({
             placeholder="为你的游戏策划命名"
           />
         </label>
-        <label className="form-field">
-          游戏类型
-          <NativeSelect
-            aria-label="游戏类型"
-            value={gameType}
-            onChange={(event) => chooseType(event.target.value as GameTypeId)}
-            size="sm"
-          >
-            {gameTypes.map((t) => (
-              <NativeSelectOption key={t.id} value={t.id}>
-                {t.name}
-              </NativeSelectOption>
-            ))}
-          </NativeSelect>
-        </label>
-        <label className="form-field">
-          创建方式
-          <NativeSelect
-            aria-label="创建方式"
-            value={source}
-            onChange={(event) => {
-              const value = event.target.value as "blank" | "example";
-              setSource(value);
-              if (value === "example") {
-                const id = availableExamples[0]?.id as TemplateId | undefined;
-                if (id) {
-                  setTemplateId(id);
-                  chooseRuntime(
-                    exampleSimulator(id),
-                    frameworkForSimulator(exampleSimulator(id)),
-                  );
+        {start ? (
+          <p className="hint">从「{start.name}」创建独立方案。</p>
+        ) : (
+          <>
+            <label className="form-field">
+              游戏类型
+              <NativeSelect
+                aria-label="游戏类型"
+                value={gameType}
+                onChange={(event) =>
+                  chooseType(event.target.value as GameTypeId)
                 }
-              }
-            }}
-            size="sm"
-          >
-            <NativeSelectOption value="blank">从零开始</NativeSelectOption>
-            <NativeSelectOption
-              value="example"
-              disabled={!availableExamples.length}
-            >
-              从示例创建{!availableExamples.length ? " · 当前框架暂无示例" : ""}
-            </NativeSelectOption>
-          </NativeSelect>
-        </label>
-        {source === "example" && (
-          <label className="form-field">
-            示例方案
-            <NativeSelect
-              aria-label="示例方案"
-              value={exampleId}
-              onChange={(event) => {
-                const id = event.target.value as TemplateId;
-                setTemplateId(id);
-                chooseRuntime(
-                  exampleSimulator(id),
-                  frameworkForSimulator(exampleSimulator(id)),
-                );
-              }}
-              size="sm"
-            >
-              {availableExamples.map((item) => (
-                <NativeSelectOption key={item.id} value={item.id}>
-                  {item.name}
+                size="sm"
+              >
+                {gameTypes.map((t) => (
+                  <NativeSelectOption key={t.id} value={t.id}>
+                    {t.name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </label>
+            <label className="form-field">
+              创建方式
+              <NativeSelect
+                aria-label="创建方式"
+                value={source}
+                onChange={(event) => {
+                  const value = event.target.value as "blank" | "example";
+                  setSource(value);
+                  if (value === "example") {
+                    const id = availableExamples[0]?.id as
+                      TemplateId | undefined;
+                    if (id) {
+                      setTemplateId(id);
+                      chooseRuntime(
+                        exampleSimulator(id),
+                        frameworkForSimulator(exampleSimulator(id)),
+                      );
+                    }
+                  }
+                }}
+                size="sm"
+              >
+                <NativeSelectOption value="blank">从零开始</NativeSelectOption>
+                <NativeSelectOption
+                  value="example"
+                  disabled={!availableExamples.length}
+                >
+                  从示例创建
+                  {!availableExamples.length ? " · 当前框架暂无示例" : ""}
                 </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <span className="hint">
-              {templates.find((item) => item.id === exampleId)?.description}
-            </span>
-          </label>
-        )}
-        <FrameworkPicker
-          gameType={gameType}
-          value={direction}
-          simulator={simulator}
-          change={chooseRuntime}
-        />
-        {source === "blank" && !!creation?.presets.length && (
-          <label className="form-field">
-            起点预设
-            <NativeSelect
-              aria-label="起点预设"
-              value={selectedPreset}
-              onChange={(event) => setPresetId(event.target.value)}
-              size="sm"
-            >
-              {creation.presets.map((preset) => (
-                <NativeSelectOption key={preset.id} value={preset.id}>
-                  {preset.name}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-            <span className="hint">
-              {
-                creation.presets.find((preset) => preset.id === selectedPreset)
-                  ?.description
-              }{" "}
-              创建后可调整规则、模块与自己的内容。
-            </span>
-          </label>
+              </NativeSelect>
+            </label>
+            {source === "example" && (
+              <label className="form-field">
+                示例方案
+                <NativeSelect
+                  aria-label="示例方案"
+                  value={exampleId}
+                  onChange={(event) => {
+                    const id = event.target.value as TemplateId;
+                    setTemplateId(id);
+                    chooseRuntime(
+                      exampleSimulator(id),
+                      frameworkForSimulator(exampleSimulator(id)),
+                    );
+                  }}
+                  size="sm"
+                >
+                  {availableExamples.map((item) => (
+                    <NativeSelectOption key={item.id} value={item.id}>
+                      {item.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <span className="hint">
+                  {
+                    playablePresets.find((item) => item.id === exampleId)
+                      ?.description
+                  }
+                </span>
+              </label>
+            )}
+            <FrameworkPicker
+              gameType={gameType}
+              value={direction}
+              simulator={simulator}
+              change={chooseRuntime}
+            />
+            {source === "blank" && !!creation?.presets.length && (
+              <label className="form-field">
+                起点预设
+                <NativeSelect
+                  aria-label="起点预设"
+                  value={selectedPreset}
+                  onChange={(event) => setPresetId(event.target.value)}
+                  size="sm"
+                >
+                  {creation.presets.map((preset) => (
+                    <NativeSelectOption key={preset.id} value={preset.id}>
+                      {preset.name}
+                    </NativeSelectOption>
+                  ))}
+                </NativeSelect>
+                <span className="hint">
+                  {
+                    creation.presets.find(
+                      (preset) => preset.id === selectedPreset,
+                    )?.description
+                  }{" "}
+                  创建后可调整规则、模块与自己的内容。
+                </span>
+              </label>
+            )}
+          </>
         )}
         <div className="form-field">
           <label htmlFor="project-parent">项目父目录</label>
@@ -307,7 +331,7 @@ export function ProjectSettings({
     null,
   );
   const [error, setError] = useState("");
-  const selected = templates.find((item) => item.id === exampleId);
+  const selected = playablePresets.find((item) => item.id === exampleId);
   const confirmation = useRef<HTMLElement>(null);
   useEffect(() => {
     if (confirm) confirmation.current?.scrollIntoView({ block: "nearest" });
@@ -381,8 +405,8 @@ export function ProjectSettings({
           <h2>示例方案</h2>
           <p className="hint">
             示例来源：
-            {templates.find((item) => item.id === project.exampleId)?.name ??
-              "从零开始"}
+            {playablePresets.find((item) => item.id === project.exampleId)
+              ?.name ?? "从零开始"}
           </p>
           <label className="form-field">
             选择示例
@@ -398,11 +422,13 @@ export function ProjectSettings({
               {!project.exampleId && (
                 <NativeSelectOption value="">请选择示例方案</NativeSelectOption>
               )}
-              {templates
+              {playablePresets
                 .filter(
                   (t) =>
-                    (t.id === "combination" ? "card" : "systems") ===
-                    project.gameType,
+                    (t.gameplayId === "card-scoring" ||
+                      t.gameplayId === "resource-development") &&
+                    frameworkDefinition(t.gameplayId)?.gameType ===
+                      project.gameType,
                 )
                 .map((item) => (
                   <NativeSelectOption value={item.id} key={item.id}>

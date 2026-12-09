@@ -3,14 +3,13 @@ import {
   type ApplicationFileClient,
   type ApplicationFileInfo,
 } from "@mewvis/app-sdk/files";
-import { parseProjectDocument } from "./document";
 import {
   incompatibleFiles,
   readSnapshot,
   type IncompatibleData,
 } from "./incompatible";
 import { type DesignModel, type Project } from "./model";
-import { projectFile } from "./paths";
+import { readProjectFiles } from "./project-files";
 import { copy } from "../../game-design/shared/utils";
 type Files = Pick<
   ApplicationFileClient,
@@ -46,14 +45,7 @@ export function createRecordStore<
       p.path.replace(/\/$/, "")
     )
       throw new Error("项目目录已变化，请重新打开。");
-    const actual = parseProjectDocument(
-      JSON.parse(
-        await files.readText(projectFile(p.path), {
-          maxBytes: 4 * 1024 * 1024,
-        }),
-      ),
-      p,
-    );
+    const actual = await readProjectFiles(files, p);
     if (actual.id !== p.id || actual.model.format !== options.modelFormat)
       throw new Error("项目身份或类型已变化，请重新打开。");
   }

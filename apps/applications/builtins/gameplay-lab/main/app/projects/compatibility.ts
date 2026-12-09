@@ -3,7 +3,7 @@ import {
   narrativeSimulator,
   validateNarrative,
 } from "../../game-design/gameplays/branching-story";
-import { frameworkDefinition } from "../registry/catalog";
+import { frameworkDefinition } from "../../game-design/registry";
 import { validateDoudizhu } from "../../game-design/gameplays/doudizhu";
 import { modelReadiness } from "../../game-design/shared/turns/simulation";
 import {

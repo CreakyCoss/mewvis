@@ -793,15 +793,15 @@ test("game types create different editable schemas and reject incompatible sourc
     name: "空白叙事",
     parent: e.projectsPath,
     gameType: "narrative",
-    direction: null,
     source: "blank",
   });
   assert.equal(p.model.format, "gameplay-narrative-v1");
   assert.equal(p.model.fields, undefined);
   assert.deepEqual(p.model.nodes, []);
-  assert.equal(p.simulator, null);
-  assert.equal(p.direction, null);
+  assert.deepEqual(p.simulator, f.narrativeSimulator);
+  assert.equal(p.direction, "branching-story");
   assert.deepEqual((await e.repo.reload(p)).model, p.model);
+  await assert.rejects(f.exportProjectDesign(p, e.files), /起始剧情/);
   await assert.rejects(
     e.repo.create({
       name: "错误来源",
@@ -903,10 +903,15 @@ test("narrative rules, versions, and independent run history survive production 
   assert.equal(r.final.values.key, true);
   assert.equal(r.model.nodes[1].text, "你推开了门。");
   assert.equal((await h.list(loaded)).records[0].decisions.length, 1);
-  const text = JSON.parse(await readFile(f.projectFile(loaded.path), "utf8"));
-  assert.equal(text.project.gameType, "narrative");
-  assert.equal(text.project.direction, "branching-story");
-  assert.equal(text.flow, undefined);
+  const design = JSON.parse(
+    await readFile(f.projectDesignFile(loaded.path), "utf8"),
+  );
+  const metadata = JSON.parse(
+    await readFile(f.projectMetadataFile(loaded.path), "utf8"),
+  );
+  assert.equal(design.gameplayId, "branching-story");
+  assert.equal(design.model.flow, undefined);
+  assert.equal(metadata.designId, design.model.id);
   const index = await restarted.data.storage.getItem(f.LIBRARY_KEY);
   assert.equal(JSON.stringify(index).includes("characters"), false);
 });
@@ -965,7 +970,7 @@ test("oversized narrative version collections cannot make the project unreadable
       gameType: "narrative",
       direction: "branching-story",
     }),
-    before = await readFile(f.projectFile(p.path), "utf8");
+    before = await readFile(f.projectMetadataFile(p.path), "utf8");
   p.model.startNode = "scene-0";
   p.model.nodes = Array.from({ length: 80 }, (_, i) => ({
     id: `scene-${i}`,
@@ -986,6 +991,39 @@ test("oversized narrative version collections cannot make the project unreadable
     brief: structuredClone(p.brief),
   }));
   await assert.rejects(e.repo.saveProject(p), /4 MiB/);
-  assert.equal(await readFile(f.projectFile(p.path), "utf8"), before);
+  assert.equal(await readFile(f.projectMetadataFile(p.path), "utf8"), before);
   assert.deepEqual((await e.repo.reload(p)).model.nodes, []);
+});
+
+test("a copied story preset can be edited, exported, and played without the project", async (t) => {
+  const e = await fixture(t);
+  const p = await e.repo.create({
+    name: "自己的雾港",
+    parent: e.projectsPath,
+    exampleId: "mist-harbor",
+  });
+  assert.equal(p.direction, "branching-story");
+  const baseline = f.createStoryBaseline();
+  assert.deepEqual(p.model.nodes, baseline.nodes);
+  p.model.nodes.find((node) => node.id === "sail").text = "你改写了送信结局。";
+  await e.repo.saveProject(p);
+  const path = await f.exportProjectDesign(p, e.files);
+  const exported = await readFile(path, "utf8");
+  assert.equal(exported, await readFile(f.projectDesignFile(p.path), "utf8"));
+  const metadata = JSON.parse(
+    await readFile(f.projectMetadataFile(p.path), "utf8"),
+  );
+  assert.equal(metadata.presetId, "mist-harbor");
+  const document = f.parseDesignDocument(JSON.parse(exported));
+  let record = f.newStoryRecord("local", document.model);
+  assert.throws(() => f.chooseStory(record, "board"), /条件/);
+  record = f.chooseStory(record, "permit");
+  assert.equal(record.final.values.permit, true);
+  record = f.chooseStory(record, "board");
+  assert.equal(record.final.outcome, "ending");
+  assert.equal(
+    record.model.nodes.find((node) => node.id === "sail").text,
+    "你改写了送信结局。",
+  );
+  assert.deepEqual(f.createStoryBaseline(), baseline);
 });

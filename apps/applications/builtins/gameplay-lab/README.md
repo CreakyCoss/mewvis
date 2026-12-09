@@ -18,7 +18,7 @@ pnpm --filter @mewvis/gameplay-lab playground
 
 开发预览：`http://127.0.0.1:5192/`。工具链预览使用隔离内存，不提供完整的真实文件服务；项目目录流程使用 Mewvis 宿主或 `preview:packed` 验证，不回退到浏览器存储。
 
-基础编辑能力与剩余缺口见[基础配置与编辑能力](docs/foundations.md)。各工作区的“内容目录”支持草稿查找、类型筛选、使用位置与依赖检查，并可跳转到具体编辑区域；目录检查不替代试玩就绪检查。
+各工作区的“内容目录”支持草稿查找、类型筛选、使用位置与依赖检查，并可跳转到具体编辑区域；目录检查不替代试玩就绪检查。
 
 组合计分的创建、专属编辑与游戏窗口说明见[玩法框架](docs/frameworks.md)。
 
@@ -30,15 +30,15 @@ pnpm --filter @mewvis/gameplay-lab playground
 
 打开游戏沙盘后，点击首页顶部的「全部玩法」，选择棋盘经济、斗地主、组合计分、回合资源发展或分支剧情。点击玩法直接开局，可随时重新开始。对局在页面内存中运行，返回列表或刷新页面即清空。
 
-开发时也可以运行 `pnpm --filter @mewvis/gameplay-lab playground`，打开[独立试玩页面](http://127.0.0.1:5194/)。修改玩法代码会自动重新加载试玩页面。
+开发时也可以运行 `pnpm --filter @mewvis/gameplay-lab playground`，打开[独立试玩页面](http://127.0.0.1:5194/)。修改玩法代码会自动重新加载试玩页面。通过「打开方案文件」可加载导出的棋盘或剧情方案。
 
 `main/app/playground/` 直接使用 `main/game-design/` 的基准配置、执行规则和界面组件。项目创建、保存和文件流程可通过宿主或打包预览验证。
 
 ## 类型、框架与项目文件
 
-`main/app/registry/catalog.ts` 定义游戏类型、玩法框架、模型格式、验证模拟器和支持范围；`compatibility.ts` 检查这些信息是否一致。组合计分使用独立 `gameplay-card-v1`，与经营复用数值结算基础；斗地主使用独立 `gameplay-doudizhu-v1` 与专属执行器；叙事使用独立模型和执行器。卡牌规则及从零建项步骤见[组合计分说明](docs/card-scoring.md)和[斗地主说明](docs/doudizhu.md)。一个玩法框架目前对应一个内置模拟器，不提供任意跨类型自动转换。
+`main/game-design/registry.ts` 定义游戏类型、玩法框架、模型格式、验证模拟器和支持范围；`compatibility.ts` 检查这些信息是否一致。组合计分使用独立 `gameplay-card-v1`，与经营复用数值结算基础；斗地主使用独立 `gameplay-doudizhu-v1` 与专属执行器；叙事使用独立模型和执行器。卡牌规则及从零建项步骤见[组合计分说明](docs/card-scoring.md)和[斗地主说明](docs/doudizhu.md)。一个玩法框架目前对应一个内置模拟器，不提供任意跨类型自动转换。
 
-内置示例“多路径发展”和“组合计分”分别位于 `main/game-design/gameplays/resource-development/example.json` 和 `main/game-design/gameplays/card-scoring/example.json`，只在用户明确选择示例创建、应用或重置时复制内容。示例不会随项目编辑而变化，应用升级也不会自动覆盖项目规则。经营空白项目使用 `blankModel`，叙事使用 `blankNarrative`；组合计分框架使用 `createCardScoringModel`，准备必要计分结构及空牌库，不插入示例卡牌。只建模时可使用 `createBlankCardScoringModel` 创建带基础组合声明的空白模型。卡牌示例 JSON 自带玩法组合及模块配置。
+玩法预设统一由 `main/game-design/registry.ts` 登记。大厅试玩与「用此预设创建项目」使用同一份预设，用户方案拥有独立的数据副本。空白项目由所选玩法提供最小配置。
 
 `main/game-design/gameplays/turn-simulators.ts` 登记 `resource-turns@1`（回合发展）和 `card-combination@2`（卡牌组合），分别提供兼容性检查、初始化和推进入口；公共事务结算复用纯引擎。模拟器通过定义引用执行规则，不读取示例来源。卡牌组合要求牌库与计分行动；回合发展拒绝卡牌规则，防止静默忽略。
 
@@ -59,7 +59,9 @@ pnpm --filter @mewvis/gameplay-lab playground
     workspace.db                 # 宿主维护的工作区数据库
 ```
 
-`models/core.json` 的顶层字段是经营 `gameplay-model-v1`、卡牌 `gameplay-card-v1` 或叙事 `gameplay-narrative-v1` 模型，`project` 字段保存 `gameplay-project-v4` 元数据（项目 ID、游戏类型、玩法框架、可空示例来源、可空模拟器标识与版本、核心循环、待验证问题、创建时间、命名版本）。解析时分离元数据，运行时由模拟器检查并执行规则。只接受 v4 元数据和对应类型的当前模型，不推断或转换旧格式。规则与元数据在同一个文件中原子保存，模型可由外部编辑器修改。
+棋盘和剧情项目将管理信息保存到 `project.json`，玩法内容、规则与版本信息保存到 `design.json`。在项目里点击「导出方案」，应用校验当前草稿并保存到 `exports/<时间与标识>/design.json`。独立试玩页可以直接读回导出文件。
+
+`models/core.json` 的顶层字段是资源发展 `gameplay-model-v1`、组合计分 `gameplay-card-v1` 或斗地主 `gameplay-doudizhu-v1` 模型，`project` 字段保存 `gameplay-project-v4` 元数据（项目 ID、游戏类型、玩法框架、可空示例来源、可空模拟器标识与版本、核心循环、待验证问题、创建时间、命名版本）。解析时分离元数据，运行时由模拟器检查并执行规则。只接受 v4 元数据和对应类型的当前模型，不推断或转换旧格式。规则与元数据在同一个文件中原子保存，模型可由外部编辑器修改。
 
 宿主的 `application-data` 只保存 `gameplay-lab:library:v2` 项目索引（ID、登记工作区、名称和路径），不保存当前规则和命名版本。打开项目会重新读取 JSON；自动保存携带文件修改时间，外部变更后拒绝覆盖，可在项目设置确认后重新读取。
 
@@ -73,7 +75,7 @@ pnpm --filter @mewvis/gameplay-lab playground
 
 ## 文字冒险
 
-`main/game-design/gameplays/branching-story/` 维护剧情模型、校验、执行、记录计算和专属界面；`main/app/workspaces/branching-story/Workspace.tsx` 协调人物、剧情/选项、状态变量、手动试玩、结构检查、记录及命名版本。没有数值行动、回合和阈值目标要求。
+「雾港来信」可在大厅试玩或复制成项目。剧情编辑和试玩通过 `game-editor/` 的共用入口打开，玩法层维护剧情结构、校验与执行。作品可导出为独立试玩页可以打开的方案。
 
 从项目进入「剧情与选择」，在关系图上选择节点，右侧检查器可以编辑正文、结局和选项。选项可通过下拉框或「在图上连接」指定目标。关系图从起点自动排版，并标记未接入的节点和未连接的选项。工具栏支持撤销重做，点击「人工试玩」可验证实际分支。
 
@@ -148,7 +150,7 @@ pnpm --filter @mewvis/gameplay-lab playground
 
 策略支持内置样例与表单配置，没有外部脚本、LLM 调用或通用策略编程界面。AI 按钮替换为实际可用的使用指南。载体设计、正式游戏生成与完整文明策略规则属于后续迭代。
 
-棋盘经济已提供独立的环形棋盘首版；塔防、更多卡牌触发、构筑商店及更丰富的叙事机制按 [调整规划](docs/roadmap.md) 后续批次实现。
+各玩法接入统一方案流程的顺序见[迭代路线](docs/roadmap.md)。
 
 首版面向单页面编辑，尚未实现多窗口变更合并。真实宿主的持久化行为需在 Mewvis 中启用应用后验证；独立预览只验证 SDK 适配下的工作流程。
 

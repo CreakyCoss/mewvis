@@ -1,7 +1,8 @@
+import type { boardTileTypes } from "./definition";
 import { uid } from "../../shared/utils";
 export const BOARD_TILE_LIMIT = 20;
 
-export type BoardTileType = "start" | "property" | "rest";
+export type BoardTileType = (typeof boardTileTypes)[number];
 export interface BoardTile {
   id: string;
   name: string;

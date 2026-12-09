@@ -2,6 +2,7 @@ import { CircleHelp, Gamepad2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import appIcon from "../../assets/icon-sandbox.png";
 import { Playground, type PlaygroundGameId } from "./playground/Playground";
+import type { TemplateId } from "../game-design/registry";
 import { frameworkWorkspace } from "./registry/workspaces";
 import { Modal } from "./ui/components/Modal";
 import "./styles/index.css";
@@ -25,6 +26,7 @@ export default function App() {
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
     [revision, setRevision] = useState(0);
+  const [preset, setPreset] = useState<TemplateId>();
   const [modal, setModal] = useState<"project" | "help" | null>(null);
   const [home, setHome] = useState<"library" | "playground" | PlaygroundGameId>(
     "library",
@@ -79,6 +81,7 @@ export default function App() {
   }
   function exit() {
     setActive(null);
+    setHome("library");
     setRevision((n) => n + 1);
   }
   if (active) {
@@ -140,7 +143,10 @@ export default function App() {
               <ProjectLibrary
                 projects={workspace.projects}
                 ready={ready && !busy}
-                create={() => setModal("project")}
+                create={() => {
+                  setPreset(undefined);
+                  setModal("project");
+                }}
                 open={(id) => void open(id)}
                 attach={() => void open()}
                 reload={() => setRevision((n) => n + 1)}
@@ -151,6 +157,10 @@ export default function App() {
             <Playground
               gameId={home === "playground" ? "" : home}
               select={(id) => setHome(id || "playground")}
+              copyPreset={(id) => {
+                setPreset(id);
+                setModal("project");
+              }}
             />
           )}
         </main>
@@ -158,6 +168,7 @@ export default function App() {
       {modal === "project" && (
         <Modal title="新建策划项目" busy={busy} close={() => setModal(null)}>
           <ProjectCreateForm
+            initialPreset={preset}
             created={accepted}
             close={() => setModal(null)}
             busyChanged={setBusy}

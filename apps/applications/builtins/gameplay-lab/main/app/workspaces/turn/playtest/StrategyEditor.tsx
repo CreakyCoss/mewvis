@@ -5,7 +5,7 @@ import {
 import { Copy, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 import { type Model } from "../../../../game-design/shared/turns/model";
-import { amount } from "../../../../game-design/shared/ui/turn/EffectsEditor";
+import { amount } from "../../../../game-editor/tools/turn/EffectsEditor";
 import { copy, uid } from "../../../../game-design/shared/utils";
 import {
   allStrategies,

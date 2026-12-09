@@ -34,7 +34,7 @@ import {
   ComposedDoudizhuTable,
   doudizhuModuleEditors,
   DoudizhuInspection,
-} from "../../../game-design/gameplays/doudizhu/ui";
+} from "../../../game-editor/scenes/doudizhu";
 import { DoudizhuVersions } from "./Versions";
 import { DoudizhuHistoryView } from "./HistoryView";
 import { doudizhuHistory } from "../../projects/doudizhu-history";

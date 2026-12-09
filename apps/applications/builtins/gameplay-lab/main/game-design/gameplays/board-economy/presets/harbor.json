@@ -1,0 +1,77 @@
+{
+  "format": "gameplay-design",
+  "schemaVersion": 1,
+  "gameplayId": "board-economy",
+  "rulesVersion": 1,
+  "model": {
+    "format": "gameplay-board-economy-v1",
+    "id": "harbor-board-v1",
+    "name": "港湾地产",
+    "description": "围绕港湾掷骰前进、购置地产，并留出现金周转。",
+    "rules": {
+      "players": ["玩家一", "玩家二"],
+      "initialCash": 90,
+      "salary": 12,
+      "diceSides": 6,
+      "maxTurns": 60
+    },
+    "tiles": [
+      {
+        "id": "start",
+        "name": "港口起点",
+        "type": "start",
+        "price": 0,
+        "rent": 0
+      },
+      {
+        "id": "dock",
+        "name": "渔人码头",
+        "type": "property",
+        "price": 28,
+        "rent": 12
+      },
+      {
+        "id": "shop",
+        "name": "海风书屋",
+        "type": "property",
+        "price": 34,
+        "rent": 15
+      },
+      {
+        "id": "park",
+        "name": "海滨公园",
+        "type": "rest",
+        "price": 0,
+        "rent": 0
+      },
+      {
+        "id": "market",
+        "name": "港湾市场",
+        "type": "property",
+        "price": 42,
+        "rent": 19
+      },
+      {
+        "id": "inn",
+        "name": "沿海旅舍",
+        "type": "property",
+        "price": 49,
+        "rent": 23
+      },
+      {
+        "id": "workshop",
+        "name": "珊瑚工坊",
+        "type": "property",
+        "price": 56,
+        "rent": 27
+      },
+      {
+        "id": "warehouse",
+        "name": "远洋仓库",
+        "type": "property",
+        "price": 63,
+        "rent": 31
+      }
+    ]
+  }
+}

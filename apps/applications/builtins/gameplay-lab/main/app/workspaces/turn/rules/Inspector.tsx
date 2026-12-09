@@ -12,7 +12,7 @@ import {
   type Action,
   type Model,
 } from "../../../../game-design/shared/turns/model";
-import { EffectsEditor } from "../../../../game-design/shared/ui/turn/EffectsEditor";
+import { EffectsEditor } from "../../../../game-editor/tools/turn/EffectsEditor";
 import { DefinitionActions } from "./DefinitionActions";
 import { KindIcon, kindNames } from "./Graph";
 
