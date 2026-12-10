@@ -1,20 +1,36 @@
+import {
+  canvasForNode,
+  placementFor,
+  type CanvasRegistry,
+} from "../canvases/registry";
+import type { CanvasDrop } from "../canvases/types";
 import { components, createNode } from "../components/catalog";
 import {
   descendants,
   findNode,
-  inGrid,
   pathTo,
-  type Point,
   type Scene,
   type SceneNode,
 } from "./model";
 
-export function editableView(scene: Scene, selected: string) {
+export function containingView(
+  scene: Scene,
+  nodeId: string,
+  registry: CanvasRegistry,
+) {
+  return pathTo(scene.root, nodeId)
+    .reverse()
+    .find((node) => canvasForNode(registry, node));
+}
+
+export function editableView(
+  scene: Scene,
+  selected: string,
+  registry: CanvasRegistry,
+) {
   return (
-    pathTo(scene.root, selected)
-      .reverse()
-      .find(({ type }) => components[type].canvas) ??
-    descendants(scene.root).find(({ type }) => components[type].canvas)
+    containingView(scene, selected, registry) ??
+    descendants(scene.root).find((node) => canvasForNode(registry, node))
   );
 }
 
@@ -24,54 +40,49 @@ export function parentFor(scene: Scene, selected: string, type: string) {
     .find((node) => components[node.type].children.includes(type));
 }
 
-function fits(
-  parent: SceneNode,
+function dropProps(
+  registry: CanvasRegistry,
   view: SceneNode | undefined,
   type: string,
-  point: Point,
+  { viewId, position }: CanvasDrop,
 ) {
-  if (!view || components[view.type].canvas !== components[type].placement)
-    return false;
-  if (!descendants(view).some(({ id }) => id === parent.id)) return false;
-  return components[view.type].canvas !== "grid" || inGrid(view, point);
+  if (view?.id !== viewId) return;
+  return placementFor(registry, view, type)?.resolve(view, position);
 }
 
 export function addNode(
   scene: Scene,
   selected: string,
   type: string,
-  point?: Point,
+  registry: CanvasRegistry,
+  drop?: CanvasDrop,
 ) {
   const parent = parentFor(scene, selected, type);
   if (!parent) return;
-  const view = editableView(scene, parent.id);
-  if (point && !fits(parent, view, type, point)) return;
-  const node = createNode(type);
-  if (point) Object.assign(node.props, point);
-  else if (components[type].placement === "graph") {
-    node.props.x = 24 + (parent.children.length % 3) * 204;
-    node.props.y = 32 + Math.floor(parent.children.length / 3) * 132;
-  }
+  const view = containingView(scene, parent.id, registry);
+  const props = drop
+    ? dropProps(registry, view, type, drop)
+    : view && placementFor(registry, view, type)?.initial?.(view, parent);
+  if (drop && !props) return;
+  const node = createNode(type, { props });
   parent.children.push(node);
   return node.id;
 }
 
 export function moveNode(
   scene: Scene,
-  selected: string,
   id: string,
-  point: Point,
+  registry: CanvasRegistry,
+  drop: CanvasDrop,
 ) {
   const path = pathTo(scene.root, id);
   const node = path.at(-1);
   const parent = path.at(-2);
-  if (
-    !node ||
-    !parent ||
-    !fits(parent, editableView(scene, selected), node.type, point)
-  )
-    return false;
-  Object.assign(node.props, point);
+  if (!node || !parent) return false;
+  const view = containingView(scene, parent.id, registry);
+  const props = dropProps(registry, view, node.type, drop);
+  if (!props) return false;
+  Object.assign(node.props, props);
   return true;
 }
 

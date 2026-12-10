@@ -1,4 +1,5 @@
-import { GraphCanvas } from "./GraphCanvas";
-import { GridCanvas } from "./GridCanvas";
+import { graphCanvas } from "./graph";
+import { gridCanvas } from "./grid";
+import { createCanvasRegistry } from "./registry";
 
-export const canvases = { grid: GridCanvas, graph: GraphCanvas };
+export const canvases = createCanvasRegistry([gridCanvas, graphCanvas]);

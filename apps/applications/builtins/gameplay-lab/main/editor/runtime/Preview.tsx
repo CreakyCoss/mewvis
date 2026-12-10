@@ -1,44 +1,48 @@
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { canvases } from "../canvases";
+import { canvasForNode, type CanvasRegistry } from "../canvases/registry";
 import { components } from "../components/catalog";
 import { NodeIcon } from "../components/NodeIcon";
-import { descendants, string, type Scene } from "../scene/model";
+import { descendants, type Scene } from "../scene/model";
 import {
   canvasValues,
   controls,
   createRun,
   numberDisplays,
   runAction,
-  selectedChild,
 } from "./session";
+import { previewViews } from "./views";
 
 export function Preview({
   scene,
   initialView,
+  registry,
 }: {
   scene: Scene;
   initialView?: string;
+  registry: CanvasRegistry;
 }) {
   const [run, setRun] = useState(() => createRun(scene));
-  const views = descendants(run.scene.root).filter(
-    ({ type }) => components[type].canvas,
-  );
-  const [viewId, setView] = useState(initialView ?? views[0]?.id);
-  const view = views.find(({ id }) => id === viewId) ?? views[0];
-  if (!view)
+  const views = descendants(run.scene.root).flatMap((node) => {
+    const canvas = canvasForNode(registry, node);
+    return canvas ? [{ node, canvas }] : [];
+  });
+  const [viewId, setView] = useState(initialView ?? views[0]?.node.id);
+  const selected = views.find(({ node }) => node.id === viewId) ?? views[0];
+  if (!selected)
     return (
       <main className="empty-view">
         <h2>场景中还没有画布</h2>
-        <p>添加格子地图或剧情图，便可打开预览。</p>
+        <p>添加画布节点后，便可打开预览。</p>
       </main>
     );
 
-  const Canvas = canvases[components[view.type].canvas!];
-  const current =
-    components[view.type].preview === "selected-child"
-      ? selectedChild(run, view)
-      : undefined;
+  const { node: view, canvas } = selected;
+  const Canvas = canvas.View;
+  const previewId = components[view.type].preview;
+  const preview = previewId ? previewViews[previewId] : undefined;
+  const current = preview?.current(run, view);
+  const CurrentView = preview?.View;
   const actions = controls(run, view, current);
   const nodes = descendants(view)
     .map((node) => ({ node, numbers: numberDisplays(run, node) }))
@@ -58,7 +62,7 @@ export function Preview({
               value={view.id}
               onChange={(event) => setView(event.target.value)}
             >
-              {views.map(({ id, name }) => (
+              {views.map(({ node: { id, name } }) => (
                 <option key={id} value={id}>
                   {name}
                 </option>
@@ -66,13 +70,8 @@ export function Preview({
             </select>
           )}
         </header>
-        {current ? (
-          <article className="story-preview">
-            <NodeIcon type="passage" size={24} />
-            <h2>{current.name}</h2>
-            <p>{string(current.props, "body")}</p>
-            {!current.children.length && <strong>故事结束</strong>}
-          </article>
+        {current && CurrentView ? (
+          <CurrentView node={current} />
         ) : (
           <Canvas node={view} values={canvasValues(run, view)} />
         )}

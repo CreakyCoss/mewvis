@@ -1,6 +1,8 @@
 import { Trash2 } from "lucide-react";
+import { canvasForNode, type CanvasRegistry } from "../canvases/registry";
 import { components } from "../components/catalog";
 import { NodeIcon } from "../components/NodeIcon";
+import { containingView } from "../scene/edit";
 import type { NumberAttribute, Scene, SceneNode } from "../scene/model";
 import { AttributesPanel } from "./AttributesPanel";
 import { PropertyFields } from "./PropertyFields";
@@ -9,17 +11,21 @@ import { RulesPanel } from "./RulesPanel";
 export function Inspector({
   scene,
   node,
+  registry,
   change,
   changeAttributes,
   remove,
 }: {
   scene: Scene;
   node: SceneNode;
+  registry: CanvasRegistry;
   change(edit: (draft: SceneNode) => void): void;
   changeAttributes(edit: (draft: NumberAttribute[]) => void): void;
   remove(): void;
 }) {
   const definition = components[node.type];
+  const view = containingView(scene, node.id, registry);
+  const canvas = view && canvasForNode(registry, view);
   return (
     <aside className="right-pane" aria-label="属性检查器">
       <header className="panel-heading">
@@ -65,6 +71,9 @@ export function Inspector({
             values={node.props}
             node={node}
             scene={scene}
+            numberField={(field) =>
+              view && canvas?.numberField?.(view, node, field)
+            }
             update={(key, value) =>
               change((draft) => {
                 draft.props[key] = value;

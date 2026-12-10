@@ -12,7 +12,7 @@ export type Field = FieldBase &
     | { type: "text"; default: string; multiline?: boolean }
     | { type: "select"; default: string; options: Record<string, string> }
     | { type: "reference"; default: ""; nodeType?: string; scope?: string }
-    | { type: "attribute"; default: ""; subject: string }
+    | { type: "attribute"; default: ""; subject: string; scope?: string }
     | { type: "property"; default: string; valueType: "reference" }
   );
 

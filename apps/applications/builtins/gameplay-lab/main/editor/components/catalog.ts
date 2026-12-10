@@ -10,9 +10,8 @@ interface ComponentDefinition {
   description: string;
   children: readonly string[];
   fields: readonly Field[];
-  canvas?: "grid" | "graph";
-  placement?: "grid" | "graph";
-  preview?: "selected-child";
+  canvas?: string;
+  preview?: string;
 }
 
 function coordinate(key: string, label: string, max: number): Field {
@@ -59,7 +58,6 @@ export const components: Record<string, ComponentDefinition> = {
     fields: [],
   },
   tile: {
-    placement: "grid",
     label: "格子",
     description: "放在格子地图中，可作为路径的一步",
     children: [],
@@ -75,7 +73,6 @@ export const components: Record<string, ComponentDefinition> = {
     ],
   },
   actor: {
-    placement: "grid",
     label: "单位",
     description: "摆放一个可以挂载行为的物体",
     children: [],
@@ -101,7 +98,7 @@ export const components: Record<string, ComponentDefinition> = {
     label: "剧情图",
     description: "容纳段落与选项",
     canvas: "graph",
-    preview: "selected-child",
+    preview: "story",
     children: ["passage"],
     fields: [
       {
@@ -115,7 +112,6 @@ export const components: Record<string, ComponentDefinition> = {
     ],
   },
   passage: {
-    placement: "graph",
     label: "段落",
     description: "正文及可以选择的出口",
     children: ["choice"],

@@ -5,10 +5,10 @@ import {
   position,
   string,
   type SceneNode,
-} from "../scene/model";
-import { NodeIcon } from "../components/NodeIcon";
-import { isNodeDrag, readDrag, startDrag } from "./drag";
-import type { CanvasProps } from "./types";
+} from "../../scene/model";
+import { NodeIcon } from "../../components/NodeIcon";
+import { isNodeDrag, readDrag, startDrag } from "../drag";
+import type { CanvasProps } from "../types";
 
 export function GridCanvas({
   node,

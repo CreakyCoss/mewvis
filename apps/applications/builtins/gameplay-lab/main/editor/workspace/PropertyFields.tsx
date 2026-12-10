@@ -1,8 +1,8 @@
 import { useState } from "react";
+import type { NumberField, NumberFieldDisplay } from "../canvases/types";
 import { components } from "../components/catalog";
 import {
   descendants,
-  number,
   within,
   type Field,
   type Scene,
@@ -51,36 +51,24 @@ export function PropertyFields({
   values,
   node,
   scene,
+  numberField,
   update,
 }: {
   fields: readonly Field[];
   values: Values;
   node: SceneNode;
   scene: Scene;
+  numberField?(field: NumberField): NumberFieldDisplay | undefined;
   update(key: string, value: Value): void;
 }) {
-  const grid = within(scene, node.id, "grid");
   return fields.map((field) => {
     const { key, label } = field;
     const value = values[key] ?? field.default;
     if (field.type === "number") {
-      let { min, max } = field;
-      const gridCoordinate =
-        grid &&
-        components[node.type].placement === "grid" &&
-        (key === "x" || key === "y");
-      const offset = gridCoordinate ? 1 : 0;
-      if (gridCoordinate) {
-        if (key === "x") max = number(grid.props, "width") - 1;
-        if (key === "y") max = number(grid.props, "height") - 1;
-      }
-      if (node.type === "grid" && (key === "width" || key === "height")) {
-        const axis = key === "width" ? "x" : "y";
-        min = Math.max(
-          min,
-          ...descendants(node).map(({ props }) => number(props, axis) + 1),
-        );
-      }
+      const display = numberField?.(field);
+      const min = display?.min ?? field.min;
+      const max = display?.max ?? field.max;
+      const offset = display?.offset ?? 0;
       return (
         <label key={key} className="field">
           {label}
@@ -117,7 +105,7 @@ export function PropertyFields({
     }
 
     const scope =
-      field.type === "reference" && field.scope
+      (field.type === "reference" || field.type === "attribute") && field.scope
         ? within(scene, node.id, field.scope)
         : scene.root;
     let options: [string, string][];
@@ -130,7 +118,7 @@ export function PropertyFields({
     } else if (field.type === "attribute") {
       const nodes =
         values[field.subject] === "actor"
-          ? descendants(grid ?? scene.root)
+          ? descendants(scope ?? scene.root)
           : [node];
       options = scene.attributes
         .filter(({ id }) =>

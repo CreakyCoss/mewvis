@@ -15,6 +15,7 @@ export const attributeField = {
   type: "attribute",
   default: "",
   subject: "subject",
+  scope: "grid",
 } satisfies Field;
 
 export function subject(ctx: RuleContext, ref: string) {

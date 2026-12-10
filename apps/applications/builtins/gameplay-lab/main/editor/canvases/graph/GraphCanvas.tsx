@@ -1,8 +1,8 @@
 import type { CSSProperties } from "react";
-import { position, string } from "../scene/model";
-import { NodeIcon } from "../components/NodeIcon";
-import { isNodeDrag, readDrag, startDrag } from "./drag";
-import type { CanvasProps } from "./types";
+import { position, string } from "../../scene/model";
+import { NodeIcon } from "../../components/NodeIcon";
+import { isNodeDrag, readDrag, startDrag } from "../drag";
+import type { CanvasProps } from "../types";
 
 const cardWidth = 166;
 const cardCenterY = 38;
@@ -55,14 +55,8 @@ export function GraphCanvas({ node, selected, select, drop }: CanvasProps) {
           event.preventDefault();
           const bounds = event.currentTarget.getBoundingClientRect();
           drop(item, {
-            x: Math.max(
-              0,
-              Math.min(2400, Math.round(event.clientX - bounds.left - 20)),
-            ),
-            y: Math.max(
-              0,
-              Math.min(1600, Math.round(event.clientY - bounds.top - 18)),
-            ),
+            x: event.clientX - bounds.left - 20,
+            y: event.clientY - bounds.top - 18,
           });
         }}
       >

@@ -11,6 +11,8 @@ import {
 import { useState } from "react";
 import { canvases } from "./canvases";
 import type { DragItem } from "./canvases/drag";
+import { canvasForNode } from "./canvases/registry";
+import type { CanvasDrop } from "./canvases/types";
 import { components } from "./components/catalog";
 import { NodeIcon } from "./components/NodeIcon";
 import { Preview } from "./runtime/Preview";
@@ -19,14 +21,13 @@ import {
   editableView,
   editNode,
   moveNode,
+  parentFor,
   removeNode,
 } from "./scene/edit";
 import {
   descendants,
   findNode,
-  number,
   type NumberAttribute,
-  type Point,
   type Scene,
   type SceneNode,
 } from "./scene/model";
@@ -62,9 +63,9 @@ export function Editor({ close }: { close(): void }) {
   const { current, past, future } = history;
   const { scene, selected } = current;
   const selection = findNode(scene, selected) ?? scene.root;
-  const view = editableView(scene, selected);
-  const canvas = view ? components[view.type].canvas : undefined;
-  const Canvas = canvas && canvases[canvas];
+  const view = editableView(scene, selected, canvases);
+  const canvas = view && canvasForNode(canvases, view);
+  const Canvas = canvas?.View;
 
   function load(id: string, create: () => Scene) {
     setPreset(id);
@@ -89,17 +90,17 @@ export function Editor({ close }: { close(): void }) {
     setMessage("");
   }
 
-  function add(type: string, point?: Point) {
+  function add(type: string, target?: CanvasDrop) {
     const next = structuredClone(scene);
-    const id = addNode(next, selected, type, point);
+    const id = addNode(next, selected, type, canvases, target);
     if (id) commit(next, id);
     else setMessage("请将组件放到兼容的画布位置，或先在场景树中选中它的容器。");
   }
 
-  function drop(item: DragItem, point: Point) {
-    if ("type" in item) return add(item.type, point);
+  function drop(item: DragItem, target: CanvasDrop) {
+    if ("type" in item) return add(item.type, target);
     const next = structuredClone(scene);
-    if (moveNode(next, selected, item.id, point)) commit(next, item.id);
+    if (moveNode(next, item.id, canvases, target)) commit(next, item.id);
     else setMessage("这个节点无法移动到该位置。");
   }
 
@@ -228,7 +229,7 @@ export function Editor({ close }: { close(): void }) {
         </div>
       </header>
       {preview ? (
-        <Preview scene={scene} initialView={view?.id} />
+        <Preview scene={scene} initialView={view?.id} registry={canvases} />
       ) : (
         <>
           <nav className="preset-bar" aria-label="场景预设">
@@ -268,7 +269,13 @@ export function Editor({ close }: { close(): void }) {
                   />
                 </ul>
               </section>
-              <Palette scene={scene} selected={selected} add={add} />
+              <Palette
+                scene={scene}
+                selected={selected}
+                view={view}
+                registry={canvases}
+                add={add}
+              />
             </aside>
             <section className="work-area" aria-label="画布">
               <header className="canvas-heading">
@@ -276,12 +283,8 @@ export function Editor({ close }: { close(): void }) {
                   <NodeIcon type={view?.type ?? "scene"} size={18} />
                   <h2>{view?.name ?? "场景画布"}</h2>
                 </div>
-                {view && (
-                  <span className="canvas-type">
-                    {canvas === "grid"
-                      ? `格子 · ${number(view.props, "width")} × ${number(view.props, "height")}`
-                      : "节点图"}
-                  </span>
+                {view && canvas && (
+                  <span className="canvas-type">{canvas.summary(view)}</span>
                 )}
               </header>
               <div className="canvas-frame">
@@ -291,7 +294,9 @@ export function Editor({ close }: { close(): void }) {
                     node={view}
                     selected={selected}
                     select={select}
-                    drop={drop}
+                    drop={(item, position) =>
+                      drop(item, { viewId: view.id, position })
+                    }
                   />
                 ) : (
                   <div className="empty-view">
@@ -299,31 +304,29 @@ export function Editor({ close }: { close(): void }) {
                     <h2>搭建你的场景</h2>
                     <p>先添加一个画布节点，再摆放组件。</p>
                     <div>
-                      <button
-                        type="button"
-                        className="button"
-                        onClick={() => add("grid")}
-                      >
-                        添加格子地图
-                      </button>
-                      <button
-                        type="button"
-                        className="button"
-                        onClick={() => add("story")}
-                      >
-                        添加剧情图
-                      </button>
+                      {Object.entries(components)
+                        .filter(
+                          ([type, { canvas }]) =>
+                            canvas &&
+                            canvases[canvas] &&
+                            parentFor(scene, selected, type),
+                        )
+                        .map(([type, { label }]) => (
+                          <button
+                            key={type}
+                            type="button"
+                            className="button"
+                            onClick={() => add(type)}
+                          >
+                            添加{label}
+                          </button>
+                        ))}
                     </div>
                   </div>
                 )}
               </div>
               <footer className="canvas-footer" role="status">
-                <span>
-                  {message ||
-                    (canvas === "graph"
-                      ? "拖动段落布局。在场景树中添加选项，设置目标即可连线。"
-                      : "拖入组件后可在右侧调整属性，或为节点配置规则。")}
-                </span>
+                <span>{message || canvas?.hint}</span>
                 <span>{descendants(scene.root).length} 个节点</span>
               </footer>
             </section>
@@ -331,6 +334,7 @@ export function Editor({ close }: { close(): void }) {
               key={selection.id}
               scene={scene}
               node={selection}
+              registry={canvases}
               change={change}
               changeAttributes={changeAttributes}
               remove={remove}
