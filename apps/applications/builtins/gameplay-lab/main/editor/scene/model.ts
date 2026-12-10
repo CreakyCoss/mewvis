@@ -11,12 +11,36 @@ export type Field = FieldBase &
     | { type: "number"; default: number; min: number; max: number }
     | { type: "text"; default: string; multiline?: boolean }
     | { type: "select"; default: string; options: Record<string, string> }
-    | { type: "reference"; default: ""; nodeType: string; scope?: string }
+    | { type: "reference"; default: ""; nodeType?: string; scope?: string }
+    | { type: "attribute"; default: ""; subject: string }
+    | { type: "property"; default: string; valueType: "reference" }
   );
 
-export interface BehaviorInstance {
+export interface RulePart {
   type: string;
   props: Values;
+}
+
+export interface BehaviorInstance {
+  id: string;
+  event: RulePart;
+  conditions: RulePart[];
+  action: RulePart;
+}
+
+export function createRule(
+  { event, conditions, action }: Omit<BehaviorInstance, "id">,
+  id: string = crypto.randomUUID(),
+): BehaviorInstance {
+  return { id, ...structuredClone({ event, conditions, action }) };
+}
+
+export interface NumberAttribute {
+  id: string;
+  label: string;
+  initial: number;
+  min: number;
+  max: number;
 }
 
 export interface SceneNode {
@@ -24,12 +48,14 @@ export interface SceneNode {
   type: string;
   name: string;
   props: Values;
+  attributes: Record<string, number>;
   behaviors: BehaviorInstance[];
   children: SceneNode[];
 }
 
 export interface Scene {
   version: 1;
+  attributes: NumberAttribute[];
   root: SceneNode;
 }
 

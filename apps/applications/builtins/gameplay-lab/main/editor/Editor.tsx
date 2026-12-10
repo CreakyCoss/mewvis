@@ -25,6 +25,7 @@ import {
   descendants,
   findNode,
   number,
+  type NumberAttribute,
   type Point,
   type Scene,
   type SceneNode,
@@ -42,7 +43,9 @@ interface Revision {
 
 function initial(scene: Scene): Revision {
   const node = descendants(scene.root).find(
-    (item) => item.behaviors.length && item.type !== "tile",
+    (item) =>
+      item.type === "story" ||
+      (item.type === "actor" && item.behaviors.length > 0),
   );
   return { scene, selected: node?.id ?? scene.root.id };
 }
@@ -103,6 +106,12 @@ export function Editor({ close }: { close(): void }) {
   function change(edit: (node: SceneNode) => void) {
     const next = structuredClone(scene);
     editNode(next, selection.id, edit);
+    commit(next, selection.id);
+  }
+
+  function changeAttributes(edit: (draft: NumberAttribute[]) => void) {
+    const next = structuredClone(scene);
+    edit(next.attributes);
     commit(next, selection.id);
   }
 
@@ -313,7 +322,7 @@ export function Editor({ close }: { close(): void }) {
                   {message ||
                     (canvas === "graph"
                       ? "拖动段落布局。在场景树中添加选项，设置目标即可连线。"
-                      : "拖入组件后可在右侧调整属性，或为节点挂载行为。")}
+                      : "拖入组件后可在右侧调整属性，或为节点配置规则。")}
                 </span>
                 <span>{descendants(scene.root).length} 个节点</span>
               </footer>
@@ -323,6 +332,7 @@ export function Editor({ close }: { close(): void }) {
               scene={scene}
               node={selection}
               change={change}
+              changeAttributes={changeAttributes}
               remove={remove}
             />
           </main>

@@ -1,0 +1,169 @@
+import { Activity, ArrowLeft, Plus } from "lucide-react";
+import { useId, useState } from "react";
+import type { BehaviorRegistry } from "../behaviors/registry";
+import { part, resolveRule } from "../behaviors/resolve";
+import {
+  createRule,
+  type BehaviorInstance,
+  type Scene,
+  type SceneNode,
+  type Value,
+} from "../scene/model";
+import { PropertyFields } from "./PropertyFields";
+import { rulePresetOptions, type RulePresetOption } from "./rulePresetOptions";
+
+interface PresetSelection {
+  option: RulePresetOption;
+  value?: Value;
+}
+
+type Picker = "list" | PresetSelection | null;
+
+export function RulePicker({
+  scene,
+  node,
+  registry,
+  add,
+}: {
+  scene: Scene;
+  node: SceneNode;
+  registry: BehaviorRegistry;
+  add(rule: BehaviorInstance): void;
+}) {
+  const [picker, setPicker] = useState<Picker>(null);
+  const panelId = useId();
+  const presets = rulePresetOptions.filter(
+    (option) =>
+      option.nodeType === node.type && resolveRule(option.rule, registry),
+  );
+  const selection = picker === "list" ? null : picker;
+  const input = selection?.option.input;
+  const field =
+    selection && input
+      ? registry.actions[selection.option.rule.action.type]?.fields.find(
+          ({ key }) => key === input.key,
+        )
+      : undefined;
+
+  function addRule(rule: BehaviorInstance) {
+    add(rule);
+    setPicker(null);
+  }
+
+  function addPreset({ option, value }: PresetSelection) {
+    const rule = createRule(option.rule);
+    if (option.input && value !== undefined) {
+      rule.action.props[option.input.key] = value;
+      option.input.apply?.(rule, value);
+    }
+    addRule(rule);
+  }
+
+  return (
+    <>
+      <div className="behavior-heading">
+        <h3>
+          <Activity size={15} /> 规则
+        </h3>
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="添加规则"
+          title="添加规则"
+          aria-expanded={picker !== null}
+          aria-controls={panelId}
+          onClick={() => setPicker(picker ? null : "list")}
+        >
+          <Plus size={16} />
+        </button>
+      </div>
+      <section
+        hidden={picker === null}
+        id={panelId}
+        className="rule-picker"
+        aria-label="选择规则"
+      >
+        {picker === "list" ? (
+          <>
+            <button
+              type="button"
+              className="button"
+              onClick={() =>
+                addRule(
+                  createRule({
+                    event: part("arrived", registry.events),
+                    conditions: [],
+                    action: part("adjust-number", registry.actions),
+                  }),
+                )
+              }
+            >
+              自定义规则
+            </button>
+            {presets.length > 0 && (
+              <label className="field">
+                从预设添加
+                <select
+                  aria-label="从预设添加"
+                  value=""
+                  onChange={(event) => {
+                    const option = presets.find(
+                      ({ rule }) => rule.id === event.target.value,
+                    );
+                    if (option) setPicker({ option });
+                  }}
+                >
+                  <option value="">选择预设</option>
+                  {presets.map(({ rule, label }) => (
+                    <option key={rule.id} value={rule.id}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </>
+        ) : selection ? (
+          <>
+            <header className="behavior-heading">
+              <h4>{selection.option.label}</h4>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="返回预设列表"
+                title="返回预设列表"
+                onClick={() => setPicker("list")}
+              >
+                <ArrowLeft size={15} />
+              </button>
+              <button
+                type="button"
+                className="button primary"
+                aria-label="添加预设规则"
+                onClick={() => addPreset(selection)}
+              >
+                添加
+              </button>
+            </header>
+            <p className="plain-hint">{selection.option.description}</p>
+            {field && (
+              <PropertyFields
+                fields={[{ ...field, label: input?.label ?? field.label }]}
+                values={{
+                  ...selection.option.rule.action.props,
+                  [field.key]:
+                    selection.value ??
+                    selection.option.rule.action.props[field.key] ??
+                    field.default,
+                }}
+                node={node}
+                scene={scene}
+                update={(_, value) => setPicker({ ...selection, value })}
+              />
+            )}
+          </>
+        ) : null}
+      </section>
+    </>
+  );
+}

@@ -4,7 +4,14 @@ import { canvases } from "../canvases";
 import { components } from "../components/catalog";
 import { NodeIcon } from "../components/NodeIcon";
 import { descendants, string, type Scene } from "../scene/model";
-import { controls, createRun, runAction } from "./session";
+import {
+  canvasValues,
+  controls,
+  createRun,
+  numberDisplays,
+  runAction,
+  selectedChild,
+} from "./session";
 
 export function Preview({
   scene,
@@ -28,11 +35,14 @@ export function Preview({
     );
 
   const Canvas = canvases[components[view.type].canvas!];
-  const actions = controls(run, view);
-  const current = view.children.find(
-    ({ id }) => id === run.values[view.id].current,
-  );
-  const actors = descendants(view).filter(({ type }) => type === "actor");
+  const current =
+    components[view.type].preview === "selected-child"
+      ? selectedChild(run, view)
+      : undefined;
+  const actions = controls(run, view, current);
+  const nodes = descendants(view)
+    .map((node) => ({ node, numbers: numberDisplays(run, node) }))
+    .filter(({ numbers }) => numbers.length);
 
   return (
     <main className="preview-layout">
@@ -64,7 +74,7 @@ export function Preview({
             {!current.children.length && <strong>故事结束</strong>}
           </article>
         ) : (
-          <Canvas node={view} values={run.values} />
+          <Canvas node={view} values={canvasValues(run, view)} />
         )}
       </section>
       <aside className="preview-controls" aria-label="试玩控制">
@@ -73,26 +83,22 @@ export function Preview({
         </header>
         <div className="preview-controls-content">
           <p role="status">{run.message}</p>
-          {actors.map((actor) => {
-            const values = run.values[actor.id];
-            return (
-              <div className="preview-actor" key={actor.id}>
-                <NodeIcon type="actor" props={actor.props} />
-                <span>{actor.name}</span>
-                {typeof values.balance === "number" && (
-                  <strong>资金 {values.balance}</strong>
-                )}
-                {typeof values.health === "number" && (
-                  <strong>生命 {values.health}</strong>
-                )}
-              </div>
-            );
-          })}
+          {nodes.map(({ node, numbers }) => (
+            <div className="preview-actor" key={node.id}>
+              <NodeIcon type={node.type} props={node.props} />
+              <span>{node.name}</span>
+              {numbers.map(({ id, label, value }) => (
+                <strong key={id}>
+                  {label} {value}
+                </strong>
+              ))}
+            </div>
+          ))}
           {actions.map((action) => (
             <button
               type="button"
               className="button primary"
-              key={`${action.nodeId}:${action.behavior}:${action.id}`}
+              key={`${action.nodeId}:${action.id}`}
               disabled={action.disabled}
               onClick={() =>
                 setRun((currentRun) => runAction(currentRun, action))
@@ -102,7 +108,7 @@ export function Preview({
             </button>
           ))}
           {!actions.length && !current && (
-            <p className="plain-hint">挂载行为后，可以在这里操作场景。</p>
+            <p className="plain-hint">配置操作规则后，可以在这里操作场景。</p>
           )}
           <button
             type="button"

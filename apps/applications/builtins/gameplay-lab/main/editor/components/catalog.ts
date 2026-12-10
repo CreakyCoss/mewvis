@@ -12,6 +12,7 @@ interface ComponentDefinition {
   fields: readonly Field[];
   canvas?: "grid" | "graph";
   placement?: "grid" | "graph";
+  preview?: "selected-child";
 }
 
 function coordinate(key: string, label: string, max: number): Field {
@@ -81,6 +82,13 @@ export const components: Record<string, ComponentDefinition> = {
     fields: [
       ...cellPosition,
       {
+        key: "hideAtMinimum",
+        label: "达到下限时隐藏",
+        type: "attribute",
+        default: "",
+        subject: "",
+      },
+      {
         key: "figure",
         label: "图标",
         type: "select",
@@ -93,8 +101,18 @@ export const components: Record<string, ComponentDefinition> = {
     label: "剧情图",
     description: "容纳段落与选项",
     canvas: "graph",
+    preview: "selected-child",
     children: ["passage"],
-    fields: [],
+    fields: [
+      {
+        key: "entry",
+        label: "起始段落",
+        type: "reference",
+        default: "",
+        nodeType: "passage",
+        scope: "story",
+      },
+    ],
   },
   passage: {
     placement: "graph",
@@ -137,6 +155,7 @@ export function createNode(
     name?: string;
     props?: Values;
     children?: SceneNode[];
+    attributes?: SceneNode["attributes"];
     behaviors?: SceneNode["behaviors"];
   } = {},
 ): SceneNode {
@@ -146,6 +165,7 @@ export function createNode(
     type,
     name: options.name ?? definition.label,
     props: { ...defaults(definition.fields), ...options.props },
+    attributes: options.attributes ?? {},
     behaviors: options.behaviors ?? [],
     children: options.children ?? [],
   };

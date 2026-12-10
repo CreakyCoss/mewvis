@@ -892,3 +892,42 @@
     transition: none !important;
   }
 }
+
+.scene-editor-root .rule-part {
+  display: grid;
+  gap: 8px;
+}
+
+.scene-editor-root .rule-condition {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 6px;
+}
+
+.scene-editor-root .attribute-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px;
+}
+
+.scene-editor-root .rule-picker {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #202c25;
+}
+
+.scene-editor-root .rule-picker[hidden] {
+  display: none;
+}
+
+.scene-editor-root .rule-picker h4 {
+  font-size: 13px;
+}

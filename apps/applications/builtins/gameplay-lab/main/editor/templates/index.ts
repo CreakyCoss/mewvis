@@ -1,23 +1,27 @@
-import { behaviors } from "../behaviors";
+import { actions, conditions, events, part } from "../behaviors";
+import { rulePresets } from "../behaviors/presets";
 import { createNode } from "../components/catalog";
 import {
-  defaults,
+  createRule,
+  type BehaviorInstance,
+  type NumberAttribute,
   type Scene,
   type SceneNode,
-  type Values,
 } from "../scene/model";
 
-const behavior = (type: string, props: Values = {}) => ({
-  type,
-  props: { ...defaults(behaviors[type].fields), ...props },
-});
+const button = (label: string) => part("command", events, { label });
 
 const tile = (id: string, name: string, x: number, y: number) =>
   createNode("tile", { id, name, props: { x, y } });
 
-function scene(name: string, children: SceneNode[] = []): Scene {
+function scene(
+  name: string,
+  children: SceneNode[] = [],
+  attributes: NumberAttribute[] = [],
+): Scene {
   return {
     version: 1,
+    attributes,
     root: createNode("scene", { id: "root", name, children }),
   };
 }
@@ -43,31 +47,58 @@ function board(): Scene {
     tile("road-6", "小径", 2, 4),
     tile("road-7", "入口", 2, 3),
   ];
-  for (const plot of tiles.filter(({ id }) =>
-    ["market", "pier", "mill"].includes(id),
-  )) {
-    plot.behaviors.push(behavior("toll"));
+  const presetsByTile: Partial<Record<string, BehaviorInstance>> = {
+    market: rulePresets.landingFee,
+    pier: rulePresets.landingReward,
+    mill: rulePresets.landingFee,
+  };
+  for (const plot of tiles) {
+    const preset = presetsByTile[plot.id];
+    if (preset) {
+      const rule = createRule(preset, "adjust-on-arrival");
+      rule.action.props.attribute = "funds";
+      plot.behaviors.push(rule);
+    }
   }
-  return scene("河岸棋盘", [
-    createNode("grid", {
-      id: "board",
-      name: "河岸地图",
-      props: { width: 10, height: 8 },
-      children: [
-        createNode("route", {
-          id: "circuit",
-          name: "环形路线",
-          children: tiles,
-        }),
-        createNode("actor", {
-          id: "pawn",
-          name: "探路棋子",
-          props: { x: 2, y: 2 },
-          behaviors: [behavior("roll-route", { route: "circuit" })],
-        }),
-      ],
-    }),
-  ]);
+  return scene(
+    "河岸棋盘",
+    [
+      createNode("grid", {
+        id: "board",
+        name: "河岸地图",
+        props: { width: 10, height: 8 },
+        children: [
+          createNode("route", {
+            id: "circuit",
+            name: "环形路线",
+            children: tiles,
+          }),
+          createNode("actor", {
+            id: "pawn",
+            name: "探路棋子",
+            props: { x: 2, y: 2 },
+            attributes: { funds: 100 },
+            behaviors: [
+              createRule(
+                {
+                  event: button("掷骰"),
+                  conditions: [],
+                  action: part("move-route", actions, {
+                    route: "circuit",
+                    minSteps: 1,
+                    maxSteps: 6,
+                    boundary: "wrap",
+                  }),
+                },
+                "roll",
+              ),
+            ],
+          }),
+        ],
+      }),
+    ],
+    [{ id: "funds", label: "资金", initial: 100, min: 0, max: 99999 }],
+  );
 }
 
 function towerDefense(): Scene {
@@ -76,28 +107,65 @@ function towerDefense(): Scene {
   );
   path[0].name = "入口";
   path[7].name = "出口";
-  return scene("峡谷塔防", [
-    createNode("grid", {
-      id: "valley",
-      name: "峡谷地图",
-      props: { width: 10, height: 7 },
-      children: [
-        createNode("route", { id: "trail", name: "行进路线", children: path }),
-        createNode("actor", {
-          id: "creature",
-          name: "闯入者",
-          props: { figure: "creature", x: 1, y: 3 },
-          behaviors: [behavior("follow-route", { route: "trail" })],
-        }),
-        createNode("actor", {
-          id: "tower",
-          name: "石塔",
-          props: { figure: "tower", x: 4, y: 2 },
-          behaviors: [behavior("attack")],
-        }),
-      ],
+  const advance = createRule(rulePresets.buttonAdvance, "advance");
+  advance.event.props.label = "推进一格";
+  advance.action.props.route = "trail";
+  advance.conditions.push(
+    part("number", conditions, {
+      subject: "self",
+      attribute: "life",
+      operator: "gt",
+      threshold: 0,
     }),
-  ]);
+  );
+  return scene(
+    "峡谷塔防",
+    [
+      createNode("grid", {
+        id: "valley",
+        name: "峡谷地图",
+        props: { width: 10, height: 7 },
+        children: [
+          createNode("route", {
+            id: "trail",
+            name: "行进路线",
+            children: path,
+          }),
+          createNode("actor", {
+            id: "creature",
+            name: "闯入者",
+            props: { figure: "creature", x: 1, y: 3, hideAtMinimum: "life" },
+            attributes: { life: 3 },
+            behaviors: [advance],
+          }),
+          createNode("actor", {
+            id: "tower",
+            name: "石塔",
+            props: { figure: "tower", x: 4, y: 2 },
+            behaviors: [
+              createRule(
+                {
+                  event: part("arrived", events, { scope: "grid" }),
+                  conditions: [
+                    part("distance", conditions, {
+                      operator: "lte",
+                      threshold: 2,
+                    }),
+                  ],
+                  action: part("adjust-number", actions, {
+                    attribute: "life",
+                    amount: -1,
+                  }),
+                },
+                "hit",
+              ),
+            ],
+          }),
+        ],
+      }),
+    ],
+    [{ id: "life", label: "生命", initial: 3, min: 0, max: 3 }],
+  );
 }
 
 function adventure(): Scene {
@@ -105,7 +173,7 @@ function adventure(): Scene {
     createNode("story", {
       id: "story",
       name: "渡口的选择",
-      behaviors: [behavior("branches", { start: "jetty" })],
+      props: { entry: "jetty" },
       children: [
         createNode("passage", {
           id: "jetty",
@@ -120,11 +188,35 @@ function adventure(): Scene {
               id: "board-boat",
               name: "登上渡船",
               props: { target: "ferry" },
+              behaviors: [
+                createRule(
+                  {
+                    event: button(""),
+                    conditions: [],
+                    action: part("select-child", actions, {
+                      container: "story",
+                    }),
+                  },
+                  "choose",
+                ),
+              ],
             }),
             createNode("choice", {
               id: "walk-road",
               name: "沿石阶去塔楼",
               props: { target: "lighthouse" },
+              behaviors: [
+                createRule(
+                  {
+                    event: button(""),
+                    conditions: [],
+                    action: part("select-child", actions, {
+                      container: "story",
+                    }),
+                  },
+                  "choose",
+                ),
+              ],
             }),
           ],
         }),
