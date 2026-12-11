@@ -34,7 +34,7 @@ export interface NumberFieldDisplay {
 }
 
 export interface ComponentPlacement {
-  nodeTypes: readonly string[];
+  supports(view: SceneNode, parent: SceneNode, type: string): boolean;
   resolve(view: SceneNode, position: Readonly<Values>): Values | undefined;
   initial?(view: SceneNode, parent: SceneNode): Values;
 }

@@ -126,11 +126,14 @@ export function PropertyFields({
         )
         .map(({ id, label }) => [id, label]);
     } else {
-      options = scope
-        ? descendants(scope)
-            .filter(({ type }) => !field.nodeType || type === field.nodeType)
-            .map(({ id, name }) => [id, name])
+      const candidates = scope
+        ? field.directChildren
+          ? scope.children
+          : descendants(scope)
         : [];
+      options = candidates
+        .filter(({ type }) => !field.nodeType || type === field.nodeType)
+        .map(({ id, name }) => [id, name]);
     }
     const current = options.some(([id]) => id === String(value))
       ? String(value)

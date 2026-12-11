@@ -1,12 +1,12 @@
 import type { SceneNode } from "../scene/model";
-import { actor } from "./items/actor";
-import { choice } from "./items/choice";
-import { grid } from "./items/grid";
-import { passage } from "./items/passage";
-import { route } from "./items/route";
-import { scene } from "./items/scene";
-import { story } from "./items/story";
-import { tile } from "./items/tile";
+import { graph } from "./canvases/graph";
+import { grid } from "./canvases/grid";
+import { actor } from "./nodes/actor";
+import { choice } from "./nodes/choice";
+import { passage } from "./nodes/passage";
+import { route } from "./nodes/route";
+import { scene } from "./nodes/scene";
+import { tile } from "./nodes/tile";
 import type { ComponentDefinition } from "./types";
 
 export interface ComponentEntry {
@@ -66,7 +66,7 @@ export const componentTree: ComponentEntry = {
       ],
     },
     {
-      component: story,
+      component: graph,
       children: [{ component: passage, children: [{ component: choice }] }],
     },
   ],

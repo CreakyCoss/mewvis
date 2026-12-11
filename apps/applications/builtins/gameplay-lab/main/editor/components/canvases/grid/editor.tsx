@@ -143,7 +143,7 @@ export const gridEditor: ComponentEditor = {
     `格子 · ${number(props, "width")} × ${number(props, "height")}`,
   hint: "拖入组件后可在右侧调整属性，或为节点配置规则。",
   placement: {
-    nodeTypes: placedTypes,
+    supports: (_view, _parent, type) => placedTypes.includes(type),
     resolve(view, { x, y }) {
       if (typeof x !== "number" || typeof y !== "number") return;
       if (

@@ -11,7 +11,13 @@ export type Field = FieldBase &
     | { type: "number"; default: number; min: number; max: number }
     | { type: "text"; default: string; multiline?: boolean }
     | { type: "select"; default: string; options: Record<string, string> }
-    | { type: "reference"; default: ""; nodeType?: string; scope?: string }
+    | {
+        type: "reference";
+        default: "";
+        nodeType?: string;
+        scope?: string;
+        directChildren?: boolean;
+      }
     | { type: "attribute"; default: ""; subject: string; scope?: string }
     | { type: "property"; default: string; valueType: "reference" }
   );

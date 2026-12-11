@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: [
       'export * from "./components/catalog";',
       'export * from "./components/registry";',
+      'export { createRun } from "./runtime/session";',
       'export * from "./scene/edit";',
       'export * from "./scene/model";',
       'export * from "./templates";',
@@ -37,6 +38,7 @@ const {
   componentTree,
   createComponentRegistry,
   createNode,
+  createRun,
   editableView,
   editorForNode,
   findNode,
@@ -64,7 +66,7 @@ test("adding one component module to the tree supplies its fields, hierarchy, an
       summary: () => "时间线",
       hint: "将单位拖到时间点。",
       placement: {
-        nodeTypes: ["actor"],
+        supports: (_view, _parent, type) => type === "actor",
         initial: () => ({ tick: 0 }),
         resolve(_, { tick }) {
           if (Number.isInteger(tick) && tick >= 0) return { tick };
@@ -162,6 +164,7 @@ test("grid limits and graph layout are applied through the same scene editing fu
   assert.equal(findNode(board, "market").props.x, 4);
 
   const adventure = templates[2].create();
+  assert.equal(findNode(adventure, "story").type, "graph");
   const id = addNode(adventure, "story", "passage", componentRegistry);
   const node = findNode(adventure, id);
   assert.equal(node.props.x, 24);
@@ -175,4 +178,34 @@ test("grid limits and graph layout are applied through the same scene editing fu
   );
   assert.equal(node.props.x, 2400);
   assert.equal(node.props.y, 0);
+});
+
+test("the graph editor and preview can use a node type outside the story template", () => {
+  const checkpoint = {
+    type: "checkpoint",
+    label: "检查点",
+    description: "流程中的一步",
+    fields: [],
+  };
+  const registry = createComponentRegistry({
+    ...componentTree,
+    children: componentTree.children.map((entry) =>
+      entry.component.type === "graph"
+        ? { ...entry, children: [...entry.children, { component: checkpoint }] }
+        : entry,
+    ),
+  });
+  const scene = blankScene();
+  const graphId = addNode(scene, scene.root.id, "graph", registry);
+  const checkpointId = addNode(scene, graphId, "checkpoint", registry, {
+    viewId: graphId,
+    position: { x: 120, y: 45 },
+  });
+  const graph = findNode(scene, graphId);
+  assert.equal(graph.children[0].id, checkpointId);
+  assert.deepEqual(graph.children[0].props, { x: 120, y: 45 });
+  assert.equal(
+    registry.components.graph.preview.current(createRun(scene), graph).id,
+    checkpointId,
+  );
 });

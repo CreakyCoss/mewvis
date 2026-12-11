@@ -785,7 +785,7 @@
   font-size: 12px;
   color: var(--text);
 }
-.scene-editor-root .story-preview {
+.scene-editor-root .graph-preview {
   margin: auto;
   width: min(85%, 510px);
   background: #263a30;
@@ -795,17 +795,17 @@
   display: grid;
   gap: 14px;
 }
-.scene-editor-root .story-preview svg {
+.scene-editor-root .graph-preview svg {
   color: var(--accent);
 }
-.scene-editor-root .story-preview h2 {
+.scene-editor-root .graph-preview h2 {
   font-size: 24px;
 }
-.scene-editor-root .story-preview p {
+.scene-editor-root .graph-preview p {
   line-height: 1.8;
   white-space: pre-wrap;
 }
-.scene-editor-root .story-preview strong {
+.scene-editor-root .graph-preview strong {
   color: var(--accent);
 }
 

@@ -43,7 +43,7 @@ interface Revision {
 function initial(scene: Scene): Revision {
   const node = descendants(scene.root).find(
     (item) =>
-      item.type === "story" ||
+      componentRegistry.components[item.type]?.preview ||
       (item.type === "actor" && item.behaviors.length > 0),
   );
   return { scene, selected: node?.id ?? scene.root.id };

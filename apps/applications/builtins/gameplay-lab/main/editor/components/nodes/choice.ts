@@ -11,7 +11,8 @@ export const choice = {
       type: "reference",
       default: "",
       nodeType: "passage",
-      scope: "story",
+      scope: "graph",
+      directChildren: true,
     },
   ],
 } as const satisfies ComponentDefinition;

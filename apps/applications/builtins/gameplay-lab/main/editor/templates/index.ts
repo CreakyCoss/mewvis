@@ -170,7 +170,7 @@ function towerDefense(): Scene {
 
 function adventure(): Scene {
   return scene("雾灯渡口", [
-    createNode("story", {
+    createNode("graph", {
       id: "story",
       name: "渡口的选择",
       props: { entry: "jetty" },

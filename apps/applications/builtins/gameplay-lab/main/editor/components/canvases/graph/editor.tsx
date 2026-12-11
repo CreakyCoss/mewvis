@@ -7,29 +7,29 @@ import type { ComponentEditor, ComponentEditorProps } from "../../types";
 const cardWidth = 166;
 const cardCenterY = 38;
 
-function StoryEditor({ node, selected, select, drop }: ComponentEditorProps) {
-  const passages = node.children;
+function GraphEditor({ node, selected, select, drop }: ComponentEditorProps) {
+  const nodes = node.children;
   const positions = new Map(
-    passages.map((passage) => [passage.id, position(passage.props)]),
+    nodes.map((item) => [item.id, position(item.props)]),
   );
-  const connections = passages.flatMap((passage) =>
-    passage.children.flatMap((choice) => {
-      const from = positions.get(passage.id);
-      const to = positions.get(string(choice.props, "target"));
-      if (!from || !to) return [];
+  const connections = nodes.flatMap((item) => {
+    const from = position(item.props);
+    return item.children.flatMap((connection) => {
+      const to = positions.get(string(connection.props, "target"));
+      if (!to) return [];
       const dx = to.x - from.x;
       const dy = to.y - from.y;
       return [
         {
-          id: choice.id,
+          id: connection.id,
           left: from.x + cardWidth / 2,
           top: from.y + cardCenterY,
           width: Math.hypot(dx, dy),
           transform: `rotate(${Math.atan2(dy, dx)}rad)`,
         },
       ];
-    }),
-  );
+    });
+  });
 
   return (
     <div className="graph-scroll">
@@ -38,11 +38,11 @@ function StoryEditor({ node, selected, select, drop }: ComponentEditorProps) {
         style={{
           minWidth: Math.max(
             560,
-            ...passages.map(({ props }) => position(props).x + cardWidth + 36),
+            ...nodes.map(({ props }) => position(props).x + cardWidth + 36),
           ),
           minHeight: Math.max(
             410,
-            ...passages.map(({ props }) => position(props).y + 106),
+            ...nodes.map(({ props }) => position(props).y + 106),
           ),
         }}
         aria-label={node.name}
@@ -68,13 +68,13 @@ function StoryEditor({ node, selected, select, drop }: ComponentEditorProps) {
             aria-hidden="true"
           />
         ))}
-        {passages.map((passage) => {
-          const { x, y } = position(passage.props);
+        {nodes.map((item) => {
+          const { x, y } = position(item.props);
           return (
             <button
-              key={passage.id}
+              key={item.id}
               type="button"
-              className={`graph-node ${selected === passage.id ? "is-selected" : ""}`}
+              className={`graph-node ${selected === item.id ? "is-selected" : ""}`}
               style={
                 {
                   left: x,
@@ -82,21 +82,21 @@ function StoryEditor({ node, selected, select, drop }: ComponentEditorProps) {
                   "--node-width": `${cardWidth}px`,
                 } as CSSProperties
               }
-              aria-pressed={selected === passage.id}
+              aria-pressed={selected === item.id}
               draggable={!!drop}
-              onClick={() => select?.(passage.id)}
+              onClick={() => select?.(item.id)}
               onDragStart={(event) =>
-                startDrag(event.dataTransfer, { id: passage.id })
+                startDrag(event.dataTransfer, { id: item.id })
               }
             >
               <span>
-                <NodeIcon type="passage" />
-                <strong>{passage.name}</strong>
+                <NodeIcon type={item.type} props={item.props} />
+                <strong>{item.name}</strong>
               </span>
               <small>
-                {passage.children.length
-                  ? `${passage.children.length} 个选项`
-                  : "结局"}
+                {item.children.length
+                  ? `${item.children.length} 个连接`
+                  : "无连接"}
               </small>
             </button>
           );
@@ -106,12 +106,12 @@ function StoryEditor({ node, selected, select, drop }: ComponentEditorProps) {
   );
 }
 
-export const storyEditor: ComponentEditor = {
-  View: StoryEditor,
+export const graphEditor: ComponentEditor = {
+  View: GraphEditor,
   summary: () => "节点图",
-  hint: "拖动段落布局。在场景树中添加选项，设置目标即可连线。",
+  hint: "拖动节点调整布局。为连接设置目标节点后即可连线。",
   placement: {
-    nodeTypes: ["passage"],
+    supports: (view, parent) => view.id === parent.id,
     resolve(_, { x, y }) {
       if (
         typeof x !== "number" ||

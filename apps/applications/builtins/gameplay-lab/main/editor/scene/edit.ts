@@ -49,20 +49,22 @@ export function parentFor(
 export function placementFor(
   registry: ComponentRegistry,
   view: SceneNode,
+  parent: SceneNode,
   type: string,
 ) {
   const placement = editorForNode(registry, view)?.placement;
-  return placement?.nodeTypes.includes(type) ? placement : undefined;
+  return placement?.supports(view, parent, type) ? placement : undefined;
 }
 
 function dropProps(
   registry: ComponentRegistry,
   view: SceneNode | undefined,
+  parent: SceneNode,
   type: string,
   { viewId, position }: NodeDrop,
 ) {
   if (view?.id !== viewId) return;
-  return placementFor(registry, view, type)?.resolve(view, position);
+  return placementFor(registry, view, parent, type)?.resolve(view, position);
 }
 
 export function addNode(
@@ -76,8 +78,9 @@ export function addNode(
   if (!parent) return;
   const view = containingView(scene, parent.id, registry);
   const props = drop
-    ? dropProps(registry, view, type, drop)
-    : view && placementFor(registry, view, type)?.initial?.(view, parent);
+    ? dropProps(registry, view, parent, type, drop)
+    : view &&
+      placementFor(registry, view, parent, type)?.initial?.(view, parent);
   if (drop && !props) return;
   const node = createNode(type, { props }, registry);
   parent.children.push(node);
@@ -96,7 +99,7 @@ export function moveNode(
   if (!node || !parent || !canContain(parent.type, node.type, registry))
     return false;
   const view = containingView(scene, parent.id, registry);
-  const props = dropProps(registry, view, node.type, drop);
+  const props = dropProps(registry, view, parent, node.type, drop);
   if (!props) return false;
   Object.assign(node.props, props);
   return true;

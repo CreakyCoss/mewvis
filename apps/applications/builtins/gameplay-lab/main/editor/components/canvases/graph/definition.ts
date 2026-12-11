@@ -1,0 +1,17 @@
+import type { ComponentDefinition } from "../../types";
+
+export const graphDefinition = {
+  type: "graph",
+  label: "节点图",
+  description: "通过节点和连线组织流程",
+  fields: [
+    {
+      key: "entry",
+      label: "起始节点",
+      type: "reference",
+      default: "",
+      scope: "graph",
+      directChildren: true,
+    },
+  ],
+} as const satisfies ComponentDefinition;

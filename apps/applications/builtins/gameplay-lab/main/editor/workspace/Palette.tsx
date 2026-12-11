@@ -27,7 +27,7 @@ export function Palette({
     const draggable = !!(
       view?.id === placementView?.id &&
       view &&
-      placementFor(registry, view, type)
+      placementFor(registry, view, parent, type)
     );
     return [{ type, definition, draggable }];
   });

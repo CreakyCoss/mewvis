@@ -17,7 +17,7 @@ const icons = {
   grid: LayoutGrid,
   route: Route,
   tile: Grid2X2,
-  story: GitFork,
+  graph: GitFork,
   passage: ScrollText,
   choice: Flag,
 };
