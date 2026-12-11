@@ -9,18 +9,21 @@ const { outputFiles } = await build({
     contents: [
       'export { createElement } from "react";',
       'export { renderToStaticMarkup } from "react-dom/server";',
-      'export { part } from "./behaviors/resolve";',
-      'export * from "./components/registry";',
-      'export * from "./definition";',
-      'export { Preview } from "./runtime/Preview";',
-      'export { createRun, runAction, controls } from "./runtime/session";',
-      'export * from "./scene/edit";',
-      'export * from "./scene/model";',
-      'export { Inspector } from "./workspace/Inspector";',
+      'export { part } from "./core/behaviors/resolve";',
+      'export * from "./core/components/registry";',
+      'export { componentTree } from "./editors/default/components/tree";',
+      'export { defaultEditor } from "./editors/default";',
+      'export * from "./index";',
+      'export { PreviewHost as Preview } from "./host/PreviewHost";',
+      'export { createRun, runAction, controls } from "./core/runtime/session";',
+      'export * from "./core/scene/edit";',
+      'export * from "./core/scene/model";',
+      'export { Inspector } from "./host/workspace/Inspector";',
     ].join("\n"),
     resolveDir: fileURLToPath(new URL("../", import.meta.url)),
   },
   bundle: true,
+  loader: { ".css": "empty" },
   platform: "node",
   format: "cjs",
   jsx: "automatic",
@@ -41,27 +44,91 @@ const {
   controls,
   createComponentRegistry,
   createEditorConfig,
+  createEditorRegistry,
   createElement,
   createRule,
   createRun,
-  defaultEditorConfig,
+  defaultEditor,
+  editorRegistry,
   editableView,
   editorForNode,
   findNode,
   moveNode,
+  parseScene,
   part,
   Preview,
+  SceneEditor,
+  ScenePreview,
   Inspector,
   renderToStaticMarkup,
   runAction,
 } = compiled.exports;
 
+const defaultEditorConfig = editorRegistry.resolve().config;
 const {
   components: componentRegistry,
   behaviors: behaviorRegistry,
   createNode,
   templates,
 } = defaultEditorConfig;
+
+test("editor IDs select an independent configuration and its own edit and preview pages", () => {
+  const grid = componentTree.children.find(
+    ({ component }) => component.type === "grid",
+  );
+  const alternate = {
+    id: "board-designer",
+    label: "专用棋盘",
+    definition: {
+      componentTree: { component: componentTree.component, children: [grid] },
+      behaviorItems: [],
+    },
+    pages: {
+      Editor: ({ scene }) =>
+        createElement("h2", null, "专用编辑 " + scene.root.name),
+      Preview: ({ run }) =>
+        createElement("h2", null, "专用试玩 " + run.scene.root.name),
+    },
+  };
+  const registry = createEditorRegistry([defaultEditor, alternate], "default");
+  assert.deepEqual(
+    registry.list().map(({ id }) => id),
+    ["default", alternate.id],
+  );
+  assert.ok(registry.resolve().config.components.components.graph);
+  assert.equal(
+    registry.resolve(alternate.id).config.components.components.graph,
+    undefined,
+  );
+  assert.throws(() => registry.resolve("unknown"), /未注册的编辑器/);
+  assert.throws(
+    () => createEditorRegistry([defaultEditor, defaultEditor], "default"),
+    /重复/,
+  );
+
+  const defaultMarkup = renderToStaticMarkup(
+    createElement(SceneEditor, { registry, close() {} }),
+  );
+  assert.match(defaultMarkup, /场景树/);
+  const customMarkup = renderToStaticMarkup(
+    createElement(SceneEditor, {
+      registry,
+      editorId: alternate.id,
+      close() {},
+    }),
+  );
+  assert.match(customMarkup, /专用编辑 空白场景/);
+
+  const scene = registry.resolve(alternate.id).config.createScene("测试地图");
+  const preview = renderToStaticMarkup(
+    createElement(ScenePreview, {
+      registry,
+      editorId: alternate.id,
+      scene: JSON.stringify(scene),
+    }),
+  );
+  assert.match(preview, /专用试玩 测试地图/);
+});
 
 test("one editor definition supplies component editing and the same custom behavior to the inspector and preview", () => {
   const timeline = {
@@ -174,7 +241,12 @@ test("one editor definition supplies component editing and the same custom behav
   assert.match(inspector, /测试动作/);
   assert.match(inspector, /aria-label="消息"/);
   const preview = renderToStaticMarkup(
-    createElement(Preview, { scene, initialView: track, registry, behaviors }),
+    createElement(Preview, {
+      scene: JSON.stringify(scene),
+      initialView: track,
+      registry,
+      behaviors,
+    }),
   );
   assert.match(preview, /发送测试信号/);
   const run = createRun(scene, behaviors);
@@ -189,6 +261,83 @@ test("one editor definition supplies component editing and the same custom behav
     position: { x: 1, y: 3 },
   });
   assert.equal(findNode(board, placed).props.y, 3);
+});
+
+test("the scene parser validates document shape, registered types, hierarchy, and references", () => {
+  const scene = templates[2].create(defaultEditorConfig);
+  const parse = (raw) => parseScene(raw, defaultEditorConfig);
+  assert.deepEqual(parse(JSON.stringify(scene)), { ok: true, scene });
+  assert.deepEqual(parse("{"), {
+    ok: false,
+    path: "$",
+    message: "场景文件不是有效的 JSON。",
+  });
+  assert.equal(parse({ ...scene, version: 2 }).path, "$.version");
+
+  const graphPath = "$.root.children[0]";
+  const firstNodePath = `${graphPath}.children[0]`;
+  const firstChoicePath = `${firstNodePath}.children[0]`;
+  const cases = [
+    [
+      `${graphPath}.type`,
+      (graph) => {
+        graph.type = "unknown";
+      },
+    ],
+    [
+      `${firstNodePath}.type`,
+      (graph) => {
+        graph.children[0].type = "grid";
+      },
+    ],
+    [
+      `${graphPath}.children[1].id`,
+      (graph) => {
+        graph.children[1].id = graph.children[0].id;
+      },
+    ],
+    [
+      `${firstNodePath}.props.x`,
+      (graph) => {
+        graph.children[0].props.x = 9000;
+      },
+    ],
+    [
+      `${graphPath}.props.entry`,
+      (graph) => {
+        graph.props.entry = "board-boat";
+      },
+    ],
+    [
+      `${firstChoicePath}.props.target`,
+      (graph) => {
+        graph.children[0].children[0].props.target = "missing";
+      },
+    ],
+    [
+      `${firstChoicePath}.behaviors[0]`,
+      (graph) => {
+        graph.children[0].children[0].behaviors[0].action.type = "unknown";
+      },
+    ],
+  ];
+  for (const [path, invalidate] of cases) {
+    const invalid = structuredClone(scene);
+    invalidate(invalid.root.children[0]);
+    const result = parse(invalid);
+    assert.equal(result.ok, false);
+    assert.equal(result.path, path);
+  }
+
+  const invalidPreview = renderToStaticMarkup(
+    createElement(Preview, {
+      scene: { ...scene, version: 2 },
+      registry: componentRegistry,
+      behaviors: behaviorRegistry,
+    }),
+  );
+  assert.match(invalidPreview, /场景校验失败/);
+  assert.match(invalidPreview, /\$\.version/);
 });
 
 test("component creation and scene editing share the same containment rules", () => {

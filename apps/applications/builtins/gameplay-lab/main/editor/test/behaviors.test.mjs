@@ -9,14 +9,14 @@ const { outputFiles } = await build({
     contents: [
       'export { createElement } from "react";',
       'export { renderToStaticMarkup } from "react-dom/server";',
-      'export { RulesPanel } from "./workspace/RulesPanel";',
-      'export * from "./behaviors";',
-      'export * from "./behaviors/registry";',
-      'export { resolveRule } from "./behaviors/resolve";',
-      'export * from "./behaviors/presets";',
-      'export { defaultEditorConfig } from "./definition";',
-      'export * from "./runtime/session";',
-      'export * from "./scene/model";',
+      'export { RulesPanel } from "./host/workspace/RulesPanel";',
+      'export { builtinItems } from "./editors/default/behaviors";',
+      'export * from "./core/behaviors/registry";',
+      'export { part, resolveRule } from "./core/behaviors/resolve";',
+      'export * from "./editors/default/behaviors/presets";',
+      'export { editorRegistry } from "./editors/registry";',
+      'export * from "./core/runtime/session";',
+      'export * from "./core/scene/model";',
     ].join("\n"),
     resolveDir: fileURLToPath(new URL("../", import.meta.url)),
   },
@@ -42,7 +42,7 @@ const {
   createRegistry,
   createRule,
   createRun,
-  defaultEditorConfig,
+  editorRegistry,
   dispatch,
   findNode,
   part,
@@ -52,6 +52,7 @@ const {
   runAction,
 } = compiled.exports;
 
+const defaultEditorConfig = editorRegistry.resolve().config;
 const { behaviors: behaviorRegistry, templates } = defaultEditorConfig;
 const { actions, conditions, events } = behaviorRegistry;
 

@@ -1,11 +1,11 @@
 import { ArrowRight, Layers3 } from "lucide-react";
 import { useState } from "react";
-import { Editor } from "./Editor";
+import { SceneEditor } from "./index";
 
 export function Demo() {
   const [open, setOpen] = useState(false);
   return open ? (
-    <Editor close={() => setOpen(false)} />
+    <SceneEditor close={() => setOpen(false)} />
   ) : (
     <main className="scene-editor-root demo">
       <div className="demo-illustration" aria-hidden="true">

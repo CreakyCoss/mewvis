@@ -1,7 +1,7 @@
 import { CircleHelp, Gamepad2, Layers3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import appIcon from "../../assets/icon-sandbox.png";
-import { Editor } from "../editor/Editor";
+import { SceneEditor } from "../editor";
 import { Playground, type PlaygroundGameId } from "./playground/Playground";
 import type { TemplateId } from "../game-design/registry";
 import { frameworkWorkspace } from "./registry/workspaces";
@@ -93,7 +93,7 @@ export default function App() {
   }
   if (editorOpen) {
     return (
-      <Editor
+      <SceneEditor
         close={() => {
           setEditorOpen(false);
           requestAnimationFrame(() => editorButton.current?.focus());
