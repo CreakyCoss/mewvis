@@ -4,8 +4,8 @@ import {
   within,
   type Field,
   type Values,
-} from "../../../scene/model";
-import type { ConditionDefinition } from "../../contracts";
+} from "../../scene/model";
+import type { ConditionDefinition } from "../contracts";
 import { attributeField, numberTarget, subject, subjectField } from "../values";
 
 const comparisons: Record<

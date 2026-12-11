@@ -1,5 +1,5 @@
-import { findNode, string, type Values } from "../../../scene/model";
-import type { ActionDefinition, RuleContext } from "../../contracts";
+import { findNode, string, type Values } from "../../scene/model";
+import type { ActionDefinition, RuleContext } from "../contracts";
 
 function childTarget(ctx: RuleContext, props: Readonly<Values>) {
   const container = findNode(ctx.scene, string(props, "container"));

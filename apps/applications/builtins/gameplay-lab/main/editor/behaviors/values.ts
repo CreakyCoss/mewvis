@@ -1,5 +1,5 @@
-import { findNode, string, type Field, type Values } from "../../scene/model";
-import type { RuleContext } from "../contracts";
+import { findNode, string, type Field, type Values } from "../scene/model";
+import type { RuleContext } from "./contracts";
 
 export const subjectField = {
   key: "subject",

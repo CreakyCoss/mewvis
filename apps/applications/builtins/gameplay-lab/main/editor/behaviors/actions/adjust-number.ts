@@ -1,5 +1,5 @@
-import { number } from "../../../scene/model";
-import type { ActionDefinition } from "../../contracts";
+import { number } from "../../scene/model";
+import type { ActionDefinition } from "../contracts";
 import { attributeField, numberTarget, subjectField } from "../values";
 
 export const adjustNumber: ActionDefinition = {

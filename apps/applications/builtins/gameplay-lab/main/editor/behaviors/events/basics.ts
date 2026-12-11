@@ -1,5 +1,5 @@
-import { within } from "../../../scene/model";
-import type { EventDefinition } from "../../contracts";
+import { within } from "../../scene/model";
+import type { EventDefinition } from "../contracts";
 
 export const command: EventDefinition = {
   kind: "event",

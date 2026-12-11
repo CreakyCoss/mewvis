@@ -6,8 +6,8 @@ import {
   string,
   within,
   type Values,
-} from "../../../scene/model";
-import type { ActionDefinition, RuleContext } from "../../contracts";
+} from "../../scene/model";
+import type { ActionDefinition, RuleContext } from "../contracts";
 import { subject, subjectField } from "../values";
 
 function routeFor(ctx: RuleContext, props: Readonly<Values>) {
