@@ -1,5 +1,7 @@
 import { createElement } from "react";
 import { editorRegistry, type EditorRegistry } from "./editors/registry";
+import type { Scene } from "./core/scene/model";
+import type { SceneFile } from "./scene-file";
 import { EditorShell } from "./shell/EditorShell";
 import { ScenePlayback } from "./shell/preview/ScenePlayback";
 import "./shell/styles.css";
@@ -15,6 +17,11 @@ export type {
 } from "./core/components/types";
 export type { Scene } from "./core/scene/model";
 export { parseScene } from "./core/scene/parse";
+export {
+  readSceneFile,
+  serializeSceneFile,
+  type SceneFile,
+} from "./scene-file";
 export {
   createEditorRegistry,
   editorRegistry,
@@ -32,9 +39,13 @@ export function SceneEditor({
   registry = editorRegistry,
   close,
   copyText,
+  initialScene,
+  onSave,
 }: EditorSelection & {
   close(): void;
   copyText?(text: string): Promise<void>;
+  initialScene?: Scene;
+  onSave?(file: SceneFile): Promise<void>;
 }) {
   const editor = registry.resolve(editorId);
   return createElement(EditorShell, {
@@ -43,6 +54,8 @@ export function SceneEditor({
     registry,
     close,
     copyText,
+    initialScene,
+    onSave,
   });
 }
 

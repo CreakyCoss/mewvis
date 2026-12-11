@@ -1,7 +1,6 @@
 import { useState } from "react";
 import type { ComponentRegistry } from "../core/components/registry";
 import type { DragItem, NodeDrop } from "../core/components/types";
-import type { EditorConfig, SceneTemplate } from "../core/definition";
 import { addNode, editNode, moveNode, removeNode } from "../core/scene/edit";
 import {
   descendants,
@@ -19,7 +18,6 @@ interface Revision {
 interface Session {
   editor: RegisteredEditor;
   documentRevision: number;
-  templateId?: string;
   current: Revision;
   past: Revision[];
   future: Revision[];
@@ -30,7 +28,6 @@ function startSession(
   editor: RegisteredEditor,
   scene: Scene,
   documentRevision: number,
-  templateId?: string,
 ): Session {
   const { components, behaviors } = editor.config;
   const node = descendants(scene.root).find(
@@ -41,7 +38,6 @@ function startSession(
   return {
     editor,
     documentRevision,
-    templateId,
     current: { scene, selected: node?.id ?? scene.root.id },
     past: [],
     future: [],
@@ -49,39 +45,23 @@ function startSession(
   };
 }
 
-function templateScene(config: EditorConfig, template?: SceneTemplate) {
-  return template?.create(config) ?? config.createScene("空白场景");
-}
-
 type EditResult = { selected: string } | { message: string };
 
-export function useEditorSession(editor: RegisteredEditor) {
-  const [session, setSession] = useState(() => {
-    const template = editor.config.templates[0];
-    return startSession(
+export function useEditorSession(
+  editor: RegisteredEditor,
+  initialScene?: Scene,
+) {
+  const [session, setSession] = useState(() =>
+    startSession(
       editor,
-      templateScene(editor.config, template),
+      initialScene ?? editor.config.createScene("空白场景"),
       0,
-      template?.id ?? "",
-    );
-  });
+    ),
+  );
 
   function openScene(nextEditor: RegisteredEditor, scene: Scene) {
     setSession((state) =>
       startSession(nextEditor, scene, state.documentRevision + 1),
-    );
-  }
-
-  function loadTemplate(template?: SceneTemplate) {
-    const { editor } = session;
-    const scene = templateScene(editor.config, template);
-    setSession((state) =>
-      startSession(
-        editor,
-        scene,
-        state.documentRevision + 1,
-        template?.id ?? "",
-      ),
     );
   }
 
@@ -192,7 +172,6 @@ export function useEditorSession(editor: RegisteredEditor) {
   return {
     ...session,
     openScene,
-    loadTemplate,
     select,
     add,
     drop,

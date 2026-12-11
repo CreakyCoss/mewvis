@@ -66,8 +66,7 @@
   vertical-align: middle;
 }
 .scene-editor-root .button,
-.scene-editor-root .icon-button,
-.scene-editor-root .preset-button {
+.scene-editor-root .icon-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -83,8 +82,7 @@
     border-color 130ms ease;
 }
 .scene-editor-root .button:hover:enabled,
-.scene-editor-root .icon-button:hover:enabled,
-.scene-editor-root .preset-button:hover:enabled {
+.scene-editor-root .icon-button:hover:enabled {
   background: #314139;
   border-color: #486153;
 }
@@ -231,32 +229,6 @@
 .scene-editor-root .close-editor {
   color: var(--muted);
 }
-.scene-editor-root .preset-bar {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 18px;
-  background: #1b2520;
-  border-bottom: 1px solid var(--line);
-}
-.scene-editor-root .preset-bar > span {
-  color: var(--muted);
-  margin-right: 6px;
-  font-size: 12px;
-  flex: none;
-}
-.scene-editor-root .preset-button {
-  min-height: 31px;
-  padding: 4px 11px;
-  font-size: 13px;
-  background: transparent;
-}
-.scene-editor-root .preset-button[aria-pressed="true"] {
-  background: var(--accent-background);
-  color: var(--accent);
-  border-color: #527962;
-}
-
 .scene-editor-root .workspace,
 .scene-editor-root .preview-layout {
   flex: 1;
@@ -674,14 +646,6 @@
   .scene-editor-root .icon-button {
     width: 28px;
   }
-  .scene-editor-root .preset-bar {
-    padding: 8px;
-    gap: 4px;
-    flex-wrap: wrap;
-  }
-  .scene-editor-root .preset-button {
-    padding-inline: 7px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-editor-root *,
@@ -761,4 +725,23 @@
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.scene-editor-root.editor:focus {
+  outline: none;
+}
+.scene-editor-root .scene-save-status {
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.scene-editor-root .scene-save-status[role="alert"] {
+  color: var(--gold);
+}
+@media (max-width: 820px) {
+  .scene-editor-root .app-header {
+    flex-wrap: wrap;
+    padding-block: 8px;
+  }
 }

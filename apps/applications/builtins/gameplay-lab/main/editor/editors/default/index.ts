@@ -2,11 +2,10 @@ import type { EditorRegistration } from "../types";
 import { builtinItems } from "./behaviors";
 import { componentTree } from "./components/tree";
 import { rulePresetOptions } from "./rule-presets";
-import { templates } from "./templates";
 
 export const defaultEditor = {
   id: "default",
   label: "场景编辑器",
-  definition: { componentTree, behaviorItems: builtinItems, templates },
+  definition: { componentTree, behaviorItems: builtinItems },
   rulePresets: rulePresetOptions,
 } satisfies EditorRegistration;

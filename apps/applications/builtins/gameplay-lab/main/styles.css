@@ -1,0 +1,243 @@
+.project-home {
+  --home-bg: #edf2ed;
+  --home-panel: #f9fbf8;
+  --home-input: #ffffff;
+  --home-ink: #193026;
+  --home-muted: #53685b;
+  --home-line: #c4d1c6;
+  --home-hover: #e9f3eb;
+  --home-accent: #215638;
+  --home-accent-hover: #17452b;
+  --home-on-accent: #ffffff;
+  --home-error: #a02b20;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: calc(32px + var(--mewvis-safe-area-top, 0px))
+    max(24px, var(--mewvis-safe-area-right, 0px)) 40px
+    max(24px, var(--mewvis-safe-area-left, 0px));
+  color: var(--home-ink);
+  background: var(--home-bg);
+  font:
+    16px/1.5 system-ui,
+    "PingFang SC",
+    "Microsoft YaHei",
+    sans-serif;
+}
+
+:root[data-theme="dark"] .project-home {
+  --home-bg: #141b18;
+  --home-panel: #1b2420;
+  --home-input: #151e1a;
+  --home-ink: #edf6ee;
+  --home-muted: #a6b9ac;
+  --home-line: #465b4d;
+  --home-hover: #283b30;
+  --home-accent: #a3e7bd;
+  --home-accent-hover: #c0f2d0;
+  --home-on-accent: #173424;
+  --home-error: #ffada0;
+}
+
+.project-home *,
+.project-home *::before,
+.project-home *::after {
+  box-sizing: border-box;
+}
+
+.project-home-brand,
+.project-home-layout {
+  width: min(100%, 900px);
+  margin-inline: auto;
+}
+
+.project-home-brand {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 24px;
+}
+
+.project-home-brand img {
+  display: block;
+  border-radius: 8px;
+}
+
+.project-home h1,
+.project-home h2,
+.project-home p {
+  margin: 0;
+}
+
+.project-home h1 {
+  font-size: 24px;
+}
+
+.project-home h2 {
+  font-size: 18px;
+}
+
+.project-home-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.project-card {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+  padding: 24px;
+  background: var(--home-panel);
+  border: 1px solid var(--home-line);
+  border-radius: 12px;
+}
+
+.project-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.project-field label,
+.project-field > span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.project-field p,
+.project-home .project-empty,
+.project-row small {
+  font-size: 14px;
+  color: var(--home-muted);
+}
+
+.project-home input,
+.project-home select,
+.project-home button {
+  min-width: 0;
+  min-height: 44px;
+  font: inherit;
+}
+
+.project-home input,
+.project-home select,
+.project-home .project-directory {
+  width: 100%;
+  padding: 9px 12px;
+  background: var(--home-input);
+  color: var(--home-ink);
+  border: 1px solid var(--home-line);
+  border-radius: 7px;
+}
+
+.project-home input::placeholder {
+  color: var(--home-muted);
+}
+
+.project-home button {
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 150ms ease;
+}
+
+.project-home button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.project-home :is(button, input, select):focus-visible {
+  outline: 2px solid var(--home-accent);
+  outline-offset: 3px;
+}
+
+.project-home .project-directory,
+.project-home .project-primary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+}
+
+.project-home .project-directory:hover:enabled,
+.project-home .project-row:hover:enabled {
+  background: var(--home-hover);
+}
+
+.project-directory span,
+.project-row :is(strong, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-home .project-primary {
+  width: fit-content;
+  padding: 8px 15px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--home-accent);
+  color: var(--home-on-accent);
+  font-weight: 650;
+}
+
+.project-home .project-primary:hover:enabled {
+  background: var(--home-accent-hover);
+}
+
+.project-home .project-error {
+  font-size: 14px;
+  color: var(--home-error);
+  overflow-wrap: anywhere;
+}
+
+.project-list {
+  display: grid;
+  gap: 6px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.project-home .project-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px;
+  text-align: left;
+  color: var(--home-ink);
+  background: transparent;
+  border: 1px solid var(--home-line);
+  border-radius: 7px;
+}
+
+.project-row :is(strong, small) {
+  display: block;
+}
+
+.project-home .project-retry {
+  margin-top: 8px;
+  padding: 5px 12px;
+  color: var(--home-ink);
+  background: var(--home-input);
+  border: 1px solid var(--home-line);
+  border-radius: 7px;
+}
+
+@media (max-width: 700px) {
+  .project-home-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-card {
+    padding: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-home button {
+    transition: none;
+  }
+}

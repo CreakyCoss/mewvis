@@ -18,6 +18,8 @@ interface SceneRegistries {
   behaviors: BehaviorRegistry;
 }
 
+export type SceneParseMode = "draft" | "play";
+
 export type SceneParseResult =
   { ok: true; scene: Scene } | { ok: false; path: string; message: string };
 
@@ -103,6 +105,7 @@ function readAttribute(value: unknown, path: string): NumberAttribute {
 function readScene(
   input: unknown,
   { components, behaviors }: SceneRegistries,
+  mode: SceneParseMode,
 ): Scene {
   const raw = object(input, "$");
   if (raw.version !== 1) fail("$.version", "不支持的场景版本。");
@@ -202,7 +205,8 @@ function readScene(
         const fieldPath = `${propsPath}.${field.key}`;
         if (!acceptsFieldValue(field, value))
           fail(fieldPath, "字段值不符合定义。");
-        if (typeof value !== "string" || value === "") continue;
+        if (mode === "draft" || typeof value !== "string" || value === "")
+          continue;
         if (
           field.type === "reference" &&
           !referenceTargets(scene, node, field).some(({ id }) => id === value)
@@ -253,6 +257,7 @@ function readScene(
 export function parseScene(
   raw: unknown,
   registries: SceneRegistries,
+  mode: SceneParseMode = "play",
 ): SceneParseResult {
   let input = raw;
   if (typeof raw === "string") {
@@ -263,7 +268,7 @@ export function parseScene(
     }
   }
   try {
-    return { ok: true, scene: readScene(input, registries) };
+    return { ok: true, scene: readScene(input, registries, mode) };
   } catch (error) {
     if (error instanceof SceneParseError) {
       return { ok: false, path: error.path, message: error.message };

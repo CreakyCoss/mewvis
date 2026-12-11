@@ -9,6 +9,7 @@ const { outputFiles } = await build({
     contents: [
       'export { createElement } from "react";',
       'export { renderToStaticMarkup } from "react-dom/server";',
+      'export { templates } from "../templates";',
       'export { RulesPanel } from "./shell/panels/RulesPanel";',
       'export { builtinItems } from "./editors/default/behaviors";',
       'export * from "./core/behaviors/registry";',
@@ -51,10 +52,11 @@ const {
   resolveRule,
   rulePresets,
   runAction,
+  templates,
 } = compiled.exports;
 
 const defaultEditorConfig = editorRegistry.resolve().config;
-const { behaviors: behaviorRegistry, templates } = defaultEditorConfig;
+const { behaviors: behaviorRegistry } = defaultEditorConfig;
 const { actions, conditions, events } = behaviorRegistry;
 
 test("registering a numeric action supplies its inspector and runs with the declared attribute bounds", () => {

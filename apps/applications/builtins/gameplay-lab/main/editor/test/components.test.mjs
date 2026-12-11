@@ -9,12 +9,13 @@ const { outputFiles } = await build({
     contents: [
       'export { createElement } from "react";',
       'export { renderToStaticMarkup } from "react-dom/server";',
+      'export { templates } from "../templates";',
       'export { part } from "./core/behaviors/resolve";',
       'export * from "./core/components/registry";',
       'export { componentTree } from "./editors/default/components/tree";',
       'export { defaultEditor } from "./editors/default";',
       'export * from "./index";',
-      'export { readSceneFile, serializeSceneFile } from "./shell/scene-file";',
+      'export { readSceneFile, serializeSceneFile } from "./scene-file";',
       'export { ScenePlayback as Preview } from "./shell/preview/ScenePlayback";',
       'export { createRun, runAction, controls } from "./core/runtime/session";',
       'export * from "./core/scene/edit";',
@@ -65,6 +66,7 @@ const {
   Inspector,
   renderToStaticMarkup,
   runAction,
+  templates,
 } = compiled.exports;
 
 const defaultEditorConfig = editorRegistry.resolve().config;
@@ -72,7 +74,6 @@ const {
   components: componentRegistry,
   behaviors: behaviorRegistry,
   createNode,
-  templates,
 } = defaultEditorConfig;
 
 test("editor IDs supply independent canvas definitions to the same shell and scene file format", () => {
@@ -97,15 +98,6 @@ test("editor IDs supply independent canvas definitions to the same shell and sce
         children: [{ component: board }],
       },
       behaviorItems: [],
-      templates: [
-        {
-          id: "board",
-          label: "测试模板",
-          kind: "测试模板",
-          create: ({ createScene, createNode }) =>
-            createScene("测试地图", [createNode(board.type)]),
-        },
-      ],
     },
   };
   const registry = createEditorRegistry([defaultEditor, alternate], "default");
@@ -128,10 +120,17 @@ test("editor IDs supply independent canvas definitions to the same shell and sce
     createElement(SceneEditor, { registry, close() {} }),
   );
   assert.match(defaultMarkup, /场景树/);
+  assert.match(defaultMarkup, /搭建你的场景/);
+  assert.doesNotMatch(defaultMarkup, /场景预设/);
+  const editor = registry.resolve(alternate.id);
+  const scene = editor.config.createScene("测试地图", [
+    editor.config.createNode(board.type),
+  ]);
   const customMarkup = renderToStaticMarkup(
     createElement(SceneEditor, {
       registry,
       editorId: alternate.id,
+      initialScene: scene,
       close() {},
     }),
   );
@@ -139,8 +138,6 @@ test("editor IDs supply independent canvas definitions to the same shell and sce
   assert.match(customMarkup, /属性检查器/);
   assert.match(customMarkup, /专用编辑画布/);
 
-  const editor = registry.resolve(alternate.id);
-  const scene = editor.config.templates[0].create(editor.config);
   const preview = renderToStaticMarkup(
     createElement(ScenePreview, {
       registry,
