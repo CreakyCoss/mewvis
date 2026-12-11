@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: [
       'export { createElement } from "react";',
       'export { renderToStaticMarkup } from "react-dom/server";',
-      'export { RulesPanel } from "./host/workspace/RulesPanel";',
+      'export { RulesPanel } from "./shell/panels/RulesPanel";',
       'export { builtinItems } from "./editors/default/behaviors";',
       'export * from "./core/behaviors/registry";',
       'export { part, resolveRule } from "./core/behaviors/resolve";',
@@ -21,6 +21,7 @@ const { outputFiles } = await build({
     resolveDir: fileURLToPath(new URL("../", import.meta.url)),
   },
   bundle: true,
+  loader: { ".css": "empty" },
   platform: "node",
   format: "cjs",
   jsx: "automatic",

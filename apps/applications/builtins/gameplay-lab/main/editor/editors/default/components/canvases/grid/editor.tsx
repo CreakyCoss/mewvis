@@ -6,16 +6,12 @@ import {
   string,
   type SceneNode,
 } from "../../../../../core/scene/model";
-import {
-  isNodeDrag,
-  readDrag,
-  startDrag,
-} from "../../../../../host/workspace/drag";
-import { NodeIcon } from "../../../../../host/NodeIcon";
 import type {
   ComponentEditor,
   ComponentEditorProps,
 } from "../../../../../core/components/types";
+import { actor as actorDefinition } from "../../nodes/actor";
+import "./styles.css";
 import { inGrid } from "./definition";
 
 function GridEditor({
@@ -24,6 +20,8 @@ function GridEditor({
   values,
   select,
   drop,
+  drag,
+  iconFor,
 }: ComponentEditorProps) {
   const [over, setOver] = useState<number | null>(null);
   const width = number(node.props, "width");
@@ -47,7 +45,7 @@ function GridEditor({
   }
 
   return (
-    <div className="grid-scroll">
+    <div className={select ? "grid-scroll" : "grid-scroll grid-preview"}>
       <div className="map-wrap">
         <div
           className="map-axis"
@@ -75,6 +73,9 @@ function GridEditor({
               const tile = objects.find(({ type }) => type === "tile");
               const actor = objects.find(({ type }) => type === "actor");
               const top = actor ?? tile;
+              const ActorIcon =
+                actor &&
+                (iconFor?.(actor) ?? actorDefinition.icon(actor.props));
               const chosen = objects.some(({ id }) => id === selected);
               const traits = [
                 "map-cell",
@@ -87,16 +88,17 @@ function GridEditor({
                 .filter(Boolean)
                 .join(" ");
               const label = `第 ${point.y + 1} 行第 ${point.x + 1} 列${top ? ` · ${top.name}` : ""}`;
-              const content = actor ? (
-                <span
-                  className={`actor-icon figure-${string(actor.props, "figure")}`}
-                  title={actor.name}
-                >
-                  <NodeIcon type="actor" props={actor.props} size={21} />
-                </span>
-              ) : tile ? (
-                <span className="tile-mark" />
-              ) : null;
+              const content =
+                actor && ActorIcon ? (
+                  <span
+                    className={`actor-icon figure-${string(actor.props, "figure")}`}
+                    title={actor.name}
+                  >
+                    <ActorIcon size={21} strokeWidth={1.65} aria-hidden />
+                  </span>
+                ) : tile ? (
+                  <span className="tile-mark" />
+                ) : null;
               if (!select)
                 return (
                   <div key={index} className={traits} aria-label={label}>
@@ -111,13 +113,13 @@ function GridEditor({
                   aria-label={label}
                   aria-pressed={chosen}
                   title={top?.name ?? label}
-                  draggable={!!top}
+                  draggable={!!top && !!drag}
                   onClick={() => select(top?.id ?? node.id)}
                   onDragStart={(event) =>
-                    top && startDrag(event.dataTransfer, { id: top.id })
+                    top && drag?.start(event.dataTransfer, { id: top.id })
                   }
                   onDragOver={(event) => {
-                    if (!isNodeDrag(event.dataTransfer)) return;
+                    if (!drag?.accepts(event.dataTransfer)) return;
                     event.preventDefault();
                     setOver(index);
                   }}
@@ -127,7 +129,7 @@ function GridEditor({
                   onDrop={(event) => {
                     event.preventDefault();
                     setOver(null);
-                    const item = readDrag(event.dataTransfer);
+                    const item = drag?.read(event.dataTransfer);
                     if (item) drop?.(item, point);
                   }}
                 >

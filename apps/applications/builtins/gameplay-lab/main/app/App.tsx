@@ -1,3 +1,4 @@
+import { writeClipboardText } from "@mewvis/app-sdk/browser";
 import { CircleHelp, Gamepad2, Layers3 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import appIcon from "../../assets/icon-sandbox.png";
@@ -94,6 +95,7 @@ export default function App() {
   if (editorOpen) {
     return (
       <SceneEditor
+        copyText={writeClipboardText}
         close={() => {
           setEditorOpen(false);
           requestAnimationFrame(() => editorButton.current?.focus());

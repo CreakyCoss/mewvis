@@ -19,8 +19,7 @@ export const attributeField = {
   label: "属性",
   type: "attribute",
   default: "",
-  subject: "subject",
-  scope: "grid",
+  search: { scope: "grid", when: { key: "subject", value: "actor" } },
 } satisfies Field;
 
 export function subject(ctx: RuleContext, ref: string) {

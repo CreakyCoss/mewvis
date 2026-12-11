@@ -1,4 +1,4 @@
-import type { RulePresetOption } from "../../host/types";
+import type { RulePresetOption } from "../types";
 import { rulePresets } from "./behaviors/presets";
 
 const attributeInput = { key: "attribute", label: "目标属性" };

@@ -3,7 +3,7 @@ import { NodeIcon } from "../NodeIcon";
 import type { ComponentRegistry } from "../../core/components/registry";
 import { containingView, parentFor, placementFor } from "../../core/scene/edit";
 import type { Scene, SceneNode } from "../../core/scene/model";
-import { startDrag } from "./drag";
+import { nodeDrag } from "../drag";
 
 export function Palette({
   scene,
@@ -38,30 +38,30 @@ export function Palette({
         <span>{visible.length}</span>
       </header>
       <div className="palette-list">
-        {visible.map(
-          ({ type, definition: { label, description }, draggable }) => (
-            <button
-              type="button"
-              className="palette-item"
-              key={type}
-              aria-label={`添加${label}`}
-              title={description}
-              draggable={draggable}
-              onClick={() => add(type)}
-              onDragStart={(event) => startDrag(event.dataTransfer, { type })}
-            >
-              <span className="palette-icon">
-                <NodeIcon type={type} />
-              </span>
-              <span>{label}</span>
-              {draggable ? (
-                <GripVertical size={13} aria-hidden="true" />
-              ) : (
-                <Plus size={13} aria-hidden="true" />
-              )}
-            </button>
-          ),
-        )}
+        {visible.map(({ type, definition, draggable }) => (
+          <button
+            type="button"
+            className="palette-item"
+            key={type}
+            aria-label={`添加${definition.label}`}
+            title={definition.description}
+            draggable={draggable}
+            onClick={() => add(type)}
+            onDragStart={(event) =>
+              nodeDrag.start(event.dataTransfer, { type })
+            }
+          >
+            <span className="palette-icon">
+              <NodeIcon definition={definition} />
+            </span>
+            <span>{definition.label}</span>
+            {draggable ? (
+              <GripVertical size={13} aria-hidden="true" />
+            ) : (
+              <Plus size={13} aria-hidden="true" />
+            )}
+          </button>
+        ))}
       </div>
       <p className="palette-help">拖入画布，或点击添加到当前节点。</p>
     </section>

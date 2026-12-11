@@ -72,6 +72,7 @@ export function addNode(
   type: string,
   registry: ComponentRegistry,
   drop?: NodeDrop,
+  id?: string,
 ) {
   const parent = parentFor(scene, selected, type, registry);
   if (!parent) return;
@@ -81,7 +82,7 @@ export function addNode(
     : view &&
       placementFor(registry, view, parent, type)?.initial?.(view, parent);
   if (drop && !props) return;
-  const node = createNode(registry, type, { props });
+  const node = createNode(registry, type, { id, props });
   parent.children.push(node);
   return node.id;
 }
@@ -117,5 +118,7 @@ export function editNode(
   change: (node: SceneNode) => void,
 ) {
   const node = findNode(scene, id);
-  if (node) change(node);
+  if (!node) return false;
+  change(node);
+  return true;
 }

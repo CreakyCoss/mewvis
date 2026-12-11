@@ -1,13 +1,18 @@
 import { createElement } from "react";
 import { editorRegistry, type EditorRegistry } from "./editors/registry";
-import { EditorHost } from "./host/EditorHost";
-import { PreviewHost } from "./host/PreviewHost";
-import "./host/styles.css";
+import { EditorShell } from "./shell/EditorShell";
+import { ScenePlayback } from "./shell/preview/ScenePlayback";
+import "./shell/styles.css";
 
 export { createEditorConfig, type EditorDefinition } from "./core/definition";
 export type { BehaviorItem } from "./core/behaviors/contracts";
 export type { ComponentEntry } from "./core/components/registry";
-export type { ComponentDefinition } from "./core/components/types";
+export type {
+  ComponentDefinition,
+  ComponentEditor,
+  ComponentEditorProps,
+  ComponentPreview,
+} from "./core/components/types";
 export type { Scene } from "./core/scene/model";
 export { parseScene } from "./core/scene/parse";
 export {
@@ -15,11 +20,7 @@ export {
   editorRegistry,
   type EditorRegistry,
 } from "./editors/registry";
-export type {
-  EditorPageProps,
-  EditorRegistration,
-  PreviewPageProps,
-} from "./host/types";
+export type { EditorRegistration, RulePresetOption } from "./editors/types";
 
 interface EditorSelection {
   editorId?: string;
@@ -30,9 +31,19 @@ export function SceneEditor({
   editorId,
   registry = editorRegistry,
   close,
-}: EditorSelection & { close(): void }) {
+  copyText,
+}: EditorSelection & {
+  close(): void;
+  copyText?(text: string): Promise<void>;
+}) {
   const editor = registry.resolve(editorId);
-  return createElement(EditorHost, { ...editor, key: editor.id, close });
+  return createElement(EditorShell, {
+    initialEditor: editor,
+    key: editor.id,
+    registry,
+    close,
+    copyText,
+  });
 }
 
 export function ScenePreview({
@@ -45,13 +56,12 @@ export function ScenePreview({
   return createElement(
     "div",
     { className: "scene-editor-root editor" },
-    createElement(PreviewHost, {
+    createElement(ScenePlayback, {
       key: editor.id,
       scene,
       initialView,
       registry: editor.config.components,
       behaviors: editor.config.behaviors,
-      Page: editor.pages?.Preview,
     }),
   );
 }

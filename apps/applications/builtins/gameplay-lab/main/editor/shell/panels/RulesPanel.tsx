@@ -10,7 +10,7 @@ import type {
   Field,
   RulePart,
 } from "../../core/scene/model";
-import type { RulePresetOption } from "../types";
+import type { RulePresetOption } from "../../editors/types";
 import { PropertyFields } from "./PropertyFields";
 import { RulePicker } from "./RulePicker";
 
@@ -85,7 +85,7 @@ export function RulesPanel({
   rulePresets?: readonly RulePresetOption[];
 }) {
   const { events, conditions, actions } = registry;
-  const defaultCondition = conditions.number ?? Object.values(conditions).at(0);
+  const defaultCondition = Object.values(conditions).at(0);
   const panel = useRef<HTMLElement>(null);
   const [lastAdded, setLastAdded] = useState("");
 

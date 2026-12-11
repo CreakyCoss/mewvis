@@ -1,25 +1,23 @@
-import { useMemo, useState, type ComponentType } from "react";
-import type { BehaviorRegistry } from "../core/behaviors/registry";
-import type { ComponentRegistry } from "../core/components/registry";
+import { useMemo, useState } from "react";
+import type { BehaviorRegistry } from "../../core/behaviors/registry";
+import type { ComponentRegistry } from "../../core/components/registry";
 import {
   createRun,
   dispatch,
   runAction,
   type Run,
-} from "../core/runtime/session";
-import type { Scene } from "../core/scene/model";
-import { parseScene } from "../core/scene/parse";
+} from "../../core/runtime/session";
+import type { Scene } from "../../core/scene/model";
+import { parseScene } from "../../core/scene/parse";
 import { PreviewPage } from "./PreviewPage";
-import type { PreviewPageProps } from "./types";
 
 interface PreviewProps {
   initialView?: string;
   registry: ComponentRegistry;
   behaviors: BehaviorRegistry;
-  Page?: ComponentType<PreviewPageProps>;
 }
 
-export function PreviewHost({
+export function ScenePlayback({
   scene,
   ...props
 }: PreviewProps & { scene: unknown }) {
@@ -45,7 +43,6 @@ function RunningPreview({
   initialView,
   registry,
   behaviors,
-  Page = PreviewPage,
 }: PreviewProps & { scene: Scene }) {
   const initialRun = useMemo(
     () => createRun(scene, behaviors),
@@ -61,7 +58,7 @@ function RunningPreview({
   }
 
   return (
-    <Page
+    <PreviewPage
       run={run}
       registry={registry}
       initialView={initialView}

@@ -117,11 +117,12 @@ export function PropertyFields({
         .filter(({ type }) => type === field.valueType)
         .map(({ key, label }) => [key, label]);
     } else if (field.type === "attribute") {
-      const scope = field.scope && within(scene, node.id, field.scope);
-      const nodes =
-        values[field.subject] === "actor"
-          ? descendants(scope || scene.root)
-          : [node];
+      const { search } = field;
+      const scope = search?.scope && within(scene, node.id, search.scope);
+      const searchMatches =
+        search &&
+        (!search.when || values[search.when.key] === search.when.value);
+      const nodes = searchMatches ? descendants(scope || scene.root) : [node];
       options = scene.attributes
         .filter(({ id }) =>
           nodes.some((candidate) => Object.hasOwn(candidate.attributes, id)),

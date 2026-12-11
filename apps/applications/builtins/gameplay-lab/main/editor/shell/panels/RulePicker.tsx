@@ -11,7 +11,7 @@ import {
   type Value,
 } from "../../core/scene/model";
 import { PropertyFields } from "./PropertyFields";
-import type { RulePresetOption } from "../types";
+import type { RulePresetOption } from "../../editors/types";
 
 interface PresetSelection {
   option: RulePresetOption;

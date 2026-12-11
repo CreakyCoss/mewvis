@@ -14,11 +14,12 @@ const { outputFiles } = await build({
       'export { componentTree } from "./editors/default/components/tree";',
       'export { defaultEditor } from "./editors/default";',
       'export * from "./index";',
-      'export { PreviewHost as Preview } from "./host/PreviewHost";',
+      'export { readSceneFile, serializeSceneFile } from "./shell/scene-file";',
+      'export { ScenePlayback as Preview } from "./shell/preview/ScenePlayback";',
       'export { createRun, runAction, controls } from "./core/runtime/session";',
       'export * from "./core/scene/edit";',
       'export * from "./core/scene/model";',
-      'export { Inspector } from "./host/workspace/Inspector";',
+      'export { Inspector } from "./shell/panels/Inspector";',
     ].join("\n"),
     resolveDir: fileURLToPath(new URL("../", import.meta.url)),
   },
@@ -55,6 +56,8 @@ const {
   findNode,
   moveNode,
   parseScene,
+  readSceneFile,
+  serializeSceneFile,
   part,
   Preview,
   SceneEditor,
@@ -72,22 +75,37 @@ const {
   templates,
 } = defaultEditorConfig;
 
-test("editor IDs select an independent configuration and its own edit and preview pages", () => {
-  const grid = componentTree.children.find(
-    ({ component }) => component.type === "grid",
-  );
+test("editor IDs supply independent canvas definitions to the same shell and scene file format", () => {
+  const board = {
+    type: "custom-board",
+    label: "专用棋盘画布",
+    description: "测试画布",
+    fields: [],
+    editor: {
+      View: ({ select }) =>
+        createElement("p", null, select ? "专用编辑画布" : "专用试玩画布"),
+      summary: () => "专用棋盘",
+      hint: "测试画布",
+    },
+  };
   const alternate = {
     id: "board-designer",
     label: "专用棋盘",
     definition: {
-      componentTree: { component: componentTree.component, children: [grid] },
+      componentTree: {
+        component: componentTree.component,
+        children: [{ component: board }],
+      },
       behaviorItems: [],
-    },
-    pages: {
-      Editor: ({ scene }) =>
-        createElement("h2", null, "专用编辑 " + scene.root.name),
-      Preview: ({ run }) =>
-        createElement("h2", null, "专用试玩 " + run.scene.root.name),
+      templates: [
+        {
+          id: "board",
+          label: "测试模板",
+          kind: "测试模板",
+          create: ({ createScene, createNode }) =>
+            createScene("测试地图", [createNode(board.type)]),
+        },
+      ],
     },
   };
   const registry = createEditorRegistry([defaultEditor, alternate], "default");
@@ -117,9 +135,12 @@ test("editor IDs select an independent configuration and its own edit and previe
       close() {},
     }),
   );
-  assert.match(customMarkup, /专用编辑 空白场景/);
+  assert.match(customMarkup, /场景树/);
+  assert.match(customMarkup, /属性检查器/);
+  assert.match(customMarkup, /专用编辑画布/);
 
-  const scene = registry.resolve(alternate.id).config.createScene("测试地图");
+  const editor = registry.resolve(alternate.id);
+  const scene = editor.config.templates[0].create(editor.config);
   const preview = renderToStaticMarkup(
     createElement(ScenePreview, {
       registry,
@@ -127,7 +148,26 @@ test("editor IDs select an independent configuration and its own edit and previe
       scene: JSON.stringify(scene),
     }),
   );
-  assert.match(preview, /专用试玩 测试地图/);
+  assert.match(preview, /试玩控制/);
+  assert.match(preview, /专用试玩画布/);
+
+  assert.deepEqual(
+    readSceneFile(serializeSceneFile(editor.id, scene), registry),
+    {
+      ok: true,
+      editor,
+      scene,
+    },
+  );
+  assert.equal(readSceneFile("{", registry).path, "$");
+  assert.equal(
+    readSceneFile(serializeSceneFile("unknown", scene), registry).path,
+    "$.editorId",
+  );
+  assert.equal(
+    readSceneFile(serializeSceneFile("default", scene), registry).path,
+    "$.scene.root.children[0].type",
+  );
 });
 
 test("one editor definition supplies component editing and the same custom behavior to the inspector and preview", () => {

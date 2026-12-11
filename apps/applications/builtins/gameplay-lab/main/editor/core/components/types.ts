@@ -1,14 +1,29 @@
 import type { ComponentType } from "react";
+import type { RuntimeEvent } from "../behaviors/contracts";
 import type { Run } from "../runtime/session";
 import type { Field, SceneNode, Values } from "../scene/model";
 
 export type DragItem = { type: string } | { id: string };
+
+export type ComponentIcon = ComponentType<{
+  size: number;
+  strokeWidth: number;
+  "aria-hidden": true;
+}>;
+
+export interface ComponentDrag {
+  start(data: DataTransfer, item: DragItem): void;
+  accepts(data: DataTransfer): boolean;
+  read(data: DataTransfer): DragItem | undefined;
+}
 
 export interface ComponentDefinition {
   type: string;
   label: string;
   description: string;
   fields: readonly Field[];
+  icon?(values: Readonly<Values>): ComponentIcon;
+  collapsedByDefault?: boolean;
   editor?: ComponentEditor;
   preview?: ComponentPreview;
 }
@@ -17,7 +32,10 @@ export interface ComponentEditorProps {
   node: SceneNode;
   selected?: string;
   values?: Record<string, Values>;
+  iconFor?(node: SceneNode): ComponentIcon;
   select?(id: string): void;
+  drag?: ComponentDrag;
+  dispatch?(event: RuntimeEvent): void;
   drop?(item: DragItem, position: Readonly<Values>): void;
 }
 
@@ -58,5 +76,9 @@ export interface ComponentEditor {
 
 export interface ComponentPreview {
   current(run: Run, view: SceneNode): SceneNode | undefined;
-  View: ComponentType<{ node: SceneNode }>;
+  View: ComponentType<{
+    node: SceneNode;
+    iconFor?(node: SceneNode): ComponentIcon;
+    dispatch(event: RuntimeEvent): void;
+  }>;
 }

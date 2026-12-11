@@ -1,0 +1,134 @@
+.scene-editor-root .grid-scroll {
+  --cell: 42px;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.scene-editor-root .grid-scroll {
+  display: flex;
+  padding: 28px;
+}
+.scene-editor-root .map-wrap {
+  width: max-content;
+  margin: auto;
+  padding: 9px 12px 12px 9px;
+  border: 1px solid #425649;
+  border-radius: 10px;
+  background: #1d2922;
+  box-shadow: 0 12px 38px #101a1499;
+}
+.scene-editor-root .map-axis {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--cell));
+  margin: 0 0 5px 27px;
+  gap: 2px;
+}
+.scene-editor-root .map-axis span,
+.scene-editor-root .map-axis-y span {
+  display: grid;
+  place-items: center;
+  color: #a5b6aa;
+  font:
+    11px ui-monospace,
+    monospace;
+}
+.scene-editor-root .grid-layout {
+  display: flex;
+  align-items: stretch;
+}
+.scene-editor-root .map-axis-y {
+  display: grid;
+  grid-auto-rows: var(--cell);
+  width: 21px;
+  margin-right: 6px;
+  gap: 2px;
+}
+.scene-editor-root .map-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), var(--cell));
+  gap: 2px;
+}
+.scene-editor-root .map-cell {
+  width: var(--cell);
+  height: var(--cell);
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #364b3e;
+  background: linear-gradient(145deg, #2a3b31, #25352c);
+  color: var(--text);
+  border-radius: 4px;
+}
+.scene-editor-root button.map-cell:hover {
+  border-color: #87b29a;
+}
+.scene-editor-root .map-cell.surface-stone {
+  background: linear-gradient(145deg, #67806e, #506456);
+  border-color: #7e9986;
+}
+.scene-editor-root .map-cell.surface-grass {
+  background: linear-gradient(145deg, #527a42, #3a5d34);
+}
+.scene-editor-root .map-cell.surface-water {
+  background: linear-gradient(145deg, #426d79, #345761);
+}
+.scene-editor-root .map-cell.has-behavior {
+  background: linear-gradient(145deg, #9c8254, #745e3d);
+  border-color: #c4a773;
+}
+.scene-editor-root .map-cell.is-selected,
+.scene-editor-root .map-cell.is-drop-target {
+  border-color: #d4ffe1;
+  box-shadow: inset 0 0 0 1px #ace4bc;
+}
+.scene-editor-root .map-cell.is-drop-target {
+  background: #426a50;
+}
+.scene-editor-root .tile-mark {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #c9d9cc;
+  opacity: 0.5;
+}
+.scene-editor-root .has-behavior .tile-mark {
+  background: #ffe4ad;
+  opacity: 0.9;
+}
+.scene-editor-root .actor-icon {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border-radius: 8px;
+  background: #a3e7bd;
+  color: #173424;
+}
+.scene-editor-root .actor-icon.figure-tower {
+  background: #9ecde1;
+  color: #213846;
+}
+.scene-editor-root .actor-icon.figure-creature {
+  background: #e7ad89;
+  color: #422b23;
+}
+
+.scene-editor-root .grid-preview {
+  background: radial-gradient(circle, #36483c 0.8px, transparent 1px) 0 0 / 18px
+    18px;
+}
+
+@media (max-width: 980px) {
+  .scene-editor-root .grid-scroll {
+    --cell: 37px;
+    padding: 16px;
+  }
+}
+
+@media (max-width: 720px) {
+  .scene-editor-root .grid-scroll {
+    padding: 12px;
+  }
+}

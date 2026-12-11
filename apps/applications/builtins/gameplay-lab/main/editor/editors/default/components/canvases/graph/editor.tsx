@@ -1,20 +1,24 @@
+import { ScrollText } from "lucide-react";
 import type { CSSProperties } from "react";
 import { position, string } from "../../../../../core/scene/model";
-import {
-  isNodeDrag,
-  readDrag,
-  startDrag,
-} from "../../../../../host/workspace/drag";
-import { NodeIcon } from "../../../../../host/NodeIcon";
 import type {
   ComponentEditor,
   ComponentEditorProps,
 } from "../../../../../core/components/types";
 
+import "./styles.css";
+
 const cardWidth = 166;
 const cardCenterY = 38;
 
-function GraphEditor({ node, selected, select, drop }: ComponentEditorProps) {
+function GraphEditor({
+  node,
+  selected,
+  select,
+  drop,
+  drag,
+  iconFor,
+}: ComponentEditorProps) {
   const nodes = node.children;
   const positions = new Map(
     nodes.map((item) => [item.id, position(item.props)]),
@@ -54,10 +58,10 @@ function GraphEditor({ node, selected, select, drop }: ComponentEditorProps) {
         }}
         aria-label={node.name}
         onDragOver={(event) => {
-          if (drop && isNodeDrag(event.dataTransfer)) event.preventDefault();
+          if (drop && drag?.accepts(event.dataTransfer)) event.preventDefault();
         }}
         onDrop={(event) => {
-          const item = readDrag(event.dataTransfer);
+          const item = drag?.read(event.dataTransfer);
           if (!drop || !item) return;
           event.preventDefault();
           const bounds = event.currentTarget.getBoundingClientRect();
@@ -77,6 +81,7 @@ function GraphEditor({ node, selected, select, drop }: ComponentEditorProps) {
         ))}
         {nodes.map((item) => {
           const { x, y } = position(item.props);
+          const Icon = iconFor?.(item) ?? ScrollText;
           return (
             <button
               key={item.id}
@@ -90,14 +95,14 @@ function GraphEditor({ node, selected, select, drop }: ComponentEditorProps) {
                 } as CSSProperties
               }
               aria-pressed={selected === item.id}
-              draggable={!!drop}
+              draggable={!!drop && !!drag}
               onClick={() => select?.(item.id)}
               onDragStart={(event) =>
-                startDrag(event.dataTransfer, { id: item.id })
+                drag?.start(event.dataTransfer, { id: item.id })
               }
             >
               <span>
-                <NodeIcon type={item.type} props={item.props} />
+                <Icon size={16} strokeWidth={1.65} aria-hidden />
                 <strong>{item.name}</strong>
               </span>
               <small>

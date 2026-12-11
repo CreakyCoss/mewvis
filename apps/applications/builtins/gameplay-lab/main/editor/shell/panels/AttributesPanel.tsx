@@ -116,17 +116,18 @@ export function AttributesPanel({
         <button
           type="button"
           className="button"
-          onClick={() =>
+          onClick={() => {
+            const id = crypto.randomUUID();
             changeAttributes((draft) => {
               draft.push({
-                id: crypto.randomUUID(),
+                id,
                 label: "新属性",
                 initial: 0,
                 min: 0,
                 max: 100,
               });
-            })
-          }
+            });
+          }}
         >
           定义数值属性
         </button>

@@ -18,7 +18,11 @@ export type Field = FieldBase &
         scope?: string;
         directChildren?: boolean;
       }
-    | { type: "attribute"; default: ""; subject: string; scope?: string }
+    | {
+        type: "attribute";
+        default: "";
+        search?: { scope?: string; when?: { key: string; value: Value } };
+      }
     | { type: "property"; default: string; valueType: "reference" }
   );
 

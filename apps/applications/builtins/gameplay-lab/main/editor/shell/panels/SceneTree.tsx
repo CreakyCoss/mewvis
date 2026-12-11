@@ -1,18 +1,22 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { NodeIcon } from "../NodeIcon";
+import type { ComponentRegistry } from "../../core/components/registry";
 import type { SceneNode } from "../../core/scene/model";
 
 export function SceneTree({
+  registry,
   node,
   selected,
   select,
 }: {
+  registry: ComponentRegistry;
   node: SceneNode;
   selected: string;
   select(id: string): void;
 }) {
-  const [expanded, setExpanded] = useState(node.type !== "route");
+  const definition = registry.components[node.type];
+  const [expanded, setExpanded] = useState(!definition?.collapsedByDefault);
   const hasChildren = node.children.length > 0;
   return (
     <li>
@@ -36,7 +40,7 @@ export function SceneTree({
           aria-current={node.id === selected ? "true" : undefined}
           onClick={() => select(node.id)}
         >
-          <NodeIcon type={node.type} props={node.props} />
+          <NodeIcon definition={definition} props={node.props} />
           <span>{node.name || "未命名"}</span>
         </button>
       </div>
@@ -45,6 +49,7 @@ export function SceneTree({
           {node.children.map((child) => (
             <SceneTree
               key={child.id}
+              registry={registry}
               node={child}
               selected={selected}
               select={select}

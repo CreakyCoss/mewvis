@@ -4,18 +4,28 @@ import {
   canvasValues,
   controls,
   numberDisplays,
-} from "../core/runtime/session";
-import { descendants } from "../core/scene/model";
-import { NodeIcon } from "./NodeIcon";
-import type { PreviewPageProps } from "./types";
+} from "../../core/runtime/session";
+import { descendants, type SceneNode } from "../../core/scene/model";
+import type { RuntimeEvent } from "../../core/behaviors/contracts";
+import type { ComponentRegistry } from "../../core/components/registry";
+import type { Control, Run } from "../../core/runtime/session";
+import { NodeIcon, resolveIcon } from "../NodeIcon";
 
 export function PreviewPage({
   run,
   initialView,
   registry,
   play,
+  dispatch,
   restart,
-}: PreviewPageProps) {
+}: {
+  run: Run;
+  registry: ComponentRegistry;
+  initialView?: string;
+  play(control: Control): void;
+  dispatch(event: RuntimeEvent): void;
+  restart(): void;
+}) {
   const views = descendants(run.scene.root).flatMap((node) => {
     const component = registry.components[node.type];
     return component?.editor
@@ -36,6 +46,8 @@ export function PreviewPage({
   const View = editor.View;
   const current = preview?.current(run, view);
   const CurrentView = preview?.View;
+  const iconFor = (node: SceneNode) =>
+    resolveIcon(registry.components[node.type], node.props);
   const values = canvasValues(run, view);
   const actions = controls(run, view, current);
   const nodes = descendants(view)
@@ -65,10 +77,12 @@ export function PreviewPage({
           )}
         </header>
         {current && CurrentView ? (
-          <CurrentView node={current} />
+          <CurrentView node={current} dispatch={dispatch} iconFor={iconFor} />
         ) : (
           <View
             node={view}
+            dispatch={dispatch}
+            iconFor={iconFor}
             values={editor.previewValues?.(run, values) ?? values}
           />
         )}
@@ -80,8 +94,11 @@ export function PreviewPage({
         <div className="preview-controls-content">
           <p role="status">{run.message}</p>
           {nodes.map(({ node, numbers }) => (
-            <div className="preview-actor" key={node.id}>
-              <NodeIcon type={node.type} props={node.props} />
+            <div className="preview-values" key={node.id}>
+              <NodeIcon
+                definition={registry.components[node.type]}
+                props={node.props}
+              />
               <span>{node.name}</span>
               {numbers.map(({ id, label, value }) => (
                 <strong key={id}>

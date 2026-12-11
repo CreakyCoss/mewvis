@@ -17,7 +17,6 @@
   --accent-ink: #173424;
   --accent-background: #2d4b3b;
   --gold: #f0c58a;
-  --cell: 42px;
   color: var(--text);
   background: var(--background);
 }
@@ -463,170 +462,6 @@
 .scene-editor-root .canvas-footer span:last-child {
   white-space: nowrap;
 }
-.scene-editor-root .grid-scroll,
-.scene-editor-root .graph-scroll {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-}
-.scene-editor-root .grid-scroll {
-  display: flex;
-  padding: 28px;
-}
-.scene-editor-root .map-wrap {
-  width: max-content;
-  margin: auto;
-  padding: 9px 12px 12px 9px;
-  border: 1px solid #425649;
-  border-radius: 10px;
-  background: #1d2922;
-  box-shadow: 0 12px 38px #101a1499;
-}
-.scene-editor-root .map-axis {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), var(--cell));
-  margin: 0 0 5px 27px;
-  gap: 2px;
-}
-.scene-editor-root .map-axis span,
-.scene-editor-root .map-axis-y span {
-  display: grid;
-  place-items: center;
-  color: #a5b6aa;
-  font:
-    11px ui-monospace,
-    monospace;
-}
-.scene-editor-root .grid-layout {
-  display: flex;
-  align-items: stretch;
-}
-.scene-editor-root .map-axis-y {
-  display: grid;
-  grid-auto-rows: var(--cell);
-  width: 21px;
-  margin-right: 6px;
-  gap: 2px;
-}
-.scene-editor-root .map-grid {
-  display: grid;
-  grid-template-columns: repeat(var(--columns), var(--cell));
-  gap: 2px;
-}
-.scene-editor-root .map-cell {
-  width: var(--cell);
-  height: var(--cell);
-  min-width: 0;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid #364b3e;
-  background: linear-gradient(145deg, #2a3b31, #25352c);
-  color: var(--text);
-  border-radius: 4px;
-}
-.scene-editor-root button.map-cell:hover {
-  border-color: #87b29a;
-}
-.scene-editor-root .map-cell.surface-stone {
-  background: linear-gradient(145deg, #67806e, #506456);
-  border-color: #7e9986;
-}
-.scene-editor-root .map-cell.surface-grass {
-  background: linear-gradient(145deg, #527a42, #3a5d34);
-}
-.scene-editor-root .map-cell.surface-water {
-  background: linear-gradient(145deg, #426d79, #345761);
-}
-.scene-editor-root .map-cell.has-behavior {
-  background: linear-gradient(145deg, #9c8254, #745e3d);
-  border-color: #c4a773;
-}
-.scene-editor-root .map-cell.is-selected,
-.scene-editor-root .map-cell.is-drop-target {
-  border-color: #d4ffe1;
-  box-shadow: inset 0 0 0 1px #ace4bc;
-}
-.scene-editor-root .map-cell.is-drop-target {
-  background: #426a50;
-}
-.scene-editor-root .tile-mark {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #c9d9cc;
-  opacity: 0.5;
-}
-.scene-editor-root .has-behavior .tile-mark {
-  background: #ffe4ad;
-  opacity: 0.9;
-}
-.scene-editor-root .actor-icon {
-  display: grid;
-  place-items: center;
-  width: 31px;
-  height: 31px;
-  border-radius: 8px;
-  background: #a3e7bd;
-  color: #173424;
-}
-.scene-editor-root .actor-icon.figure-tower {
-  background: #9ecde1;
-  color: #213846;
-}
-.scene-editor-root .actor-icon.figure-creature {
-  background: #e7ad89;
-  color: #422b23;
-}
-.scene-editor-root .graph-scroll {
-  padding: 18px;
-}
-.scene-editor-root .graph-surface {
-  position: relative;
-  height: 100%;
-}
-.scene-editor-root .graph-edge {
-  position: absolute;
-  height: 2px;
-  background: #78b39a;
-  transform-origin: left center;
-  pointer-events: none;
-}
-.scene-editor-root .graph-node {
-  position: absolute;
-  width: var(--node-width);
-  min-height: 76px;
-  padding: 12px;
-  background: #2c4035;
-  color: var(--text);
-  border: 1px solid #557d66;
-  border-radius: 9px;
-  text-align: left;
-  box-shadow: 0 8px 25px #10191366;
-}
-.scene-editor-root .graph-node.is-selected {
-  border: 2px solid var(--accent);
-  padding: 11px;
-}
-.scene-editor-root .graph-node > span {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-.scene-editor-root .graph-node > span svg {
-  color: var(--accent);
-}
-.scene-editor-root .graph-node strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.scene-editor-root .graph-node small {
-  display: block;
-  margin: 4px 0 0 25px;
-  color: var(--muted);
-}
 .scene-editor-root .empty-view {
   flex: 1;
   min-height: 260px;
@@ -757,10 +592,6 @@
 .scene-editor-root .preview-space select {
   width: auto;
 }
-.scene-editor-root .preview-space > .grid-scroll {
-  background: radial-gradient(circle, #36483c 0.8px, transparent 1px) 0 0 / 18px
-    18px;
-}
 .scene-editor-root .preview-controls-content {
   padding: 14px;
   display: grid;
@@ -774,50 +605,20 @@
   border-radius: 7px;
   color: var(--accent);
 }
-.scene-editor-root .preview-actor {
+.scene-editor-root .preview-values {
   display: flex;
   align-items: center;
   gap: 7px;
   color: var(--muted);
 }
-.scene-editor-root .preview-actor strong {
+.scene-editor-root .preview-values strong {
   margin-left: auto;
   font-size: 12px;
   color: var(--text);
 }
-.scene-editor-root .graph-preview {
-  margin: auto;
-  width: min(85%, 510px);
-  background: #263a30;
-  border: 1px solid #4c6858;
-  border-radius: 12px;
-  padding: clamp(18px, 5vw, 36px);
-  display: grid;
-  gap: 14px;
-}
-.scene-editor-root .graph-preview svg {
-  color: var(--accent);
-}
-.scene-editor-root .graph-preview h2 {
-  font-size: 24px;
-}
-.scene-editor-root .graph-preview p {
-  line-height: 1.8;
-  white-space: pre-wrap;
-}
-.scene-editor-root .graph-preview strong {
-  color: var(--accent);
-}
-
 @media (max-width: 980px) {
   .scene-editor-root .workspace {
     grid-template-columns: 184px minmax(0, 1fr) 222px;
-  }
-  .scene-editor-root .grid-scroll {
-    padding: 16px;
-  }
-  .scene-editor-root {
-    --cell: 37px;
   }
 }
 @media (max-width: 720px) {
@@ -881,9 +682,6 @@
   .scene-editor-root .preset-button {
     padding-inline: 7px;
   }
-  .scene-editor-root .grid-scroll {
-    padding: 12px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .scene-editor-root *,
@@ -930,4 +728,37 @@
 
 .scene-editor-root .rule-picker h4 {
   font-size: 13px;
+}
+
+.scene-editor-root .scene-file-dialog {
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 20px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.scene-editor-root .scene-file-dialog::backdrop {
+  background: #0a130fc4;
+}
+.scene-editor-root .scene-file-content {
+  display: grid;
+  gap: 14px;
+}
+.scene-editor-root .scene-file-dialog h2 {
+  font-size: 18px;
+}
+.scene-editor-root .scene-file-dialog textarea {
+  font-family: ui-monospace, monospace;
+}
+.scene-editor-root .scene-file-dialog [role="alert"] {
+  color: var(--gold);
+  overflow-wrap: anywhere;
+}
+.scene-editor-root .scene-file-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
 }

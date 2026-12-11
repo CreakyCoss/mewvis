@@ -1,29 +1,34 @@
 import { Box } from "lucide-react";
 import { editorForNode } from "../core/components/registry";
 import { parentFor } from "../core/scene/edit";
-import { descendants, findNode } from "../core/scene/model";
-import { NodeIcon } from "./NodeIcon";
-import type { EditorPageProps } from "./types";
-import { Inspector } from "./workspace/Inspector";
-import { Palette } from "./workspace/Palette";
-import { SceneTree } from "./workspace/SceneTree";
+import { descendants, findNode, type SceneNode } from "../core/scene/model";
+import { NodeIcon, resolveIcon } from "./NodeIcon";
+import { nodeDrag } from "./drag";
+import type { useEditorSession } from "./session";
+import { Inspector } from "./panels/Inspector";
+import { Palette } from "./panels/Palette";
+import { SceneTree } from "./panels/SceneTree";
 
-export function EditorPage({
-  config,
-  scene,
-  selected,
+export function EditorWorkspace({
+  session,
   view,
-  preset,
-  message,
-  rulePresets,
-  loadTemplate,
-  select,
-  add,
-  drop,
-  change,
-  changeAttributes,
-  remove,
-}: EditorPageProps) {
+}: {
+  session: ReturnType<typeof useEditorSession>;
+  view?: SceneNode;
+}) {
+  const {
+    editor: { config, rulePresets },
+    current: { scene, selected },
+    templateId,
+    message,
+    loadTemplate,
+    select,
+    add,
+    drop,
+    change,
+    changeAttributes,
+    remove,
+  } = session;
   const { components: registry, behaviors, templates } = config;
   const selection = findNode(scene, selected) ?? scene.root;
   const editor = view && editorForNode(registry, view);
@@ -37,7 +42,7 @@ export function EditorPage({
             key={template.id}
             type="button"
             className="preset-button"
-            aria-pressed={preset === template.id}
+            aria-pressed={templateId === template.id}
             onClick={() => loadTemplate(template)}
           >
             {template.kind}
@@ -46,7 +51,7 @@ export function EditorPage({
         <button
           type="button"
           className="preset-button"
-          aria-pressed={preset === ""}
+          aria-pressed={templateId === ""}
           onClick={() => loadTemplate()}
         >
           空白场景
@@ -59,8 +64,9 @@ export function EditorPage({
               <h2>场景树</h2>
               <Box size={15} aria-hidden="true" />
             </header>
-            <ul className="scene-tree" key={preset}>
+            <ul className="scene-tree">
               <SceneTree
+                registry={registry}
                 node={scene.root}
                 selected={selected}
                 select={select}
@@ -78,7 +84,13 @@ export function EditorPage({
         <section className="work-area" aria-label="画布">
           <header className="canvas-heading">
             <div>
-              <NodeIcon type={view?.type ?? "scene"} size={18} />
+              <NodeIcon
+                definition={
+                  registry.components[view?.type ?? registry.rootType]
+                }
+                props={view?.props}
+                size={18}
+              />
               <h2>{view?.name ?? "场景画布"}</h2>
             </div>
             {view && editor && (
@@ -92,13 +104,20 @@ export function EditorPage({
                 node={view}
                 selected={selected}
                 select={select}
+                drag={nodeDrag}
+                iconFor={(item) =>
+                  resolveIcon(registry.components[item.type], item.props)
+                }
                 drop={(item, position) =>
                   drop(item, { viewId: view.id, position })
                 }
               />
             ) : (
               <div className="empty-view">
-                <NodeIcon type="scene" size={32} />
+                <NodeIcon
+                  definition={registry.components[registry.rootType]}
+                  size={32}
+                />
                 <h2>搭建你的场景</h2>
                 <p>先添加一个场景组件，再摆放内容。</p>
                 <div>

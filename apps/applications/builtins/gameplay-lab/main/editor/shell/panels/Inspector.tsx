@@ -7,7 +7,7 @@ import {
 } from "../../core/components/registry";
 import { containingView } from "../../core/scene/edit";
 import type { NumberAttribute, Scene, SceneNode } from "../../core/scene/model";
-import type { RulePresetOption } from "../types";
+import type { RulePresetOption } from "../../editors/types";
 import { AttributesPanel } from "./AttributesPanel";
 import { PropertyFields } from "./PropertyFields";
 import { RulesPanel } from "./RulesPanel";
@@ -53,7 +53,7 @@ export function Inspector({
       <div className="inspector-scroll">
         <div className="node-summary">
           <span className="summary-icon">
-            <NodeIcon type={node.type} props={node.props} size={22} />
+            <NodeIcon definition={definition} props={node.props} size={22} />
           </span>
           <div>
             <strong>{node.name || "未命名"}</strong>

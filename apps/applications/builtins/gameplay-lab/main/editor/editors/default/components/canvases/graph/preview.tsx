@@ -1,18 +1,19 @@
-import { string, type SceneNode } from "../../../../../core/scene/model";
-import { NodeIcon } from "../../../../../host/NodeIcon";
+import { string } from "../../../../../core/scene/model";
+import { ScrollText } from "lucide-react";
 import type { ComponentPreview } from "../../../../../core/components/types";
 
-function GraphPreview({ node }: { node: SceneNode }) {
+const GraphPreview: ComponentPreview["View"] = ({ node, iconFor }) => {
+  const Icon = iconFor?.(node) ?? ScrollText;
   const body = string(node.props, "body");
   return (
     <article className="graph-preview">
-      <NodeIcon type={node.type} size={24} />
+      <Icon size={24} strokeWidth={1.65} aria-hidden />
       <h2>{node.name}</h2>
       {body && <p>{body}</p>}
       {!node.children.length && <strong>已到达终点</strong>}
     </article>
   );
-}
+};
 
 export const graphPreview: ComponentPreview = {
   current(run, view) {

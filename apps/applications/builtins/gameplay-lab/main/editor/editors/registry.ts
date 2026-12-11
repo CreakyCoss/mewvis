@@ -1,8 +1,8 @@
 import { createEditorConfig, type EditorConfig } from "../core/definition";
-import type { EditorRegistration } from "../host/types";
+import type { EditorRegistration } from "./types";
 import { defaultEditor } from "./default";
 
-type RegisteredEditor = Omit<EditorRegistration, "definition"> & {
+export type RegisteredEditor = Omit<EditorRegistration, "definition"> & {
   config: EditorConfig;
 };
 
@@ -26,6 +26,7 @@ export function createEditorRegistry(
   return {
     defaultId,
     list: () => [...entries.values()].map(({ id, label }) => ({ id, label })),
+    find: (id: string) => entries.get(id),
     resolve(id = defaultId) {
       const editor = entries.get(id);
       if (!editor) throw new Error(`未注册的编辑器：${id}`);

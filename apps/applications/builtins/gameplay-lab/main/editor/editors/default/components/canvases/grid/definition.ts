@@ -1,3 +1,4 @@
+import { LayoutGrid } from "lucide-react";
 import type { ComponentDefinition } from "../../../../../core/components/types";
 import {
   number,
@@ -9,6 +10,7 @@ export const gridDefinition = {
   type: "grid",
   label: "格子地图",
   description: "容纳格子、路径和单位",
+  icon: () => LayoutGrid,
   fields: [
     {
       key: "width",
