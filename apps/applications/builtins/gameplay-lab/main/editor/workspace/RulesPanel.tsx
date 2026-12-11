@@ -1,12 +1,13 @@
 import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { behaviorRegistry, part } from "../behaviors";
 import type { PartDefinition } from "../behaviors/contracts";
 import type { BehaviorRegistry } from "../behaviors/registry";
+import { part } from "../behaviors/resolve";
 import type {
   Scene,
   SceneNode,
   BehaviorInstance,
+  Field,
   RulePart,
 } from "../scene/model";
 import { PropertyFields } from "./PropertyFields";
@@ -16,6 +17,7 @@ function PartEditor({
   label,
   scene,
   node,
+  nodeFields,
   registry,
   value,
   update,
@@ -23,6 +25,7 @@ function PartEditor({
   label: string;
   scene: Scene;
   node: SceneNode;
+  nodeFields: readonly Field[];
   registry: Readonly<Record<string, PartDefinition>>;
   value: RulePart;
   update(next: RulePart): void;
@@ -52,6 +55,7 @@ function PartEditor({
       {definition && (
         <PropertyFields
           node={node}
+          nodeFields={nodeFields}
           scene={scene}
           fields={definition.fields}
           values={value.props}
@@ -67,15 +71,18 @@ function PartEditor({
 export function RulesPanel({
   scene,
   node,
+  nodeFields = [],
   change,
-  registry = behaviorRegistry,
+  registry,
 }: {
   scene: Scene;
   node: SceneNode;
+  nodeFields?: readonly Field[];
   change(edit: (draft: SceneNode) => void): void;
-  registry?: BehaviorRegistry;
+  registry: BehaviorRegistry;
 }) {
   const { events, conditions, actions } = registry;
+  const defaultCondition = conditions.number ?? Object.values(conditions).at(0);
   const panel = useRef<HTMLElement>(null);
   const [lastAdded, setLastAdded] = useState("");
 
@@ -97,6 +104,7 @@ export function RulesPanel({
       <RulePicker
         scene={scene}
         node={node}
+        nodeFields={nodeFields}
         registry={registry}
         add={(rule) => {
           change((draft) => {
@@ -135,6 +143,7 @@ export function RulesPanel({
             label="触发事件"
             scene={scene}
             node={node}
+            nodeFields={nodeFields}
             registry={events}
             value={rule.event}
             update={(event) =>
@@ -149,6 +158,7 @@ export function RulesPanel({
                 label={`条件 ${at + 1}`}
                 scene={scene}
                 node={node}
+                nodeFields={nodeFields}
                 registry={conditions}
                 value={condition}
                 update={(next) =>
@@ -172,21 +182,24 @@ export function RulesPanel({
               </button>
             </div>
           ))}
-          <button
-            type="button"
-            className="button add-condition"
-            onClick={() =>
-              editRule(rule.id, (draft) => {
-                draft.conditions.push(part("number", conditions));
-              })
-            }
-          >
-            <Plus size={14} /> 添加条件
-          </button>
+          {defaultCondition && (
+            <button
+              type="button"
+              className="button add-condition"
+              onClick={() =>
+                editRule(rule.id, (draft) => {
+                  draft.conditions.push(part(defaultCondition.id, conditions));
+                })
+              }
+            >
+              <Plus size={14} /> 添加条件
+            </button>
+          )}
           <PartEditor
             label="执行动作"
             scene={scene}
             node={node}
+            nodeFields={nodeFields}
             registry={actions}
             value={rule.action}
             update={(action) =>

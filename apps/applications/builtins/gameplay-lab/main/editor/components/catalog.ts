@@ -1,17 +1,19 @@
 import { defaults, type SceneNode, type Values } from "../scene/model";
-import { canContain, componentRegistry } from "./registry";
+import { canContain, type ComponentRegistry } from "./registry";
+
+export interface NodeOptions {
+  id?: string;
+  name?: string;
+  props?: Values;
+  children?: SceneNode[];
+  attributes?: SceneNode["attributes"];
+  behaviors?: SceneNode["behaviors"];
+}
 
 export function createNode(
+  registry: ComponentRegistry,
   type: string,
-  options: {
-    id?: string;
-    name?: string;
-    props?: Values;
-    children?: SceneNode[];
-    attributes?: SceneNode["attributes"];
-    behaviors?: SceneNode["behaviors"];
-  } = {},
-  registry = componentRegistry,
+  options: NodeOptions = {},
 ): SceneNode {
   const definition = registry.components[type];
   if (!definition) throw new Error(`未知的组件类型：${type}`);

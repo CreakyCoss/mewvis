@@ -1,34 +1,19 @@
-import { actions, conditions, events, part } from "../behaviors";
+import { part } from "../behaviors/resolve";
 import { rulePresets } from "../behaviors/presets";
-import { createNode } from "../components/catalog";
-import {
-  createRule,
-  type BehaviorInstance,
-  type NumberAttribute,
-  type Scene,
-  type SceneNode,
-} from "../scene/model";
+import type { SceneTemplate, SceneTemplateContext } from "../definition";
+import { createRule, type BehaviorInstance, type Scene } from "../scene/model";
 
-const button = (label: string) => part("command", events, { label });
+const tileFactory =
+  (createNode: SceneTemplateContext["createNode"]) =>
+  (id: string, name: string, x: number, y: number) =>
+    createNode("tile", { id, name, props: { x, y } });
 
-const tile = (id: string, name: string, x: number, y: number) =>
-  createNode("tile", { id, name, props: { x, y } });
-
-function scene(
-  name: string,
-  children: SceneNode[] = [],
-  attributes: NumberAttribute[] = [],
-): Scene {
-  return {
-    version: 1,
-    attributes,
-    root: createNode("scene", { id: "root", name, children }),
-  };
-}
-
-export const blankScene = () => scene("空白场景");
-
-function board(): Scene {
+function board({
+  createNode,
+  createScene,
+  behaviors: { actions, events },
+}: SceneTemplateContext): Scene {
+  const tile = tileFactory(createNode);
   const tiles = [
     tile("start", "起点", 2, 2),
     tile("park", "公园", 3, 2),
@@ -60,7 +45,7 @@ function board(): Scene {
       plot.behaviors.push(rule);
     }
   }
-  return scene(
+  return createScene(
     "河岸棋盘",
     [
       createNode("grid", {
@@ -81,7 +66,7 @@ function board(): Scene {
             behaviors: [
               createRule(
                 {
-                  event: button("掷骰"),
+                  event: part("command", events, { label: "掷骰" }),
                   conditions: [],
                   action: part("move-route", actions, {
                     route: "circuit",
@@ -101,7 +86,12 @@ function board(): Scene {
   );
 }
 
-function towerDefense(): Scene {
+function towerDefense({
+  createNode,
+  createScene,
+  behaviors: { actions, conditions, events },
+}: SceneTemplateContext): Scene {
+  const tile = tileFactory(createNode);
   const path = Array.from({ length: 8 }, (_, x) =>
     tile(`trail-${x}`, `路径格 ${x + 1}`, x + 1, 3),
   );
@@ -118,7 +108,7 @@ function towerDefense(): Scene {
       threshold: 0,
     }),
   );
-  return scene(
+  return createScene(
     "峡谷塔防",
     [
       createNode("grid", {
@@ -168,8 +158,12 @@ function towerDefense(): Scene {
   );
 }
 
-function adventure(): Scene {
-  return scene("雾灯渡口", [
+function adventure({
+  createNode,
+  createScene,
+  behaviors: { actions, events },
+}: SceneTemplateContext): Scene {
+  return createScene("雾灯渡口", [
     createNode("graph", {
       id: "story",
       name: "渡口的选择",
@@ -191,7 +185,7 @@ function adventure(): Scene {
               behaviors: [
                 createRule(
                   {
-                    event: button(""),
+                    event: part("command", events, { label: "" }),
                     conditions: [],
                     action: part("select-child", actions, {
                       container: "story",
@@ -208,7 +202,7 @@ function adventure(): Scene {
               behaviors: [
                 createRule(
                   {
-                    event: button(""),
+                    event: part("command", events, { label: "" }),
                     conditions: [],
                     action: part("select-child", actions, {
                       container: "story",
@@ -243,7 +237,7 @@ function adventure(): Scene {
   ]);
 }
 
-export const templates = [
+export const templates: readonly SceneTemplate[] = [
   { id: "board", label: "河岸棋盘", kind: "棋盘", create: board },
   {
     id: "tower-defense",

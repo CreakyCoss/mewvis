@@ -1,5 +1,6 @@
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
+import type { BehaviorRegistry } from "../behaviors/registry";
 import { NodeIcon } from "../components/NodeIcon";
 import type { ComponentRegistry } from "../components/registry";
 import { descendants, type Scene } from "../scene/model";
@@ -15,12 +16,14 @@ export function Preview({
   scene,
   initialView,
   registry,
+  behaviors,
 }: {
   scene: Scene;
   initialView?: string;
   registry: ComponentRegistry;
+  behaviors: BehaviorRegistry;
 }) {
-  const [run, setRun] = useState(() => createRun(scene));
+  const [run, setRun] = useState(() => createRun(scene, behaviors));
   const views = descendants(run.scene.root).flatMap((node) => {
     const component = registry.components[node.type];
     return component?.editor
@@ -110,7 +113,7 @@ export function Preview({
           <button
             type="button"
             className="button"
-            onClick={() => setRun(createRun(scene))}
+            onClick={() => setRun(createRun(scene, behaviors))}
           >
             <RotateCcw size={16} /> 重新运行
           </button>

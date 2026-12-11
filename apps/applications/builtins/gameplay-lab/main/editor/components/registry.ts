@@ -72,12 +72,10 @@ export const componentTree: ComponentEntry = {
   ],
 };
 
-export const componentRegistry = createComponentRegistry(componentTree);
-
 export function canContain(
   parentType: string,
   childType: string,
-  registry = componentRegistry,
+  registry: ComponentRegistry,
 ) {
   return registry.childrenByType[parentType]?.includes(childType) ?? false;
 }

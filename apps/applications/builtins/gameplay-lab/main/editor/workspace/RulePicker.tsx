@@ -5,6 +5,7 @@ import { part, resolveRule } from "../behaviors/resolve";
 import {
   createRule,
   type BehaviorInstance,
+  type Field,
   type Scene,
   type SceneNode,
   type Value,
@@ -22,16 +23,22 @@ type Picker = "list" | PresetSelection | null;
 export function RulePicker({
   scene,
   node,
+  nodeFields,
   registry,
   add,
 }: {
   scene: Scene;
   node: SceneNode;
+  nodeFields: readonly Field[];
   registry: BehaviorRegistry;
   add(rule: BehaviorInstance): void;
 }) {
   const [picker, setPicker] = useState<Picker>(null);
   const panelId = useId();
+  const defaultEvent =
+    registry.events.arrived ?? Object.values(registry.events).at(0);
+  const defaultAction =
+    registry.actions["adjust-number"] ?? Object.values(registry.actions).at(0);
   const presets = rulePresetOptions.filter(
     (option) =>
       option.nodeType === node.type && resolveRule(option.rule, registry),
@@ -72,6 +79,7 @@ export function RulePicker({
           title="添加规则"
           aria-expanded={picker !== null}
           aria-controls={panelId}
+          disabled={!defaultEvent || !defaultAction}
           onClick={() => setPicker(picker ? null : "list")}
         >
           <Plus size={16} />
@@ -85,21 +93,23 @@ export function RulePicker({
       >
         {picker === "list" ? (
           <>
-            <button
-              type="button"
-              className="button"
-              onClick={() =>
-                addRule(
-                  createRule({
-                    event: part("arrived", registry.events),
-                    conditions: [],
-                    action: part("adjust-number", registry.actions),
-                  }),
-                )
-              }
-            >
-              自定义规则
-            </button>
+            {defaultEvent && defaultAction && (
+              <button
+                type="button"
+                className="button"
+                onClick={() =>
+                  addRule(
+                    createRule({
+                      event: part(defaultEvent.id, registry.events),
+                      conditions: [],
+                      action: part(defaultAction.id, registry.actions),
+                    }),
+                  )
+                }
+              >
+                自定义规则
+              </button>
+            )}
             {presets.length > 0 && (
               <label className="field">
                 从预设添加
@@ -157,6 +167,7 @@ export function RulePicker({
                     field.default,
                 }}
                 node={node}
+                nodeFields={nodeFields}
                 scene={scene}
                 update={(_, value) => setPicker({ ...selection, value })}
               />

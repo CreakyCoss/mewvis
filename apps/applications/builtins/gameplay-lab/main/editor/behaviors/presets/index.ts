@@ -1,9 +1,10 @@
-import { createRule } from "../../scene/model";
-import { actions, conditions, events, part } from "..";
+import { createRule, type RulePart } from "../../scene/model";
 
-const land = part("arrived", events, { scope: "self" });
-const adjust = (amount: number) =>
-  part("adjust-number", actions, { subject: "actor", amount });
+const land: RulePart = { type: "arrived", props: { scope: "self" } };
+const adjust = (amount: number): RulePart => ({
+  type: "adjust-number",
+  props: { subject: "actor", attribute: "", amount },
+});
 
 export const rulePresets = {
   landingFee: createRule(
@@ -18,11 +19,15 @@ export const rulePresets = {
     {
       event: land,
       conditions: [
-        part("number", conditions, {
-          subject: "actor",
-          operator: "lt",
-          threshold: 50,
-        }),
+        {
+          type: "number",
+          props: {
+            subject: "actor",
+            attribute: "",
+            operator: "lt",
+            threshold: 50,
+          },
+        },
       ],
       action: adjust(20),
     },
@@ -30,14 +35,18 @@ export const rulePresets = {
   ),
   buttonAdvance: createRule(
     {
-      event: part("command", events, { label: "前进" }),
+      event: { type: "command", props: { label: "前进" } },
       conditions: [],
-      action: part("move-route", actions, {
-        subject: "self",
-        minSteps: 1,
-        maxSteps: 1,
-        boundary: "stop",
-      }),
+      action: {
+        type: "move-route",
+        props: {
+          subject: "self",
+          route: "",
+          minSteps: 1,
+          maxSteps: 1,
+          boundary: "stop",
+        },
+      },
     },
     "button-advance",
   ),

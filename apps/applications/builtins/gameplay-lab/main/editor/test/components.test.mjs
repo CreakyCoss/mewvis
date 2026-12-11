@@ -7,12 +7,16 @@ import { build } from "esbuild";
 const { outputFiles } = await build({
   stdin: {
     contents: [
-      'export * from "./components/catalog";',
+      'export { createElement } from "react";',
+      'export { renderToStaticMarkup } from "react-dom/server";',
+      'export { part } from "./behaviors/resolve";',
       'export * from "./components/registry";',
-      'export { createRun } from "./runtime/session";',
+      'export * from "./definition";',
+      'export { Preview } from "./runtime/Preview";',
+      'export { createRun, runAction, controls } from "./runtime/session";',
       'export * from "./scene/edit";',
       'export * from "./scene/model";',
-      'export * from "./templates";',
+      'export { Inspector } from "./workspace/Inspector";',
     ].join("\n"),
     resolveDir: fileURLToPath(new URL("../", import.meta.url)),
   },
@@ -32,21 +36,34 @@ new Function("require", "module", "exports", outputFiles[0].text)(
 
 const {
   addNode,
-  blankScene,
   canContain,
-  componentRegistry,
   componentTree,
+  controls,
   createComponentRegistry,
-  createNode,
+  createEditorConfig,
+  createElement,
+  createRule,
   createRun,
+  defaultEditorConfig,
   editableView,
   editorForNode,
   findNode,
   moveNode,
-  templates,
+  part,
+  Preview,
+  Inspector,
+  renderToStaticMarkup,
+  runAction,
 } = compiled.exports;
 
-test("adding one component module to the tree supplies its fields, hierarchy, and editor", () => {
+const {
+  components: componentRegistry,
+  behaviors: behaviorRegistry,
+  createNode,
+  templates,
+} = defaultEditorConfig;
+
+test("one editor definition supplies component editing and the same custom behavior to the inspector and preview", () => {
   const timeline = {
     type: "timeline",
     label: "时间线",
@@ -87,7 +104,32 @@ test("adding one component module to the tree supplies its fields, hierarchy, an
       { component: timeline, children: timelineChildren },
     ],
   };
-  const registry = createComponentRegistry(tree);
+  const event = {
+    kind: "event",
+    id: "test-signal",
+    label: "测试信号",
+    fields: [],
+    matches: ({ event }) => event.type === "test-signal",
+    control: (owner) => ({
+      label: "发送测试信号",
+      event: { type: "test-signal", actorId: owner.id },
+    }),
+  };
+  const action = {
+    kind: "action",
+    id: "test-report",
+    label: "测试动作",
+    fields: [
+      { type: "text", key: "message", label: "消息", default: "扩展已执行" },
+    ],
+    ready: () => true,
+    execute: (ctx, { message }) => ctx.report(message),
+  };
+  const config = createEditorConfig({
+    componentTree: tree,
+    behaviorItems: [event, action],
+  });
+  const { components: registry, behaviors } = config;
   assert.throws(
     () =>
       createComponentRegistry({
@@ -97,7 +139,7 @@ test("adding one component module to the tree supplies its fields, hierarchy, an
     /重复/,
   );
 
-  const scene = blankScene();
+  const scene = config.createScene("空白场景");
   const track = addNode(scene, scene.root.id, "timeline", registry);
   assert.equal(findNode(scene, track).props.duration, 30);
   assert.equal(findNode(scene, track).editor, undefined);
@@ -119,7 +161,29 @@ test("adding one component module to the tree supplies its fields, hierarchy, an
   assert.equal(actor.props.tick, 8);
   assert.equal(actor.props.x, 0);
 
-  const board = templates[0].create();
+  actor.behaviors.push(
+    createRule({
+      event: part(event.id, behaviors.events),
+      conditions: [],
+      action: part(action.id, behaviors.actions),
+    }),
+  );
+  const inspector = renderToStaticMarkup(
+    createElement(Inspector, { scene, node: actor, registry, behaviors }),
+  );
+  assert.match(inspector, /测试动作/);
+  assert.match(inspector, /aria-label="消息"/);
+  const preview = renderToStaticMarkup(
+    createElement(Preview, { scene, initialView: track, registry, behaviors }),
+  );
+  assert.match(preview, /发送测试信号/);
+  const run = createRun(scene, behaviors);
+  assert.equal(
+    runAction(run, controls(run, findNode(run.scene, track))[0]).message,
+    "扩展已执行",
+  );
+
+  const board = templates[0].create(defaultEditorConfig);
   const placed = addNode(board, "board", "actor", registry, {
     viewId: "board",
     position: { x: 1, y: 3 },
@@ -128,23 +192,23 @@ test("adding one component module to the tree supplies its fields, hierarchy, an
 });
 
 test("component creation and scene editing share the same containment rules", () => {
-  assert.equal(canContain("grid", "tile"), true);
-  assert.equal(canContain("route", "tile"), true);
-  assert.equal(canContain("route", "actor"), false);
-  assert.equal(canContain("tile", "choice"), false);
+  assert.equal(canContain("grid", "tile", componentRegistry), true);
+  assert.equal(canContain("route", "tile", componentRegistry), true);
+  assert.equal(canContain("route", "actor", componentRegistry), false);
+  assert.equal(canContain("tile", "choice", componentRegistry), false);
   assert.throws(
     () => createNode("route", { children: [createNode("actor")] }),
     /actor.*route/,
   );
 
-  const board = templates[0].create();
+  const board = templates[0].create(defaultEditorConfig);
   const id = addNode(board, "circuit", "tile", componentRegistry, {
     viewId: "board",
     position: { x: 0, y: 0 },
   });
   assert.equal(findNode(board, "circuit").children.at(-1).id, id);
 
-  const adventure = templates[2].create();
+  const adventure = templates[2].create(defaultEditorConfig);
   assert.equal(
     addNode(adventure, "story", "choice", componentRegistry),
     undefined,
@@ -154,7 +218,7 @@ test("component creation and scene editing share the same containment rules", ()
 });
 
 test("grid limits and graph layout are applied through the same scene editing functions", () => {
-  const board = templates[0].create();
+  const board = templates[0].create(defaultEditorConfig);
   const drop = { viewId: "board", position: { x: 10, y: 0 } };
   assert.equal(
     addNode(board, "board", "tile", componentRegistry, drop),
@@ -163,7 +227,7 @@ test("grid limits and graph layout are applied through the same scene editing fu
   assert.equal(moveNode(board, "market", componentRegistry, drop), false);
   assert.equal(findNode(board, "market").props.x, 4);
 
-  const adventure = templates[2].create();
+  const adventure = templates[2].create(defaultEditorConfig);
   assert.equal(findNode(adventure, "story").type, "graph");
   const id = addNode(adventure, "story", "passage", componentRegistry);
   const node = findNode(adventure, id);
@@ -195,7 +259,7 @@ test("the graph editor and preview can use a node type outside the story templat
         : entry,
     ),
   });
-  const scene = blankScene();
+  const scene = defaultEditorConfig.createScene("空白场景");
   const graphId = addNode(scene, scene.root.id, "graph", registry);
   const checkpointId = addNode(scene, graphId, "checkpoint", registry, {
     viewId: graphId,
@@ -205,7 +269,10 @@ test("the graph editor and preview can use a node type outside the story templat
   assert.equal(graph.children[0].id, checkpointId);
   assert.deepEqual(graph.children[0].props, { x: 120, y: 45 });
   assert.equal(
-    registry.components.graph.preview.current(createRun(scene), graph).id,
+    registry.components.graph.preview.current(
+      createRun(scene, behaviorRegistry),
+      graph,
+    ).id,
     checkpointId,
   );
 });

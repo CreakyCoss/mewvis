@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import type { BehaviorRegistry } from "../behaviors/registry";
 import { NodeIcon } from "../components/NodeIcon";
 import { editorForNode, type ComponentRegistry } from "../components/registry";
 import { containingView } from "../scene/edit";
@@ -11,6 +12,7 @@ export function Inspector({
   scene,
   node,
   registry,
+  behaviors,
   change,
   changeAttributes,
   remove,
@@ -18,6 +20,7 @@ export function Inspector({
   scene: Scene;
   node: SceneNode;
   registry: ComponentRegistry;
+  behaviors: BehaviorRegistry;
   change(edit: (draft: SceneNode) => void): void;
   changeAttributes(edit: (draft: NumberAttribute[]) => void): void;
   remove(): void;
@@ -29,7 +32,7 @@ export function Inspector({
     <aside className="right-pane" aria-label="属性检查器">
       <header className="panel-heading">
         <h2>属性检查器</h2>
-        {node.type !== "scene" && (
+        {node.id !== scene.root.id && (
           <button
             type="button"
             className="icon-button"
@@ -86,7 +89,13 @@ export function Inspector({
           change={change}
           changeAttributes={changeAttributes}
         />
-        <RulesPanel scene={scene} node={node} change={change} />
+        <RulesPanel
+          scene={scene}
+          node={node}
+          nodeFields={definition?.fields}
+          registry={behaviors}
+          change={change}
+        />
       </div>
     </aside>
   );

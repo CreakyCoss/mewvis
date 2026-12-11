@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { componentRegistry } from "../components/registry";
 import type { NumberField, NumberFieldDisplay } from "../components/types";
 import {
   descendants,
@@ -48,6 +47,7 @@ export function NumberInput({
 
 export function PropertyFields({
   fields,
+  nodeFields = fields,
   values,
   node,
   scene,
@@ -55,6 +55,7 @@ export function PropertyFields({
   update,
 }: {
   fields: readonly Field[];
+  nodeFields?: readonly Field[];
   values: Values;
   node: SceneNode;
   scene: Scene;
@@ -112,7 +113,7 @@ export function PropertyFields({
     if (field.type === "select") {
       options = Object.entries(field.options);
     } else if (field.type === "property") {
-      options = (componentRegistry.components[node.type]?.fields ?? [])
+      options = nodeFields
         .filter(({ type }) => type === field.valueType)
         .map(({ key, label }) => [key, label]);
     } else if (field.type === "attribute") {

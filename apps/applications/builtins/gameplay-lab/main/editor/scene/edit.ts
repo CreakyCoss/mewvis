@@ -1,7 +1,6 @@
 import { createNode } from "../components/catalog";
 import {
   canContain,
-  componentRegistry,
   editorForNode,
   type ComponentRegistry,
 } from "../components/registry";
@@ -39,7 +38,7 @@ export function parentFor(
   scene: Scene,
   selected: string,
   type: string,
-  registry = componentRegistry,
+  registry: ComponentRegistry,
 ) {
   return pathTo(scene.root, selected)
     .reverse()
@@ -82,7 +81,7 @@ export function addNode(
     : view &&
       placementFor(registry, view, parent, type)?.initial?.(view, parent);
   if (drop && !props) return;
-  const node = createNode(type, { props }, registry);
+  const node = createNode(registry, type, { props });
   parent.children.push(node);
   return node.id;
 }

@@ -14,9 +14,9 @@ const { outputFiles } = await build({
       'export * from "./behaviors/registry";',
       'export { resolveRule } from "./behaviors/resolve";',
       'export * from "./behaviors/presets";',
+      'export { defaultEditorConfig } from "./definition";',
       'export * from "./runtime/session";',
       'export * from "./scene/model";',
-      'export * from "./templates";',
     ].join("\n"),
     resolveDir: fileURLToPath(new URL("../", import.meta.url)),
   },
@@ -36,25 +36,24 @@ new Function("require", "module", "exports", outputFiles[0].text)(
 
 const {
   RulesPanel,
-  actions,
-  behaviorRegistry,
   builtinItems,
-  conditions,
   controls,
   createElement,
   createRegistry,
   createRule,
   createRun,
+  defaultEditorConfig,
   dispatch,
-  events,
   findNode,
   part,
   renderToStaticMarkup,
   resolveRule,
   rulePresets,
   runAction,
-  templates,
 } = compiled.exports;
+
+const { behaviors: behaviorRegistry, templates } = defaultEditorConfig;
+const { actions, conditions, events } = behaviorRegistry;
 
 test("registering a numeric action supplies its inspector and runs with the declared attribute bounds", () => {
   const multiply = {
@@ -79,7 +78,7 @@ test("registering a numeric action supplies its inspector and runs with the decl
   };
 
   const registry = createRegistry([...builtinItems, multiply]);
-  const scene = templates[0].create();
+  const scene = templates[0].create(defaultEditorConfig);
   scene.attributes[0].max = 150;
   const market = findNode(scene, "market");
   market.behaviors[0].action = part(multiply.id, registry.actions);
@@ -114,7 +113,7 @@ test("registered events can generate controls or enter the same dispatcher direc
     }),
   };
   const registry = createRegistry([...builtinItems, pulse]);
-  const scene = templates[0].create();
+  const scene = templates[0].create(defaultEditorConfig);
   const pawn = findNode(scene, "pawn");
   pawn.behaviors = [
     {
@@ -137,10 +136,10 @@ test("registered events can generate controls or enter the same dispatcher direc
 });
 
 test("invalid parts fail closed, and a movement event cycle rolls back the command", () => {
-  const scene = templates[0].create();
+  const scene = templates[0].create(defaultEditorConfig);
   const market = findNode(scene, "market");
   market.behaviors[0].action.props.amount = 500000;
-  const inactive = createRun(scene);
+  const inactive = createRun(scene, behaviorRegistry);
   const move = controls(inactive, findNode(inactive.scene, "board"))[0];
   assert.match(inactive.message, /跳过 1 条/);
   assert.equal(
@@ -156,7 +155,7 @@ test("invalid parts fail closed, and a movement event cycle rolls back the comma
     action: part("move-route", actions, { route: "circuit", boundary: "wrap" }),
   });
 
-  const run = createRun(scene);
+  const run = createRun(scene, behaviorRegistry);
   const roll = controls(run, findNode(run.scene, "board"))[0];
   const result = runAction(run, roll, () => 0.2);
   assert.match(result.message, /触发次数超限/);
@@ -201,13 +200,13 @@ test("copied and hand-authored rules use the same format and validation", () => 
     resolveRule(authored, behaviorRegistry),
   );
 
-  const scene = templates[0].create();
-  assert.deepEqual(scene, templates[0].create());
+  const scene = templates[0].create(defaultEditorConfig);
+  assert.deepEqual(scene, templates[0].create(defaultEditorConfig));
   const fee = createRule(rulePresets.landingFee, "adjust-on-arrival");
   fee.action.props.attribute = "funds";
   assert.deepEqual(findNode(scene, "market").behaviors[0], fee);
-  const towerScene = templates[1].create();
-  assert.deepEqual(towerScene, templates[1].create());
+  const towerScene = templates[1].create(defaultEditorConfig);
+  assert.deepEqual(towerScene, templates[1].create(defaultEditorConfig));
   assert.equal(
     findNode(towerScene, "creature").behaviors[0].event.props.label,
     "推进一格",
@@ -220,7 +219,7 @@ test("copied and hand-authored rules use the same format and validation", () => 
   pawn.behaviors.push(advance);
   findNode(scene, "park").behaviors.push(createRule(fee));
   findNode(scene, "station").behaviors.push(second);
-  const run = createRun(scene);
+  const run = createRun(scene, behaviorRegistry);
   const board = findNode(run.scene, "board");
   const options = controls(run, board);
   const afterFee = runAction(

@@ -1,4 +1,3 @@
-import { behaviorRegistry } from "../behaviors";
 import type { RuleContext, RuntimeEvent } from "../behaviors/contracts";
 import type { BehaviorRegistry } from "../behaviors/registry";
 import { resolveRule, type ResolvedRule } from "../behaviors/resolve";
@@ -30,10 +29,7 @@ export interface Control {
   disabled: boolean;
 }
 
-export function createRun(
-  scene: Scene,
-  registry: BehaviorRegistry = behaviorRegistry,
-): Run {
+export function createRun(scene: Scene, registry: BehaviorRegistry): Run {
   const snapshot = structuredClone(scene);
   const rules = new Map<string, ResolvedRule[]>();
   let invalid = 0;

@@ -10,8 +10,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { NodeIcon } from "./components/NodeIcon";
-import { componentRegistry, editorForNode } from "./components/registry";
+import { editorForNode, type ComponentRegistry } from "./components/registry";
 import type { NodeDrop } from "./components/types";
+import { defaultEditorConfig, type EditorConfig } from "./definition";
 import { Preview } from "./runtime/Preview";
 import {
   addNode,
@@ -28,7 +29,6 @@ import {
   type Scene,
   type SceneNode,
 } from "./scene/model";
-import { blankScene, templates } from "./templates";
 import { Inspector } from "./workspace/Inspector";
 import { Palette } from "./workspace/Palette";
 import { SceneTree } from "./workspace/SceneTree";
@@ -40,34 +40,45 @@ interface Revision {
   selected: string;
 }
 
-function initial(scene: Scene): Revision {
+function initial(scene: Scene, registry: ComponentRegistry): Revision {
   const node = descendants(scene.root).find(
     (item) =>
-      componentRegistry.components[item.type]?.preview ||
+      registry.components[item.type]?.preview ||
       (item.type === "actor" && item.behaviors.length > 0),
   );
   return { scene, selected: node?.id ?? scene.root.id };
 }
 
-export function Editor({ close }: { close(): void }) {
+export function Editor({
+  close,
+  config = defaultEditorConfig,
+}: {
+  close(): void;
+  config?: EditorConfig;
+}) {
+  const { components: registry, behaviors, templates } = config;
+  const firstTemplate = templates[0];
   const [history, setHistory] = useState(() => ({
-    current: initial(templates[0].create()),
+    current: initial(
+      firstTemplate?.create(config) ?? config.createScene("空白场景"),
+      registry,
+    ),
     past: [] as Revision[],
     future: [] as Revision[],
   }));
-  const [preset, setPreset] = useState<string>(templates[0].id);
+  const [preset, setPreset] = useState(firstTemplate?.id ?? "");
   const [preview, setPreview] = useState(false);
   const [message, setMessage] = useState("");
   const { current, past, future } = history;
   const { scene, selected } = current;
   const selection = findNode(scene, selected) ?? scene.root;
-  const view = editableView(scene, selected, componentRegistry);
-  const editor = view && editorForNode(componentRegistry, view);
+  const view = editableView(scene, selected, registry);
+  const editor = view && editorForNode(registry, view);
   const View = editor?.View;
 
-  function load(id: string, create: () => Scene) {
+  function load(id: string, scene: Scene) {
     setPreset(id);
-    setHistory({ current: initial(create()), past: [], future: [] });
+    setHistory({ current: initial(scene, registry), past: [], future: [] });
     setMessage("");
   }
 
@@ -90,7 +101,7 @@ export function Editor({ close }: { close(): void }) {
 
   function add(type: string, target?: NodeDrop) {
     const next = structuredClone(scene);
-    const id = addNode(next, selected, type, componentRegistry, target);
+    const id = addNode(next, selected, type, registry, target);
     if (id) commit(next, id);
     else setMessage("请将组件放到兼容的画布位置，或先在场景树中选中它的容器。");
   }
@@ -98,8 +109,7 @@ export function Editor({ close }: { close(): void }) {
   function drop(item: DragItem, target: NodeDrop) {
     if ("type" in item) return add(item.type, target);
     const next = structuredClone(scene);
-    if (moveNode(next, item.id, componentRegistry, target))
-      commit(next, item.id);
+    if (moveNode(next, item.id, registry, target)) commit(next, item.id);
     else setMessage("这个节点无法移动到该位置。");
   }
 
@@ -231,7 +241,8 @@ export function Editor({ close }: { close(): void }) {
         <Preview
           scene={scene}
           initialView={view?.id}
-          registry={componentRegistry}
+          registry={registry}
+          behaviors={behaviors}
         />
       ) : (
         <>
@@ -243,7 +254,7 @@ export function Editor({ close }: { close(): void }) {
                 type="button"
                 className="preset-button"
                 aria-pressed={preset === id}
-                onClick={() => load(id, create)}
+                onClick={() => load(id, create(config))}
               >
                 {kind}
               </button>
@@ -252,7 +263,7 @@ export function Editor({ close }: { close(): void }) {
               type="button"
               className="preset-button"
               aria-pressed={preset === ""}
-              onClick={() => load("", blankScene)}
+              onClick={() => load("", config.createScene("空白场景"))}
             >
               空白场景
             </button>
@@ -276,7 +287,7 @@ export function Editor({ close }: { close(): void }) {
                 scene={scene}
                 selected={selected}
                 view={view}
-                registry={componentRegistry}
+                registry={registry}
                 add={add}
               />
             </aside>
@@ -307,19 +318,18 @@ export function Editor({ close }: { close(): void }) {
                     <h2>搭建你的场景</h2>
                     <p>先添加一个场景组件，再摆放内容。</p>
                     <div>
-                      {Object.values(componentRegistry.components).map(
-                        (component) =>
-                          component?.editor &&
-                          parentFor(scene, selected, component.type) ? (
-                            <button
-                              key={component.type}
-                              type="button"
-                              className="button"
-                              onClick={() => add(component.type)}
-                            >
-                              添加{component.label}
-                            </button>
-                          ) : null,
+                      {Object.values(registry.components).map((component) =>
+                        component?.editor &&
+                        parentFor(scene, selected, component.type, registry) ? (
+                          <button
+                            key={component.type}
+                            type="button"
+                            className="button"
+                            onClick={() => add(component.type)}
+                          >
+                            添加{component.label}
+                          </button>
+                        ) : null,
                       )}
                     </div>
                   </div>
@@ -334,7 +344,8 @@ export function Editor({ close }: { close(): void }) {
               key={selection.id}
               scene={scene}
               node={selection}
-              registry={componentRegistry}
+              registry={registry}
+              behaviors={behaviors}
               change={change}
               changeAttributes={changeAttributes}
               remove={remove}
