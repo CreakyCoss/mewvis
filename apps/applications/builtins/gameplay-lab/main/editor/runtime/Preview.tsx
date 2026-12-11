@@ -1,8 +1,7 @@
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";
-import { canvasForNode, type CanvasRegistry } from "../canvases/registry";
-import { components } from "../components/catalog";
 import { NodeIcon } from "../components/NodeIcon";
+import type { ComponentRegistry } from "../components/registry";
 import { descendants, type Scene } from "../scene/model";
 import {
   canvasValues,
@@ -11,7 +10,6 @@ import {
   numberDisplays,
   runAction,
 } from "./session";
-import { previewViews } from "./views";
 
 export function Preview({
   scene,
@@ -20,12 +18,14 @@ export function Preview({
 }: {
   scene: Scene;
   initialView?: string;
-  registry: CanvasRegistry;
+  registry: ComponentRegistry;
 }) {
   const [run, setRun] = useState(() => createRun(scene));
   const views = descendants(run.scene.root).flatMap((node) => {
-    const canvas = canvasForNode(registry, node);
-    return canvas ? [{ node, canvas }] : [];
+    const component = registry.components[node.type];
+    return component?.editor
+      ? [{ node, editor: component.editor, preview: component.preview }]
+      : [];
   });
   const [viewId, setView] = useState(initialView ?? views[0]?.node.id);
   const selected = views.find(({ node }) => node.id === viewId) ?? views[0];
@@ -37,10 +37,8 @@ export function Preview({
       </main>
     );
 
-  const { node: view, canvas } = selected;
-  const Canvas = canvas.View;
-  const previewId = components[view.type].preview;
-  const preview = previewId ? previewViews[previewId] : undefined;
+  const { node: view, editor, preview } = selected;
+  const View = editor.View;
   const current = preview?.current(run, view);
   const CurrentView = preview?.View;
   const actions = controls(run, view, current);
@@ -73,7 +71,7 @@ export function Preview({
         {current && CurrentView ? (
           <CurrentView node={current} />
         ) : (
-          <Canvas node={view} values={canvasValues(run, view)} />
+          <View node={view} values={canvasValues(run, view)} />
         )}
       </section>
       <aside className="preview-controls" aria-label="试玩控制">

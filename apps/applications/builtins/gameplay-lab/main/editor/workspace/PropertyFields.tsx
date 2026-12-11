@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { NumberField, NumberFieldDisplay } from "../canvases/types";
-import { components } from "../components/catalog";
+import { componentRegistry } from "../components/registry";
+import type { NumberField, NumberFieldDisplay } from "../components/types";
 import {
   descendants,
   within,
@@ -112,7 +112,7 @@ export function PropertyFields({
     if (field.type === "select") {
       options = Object.entries(field.options);
     } else if (field.type === "property") {
-      options = components[node.type].fields
+      options = (componentRegistry.components[node.type]?.fields ?? [])
         .filter(({ type }) => type === field.valueType)
         .map(({ key, label }) => [key, label]);
     } else if (field.type === "attribute") {

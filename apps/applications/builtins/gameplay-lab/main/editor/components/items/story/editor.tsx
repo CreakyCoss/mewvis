@@ -1,13 +1,13 @@
 import type { CSSProperties } from "react";
-import { position, string } from "../../scene/model";
-import { NodeIcon } from "../../components/NodeIcon";
-import { isNodeDrag, readDrag, startDrag } from "../drag";
-import type { CanvasProps } from "../types";
+import { position, string } from "../../../scene/model";
+import { isNodeDrag, readDrag, startDrag } from "../../../workspace/drag";
+import { NodeIcon } from "../../NodeIcon";
+import type { ComponentEditor, ComponentEditorProps } from "../../types";
 
 const cardWidth = 166;
 const cardCenterY = 38;
 
-export function GraphCanvas({ node, selected, select, drop }: CanvasProps) {
+function StoryEditor({ node, selected, select, drop }: ComponentEditorProps) {
   const passages = node.children;
   const positions = new Map(
     passages.map((passage) => [passage.id, position(passage.props)]),
@@ -105,3 +105,31 @@ export function GraphCanvas({ node, selected, select, drop }: CanvasProps) {
     </div>
   );
 }
+
+export const storyEditor: ComponentEditor = {
+  View: StoryEditor,
+  summary: () => "节点图",
+  hint: "拖动段落布局。在场景树中添加选项，设置目标即可连线。",
+  placement: {
+    nodeTypes: ["passage"],
+    resolve(_, { x, y }) {
+      if (
+        typeof x !== "number" ||
+        typeof y !== "number" ||
+        !Number.isFinite(x) ||
+        !Number.isFinite(y)
+      )
+        return;
+      return {
+        x: Math.max(0, Math.min(2400, Math.round(x))),
+        y: Math.max(0, Math.min(1600, Math.round(y))),
+      };
+    },
+    initial(_, parent) {
+      return {
+        x: 24 + (parent.children.length % 3) * 204,
+        y: 32 + Math.floor(parent.children.length / 3) * 132,
+      };
+    },
+  },
+};

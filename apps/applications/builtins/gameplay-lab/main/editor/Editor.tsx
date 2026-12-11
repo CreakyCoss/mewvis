@@ -9,12 +9,9 @@ import {
   X,
 } from "lucide-react";
 import { useState } from "react";
-import { canvases } from "./canvases";
-import type { DragItem } from "./canvases/drag";
-import { canvasForNode } from "./canvases/registry";
-import type { CanvasDrop } from "./canvases/types";
-import { components } from "./components/catalog";
 import { NodeIcon } from "./components/NodeIcon";
+import { componentRegistry, editorForNode } from "./components/registry";
+import type { NodeDrop } from "./components/types";
 import { Preview } from "./runtime/Preview";
 import {
   addNode,
@@ -35,6 +32,7 @@ import { blankScene, templates } from "./templates";
 import { Inspector } from "./workspace/Inspector";
 import { Palette } from "./workspace/Palette";
 import { SceneTree } from "./workspace/SceneTree";
+import type { DragItem } from "./workspace/drag";
 import "./styles.css";
 
 interface Revision {
@@ -63,9 +61,9 @@ export function Editor({ close }: { close(): void }) {
   const { current, past, future } = history;
   const { scene, selected } = current;
   const selection = findNode(scene, selected) ?? scene.root;
-  const view = editableView(scene, selected, canvases);
-  const canvas = view && canvasForNode(canvases, view);
-  const Canvas = canvas?.View;
+  const view = editableView(scene, selected, componentRegistry);
+  const editor = view && editorForNode(componentRegistry, view);
+  const View = editor?.View;
 
   function load(id: string, create: () => Scene) {
     setPreset(id);
@@ -90,17 +88,18 @@ export function Editor({ close }: { close(): void }) {
     setMessage("");
   }
 
-  function add(type: string, target?: CanvasDrop) {
+  function add(type: string, target?: NodeDrop) {
     const next = structuredClone(scene);
-    const id = addNode(next, selected, type, canvases, target);
+    const id = addNode(next, selected, type, componentRegistry, target);
     if (id) commit(next, id);
     else setMessage("请将组件放到兼容的画布位置，或先在场景树中选中它的容器。");
   }
 
-  function drop(item: DragItem, target: CanvasDrop) {
+  function drop(item: DragItem, target: NodeDrop) {
     if ("type" in item) return add(item.type, target);
     const next = structuredClone(scene);
-    if (moveNode(next, item.id, canvases, target)) commit(next, item.id);
+    if (moveNode(next, item.id, componentRegistry, target))
+      commit(next, item.id);
     else setMessage("这个节点无法移动到该位置。");
   }
 
@@ -229,7 +228,11 @@ export function Editor({ close }: { close(): void }) {
         </div>
       </header>
       {preview ? (
-        <Preview scene={scene} initialView={view?.id} registry={canvases} />
+        <Preview
+          scene={scene}
+          initialView={view?.id}
+          registry={componentRegistry}
+        />
       ) : (
         <>
           <nav className="preset-bar" aria-label="场景预设">
@@ -273,7 +276,7 @@ export function Editor({ close }: { close(): void }) {
                 scene={scene}
                 selected={selected}
                 view={view}
-                registry={canvases}
+                registry={componentRegistry}
                 add={add}
               />
             </aside>
@@ -283,13 +286,13 @@ export function Editor({ close }: { close(): void }) {
                   <NodeIcon type={view?.type ?? "scene"} size={18} />
                   <h2>{view?.name ?? "场景画布"}</h2>
                 </div>
-                {view && canvas && (
-                  <span className="canvas-type">{canvas.summary(view)}</span>
+                {view && editor && (
+                  <span className="canvas-type">{editor.summary(view)}</span>
                 )}
               </header>
               <div className="canvas-frame">
-                {Canvas && view ? (
-                  <Canvas
+                {View && view ? (
+                  <View
                     key={view.id}
                     node={view}
                     selected={selected}
@@ -302,31 +305,28 @@ export function Editor({ close }: { close(): void }) {
                   <div className="empty-view">
                     <NodeIcon type="scene" size={32} />
                     <h2>搭建你的场景</h2>
-                    <p>先添加一个画布节点，再摆放组件。</p>
+                    <p>先添加一个场景组件，再摆放内容。</p>
                     <div>
-                      {Object.entries(components)
-                        .filter(
-                          ([type, { canvas }]) =>
-                            canvas &&
-                            canvases[canvas] &&
-                            parentFor(scene, selected, type),
-                        )
-                        .map(([type, { label }]) => (
-                          <button
-                            key={type}
-                            type="button"
-                            className="button"
-                            onClick={() => add(type)}
-                          >
-                            添加{label}
-                          </button>
-                        ))}
+                      {Object.values(componentRegistry.components).map(
+                        (component) =>
+                          component?.editor &&
+                          parentFor(scene, selected, component.type) ? (
+                            <button
+                              key={component.type}
+                              type="button"
+                              className="button"
+                              onClick={() => add(component.type)}
+                            >
+                              添加{component.label}
+                            </button>
+                          ) : null,
+                      )}
                     </div>
                   </div>
                 )}
               </div>
               <footer className="canvas-footer" role="status">
-                <span>{message || canvas?.hint}</span>
+                <span>{message || editor?.hint}</span>
                 <span>{descendants(scene.root).length} 个节点</span>
               </footer>
             </section>
@@ -334,7 +334,7 @@ export function Editor({ close }: { close(): void }) {
               key={selection.id}
               scene={scene}
               node={selection}
-              registry={canvases}
+              registry={componentRegistry}
               change={change}
               changeAttributes={changeAttributes}
               remove={remove}

@@ -1,22 +1,23 @@
 import { useState, type CSSProperties } from "react";
 import {
   descendants,
+  inGrid,
   number,
   position,
   string,
   type SceneNode,
-} from "../../scene/model";
-import { NodeIcon } from "../../components/NodeIcon";
-import { isNodeDrag, readDrag, startDrag } from "../drag";
-import type { CanvasProps } from "../types";
+} from "../../../scene/model";
+import { isNodeDrag, readDrag, startDrag } from "../../../workspace/drag";
+import { NodeIcon } from "../../NodeIcon";
+import type { ComponentEditor, ComponentEditorProps } from "../../types";
 
-export function GridCanvas({
+function GridEditor({
   node,
   selected,
   values,
   select,
   drop,
-}: CanvasProps) {
+}: ComponentEditorProps) {
   const [over, setOver] = useState<number | null>(null);
   const width = number(node.props, "width");
   const height = number(node.props, "height");
@@ -133,3 +134,48 @@ export function GridCanvas({
     </div>
   );
 }
+
+const placedTypes = ["tile", "actor"];
+
+export const gridEditor: ComponentEditor = {
+  View: GridEditor,
+  summary: ({ props }) =>
+    `格子 · ${number(props, "width")} × ${number(props, "height")}`,
+  hint: "拖入组件后可在右侧调整属性，或为节点配置规则。",
+  placement: {
+    nodeTypes: placedTypes,
+    resolve(view, { x, y }) {
+      if (typeof x !== "number" || typeof y !== "number") return;
+      if (
+        Number.isInteger(x) &&
+        Number.isInteger(y) &&
+        inGrid(view, { x, y })
+      ) {
+        return { x, y };
+      }
+    },
+  },
+  numberField(view, node, field) {
+    if (
+      node.id === view.id &&
+      (field.key === "width" || field.key === "height")
+    ) {
+      const axis = field.key === "width" ? "x" : "y";
+      return {
+        min: Math.max(
+          field.min,
+          ...descendants(node).map(({ props }) => number(props, axis) + 1),
+        ),
+      };
+    }
+    if (
+      placedTypes.includes(node.type) &&
+      (field.key === "x" || field.key === "y")
+    ) {
+      return {
+        max: number(view.props, field.key === "x" ? "width" : "height") - 1,
+        offset: 1,
+      };
+    }
+  },
+};

@@ -1,10 +1,9 @@
 import { GripVertical, Plus } from "lucide-react";
-import { startDrag } from "../canvases/drag";
-import { placementFor, type CanvasRegistry } from "../canvases/registry";
-import { components } from "../components/catalog";
 import { NodeIcon } from "../components/NodeIcon";
-import { containingView, parentFor } from "../scene/edit";
+import type { ComponentRegistry } from "../components/registry";
+import { containingView, parentFor, placementFor } from "../scene/edit";
 import type { Scene, SceneNode } from "../scene/model";
+import { startDrag } from "./drag";
 
 export function Palette({
   scene,
@@ -16,11 +15,13 @@ export function Palette({
   scene: Scene;
   selected: string;
   view?: SceneNode;
-  registry: CanvasRegistry;
+  registry: ComponentRegistry;
   add(type: string): void;
 }) {
-  const visible = Object.entries(components).flatMap(([type, definition]) => {
-    const parent = parentFor(scene, selected, type);
+  const visible = Object.values(registry.components).flatMap((definition) => {
+    if (!definition) return [];
+    const { type } = definition;
+    const parent = parentFor(scene, selected, type, registry);
     if (!parent) return [];
     const placementView = containingView(scene, parent.id, registry);
     const draggable = !!(

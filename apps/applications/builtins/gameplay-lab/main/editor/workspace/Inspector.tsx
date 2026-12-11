@@ -1,7 +1,6 @@
 import { Trash2 } from "lucide-react";
-import { canvasForNode, type CanvasRegistry } from "../canvases/registry";
-import { components } from "../components/catalog";
 import { NodeIcon } from "../components/NodeIcon";
+import { editorForNode, type ComponentRegistry } from "../components/registry";
 import { containingView } from "../scene/edit";
 import type { NumberAttribute, Scene, SceneNode } from "../scene/model";
 import { AttributesPanel } from "./AttributesPanel";
@@ -18,14 +17,14 @@ export function Inspector({
 }: {
   scene: Scene;
   node: SceneNode;
-  registry: CanvasRegistry;
+  registry: ComponentRegistry;
   change(edit: (draft: SceneNode) => void): void;
   changeAttributes(edit: (draft: NumberAttribute[]) => void): void;
   remove(): void;
 }) {
-  const definition = components[node.type];
+  const definition = registry.components[node.type];
   const view = containingView(scene, node.id, registry);
-  const canvas = view && canvasForNode(registry, view);
+  const editor = view && editorForNode(registry, view);
   return (
     <aside className="right-pane" aria-label="属性检查器">
       <header className="panel-heading">
@@ -49,7 +48,7 @@ export function Inspector({
           </span>
           <div>
             <strong>{node.name || "未命名"}</strong>
-            <span>{definition.label}</span>
+            <span>{definition?.label ?? node.type}</span>
           </div>
         </div>
         <section className="inspector-fields" aria-label="节点属性">
@@ -67,12 +66,12 @@ export function Inspector({
             />
           </label>
           <PropertyFields
-            fields={definition.fields}
+            fields={definition?.fields ?? []}
             values={node.props}
             node={node}
             scene={scene}
             numberField={(field) =>
-              view && canvas?.numberField?.(view, node, field)
+              view && editor?.numberField?.(view, node, field)
             }
             update={(key, value) =>
               change((draft) => {

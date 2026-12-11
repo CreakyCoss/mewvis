@@ -1,10 +1,11 @@
+import { createNode } from "../components/catalog";
 import {
-  canvasForNode,
-  placementFor,
-  type CanvasRegistry,
-} from "../canvases/registry";
-import type { CanvasDrop } from "../canvases/types";
-import { components, createNode } from "../components/catalog";
+  canContain,
+  componentRegistry,
+  editorForNode,
+  type ComponentRegistry,
+} from "../components/registry";
+import type { NodeDrop } from "../components/types";
 import {
   descendants,
   findNode,
@@ -16,35 +17,49 @@ import {
 export function containingView(
   scene: Scene,
   nodeId: string,
-  registry: CanvasRegistry,
+  registry: ComponentRegistry,
 ) {
   return pathTo(scene.root, nodeId)
     .reverse()
-    .find((node) => canvasForNode(registry, node));
+    .find((node) => editorForNode(registry, node));
 }
 
 export function editableView(
   scene: Scene,
   selected: string,
-  registry: CanvasRegistry,
+  registry: ComponentRegistry,
 ) {
   return (
     containingView(scene, selected, registry) ??
-    descendants(scene.root).find((node) => canvasForNode(registry, node))
+    descendants(scene.root).find((node) => editorForNode(registry, node))
   );
 }
 
-export function parentFor(scene: Scene, selected: string, type: string) {
+export function parentFor(
+  scene: Scene,
+  selected: string,
+  type: string,
+  registry = componentRegistry,
+) {
   return pathTo(scene.root, selected)
     .reverse()
-    .find((node) => components[node.type].children.includes(type));
+    .find((node) => canContain(node.type, type, registry));
+}
+
+export function placementFor(
+  registry: ComponentRegistry,
+  view: SceneNode,
+  type: string,
+) {
+  const placement = editorForNode(registry, view)?.placement;
+  return placement?.nodeTypes.includes(type) ? placement : undefined;
 }
 
 function dropProps(
-  registry: CanvasRegistry,
+  registry: ComponentRegistry,
   view: SceneNode | undefined,
   type: string,
-  { viewId, position }: CanvasDrop,
+  { viewId, position }: NodeDrop,
 ) {
   if (view?.id !== viewId) return;
   return placementFor(registry, view, type)?.resolve(view, position);
@@ -54,17 +69,17 @@ export function addNode(
   scene: Scene,
   selected: string,
   type: string,
-  registry: CanvasRegistry,
-  drop?: CanvasDrop,
+  registry: ComponentRegistry,
+  drop?: NodeDrop,
 ) {
-  const parent = parentFor(scene, selected, type);
+  const parent = parentFor(scene, selected, type, registry);
   if (!parent) return;
   const view = containingView(scene, parent.id, registry);
   const props = drop
     ? dropProps(registry, view, type, drop)
     : view && placementFor(registry, view, type)?.initial?.(view, parent);
   if (drop && !props) return;
-  const node = createNode(type, { props });
+  const node = createNode(type, { props }, registry);
   parent.children.push(node);
   return node.id;
 }
@@ -72,13 +87,14 @@ export function addNode(
 export function moveNode(
   scene: Scene,
   id: string,
-  registry: CanvasRegistry,
-  drop: CanvasDrop,
+  registry: ComponentRegistry,
+  drop: NodeDrop,
 ) {
   const path = pathTo(scene.root, id);
   const node = path.at(-1);
   const parent = path.at(-2);
-  if (!node || !parent) return false;
+  if (!node || !parent || !canContain(parent.type, node.type, registry))
+    return false;
   const view = containingView(scene, parent.id, registry);
   const props = dropProps(registry, view, node.type, drop);
   if (!props) return false;
