@@ -3,7 +3,13 @@ import { createRule, type RulePart } from "../../../../core/scene/model";
 const land: RulePart = { type: "arrived", props: { scope: "self" } };
 const adjust = (amount: number): RulePart => ({
   type: "adjust-number",
-  props: { subject: "actor", attribute: "", amount },
+  props: {
+    subject: "actor",
+    node: "",
+    attribute: "",
+    amount,
+    feedback: "show",
+  },
 });
 
 export const rulePresets = {
@@ -23,6 +29,7 @@ export const rulePresets = {
           type: "number",
           props: {
             subject: "actor",
+            node: "",
             attribute: "",
             operator: "lt",
             threshold: 50,

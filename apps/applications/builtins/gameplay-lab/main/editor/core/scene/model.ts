@@ -22,6 +22,7 @@ export type Field = FieldBase &
         type: "attribute";
         default: "";
         search?: { scope?: string; when?: { key: string; value: Value } };
+        target?: { key: string; when: { key: string; value: Value } };
       }
     | { type: "property"; default: string; valueType: "reference" }
   );

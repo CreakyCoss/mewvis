@@ -26,12 +26,17 @@ export const arrived: EventDefinition = {
       label: "到达范围",
       type: "select",
       default: "self",
-      options: { self: "落到本节点", grid: "到达同一地图的任意节点" },
+      options: {
+        self: "落到本节点",
+        grid: "到达同一地图的任意节点",
+        source: "本节点完成移动",
+      },
     },
   ],
   matches(ctx, props) {
     if (ctx.event.type !== "arrived") return false;
     if (props.scope === "self") return ctx.event.targetId === ctx.owner.id;
+    if (props.scope === "source") return ctx.event.actorId === ctx.owner.id;
     const grid = within(ctx.scene, ctx.owner.id, "grid");
     return !!grid && ctx.event.data?.gridId === grid.id;
   },

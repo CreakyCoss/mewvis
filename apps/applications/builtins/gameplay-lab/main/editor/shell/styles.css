@@ -745,3 +745,10 @@
     padding-block: 8px;
   }
 }
+
+.scene-editor-root .preview-controls-content [data-outcome="failure"] {
+  color: var(--gold);
+}
+.scene-editor-root .preview-values {
+  flex-wrap: wrap;
+}

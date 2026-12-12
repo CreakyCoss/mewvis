@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       'export * from "./editors/default/behaviors/presets";',
       'export { editorRegistry } from "./editors/registry";',
       'export * from "./core/runtime/session";',
+      'export { parseScene } from "./core/scene/parse";',
       'export * from "./core/scene/model";',
     ].join("\n"),
     resolveDir: fileURLToPath(new URL("../", import.meta.url)),
@@ -47,6 +48,7 @@ const {
   editorRegistry,
   dispatch,
   findNode,
+  parseScene,
   part,
   renderToStaticMarkup,
   resolveRule,
@@ -152,12 +154,18 @@ test("invalid parts fail closed, and a movement event cycle rolls back the comma
   );
 
   const pawn = findNode(scene, "pawn");
-  pawn.behaviors.push({
-    id: "loop",
-    event: part("arrived", events, { scope: "grid" }),
-    conditions: [],
-    action: part("move-route", actions, { route: "circuit", boundary: "wrap" }),
-  });
+  pawn.behaviors = [
+    pawn.behaviors[0],
+    {
+      id: "loop",
+      event: part("arrived", events, { scope: "grid" }),
+      conditions: [],
+      action: part("move-route", actions, {
+        route: "circuit",
+        boundary: "wrap",
+      }),
+    },
+  ];
 
   const run = createRun(scene, behaviorRegistry);
   const roll = controls(run, findNode(run.scene, "board"))[0];
@@ -212,8 +220,10 @@ test("copied and hand-authored rules use the same format and validation", () => 
   const towerScene = templates[1].create(defaultEditorConfig);
   assert.deepEqual(towerScene, templates[1].create(defaultEditorConfig));
   assert.equal(
-    findNode(towerScene, "creature").behaviors[0].event.props.label,
-    "推进一格",
+    findNode(towerScene, "valley").behaviors.find(
+      ({ id }) => id === "advance-wave",
+    ).event.props.label,
+    "推进一轮",
   );
   assert.equal(rulePresets.buttonAdvance.event.props.label, "前进");
   const pawn = findNode(scene, "pawn");
@@ -238,4 +248,156 @@ test("copied and hand-authored rules use the same format and validation", () => 
   );
   assert.equal(afterReward.state.numbers.pawn.funds, 65);
   assert.equal(run.state.numbers.pawn.funds, 55);
+});
+
+function startTemplate(id) {
+  const template = templates.find((choice) => choice.id === id);
+  const scene = template.create(defaultEditorConfig);
+  const parsed = parseScene(JSON.stringify(scene), defaultEditorConfig);
+  assert.equal(parsed.ok, true, JSON.stringify(parsed));
+  return createRun(parsed.scene, behaviorRegistry);
+}
+
+function play(run, viewId, id, random) {
+  const view = findNode(run.scene, viewId);
+  const current =
+    view.type === "graph"
+      ? findNode(
+          run.scene,
+          run.state.selectedChildren[viewId] ?? view.props.entry,
+        )
+      : undefined;
+  const option = controls(run, view, current).find(
+    (control) => control.id === id || control.nodeId === id,
+  );
+  assert.ok(option, id);
+  assert.equal(option.disabled, false, id);
+  return runAction(run, option, random);
+}
+
+test("the board trades funds for a predictable step and resolves winning, bankruptcy, and the turn limit", () => {
+  const start = startTemplate("board");
+  const moved = play(start, "board", "walk");
+  assert.deepEqual(moved.state.numbers.pawn, { funds: 85, seals: 0, turns: 9 });
+  assert.match(moved.message, /摊位费/);
+  assert.deepEqual(start.state.numbers.pawn, {
+    funds: 100,
+    seals: 0,
+    turns: 10,
+  });
+
+  const dock = play(start, "board", "roll", () => 0.7);
+  const won = play(dock, "board", "roll", () => 0.55);
+  assert.equal(won.result.outcome, "success");
+  assert.equal(won.state.numbers.pawn.funds, 144);
+  assert.deepEqual(controls(won, findNode(won.scene, "board")), []);
+
+  let overtime = start;
+  for (let i = 0; i < 10; i++)
+    overtime = play(overtime, "board", "roll", () => 0);
+  assert.equal(overtime.result.outcome, "failure");
+  assert.match(overtime.result.message, /商期已结束/);
+
+  const broke = structuredClone(start.scene);
+  findNode(broke, "pawn").attributes.funds = 5;
+  const bankrupt = play(
+    createRun(broke, behaviorRegistry),
+    "board",
+    "roll",
+    () => 0.2,
+  );
+  assert.equal(bankrupt.result.outcome, "failure");
+  assert.match(bankrupt.result.message, /资金用完/);
+});
+
+test("the tower defense can win all three waves by investing kill rewards and loses when the gate falls", () => {
+  function fight(run, wave) {
+    run = play(run, "valley", "start-wave");
+    assert.equal(run.state.numbers.valley.wave, wave);
+    assert.equal(run.state.numbers.valley.remaining, wave === 1 ? 1 : 2);
+    for (
+      let step = 0;
+      step < 8 && run.state.numbers.valley.remaining && !run.result;
+      step++
+    ) {
+      run = play(run, "valley", "advance-wave");
+    }
+    assert.ok(run.result || run.state.numbers.valley.remaining === 0);
+    return run;
+  }
+
+  const start = startTemplate("tower-defense");
+  let run = start;
+  for (const [index, tower] of [
+    "north-tower",
+    "south-tower",
+    "center-tower",
+  ].entries()) {
+    run = play(run, "valley", "build-" + tower);
+    assert.equal(run.state.numbers[tower].built, 1);
+    run = fight(run, index + 1);
+  }
+  assert.equal(run.result.outcome, "success");
+  assert.equal(run.state.numbers.valley.integrity, 3);
+  assert.equal(run.state.numbers.valley.supplies, 5);
+
+  const lost = fight(fight(start, 1), 2);
+  assert.equal(lost.result.outcome, "failure");
+  assert.equal(lost.state.numbers.valley.integrity, 0);
+  assert.equal(lost.state.numbers.valley.remaining, 0);
+  assert.deepEqual(controls(lost, findNode(lost.scene, "valley")), []);
+});
+
+test("the story has two earned endings, a failed crossing, and a safe exit when the tide runs out", () => {
+  const start = startTemplate("story");
+  const follow = (ids) =>
+    ids.reduce((run, id) => play(run, "story", id), start);
+  const ferry = play(start, "story", "board-boat");
+  const ferryOptions = controls(
+    ferry,
+    findNode(ferry.scene, "story"),
+    findNode(ferry.scene, "ferry"),
+  );
+  assert.equal(
+    ferryOptions.find(({ nodeId }) => nodeId === "show-ledger").disabled,
+    true,
+  );
+
+  const endings = [
+    [
+      "truth",
+      "success",
+      [
+        "search-store",
+        "take-ledger",
+        "ledger-return",
+        "board-boat",
+        "show-ledger",
+      ],
+    ],
+    [
+      "beacon",
+      "success",
+      ["search-store", "take-oil", "oil-return", "walk-road", "ignite-beacon"],
+    ],
+    ["grounded", "failure", ["board-boat", "follow-false-light"]],
+    [
+      "retreat",
+      "success",
+      [
+        "board-boat",
+        "test-water",
+        "bow-return",
+        "walk-road",
+        "go-back-for-oil",
+        "jetty-withdraw",
+      ],
+    ],
+  ];
+  for (const [ending, outcome, choices] of endings) {
+    const run = follow(choices);
+    assert.equal(run.state.selectedChildren.story, ending);
+    assert.equal(run.result.outcome, outcome);
+    assert.deepEqual(controls(run, findNode(run.scene, "story")), []);
+  }
 });

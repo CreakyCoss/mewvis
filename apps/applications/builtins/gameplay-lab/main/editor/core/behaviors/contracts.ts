@@ -24,6 +24,11 @@ export interface RuleContext {
   routeIndex(nodeId: string, routeId: string): number | undefined;
 }
 
+export interface RunResult {
+  outcome: "success" | "failure";
+  message: string;
+}
+
 export interface ActionContext extends RuleContext {
   writeNumber(
     nodeId: string,
@@ -35,6 +40,7 @@ export interface ActionContext extends RuleContext {
   randomInteger(min: number, max: number): number;
   emit(event: RuntimeEvent): void;
   report(message: string): void;
+  finish(result: RunResult): void;
 }
 
 export interface PartDefinition {

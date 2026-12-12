@@ -1,4 +1,8 @@
-import type { RuleContext, RuntimeEvent } from "../behaviors/contracts";
+import type {
+  RuleContext,
+  RuntimeEvent,
+  RunResult,
+} from "../behaviors/contracts";
 import type { BehaviorRegistry } from "../behaviors/registry";
 import { resolveRule, type ResolvedRule } from "../behaviors/resolve";
 import {
@@ -20,6 +24,7 @@ export interface Run {
   state: RuntimeState;
   rules: ReadonlyMap<string, readonly ResolvedRule[]>;
   message: string;
+  result?: RunResult;
 }
 
 export interface Control {
@@ -79,6 +84,7 @@ export function controls(
   view: SceneNode,
   current?: SceneNode,
 ): Control[] {
+  if (run.result) return [];
   const nodes = current ? [view, ...descendants(current)] : descendants(view);
   return nodes.flatMap((node) =>
     (run.rules.get(node.id) ?? []).flatMap((rule) => {
@@ -104,7 +110,8 @@ export function dispatch(
   input: RuntimeEvent,
   random = Math.random,
 ): Run {
-  const next = { ...run, state: structuredClone(run.state) };
+  if (run.result) return run;
+  const next: Run = { ...run, state: structuredClone(run.state) };
   const pending: RuntimeEvent[] = [input];
   const nodes = descendants(run.scene.root);
   let executed = false;
@@ -134,8 +141,13 @@ export function dispatch(
           (message) => {
             next.message = message;
           },
+          (result) => {
+            next.result = result;
+            next.message = result.message;
+          },
         );
         rule.action.definition.execute(action, rule.action.props);
+        if (next.result) return next;
         executed = true;
       }
     }

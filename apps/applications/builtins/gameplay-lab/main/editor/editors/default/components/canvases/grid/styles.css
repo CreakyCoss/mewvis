@@ -132,3 +132,26 @@
     padding: 12px;
   }
 }
+
+.scene-editor-root .grid-content {
+  width: max-content;
+  margin: auto;
+}
+.scene-editor-root .grid-instructions {
+  max-width: 440px;
+  margin: 0 auto 14px;
+  padding: 10px 12px;
+  color: var(--text);
+  background: var(--panel);
+  border-radius: 7px;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.scene-editor-root .tile-label {
+  max-width: 100%;
+  padding-inline: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}

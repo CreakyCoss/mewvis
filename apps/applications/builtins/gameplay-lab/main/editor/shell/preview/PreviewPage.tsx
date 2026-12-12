@@ -92,7 +92,23 @@ export function PreviewPage({
           <h2>试玩控制</h2>
         </header>
         <div className="preview-controls-content">
-          <p role="status">{run.message}</p>
+          <p role="status" data-outcome={run.result?.outcome}>
+            {run.message}
+          </p>
+          {actions.map((action) => (
+            <button
+              type="button"
+              className="button primary"
+              key={`${action.nodeId}:${action.id}`}
+              disabled={action.disabled}
+              onClick={() => play(action)}
+            >
+              {action.label}
+            </button>
+          ))}
+          {!actions.length && !current && !run.result && (
+            <p className="plain-hint">配置操作规则后，可以在这里操作场景。</p>
+          )}
           {nodes.map(({ node, numbers }) => (
             <div className="preview-values" key={node.id}>
               <NodeIcon
@@ -107,20 +123,6 @@ export function PreviewPage({
               ))}
             </div>
           ))}
-          {actions.map((action) => (
-            <button
-              type="button"
-              className="button primary"
-              key={`${action.nodeId}:${action.id}`}
-              disabled={action.disabled}
-              onClick={() => play(action)}
-            >
-              {action.label}
-            </button>
-          ))}
-          {!actions.length && !current && (
-            <p className="plain-hint">配置操作规则后，可以在这里操作场景。</p>
-          )}
           <button type="button" className="button" onClick={restart}>
             <RotateCcw size={16} /> 重新运行
           </button>

@@ -13,6 +13,13 @@ export const gridDefinition = {
   icon: () => LayoutGrid,
   fields: [
     {
+      key: "instructions",
+      label: "试玩说明",
+      type: "text",
+      default: "",
+      multiline: true,
+    },
+    {
       key: "width",
       label: "列数",
       type: "number",

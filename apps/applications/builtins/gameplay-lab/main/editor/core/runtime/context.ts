@@ -1,6 +1,7 @@
 import type {
   ActionContext,
   RuleContext,
+  RunResult,
   RuntimeEvent,
 } from "../behaviors/contracts";
 import {
@@ -82,6 +83,7 @@ export function actionContext(
   random: () => number,
   emit: ActionContext["emit"],
   report: ActionContext["report"],
+  finish: (result: RunResult) => void,
 ): ActionContext {
   return {
     ...ctx,
@@ -109,5 +111,6 @@ export function actionContext(
       min === max ? min : min + Math.floor(random() * (max - min + 1)),
     emit,
     report,
+    finish,
   };
 }

@@ -9,6 +9,7 @@ export const tile = {
   icon: () => Grid2X2,
   fields: [
     ...cellPosition,
+    { key: "marker", label: "格子标记", type: "text", default: "" },
     {
       key: "surface",
       label: "地表",

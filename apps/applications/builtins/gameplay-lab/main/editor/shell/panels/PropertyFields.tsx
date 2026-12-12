@@ -6,6 +6,7 @@ import type {
 import { referenceTargets } from "../../core/scene/references";
 import {
   descendants,
+  findNode,
   within,
   type Field,
   type Scene,
@@ -117,12 +118,22 @@ export function PropertyFields({
         .filter(({ type }) => type === field.valueType)
         .map(({ key, label }) => [key, label]);
     } else if (field.type === "attribute") {
-      const { search } = field;
+      const { search, target } = field;
+      const targetMatches =
+        target && values[target.when.key] === target.when.value;
+      const targetNode =
+        targetMatches && findNode(scene, String(values[target.key] ?? ""));
       const scope = search?.scope && within(scene, node.id, search.scope);
       const searchMatches =
         search &&
         (!search.when || values[search.when.key] === search.when.value);
-      const nodes = searchMatches ? descendants(scope || scene.root) : [node];
+      const nodes = targetMatches
+        ? targetNode
+          ? [targetNode]
+          : []
+        : searchMatches
+          ? descendants(scope || scene.root)
+          : [node];
       options = scene.attributes
         .filter(({ id }) =>
           nodes.some((candidate) => Object.hasOwn(candidate.attributes, id)),

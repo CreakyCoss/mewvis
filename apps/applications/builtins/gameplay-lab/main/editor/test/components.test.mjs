@@ -415,10 +415,11 @@ test("grid limits and graph layout are applied through the same scene editing fu
 
   const adventure = templates[2].create(defaultEditorConfig);
   assert.equal(findNode(adventure, "story").type, "graph");
+  const count = findNode(adventure, "story").children.length;
   const id = addNode(adventure, "story", "passage", componentRegistry);
   const node = findNode(adventure, id);
-  assert.equal(node.props.x, 24);
-  assert.equal(node.props.y, 164);
+  assert.equal(node.props.x, 24 + (count % 3) * 204);
+  assert.equal(node.props.y, 32 + Math.floor(count / 3) * 132);
   assert.equal(
     moveNode(adventure, id, componentRegistry, {
       viewId: "story",

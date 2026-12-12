@@ -6,7 +6,13 @@ import {
   type Values,
 } from "../../../../core/scene/model";
 import type { ConditionDefinition } from "../../../../core/behaviors/contracts";
-import { attributeField, numberTarget, subject, subjectField } from "../values";
+import {
+  attributeField,
+  numberTarget,
+  numberSubjectFields,
+  subject,
+  subjectField,
+} from "../values";
 
 const comparisons: Record<
   string,
@@ -51,7 +57,7 @@ export const compareNumber: ConditionDefinition = {
   kind: "condition",
   id: "number",
   label: "比较数值属性",
-  fields: [subjectField, attributeField, ...comparisonFields],
+  fields: [...numberSubjectFields, attributeField, ...comparisonFields],
   test: (ctx, props) => compare(numberTarget(ctx, props)?.number.value, props),
 };
 
