@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import {
   descendants,
   number,
@@ -13,26 +13,57 @@ import type {
 import { actor as actorDefinition } from "../../nodes/actor";
 import "./styles.css";
 import { inGrid } from "./definition";
+import { routePreviews } from "./route-preview";
 
 function GridEditor({
   node,
   selected,
   values,
+  playback,
   select,
   drop,
   drag,
   iconFor,
 }: ComponentEditorProps) {
   const [over, setOver] = useState<number | null>(null);
+  const [previewKey, setPreviewKey] = useState<string>();
+  const [inspected, setInspected] = useState<{
+    run: NonNullable<ComponentEditorProps["playback"]>["run"];
+    id: string;
+  }>();
   const width = number(node.props, "width");
   const height = number(node.props, "height");
   const instructions = !select && string(node.props, "instructions");
   const placed = new Map<string, SceneNode[]>();
-  const pathTiles = new Set<string>();
+  const pathTiles = new Map<string, { route: SceneNode; step: number }>();
+  const entries = descendants(node);
+  const routes = entries.filter(({ type }) => type === "route");
+  const selectedRoute =
+    routes.find(
+      ({ id, children }) =>
+        id === selected || children.some(({ id }) => id === selected),
+    ) ?? (routes.length === 1 ? routes[0] : undefined);
+  const previews = useMemo(
+    () => (playback ? routePreviews(playback.run, node, playback.actions) : []),
+    [playback, node],
+  );
+  const controlKey = ({ nodeId, id }: { nodeId: string; id: string }) =>
+    `${nodeId}:${id}`;
+  const preview =
+    previews.find(({ control }) => controlKey(control) === previewKey) ??
+    previews[0];
+  const arrival = playback?.run.events
+    .filter(({ type, data }) => type === "arrived" && data?.gridId === node.id)
+    .at(-1);
+  const inspectedId =
+    inspected?.run === playback?.run ? inspected?.id : arrival?.targetId;
+  const inspection = entries.find(({ id }) => id === inspectedId);
 
-  for (const item of descendants(node)) {
+  for (const item of entries) {
     if (item.type === "route") {
-      for (const { id } of item.children) pathTiles.add(id);
+      item.children.forEach(({ id }, index) => {
+        pathTiles.set(id, { route: item, step: index + 1 });
+      });
       continue;
     }
     if (item.type !== "tile" && item.type !== "actor") continue;
@@ -46,9 +77,32 @@ function GridEditor({
   }
 
   return (
-    <div className={select ? "grid-scroll" : "grid-scroll grid-preview"}>
+    <div
+      className={select ? "grid-scroll" : "grid-scroll grid-preview"}
+      style={{ "--rows": height } as CSSProperties}
+    >
       <div className="grid-content">
         {instructions && <p className="grid-instructions">{instructions}</p>}
+        {!!previews.length && (
+          <div
+            className="grid-landing-options"
+            role="group"
+            aria-label="落点预览"
+          >
+            <span>落点预览</span>
+            {previews.map((option) => (
+              <button
+                key={controlKey(option.control)}
+                type="button"
+                className="button"
+                aria-pressed={preview === option}
+                onClick={() => setPreviewKey(controlKey(option.control))}
+              >
+                {option.control.label.split(" · ", 1)[0]}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="map-wrap">
           <div
             className="map-axis"
@@ -67,6 +121,7 @@ function GridEditor({
             </div>
             <div
               className="map-grid"
+              data-background={node.props.background}
               style={{ "--columns": width } as CSSProperties}
               aria-label={node.name}
             >
@@ -79,43 +134,66 @@ function GridEditor({
                 const tile = objects.find(({ type }) => type === "tile");
                 const actor = objects.find(({ type }) => type === "actor");
                 const top = actor ?? tile;
-                const marker = tile && string(tile.props, "marker");
+                const marker =
+                  tile && (string(tile.props, "marker") || tile.name);
+                const routeStep = tile && pathTiles.get(tile.id);
+                const landing = tile && preview?.cells.get(tile.id);
                 const ActorIcon =
                   actor &&
                   (iconFor?.(actor) ?? actorDefinition.icon(actor.props));
-                const chosen = objects.some(({ id }) => id === selected);
+                const chosen = objects.some(
+                  ({ id }) => id === (select ? selected : inspectedId),
+                );
                 const traits = [
                   "map-cell",
                   tile && `surface-${string(tile.props, "surface")}`,
-                  tile && pathTiles.has(tile.id) && "on-route",
+                  routeStep && "on-route",
                   tile && tile.behaviors.length > 0 && "has-behavior",
                   chosen && "is-selected",
+                  landing && "is-landing",
+                  tile?.id && tile.id === arrival?.targetId && "just-arrived",
                   over === index && "is-drop-target",
                 ]
                   .filter(Boolean)
                   .join(" ");
-                const label = `第 ${point.y + 1} 行第 ${point.x + 1} 列${top ? ` · ${top.name}` : ""}`;
-                const content =
-                  actor && ActorIcon ? (
-                    <span
-                      className={`actor-icon figure-${string(actor.props, "figure")}`}
-                      title={actor.name}
-                    >
-                      <ActorIcon size={21} strokeWidth={1.65} aria-hidden />
-                    </span>
-                  ) : marker ? (
-                    <span className="tile-label">{marker}</span>
-                  ) : tile ? (
-                    <span className="tile-mark" />
-                  ) : null;
-                if (!select)
+                const label = [
+                  `第 ${point.y + 1} 行第 ${point.x + 1} 列`,
+                  ...objects.map(({ name }) => name),
+                  landing && `移动 ${landing.join("、")} 格可停靠`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ");
+                const content = (
+                  <>
+                    {actor && ActorIcon && (
+                      <span
+                        className={`actor-icon figure-${string(actor.props, "figure")}`}
+                        title={actor.name}
+                      >
+                        <ActorIcon size={21} strokeWidth={1.65} aria-hidden />
+                      </span>
+                    )}
+                    {marker && !actor && (
+                      <span className="tile-label">{marker}</span>
+                    )}
+                    {landing ? (
+                      <span className="map-step" aria-hidden>
+                        {landing.length === 1 ? landing[0] : "···"}
+                      </span>
+                    ) : (
+                      !preview &&
+                      routeStep &&
+                      routeStep.route === selectedRoute && (
+                        <span className="map-step" aria-hidden>
+                          {routeStep.step}
+                        </span>
+                      )
+                    )}
+                  </>
+                );
+                if (!select && !top)
                   return (
-                    <div
-                      key={index}
-                      className={traits}
-                      aria-label={label}
-                      title={top?.name}
-                    >
+                    <div key={index} className={traits} aria-label={label}>
                       {content}
                     </div>
                   );
@@ -126,9 +204,16 @@ function GridEditor({
                     className={traits}
                     aria-label={label}
                     aria-pressed={chosen}
-                    title={top?.name ?? label}
+                    title={label}
                     draggable={!!top && !!drag}
-                    onClick={() => select(top?.id ?? node.id)}
+                    onClick={() => {
+                      if (select) select(top?.id ?? node.id);
+                      else if (playback && top)
+                        setInspected({
+                          run: playback.run,
+                          id: (tile ?? top).id,
+                        });
+                    }}
                     onDragStart={(event) =>
                       top && drag?.start(event.dataTransfer, { id: top.id })
                     }
@@ -154,6 +239,20 @@ function GridEditor({
             </div>
           </div>
         </div>
+        {inspection && (
+          <section className="grid-inspection" aria-label="地块详情">
+            <strong>{inspection.name}</strong>
+            {pathTiles.has(inspection.id) && (
+              <small>
+                {pathTiles.get(inspection.id)?.route.name} · 第{" "}
+                {pathTiles.get(inspection.id)?.step} 站
+              </small>
+            )}
+            {inspection.props.description && (
+              <p>{inspection.props.description}</p>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

@@ -11,6 +11,13 @@ export const tile = {
     ...cellPosition,
     { key: "marker", label: "格子标记", type: "text", default: "" },
     {
+      key: "description",
+      label: "地块说明",
+      type: "text",
+      default: "",
+      multiline: true,
+    },
+    {
       key: "surface",
       label: "地表",
       type: "select",

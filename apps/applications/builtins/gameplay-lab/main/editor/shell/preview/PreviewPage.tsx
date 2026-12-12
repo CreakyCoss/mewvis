@@ -53,6 +53,32 @@ export function PreviewPage({
   const nodes = descendants(view)
     .map((node) => ({ node, numbers: numberDisplays(run, node) }))
     .filter(({ numbers }) => numbers.length);
+  const primary = nodes.filter(
+    ({ node }) =>
+      node.id === view.id ||
+      run.rules.get(node.id)?.some(({ event }) => event.definition.control),
+  );
+  const visibleStats = primary.length ? primary : nodes.slice(0, 1);
+  const secondaryStats = nodes.filter((entry) => !visibleStats.includes(entry));
+  const renderStats = ({ node, numbers }: (typeof nodes)[number]) => (
+    <section className="preview-values" key={node.id}>
+      <h3>
+        <NodeIcon
+          definition={registry.components[node.type]}
+          props={node.props}
+        />
+        {node.name}
+      </h3>
+      <dl>
+        {numbers.map(({ id, label, value }) => (
+          <div key={id}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
 
   return (
     <main className="preview-layout">
@@ -83,6 +109,7 @@ export function PreviewPage({
             node={view}
             dispatch={dispatch}
             iconFor={iconFor}
+            playback={{ run, actions }}
             values={editor.previewValues?.(run, values) ?? values}
           />
         )}
@@ -92,9 +119,7 @@ export function PreviewPage({
           <h2>试玩控制</h2>
         </header>
         <div className="preview-controls-content">
-          <p role="status" data-outcome={run.result?.outcome}>
-            {run.message}
-          </p>
+          {visibleStats.map(renderStats)}
           {actions.map((action) => (
             <button
               type="button"
@@ -109,20 +134,29 @@ export function PreviewPage({
           {!actions.length && !current && !run.result && (
             <p className="plain-hint">配置操作规则后，可以在这里操作场景。</p>
           )}
-          {nodes.map(({ node, numbers }) => (
-            <div className="preview-values" key={node.id}>
-              <NodeIcon
-                definition={registry.components[node.type]}
-                props={node.props}
-              />
-              <span>{node.name}</span>
-              {numbers.map(({ id, label, value }) => (
-                <strong key={id}>
-                  {label} {value}
-                </strong>
-              ))}
-            </div>
-          ))}
+          <div
+            className="preview-feedback"
+            role="status"
+            data-outcome={run.result?.outcome}
+          >
+            {run.result ||
+            (!run.reports.length && run.message !== "试玩已开始。") ? (
+              <p>{run.message}</p>
+            ) : null}
+            {!!run.reports.length && (
+              <ol aria-label="本次操作">
+                {run.reports.map((message, index) => (
+                  <li key={`${index}:${message}`}>{message}</li>
+                ))}
+              </ol>
+            )}
+          </div>
+          {!!secondaryStats.length && (
+            <details className="preview-extra-values">
+              <summary>更多场景数值</summary>
+              {secondaryStats.map(renderStats)}
+            </details>
+          )}
           <button type="button" className="button" onClick={restart}>
             <RotateCcw size={16} /> 重新运行
           </button>

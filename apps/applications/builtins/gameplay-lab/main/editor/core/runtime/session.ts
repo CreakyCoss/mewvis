@@ -24,6 +24,8 @@ export interface Run {
   state: RuntimeState;
   rules: ReadonlyMap<string, readonly ResolvedRule[]>;
   message: string;
+  reports: readonly string[];
+  events: readonly RuntimeEvent[];
   result?: RunResult;
 }
 
@@ -52,6 +54,8 @@ export function createRun(scene: Scene, registry: BehaviorRegistry): Run {
     scene: snapshot,
     state: createState(snapshot),
     rules,
+    reports: [],
+    events: [],
     message: invalid
       ? `试玩已开始，已跳过 ${invalid} 条配置无效的规则。`
       : "试玩已开始。",
@@ -111,14 +115,25 @@ export function dispatch(
   random = Math.random,
 ): Run {
   if (run.result) return run;
-  const next: Run = { ...run, state: structuredClone(run.state) };
   const pending: RuntimeEvent[] = [input];
+  const reports: string[] = [];
+  const next: Run = {
+    ...run,
+    state: structuredClone(run.state),
+    reports,
+    events: pending,
+  };
   const nodes = descendants(run.scene.root);
   let executed = false;
 
   for (let i = 0; i < pending.length; i++) {
     if (i === 128)
-      return { ...run, message: "规则触发次数超限，本次操作已取消。" };
+      return {
+        ...run,
+        reports: [],
+        events: [],
+        message: "规则触发次数超限，本次操作已取消。",
+      };
 
     const event = pending[i];
     for (const node of nodes) {
@@ -139,6 +154,7 @@ export function dispatch(
           random,
           (emitted) => pending.push(emitted),
           (message) => {
+            reports.push(message);
             next.message = message;
           },
           (result) => {

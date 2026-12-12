@@ -74,7 +74,54 @@ const {
   components: componentRegistry,
   behaviors: behaviorRegistry,
   createNode,
+  createScene,
 } = defaultEditorConfig;
+
+test("a grid background is configured in the scene, independent of its name or loop rules", () => {
+  const preview = (scene) =>
+    renderToStaticMarkup(
+      createElement(Preview, {
+        scene,
+        registry: componentRegistry,
+        behaviors: behaviorRegistry,
+      }),
+    );
+  const grid = createNode("grid", {
+    name: "河岸地图",
+    children: [
+      createNode("route", {
+        id: "path",
+        children: [
+          createNode("tile", { props: { x: 0, y: 0 } }),
+          createNode("tile", { props: { x: 1, y: 0 } }),
+        ],
+      }),
+      createNode("actor", {
+        props: { x: 0, y: 0 },
+        behaviors: [
+          createRule({
+            event: part("command", behaviorRegistry.events, {
+              label: "走一步",
+            }),
+            conditions: [],
+            action: part("move-route", behaviorRegistry.actions, {
+              route: "path",
+              boundary: "wrap",
+            }),
+          }),
+        ],
+      }),
+    ],
+  });
+  delete grid.props.background;
+  const neutral = preview(createScene("自建棋盘", [grid]));
+  assert.match(neutral, /data-background="plain"/);
+  assert.match(neutral, /aria-label="落点预览"/);
+
+  const board = templates[0].create(defaultEditorConfig);
+  findNode(board, "board").name = "新名字";
+  assert.match(preview(board), /data-background="riverbank"/);
+});
 
 test("editor IDs supply independent canvas definitions to the same shell and scene file format", () => {
   const board = {

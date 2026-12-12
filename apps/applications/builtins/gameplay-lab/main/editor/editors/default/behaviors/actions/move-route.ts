@@ -108,6 +108,7 @@ export const moveOnRoute: ActionDefinition = {
       targetId: target.id,
       data: {
         gridId: grid.id,
+        routeId: path.id,
         fromX: from.x,
         fromY: from.y,
         toX: to.x,

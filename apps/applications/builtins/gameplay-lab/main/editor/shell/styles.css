@@ -510,22 +510,66 @@
   gap: 12px;
   overflow: auto;
 }
-.scene-editor-root .preview-controls-content > p:first-child {
-  padding: 11px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  color: var(--accent);
-}
 .scene-editor-root .preview-values {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--raised);
+}
+.scene-editor-root .preview-values h3 {
   display: flex;
   align-items: center;
-  gap: 7px;
-  color: var(--muted);
+  gap: 6px;
+  font-size: 13px;
+  margin-bottom: 8px;
 }
-.scene-editor-root .preview-values strong {
-  margin-left: auto;
+.scene-editor-root .preview-values dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(66px, 1fr));
+  gap: 10px 5px;
+  margin: 0;
+}
+.scene-editor-root .preview-values dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.scene-editor-root .preview-values dd {
+  margin: 1px 0 0;
+  color: var(--gold);
+  font-size: 20px;
+  line-height: 1.1;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.scene-editor-root .preview-feedback:not(:empty) {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
   font-size: 12px;
   color: var(--text);
+}
+.scene-editor-root .preview-feedback:empty {
+  position: absolute;
+}
+.scene-editor-root .preview-feedback ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+  color: var(--muted);
+}
+.scene-editor-root .preview-feedback[data-outcome="success"] > p {
+  color: var(--accent);
+}
+.scene-editor-root .preview-extra-values summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.scene-editor-root .preview-extra-values .preview-values {
+  margin-top: 8px;
 }
 @media (max-width: 980px) {
   .scene-editor-root .workspace {
@@ -687,7 +731,4 @@
 
 .scene-editor-root .preview-controls-content [data-outcome="failure"] {
   color: var(--gold);
-}
-.scene-editor-root .preview-values {
-  flex-wrap: wrap;
 }

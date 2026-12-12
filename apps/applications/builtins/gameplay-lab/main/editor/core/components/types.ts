@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import type { RuntimeEvent } from "../behaviors/contracts";
-import type { Run } from "../runtime/session";
+import type { Control, Run } from "../runtime/session";
 import type { Field, SceneNode, Values } from "../scene/model";
 
 export type DragItem = { type: string } | { id: string };
@@ -32,6 +32,7 @@ export interface ComponentEditorProps {
   node: SceneNode;
   selected?: string;
   values?: Record<string, Values>;
+  playback?: { run: Run; actions: Control[] };
   iconFor?(node: SceneNode): ComponentIcon;
   select?(id: string): void;
   drag?: ComponentDrag;

@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       'export * from "./editors/default/behaviors/presets";',
       'export { editorRegistry } from "./editors/registry";',
       'export * from "./core/runtime/session";',
+      'export { routePreviews } from "./editors/default/components/canvases/grid/route-preview";',
       'export { parseScene } from "./core/scene/parse";',
       'export * from "./core/scene/model";',
     ].join("\n"),
@@ -53,6 +54,7 @@ const {
   renderToStaticMarkup,
   resolveRule,
   rulePresets,
+  routePreviews,
   runAction,
   templates,
 } = compiled.exports;
@@ -86,6 +88,7 @@ test("registering a numeric action supplies its inspector and runs with the decl
   const registry = createRegistry([...builtinItems, multiply]);
   const scene = templates[0].create(defaultEditorConfig);
   scene.attributes[0].max = 150;
+  findNode(scene, "pawn").attributes.funds = 100;
   const market = findNode(scene, "market");
   market.behaviors[0].action = part(multiply.id, registry.actions);
 
@@ -121,6 +124,7 @@ test("registered events can generate controls or enter the same dispatcher direc
   const registry = createRegistry([...builtinItems, pulse]);
   const scene = templates[0].create(defaultEditorConfig);
   const pawn = findNode(scene, "pawn");
+  pawn.attributes.funds = 100;
   pawn.behaviors = [
     {
       id: "gain",
@@ -150,7 +154,7 @@ test("invalid parts fail closed, and a movement event cycle rolls back the comma
   assert.match(inactive.message, /跳过 1 条/);
   assert.equal(
     runAction(inactive, move, () => 0.2).state.numbers.pawn.funds,
-    100,
+    60,
   );
 
   const pawn = findNode(scene, "pawn");
@@ -231,8 +235,8 @@ test("copied and hand-authored rules use the same format and validation", () => 
   const advance = createRule(rulePresets.buttonAdvance);
   advance.action.props.route = "circuit";
   pawn.behaviors.push(advance);
-  findNode(scene, "park").behaviors.push(createRule(fee));
-  findNode(scene, "station").behaviors.push(second);
+  findNode(scene, "park").behaviors = [createRule(fee)];
+  findNode(scene, "station").behaviors = [second];
   const run = createRun(scene, behaviorRegistry);
   const board = findNode(run.scene, "board");
   const options = controls(run, board);
@@ -243,7 +247,7 @@ test("copied and hand-authored rules use the same format and validation", () => 
   assert.equal(afterFee.state.numbers.pawn.funds, 45);
   const afterReward = runAction(
     afterFee,
-    options.find(({ label }) => label === "掷骰"),
+    options.find(({ id }) => id === "roll"),
     () => 0.4,
   );
   assert.equal(afterReward.state.numbers.pawn.funds, 65);
@@ -275,28 +279,42 @@ function play(run, viewId, id, random) {
   return runAction(run, option, random);
 }
 
-test("the board trades funds for a predictable step and resolves winning, bankruptcy, and the turn limit", () => {
+test("the default board supports two paid routes, a single cargo slot, and end-of-game settlement", () => {
   const start = startTemplate("board");
-  const moved = play(start, "board", "walk");
-  assert.deepEqual(moved.state.numbers.pawn, { funds: 85, seals: 0, turns: 9 });
-  assert.match(moved.message, /摊位费/);
-  assert.deepEqual(start.state.numbers.pawn, {
-    funds: 100,
-    seals: 0,
-    turns: 10,
-  });
+  const follow = (run, commands) =>
+    commands.reduce((current, id) => play(current, "board", id), run);
 
-  const dock = play(start, "board", "roll", () => 0.7);
-  const won = play(dock, "board", "roll", () => 0.55);
-  assert.equal(won.result.outcome, "success");
-  assert.equal(won.state.numbers.pawn.funds, 144);
-  assert.deepEqual(controls(won, findNode(won.scene, "board")), []);
+  const orchard = play(start, "board", "walk");
+  assert.equal(orchard.state.numbers.pawn.funds, 45);
+  assert.equal(orchard.state.numbers.pawn.fruit, 1);
+  const woodWhileLoaded = play(orchard, "board", "roll", () => 0.95);
+  assert.equal(woodWhileLoaded.state.numbers.pawn.wood, 0);
+  assert.equal(woodWhileLoaded.state.numbers.pawn.funds, 45);
 
-  let overtime = start;
-  for (let i = 0; i < 10; i++)
-    overtime = play(overtime, "board", "roll", () => 0);
-  assert.equal(overtime.result.outcome, "failure");
-  assert.match(overtime.result.message, /商期已结束/);
+  const stationRoute = ["walk", "walk", "hurry", "walk", "hurry", "hurry"];
+  const shortClock = structuredClone(start.scene);
+  findNode(shortClock, "pawn").attributes.turns = stationRoute.length;
+  const wonAtBell = follow(
+    createRun(shortClock, behaviorRegistry),
+    stationRoute,
+  );
+  assert.equal(wonAtBell.result.outcome, "success");
+  assert.equal(wonAtBell.state.numbers.pawn.turns, 0);
+  assert.equal(wonAtBell.state.numbers.pawn.funds, 88);
+  assert.equal(wonAtBell.state.numbers.pawn["pier-order"], 1);
+  assert.equal(wonAtBell.state.numbers.pawn["guild-order"], 1);
+
+  const workshopRoute = follow(start, [
+    "walk",
+    "hurry",
+    "hurry",
+    "hurry",
+    "hurry",
+    "walk",
+    "hurry",
+  ]);
+  assert.equal(workshopRoute.result.outcome, "success");
+  assert.equal(workshopRoute.state.numbers.pawn.funds, 91);
 
   const broke = structuredClone(start.scene);
   findNode(broke, "pawn").attributes.funds = 5;
@@ -307,7 +325,37 @@ test("the board trades funds for a predictable step and resolves winning, bankru
     () => 0.2,
   );
   assert.equal(bankrupt.result.outcome, "failure");
-  assert.match(bankrupt.result.message, /资金用完/);
+  assert.match(bankrupt.result.message, /资金耗尽/);
+
+  findNode(broke, "pawn").attributes.funds = 60;
+  findNode(broke, "pawn").attributes.turns = 1;
+  const late = play(
+    createRun(broke, behaviorRegistry),
+    "board",
+    "roll",
+    () => 0.2,
+  );
+  assert.equal(late.result.outcome, "failure");
+  assert.match(late.result.message, /商期结束/);
+});
+
+test("route previews share movement rules and report all parts of a trade", () => {
+  const start = startTemplate("board");
+  const grid = findNode(start.scene, "board");
+  const [roll, walk, hurry] = routePreviews(start, grid, controls(start, grid));
+  assert.deepEqual(
+    [...roll.cells.keys()],
+    ["park", "market", "lodge", "station", "pier", "road-1"],
+  );
+  assert.deepEqual([...walk.cells], [["park", [1]]]);
+  assert.deepEqual([...hurry.cells], [["market", [2]]]);
+  assert.equal(start.state.numbers.pawn.funds, 60);
+
+  const moved = play(start, "board", "walk");
+  assert.match(moved.reports[0], /60 → 57/);
+  assert.match(moved.reports[1], /前进 1 步/);
+  assert.match(moved.reports[2], /57 → 45/);
+  assert.match(moved.reports[3], /果箱 0 → 1/);
 });
 
 test("the tower defense can win all three waves by investing kill rewards and loses when the gate falls", () => {

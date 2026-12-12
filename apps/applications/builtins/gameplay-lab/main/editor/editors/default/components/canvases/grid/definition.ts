@@ -13,6 +13,13 @@ export const gridDefinition = {
   icon: () => LayoutGrid,
   fields: [
     {
+      key: "background",
+      label: "地图背景",
+      type: "select",
+      default: "plain",
+      options: { plain: "纯色", riverbank: "河港（内置）" },
+    },
+    {
       key: "instructions",
       label: "试玩说明",
       type: "text",

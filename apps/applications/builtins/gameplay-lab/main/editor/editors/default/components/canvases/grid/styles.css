@@ -48,8 +48,19 @@
   display: grid;
   grid-template-columns: repeat(var(--columns), var(--cell));
   gap: 2px;
+  border-radius: 5px;
+  background-size: cover;
+  background-position: center;
+}
+.scene-editor-root .map-grid[data-background="riverbank"] {
+  background-image: url("../../../../../../../assets/riverbank-map.webp");
+}
+.scene-editor-root .map-grid[data-background="riverbank"] .map-cell:empty {
+  background: #1d29221a;
+  border-color: #27382f49;
 }
 .scene-editor-root .map-cell {
+  position: relative;
   width: var(--cell);
   height: var(--cell);
   min-width: 0;
@@ -78,6 +89,13 @@
   background: linear-gradient(145deg, #9c8254, #745e3d);
   border-color: #c4a773;
 }
+.scene-editor-root .map-cell.on-route {
+  box-shadow: inset 0 -3px #d8bd81;
+}
+.scene-editor-root .map-cell.is-landing {
+  border-color: #ffe4a4;
+  box-shadow: inset 0 0 0 1px #ffe4a4;
+}
 .scene-editor-root .map-cell.is-selected,
 .scene-editor-root .map-cell.is-drop-target {
   border-color: #d4ffe1;
@@ -85,17 +103,6 @@
 }
 .scene-editor-root .map-cell.is-drop-target {
   background: #426a50;
-}
-.scene-editor-root .tile-mark {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: #c9d9cc;
-  opacity: 0.5;
-}
-.scene-editor-root .has-behavior .tile-mark {
-  background: #ffe4ad;
-  opacity: 0.9;
 }
 .scene-editor-root .actor-icon {
   display: grid;
@@ -116,6 +123,8 @@
 }
 
 .scene-editor-root .grid-preview {
+  --cell: clamp(44px, min(5vw, (100dvh - 355px) / var(--rows)), 58px);
+  padding: 16px;
   background: radial-gradient(circle, #36483c 0.8px, transparent 1px) 0 0 / 18px
     18px;
 }
@@ -124,6 +133,9 @@
   .scene-editor-root .grid-scroll {
     --cell: 37px;
     padding: 16px;
+  }
+  .scene-editor-root .grid-preview {
+    --cell: 44px;
   }
 }
 
@@ -154,4 +166,68 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
+}
+
+.scene-editor-root .map-step {
+  position: absolute;
+  inset: 2px 2px auto auto;
+  min-width: 13px;
+  padding-inline: 2px;
+  border-radius: 4px;
+  background: #2b342a;
+  color: #f1e5c9;
+  font-size: 9px;
+  line-height: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+.scene-editor-root .is-landing .map-step {
+  color: #332816;
+  background: #ffe4a4;
+}
+.scene-editor-root .grid-landing-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.scene-editor-root .grid-landing-options button[aria-pressed="true"] {
+  border-color: #b79b63;
+  background: #453d28;
+  color: #ffe4a4;
+}
+.scene-editor-root .grid-inspection {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 12px;
+  max-width: 440px;
+  margin: 12px auto 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.scene-editor-root .grid-inspection small,
+.scene-editor-root .grid-inspection p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.scene-editor-root .grid-inspection p {
+  grid-column: 1 / -1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-editor-root .map-cell.just-arrived .actor-icon {
+    animation: grid-arrival 230ms ease-out;
+  }
+  @keyframes grid-arrival {
+    from {
+      transform: translateY(-5px);
+    }
+  }
 }
