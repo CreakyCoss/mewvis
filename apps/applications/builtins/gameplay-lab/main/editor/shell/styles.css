@@ -26,9 +26,6 @@
 .scene-editor-root *::after {
   box-sizing: border-box;
 }
-.scene-editor-demo-page {
-  margin: 0;
-}
 .scene-editor-root button,
 .scene-editor-root input,
 .scene-editor-root select,
@@ -104,64 +101,6 @@
 .scene-editor-root .plain-hint {
   color: var(--muted);
   font-size: 13px;
-}
-
-.scene-editor-root.demo {
-  min-height: 100dvh;
-  padding: 56px 24px;
-  display: grid;
-  place-items: center;
-  align-content: center;
-  gap: 18px;
-  background: radial-gradient(
-    ellipse at 50% 41%,
-    #263b30 0,
-    var(--background) 62%
-  );
-  text-align: center;
-}
-.scene-editor-root .demo-illustration {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(6, 28px);
-  gap: 3px;
-  padding: 13px;
-  border: 1px solid #4c6758;
-  background: #192720;
-  border-radius: 14px;
-  margin-bottom: 12px;
-  box-shadow: 0 16px 50px #10181388;
-}
-.scene-editor-root .demo-illustration span {
-  width: 28px;
-  height: 28px;
-  border-radius: 3px;
-  background: #2a3b31;
-}
-.scene-editor-root .demo-illustration .filled {
-  background: #719d83;
-}
-.scene-editor-root .demo-illustration svg {
-  position: absolute;
-  inset: calc(50% - 25px) auto auto calc(50% - 25px);
-  padding: 10px;
-  width: 50px;
-  height: 50px;
-  color: var(--accent-ink);
-  background: var(--accent);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px #17241ac4;
-}
-.scene-editor-root.demo h1 {
-  font-size: clamp(30px, 6vw, 48px);
-  letter-spacing: -0.045em;
-}
-.scene-editor-root.demo p {
-  color: var(--muted);
-}
-.scene-editor-root.demo .button {
-  min-height: 42px;
-  margin-top: 8px;
 }
 
 .scene-editor-root.editor {
