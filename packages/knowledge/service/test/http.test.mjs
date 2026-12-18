@@ -14,7 +14,7 @@ async function fixture(t, overrides = {}) {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-http-"));
   const service = await createKnowledgeService({
     provider: "builtin",
-    storage: { kind: "sqlite", directory },
+    config: { directory, files: false },
   });
   const server = await createKnowledgeHttpServer({
     port: 0,

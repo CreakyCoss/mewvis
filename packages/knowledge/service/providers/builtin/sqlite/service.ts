@@ -24,8 +24,8 @@ import type {
   KnowledgeAccess,
   KnowledgeService,
   KnowledgeServiceOptions,
-  ServiceLimits,
-} from "../../../types.js";
+} from "../../../index.js";
+import type { ServiceLimits } from "./types.js";
 import { SqliteKnowledgeStore, type BaseRow } from "./store.js";
 import {
   createEmbeddingProvider,

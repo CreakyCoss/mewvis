@@ -157,10 +157,7 @@ test("typed operations derive capabilities, scope idempotency and validate custo
       closed++;
     },
   });
-  const service = await createKnowledgeService({
-    provider: "custom",
-    implementation,
-  });
+  const service = createKnowledgeProviderService(implementation);
   t.after(() => service.close());
   const client = (subjectId) =>
     createKnowledgeClient(

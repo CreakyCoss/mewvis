@@ -546,26 +546,26 @@ test("directory ownership and service lifecycle are explicit; unsupported backen
   await rejectsCode(
     createKnowledgeService({
       provider: "builtin",
-      storage: { kind: "sqlite", directory: f.directory },
+      config: { directory: f.directory, files: false },
     }),
     "CONFLICT",
   );
   await rejectsCode(
     createKnowledgeService({
       provider: "builtin",
-      storage: {
-        kind: "mongodb",
-        uri: "mongodb://localhost:27017",
-        database: "x",
+      config: {
+        mongodb: {
+          uri: "mongodb://localhost:27017",
+          database: "x",
+        },
       },
     }),
     "NOT_SUPPORTED",
   );
   await rejectsCode(
     createKnowledgeService({
-      provider: "adapter",
-      adapter: "future",
-      endpoint: "https://example.test",
+      provider: "future",
+      config: { endpoint: "https://example.test" },
     }),
     "NOT_SUPPORTED",
   );
@@ -648,11 +648,10 @@ test("attachments require explicit storage and unsupported drivers never fall ba
     await rejectsCode(
       createKnowledgeService({
         provider: "builtin",
-        storage: {
-          kind: "sqlite",
+        config: {
           directory: join(directory, "attachment-db"),
+          attachmentStorage,
         },
-        attachmentStorage,
       }),
       "NOT_SUPPORTED",
     );

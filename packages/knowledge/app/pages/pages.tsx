@@ -563,7 +563,7 @@ export function KnowledgeWorkbench({
                     variant="outline"
                     onClick={() =>
                       invoke(async () =>
-                        w.props.onOpenAttachment({
+                        w.openAttachment({
                           knowledgeBaseId: document.knowledgeBaseId,
                           attachmentId: document.source!.attachmentId!,
                         }),
@@ -580,7 +580,7 @@ export function KnowledgeWorkbench({
                     variant="outline"
                     onClick={() =>
                       invoke(async () =>
-                        w.props.onDownloadAttachment({
+                        w.downloadAttachment({
                           knowledgeBaseId: document.knowledgeBaseId,
                           attachmentId: document.source!.attachmentId!,
                         }),

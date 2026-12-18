@@ -1,6 +1,9 @@
 /** 装配实现和 HTTP 监听器，按需托管静态网页。 */
 import { timingSafeEqual } from "node:crypto";
-import { KnowledgeError } from "@mewvis/knowledge-sdk";
+import {
+  KnowledgeError,
+  type KnowledgeConnectionOptions,
+} from "@mewvis/knowledge-sdk";
 import { connectionSessions } from "./connections.js";
 import { loadKnowledgeConfiguration } from "./configuration.js";
 export {
@@ -9,8 +12,7 @@ export {
 } from "./configuration.js";
 import {
   createKnowledgeService,
-  resolveKnowledgeConfiguration,
-  type KnowledgeRuntimeConfiguration,
+  registry,
   type KnowledgeService,
   type KnowledgeServiceOptions,
   type KnowledgeAccess,
@@ -22,7 +24,7 @@ import {
 
 type ServiceSource = (
   | {
-      readonly configuration: KnowledgeRuntimeConfiguration;
+      readonly configuration: KnowledgeConnectionOptions;
       readonly configurationFile?: never;
     }
   | { readonly configurationFile: string; readonly configuration?: never }
@@ -156,18 +158,15 @@ async function openService(options: ServiceSource) {
       code: "INVALID_ARGUMENT",
       message: "请只提供一种知识库配置来源。",
     });
+  const providers = options.serviceOptions?.registry ?? registry;
   const config =
     options.configurationFile !== undefined
-      ? await loadKnowledgeConfiguration(options.configurationFile)
-      : resolveKnowledgeConfiguration(options.configuration);
-  if (config.provider === "builtin")
-    return (await import("../providers/builtin/index.js")).openBuiltin(
-      config,
-      options.serviceOptions,
-    );
+      ? await loadKnowledgeConfiguration(options.configurationFile, providers)
+      : options.configuration;
+  const service = await createKnowledgeService(config, options.serviceOptions);
   return {
-    service: await createKnowledgeService(config, options.serviceOptions),
-    delegated: config.provider === "mewvis",
+    service,
+    delegated: providers.get(config.provider)?.forwardsRequests === true,
   };
 }
 

@@ -40,7 +40,7 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
   let app = await startTestServer({
     configuration: {
       provider: "builtin",
-      storage: { kind: "sqlite", directory },
+      config: { directory },
     },
     port: 0,
     token: "fixture",
@@ -153,7 +153,7 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
   app = await startTestServer({
     configuration: {
       provider: "builtin",
-      storage: { kind: "sqlite", directory },
+      config: { directory },
     },
     port: 0,
     token: "fixture",
@@ -190,7 +190,7 @@ test("PDF parsing obeys attachment permissions and validates request references"
   const app = await startTestServer({
     configuration: {
       provider: "builtin",
-      storage: { kind: "sqlite", directory },
+      config: { directory },
     },
     port: 0,
     access: { subjectId: "reader", methods: ["attachments.get"] },

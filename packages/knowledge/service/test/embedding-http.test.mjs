@@ -69,21 +69,24 @@ async function setup(
   service = await createKnowledgeService(
     {
       provider: "builtin",
-      storage: { kind: "sqlite", directory },
-      embedding: {
-        provider,
-        endpoint: `http://127.0.0.1:${server.address().port}${endpointPath}`,
-        model: "fixture-model",
-        dimensions: 3,
-        credentialRef: "embedding-credential",
-        options: {
-          batchSize: 2,
-          requestTimeoutMs: 1000,
-          queryTimeoutMs: 1000,
-          documentPrefix: "document:",
-          queryPrefix: "query:",
-          sendInputType: true,
-          ...extra,
+      config: {
+        directory,
+        files: false,
+        embedding: {
+          provider,
+          endpoint: `http://127.0.0.1:${server.address().port}${endpointPath}`,
+          model: "fixture-model",
+          dimensions: 3,
+          credentialRef: "embedding-credential",
+          options: {
+            batchSize: 2,
+            requestTimeoutMs: 1000,
+            queryTimeoutMs: 1000,
+            documentPrefix: "document:",
+            queryPrefix: "query:",
+            sendInputType: true,
+            ...extra,
+          },
         },
       },
     },

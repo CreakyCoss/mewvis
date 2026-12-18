@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { defineKnowledgeProvider } from "@mewvis/knowledge-sdk";
 import {
-  createKnowledgeAdapterRegistry,
+  registry as defaults,
+  createKnowledgeService,
+  createProviderRegistry,
   createServiceSDK,
 } from "@mewvis/knowledge-service";
 import { waitJob } from "./helpers.mjs";
@@ -17,12 +19,11 @@ const file = new File(["Orchid research"], "orchid.txt", {
 test("the service SDK discovers implementations and uploads, searches and downloads without HTTP or UI", async (t) => {
   const sdk = createServiceSDK();
   assert.deepEqual(
-    sdk
-      .listProviders()
-      .map((d) => d.id)
-      .sort(),
-    ["builtin", "http-search", "mewvis", "mock", "weknora"],
+    sdk.listProviders().map((d) => d.id),
+    defaults.ids,
   );
+  for (const id of ["builtin", "http-search", "mewvis", "mock", "weknora"])
+    assert.equal(sdk.getProvider(id).id, id);
   const directory = await mkdtemp(join(tmpdir(), "kb-sdk-"));
   const kb = await sdk.connect({ provider: "builtin", config: { directory } });
   t.after(async () => {
@@ -44,6 +45,36 @@ test("the service SDK discovers implementations and uploads, searches and downlo
   });
   assert.equal(new TextDecoder().decode(data.bytes), await file.text());
   assert.equal(data.fileName, file.name);
+});
+
+test("builtin has identical file capabilities through the SDK and direct service entry", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "kb-defaults-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const files of [true, false]) {
+    const config = {
+      directory: join(root, String(files)),
+      ...(files ? {} : { files: false }),
+    };
+    const input = { provider: "builtin", config };
+    const direct = await createKnowledgeService(input);
+    let methods;
+    try {
+      methods = (await direct.service.describe()).capabilities.methods;
+      assert.equal(methods.includes("attachments.createUpload"), files);
+      assert.equal(methods.includes("documents.preview"), files);
+    } finally {
+      await direct.close();
+    }
+    const kb = await createServiceSDK().connect(input);
+    try {
+      assert.deepEqual(
+        (await kb.service.describe()).capabilities.methods,
+        methods,
+      );
+    } finally {
+      await kb.close();
+    }
+  }
 });
 
 const settings = {
@@ -146,9 +177,11 @@ test("WeKnora limits every request to one library and enables multipart uploads 
 
 test("a named adapter exposes its own fields to the SDK and isolates its credential", async () => {
   let seen;
-  const adapterRegistry = createKnowledgeAdapterRegistry([
+  const registry = createProviderRegistry([
     {
       id: "team.catalog",
+      name: "Team",
+      credentialField: "apiKey",
       configSchema: {
         type: "object",
         additionalProperties: false,
@@ -158,13 +191,13 @@ test("a named adapter exposes its own fields to the SDK and isolates its credent
           apiKey: { type: "string", writeOnly: true },
         },
       },
-      async create({ options, credential }) {
+      async create(options, { credential }) {
         seen = { options, key: await credential() };
         return defineKnowledgeProvider({ serviceId: "custom", handlers: {} });
       },
     },
   ]);
-  const sdk = createServiceSDK({ adapterRegistry });
+  const sdk = createServiceSDK({ registry });
   const provider = "team.catalog";
   assert.throws(() => createServiceSDK().getProvider(provider), {
     code: "NOT_SUPPORTED",

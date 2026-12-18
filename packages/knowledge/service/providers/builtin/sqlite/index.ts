@@ -8,11 +8,11 @@ import type {
   KnowledgeEmbeddingConfiguration,
   KnowledgeSqliteBackend,
   KnowledgeAttachmentStorageConfiguration,
-} from "../../../configuration.js";
+} from "../configuration.js";
 import type {
   KnowledgeService,
   KnowledgeServiceOptions,
-} from "../../../types.js";
+} from "../../../index.js";
 import { fail } from "../../../util.js";
 import { createSqliteService } from "./service.js";
 

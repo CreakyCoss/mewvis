@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { resolve } from "node:path";
-import { defaultKnowledgeAdapterRegistry } from "../index.js";
+import { registry } from "../index.js";
 import {
   loadKnowledgeConfiguration,
   knowledgeEnvironmentCredentials,
@@ -17,7 +17,7 @@ const usage = `Mewvis 知识库
 
   --data <目录>      显式指定 SQLite 数据目录，与 --config 二选一
   --config <文件>    知识库服务配置 JSON；相对目录按配置文件所在目录解析
-  --list-adapters    列出可通过 provider=adapter 选择的适配器
+  --list-providers    列出已注册的知识库服务商
   --host <地址>      默认 127.0.0.1
   --port <端口>      默认 4317；0 自动分配
   --headless         只启动 API，不提供网页
@@ -34,7 +34,7 @@ export async function runKnowledgeCLI(staticDirectory?: string) {
       options: {
         data: { type: "string" },
         config: { type: "string" },
-        "list-adapters": { type: "boolean" },
+        "list-providers": { type: "boolean" },
         host: { type: "string" },
         port: { type: "string" },
         headless: { type: "boolean" },
@@ -45,10 +45,8 @@ export async function runKnowledgeCLI(staticDirectory?: string) {
     });
     if (values.help) {
       process.stdout.write(usage);
-    } else if (values["list-adapters"]) {
-      process.stdout.write(
-        defaultKnowledgeAdapterRegistry.ids.join("\n") + "\n",
-      );
+    } else if (values["list-providers"]) {
+      process.stdout.write(registry.ids.join("\n") + "\n");
     } else {
       if (Boolean(values.data) === Boolean(values.config))
         throw new Error(
@@ -58,8 +56,7 @@ export async function runKnowledgeCLI(staticDirectory?: string) {
         ? await loadKnowledgeConfiguration(values.config)
         : {
             provider: "builtin" as const,
-            storage: {
-              kind: "sqlite" as const,
+            config: {
               directory: resolve(values.data!),
             },
           };
@@ -72,7 +69,7 @@ export async function runKnowledgeCLI(staticDirectory?: string) {
       if (!Number.isSafeInteger(port) || port < 0 || port > 65535)
         throw new Error("端口必须为 0–65535 的整数。");
       const token = process.env.KNOWLEDGE_API_TOKEN;
-      if (values.demo && configuration.provider !== "builtin")
+      if (values.demo && !registry.get(configuration.provider)?.supportsDemo)
         throw new Error("示例资料只能写入内置服务。");
       const app = await startKnowledgeServer({
         configuration,

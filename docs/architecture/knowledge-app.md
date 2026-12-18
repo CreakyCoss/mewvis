@@ -12,6 +12,11 @@
 
 `@mewvis/knowledge-app` 只导出整页组件 `KnowledgeApp` 及其类型。宿主在 `storage` 中将自己的记录映射为 `ConnectionProfile`，可自行选择数据库或其他存储方式。需要完全自定义交互时可直接使用 SDK。
 
+- `app/index.tsx` 定义公开参数和整页入口，加载样式，处理初始化、连接失败与重试。
+- `app/connections.ts` 负责读取配置、获取连接、切换和释放资源。
+- `app/App.tsx` 使用已准备好的连接和操作函数，组织导航、工作台、管理页面、任务中心和服务连接对话框。
+- `app/standalone/main.tsx` 负责独立运行时的登录与 DOM 挂载。嵌入时由宿主挂载 `KnowledgeApp`。
+
 ```tsx
 import { KnowledgeApp, type KnowledgeAppStorage } from "@mewvis/knowledge-app";
 
@@ -82,12 +87,14 @@ pnpm start:knowledge --config /absolute/path/to/knowledge.json --port 4318
 ```json
 {
   "provider": "mewvis",
-  "endpoint": "https://knowledge.example.com/api/knowledge",
-  "credentialRef": "TEAM_KNOWLEDGE_TOKEN"
+  "config": {
+    "endpoint": "https://knowledge.example.com/api/knowledge",
+    "credentialRef": "TEAM_KNOWLEDGE_TOKEN"
+  }
 }
 ```
 
-仅需只读示例时，使用 `{"provider":"mock"}`。内置服务可使用 `{"provider":"builtin","storage":{"kind":"sqlite","directory":"./data"}}`。服务、客户端及同协议上游须使用 v2。已废弃旧的 `backend` 启动配置。仅内置服务可以使用 `--demo` 写入样本。
+仅需只读示例时，使用 `{"provider":"mock","config":{}}`。内置服务可使用 `{"provider":"builtin","config":{"directory":"./data"}}`。服务、客户端及同协议上游须使用 v2。已废弃旧的 `backend` 启动配置。仅内置服务可以使用 `--demo` 写入样本。
 
 连接管理端点 `POST /api/knowledge/connections` 使用独立应用的认证，业务请求不能指定任意上游地址或环境变量名。CLI 仅在本机回环监听的完整网页模式开放动态连接。程序化启动需显式传入 `manageConnections: true`，指定受限身份或额外 Host、Origin 时仍关闭。网页只接受回环 HTTP 或 HTTPS 地址，禁止内嵌凭据、查询参数和重定向。只支持一层同协议转发。受限部署可由管理员使用启动配置指定固定服务。
 
@@ -97,16 +104,15 @@ pnpm start:knowledge --config /absolute/path/to/knowledge.json --port 4318
 
 ```sh
 pnpm build:knowledge
-pnpm start:knowledge --list-adapters
+pnpm start:knowledge --list-providers
 pnpm start:knowledge --config "$PWD/packages/knowledge/app/examples/http-search.json" --headless
 ```
 
 ```json
 {
-  "provider": "adapter",
-  "adapter": "http-search",
-  "endpoint": "http://127.0.0.1:8080/ask",
-  "options": {
+  "provider": "http-search",
+  "config": {
+    "endpoint": "http://127.0.0.1:8080/ask",
     "serviceId": "team-handbook",
     "baseId": "team",
     "baseName": "团队手册",
@@ -119,10 +125,10 @@ pnpm start:knowledge --config "$PWD/packages/knowledge/app/examples/http-search.
 
 示例按 `POST /ask` 发送 `{"question":"如何报销","k":5}`，接受 `[{"name":"差旅制度","excerpt":"请在七天内提交申请。"}]` 或 `{"hits":[...]}`。返回顺序与上游保持一致，只映射标题和正文。服务提供探测、目录和自动检索，文件入库和任务查询可使用[自定义适配器](knowledge-service.md#接入原始文件和查询接口)。
 
-- `endpoint` 为完整 HTTP(S) 地址，不包含账号、密码、查询参数和片段。需要 Bearer 认证时在顶层增加 `"credentialRef": "TEAM_SEARCH_TOKEN"`，由服务端读取对应的凭据。生产远端请使用 HTTPS。
+- `endpoint` 为完整 HTTP(S) 地址，不包含账号、密码、查询参数和片段。需要 Bearer 认证时在 `config` 中增加 `"credentialRef": "TEAM_SEARCH_TOKEN"`，由服务端读取对应的凭据。生产远端请使用 HTTPS。
 - `serviceId`、`baseId` 和 `baseName` 必填。省略 `fields` 时请求字段为 `query` 和 `limit`，结果字段为 `title` 和 `text`。对象中的数组键默认是 `hits`，可通过 `fields.hits` 改名。字段名按单个 JSON 键读取。
 - 检索上限默认 5 条，HTTP 请求默认超时 10 秒，响应上限 16 MiB，不跟随重定向。探测向同一地址发送 `HEAD`，收到 405 或 501 时报告降级，仍可尝试检索。
-- `--list-adapters` 只列出当前 CLI 注册的适配器。新增协议的方法见[注册与配置适配器](knowledge-service.md#注册与配置适配器)。
+- `--list-providers` 列出当前 CLI 可用的全部服务商。新增协议的方法见[注册与配置适配器](knowledge-service.md#注册与配置适配器)。
 
 ## 网页流程
 

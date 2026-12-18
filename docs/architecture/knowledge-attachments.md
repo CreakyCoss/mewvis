@@ -8,7 +8,7 @@
 
 自定义服务若只接收文件并返回任务，可使用[临时文件导入适配](knowledge-service.md#接入原始文件和查询接口)。暂存区在内存中校验并传递原件，交接后不再持有文件，长期保存由接收方负责。
 
-内置服务启动配置包括可选的 `attachmentStorage`。服务工厂未配置时不隐式保存文件。独立应用和 `createServiceSDK()` 为内置 SQLite 默认注入 `<data>/originals` 本地存储。业务请求不接受目录、Bucket、对象 Key、供应商配置或长期凭据。
+内置 SQLite 服务在 SDK、直接创建服务和独立应用中都默认使用 `<directory>/originals`。通过 `config.attachmentStorage` 可指定其他原件目录，纯文本服务可设置 `config.files: false`。业务请求不接受目录、Bucket、对象 Key、供应商配置或长期凭据。
 
 ```ts
 import {
@@ -53,8 +53,7 @@ const custom = parseKnowledgeAttachmentStorageConfiguration({
 
 const configuration = parseKnowledgeProviderConfiguration({
   provider: "builtin",
-  storage: { kind: "sqlite", directory: "/caller/owned/metadata" },
-  attachmentStorage: local,
+  config: { directory: "/caller/owned/metadata", attachmentStorage: local },
 });
 ```
 
@@ -141,13 +140,15 @@ const job = await knowledge.documents.importFiles({
 ```json
 {
   "provider": "mewvis",
-  "endpoint": "https://knowledge.example/api/knowledge",
-  "credentialRef": "TEAM_KNOWLEDGE_TOKEN",
-  "transferOrigins": ["https://files.example"]
+  "config": {
+    "endpoint": "https://knowledge.example/api/knowledge",
+    "credentialRef": "TEAM_KNOWLEDGE_TOKEN",
+    "transferOrigins": ["https://files.example"]
+  }
 }
 ```
 
-- `adapter`、`custom` 和 `mewvis` 配置都支持这个字段。原服务和转发层分别核验来源。默认禁止直传，网页临时连接不能增加授权。只允许完整且规范化的 HTTPS 来源，HTTP 仅允许回环地址。不得带路径、查询、通配符或凭据。
+- `mewvis` 和注册时声明 `allowTransferOrigins: true` 的服务商支持 `config.transferOrigins`。原服务和转发层分别核验来源。默认禁止直传，网页临时连接不能增加授权。只允许完整且规范化的 HTTPS 来源，HTTP 仅允许回环地址。不得带路径、查询、通配符或凭据。
 - 服务端拒绝过期授权和来源不符的 URL。协议校验传输方向及请求头，拒绝 Cookie、宿主专用头及重复头名。签名由文件服务验证。
 - 浏览器发起直传时仅使用授权提供的请求头，不附加宿主令牌、连接信息、Cookie 或来源页面地址，不跟随重定向。文件服务须允许页面来源的跨域访问及预检，允许 GET、PUT 和签名所需的请求头。嵌入页面的 CSP 也需允许该来源。
 - 上传确认要核对大小和 SHA-256，下载时也按元数据验证原件后才交给查看器。直传失败不会改走宿主通道。

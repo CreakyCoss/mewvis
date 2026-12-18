@@ -9,7 +9,7 @@ import type {
   KnowledgeAttachmentTransfer,
   KnowledgeProbeResult,
 } from "@mewvis/knowledge-sdk";
-import type { KnowledgeAttachmentStorageConfiguration } from "../../../configuration.js";
+import type { KnowledgeAttachmentStorageConfiguration } from "../configuration.js";
 export { createAttachmentStorage } from "./factory.js";
 
 export interface KnowledgeAttachmentStorageContext {

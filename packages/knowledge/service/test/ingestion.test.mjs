@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
 import {
-  createKnowledgeService,
+  createKnowledgeProviderService,
   createKnowledgeSearchProvider,
 } from "@mewvis/knowledge-service";
 
@@ -54,10 +54,7 @@ async function setup(t, options = {}) {
       ...options,
     },
   });
-  const service = await createKnowledgeService({
-    provider: "custom",
-    implementation,
-  });
+  const service = createKnowledgeProviderService(implementation);
   t.after(() => service.close());
   function user(subjectId) {
     const access = { subjectId };

@@ -1,15 +1,14 @@
 import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { KnowledgeError } from "@mewvis/knowledge-sdk";
-import {
-  parseKnowledgeProviderConfiguration,
-  type KnowledgeProviderConfiguration,
-} from "../configuration.js";
+import { registry, type ProviderRegistry } from "../index.js";
+import type { KnowledgeConnectionOptions } from "@mewvis/knowledge-sdk";
 
 /** Only trusted startup code reads configuration. Adapter options are never interpreted as paths. */
 export async function loadKnowledgeConfiguration(
   file: string,
-): Promise<KnowledgeProviderConfiguration> {
+  providers: ProviderRegistry = registry,
+): Promise<KnowledgeConnectionOptions> {
   if (typeof file !== "string" || !file.trim())
     throw new KnowledgeError({
       code: "INVALID_ARGUMENT",
@@ -28,29 +27,7 @@ export async function loadKnowledgeConfiguration(
           : "无法读取知识库配置文件。",
     });
   }
-  const config = parseKnowledgeProviderConfiguration(raw);
-  if (config.provider !== "builtin") return config;
-  const directory = dirname(path);
-  const { storage, attachmentStorage } = config;
-  return parseKnowledgeProviderConfiguration({
-    ...config,
-    ...(storage.kind === "sqlite"
-      ? {
-          storage: {
-            ...storage,
-            directory: resolve(directory, storage.directory),
-          },
-        }
-      : {}),
-    ...(attachmentStorage?.kind === "local"
-      ? {
-          attachmentStorage: {
-            ...attachmentStorage,
-            directory: resolve(directory, attachmentStorage.directory),
-          },
-        }
-      : {}),
-  });
+  return providers.parse(raw, dirname(path));
 }
 
 /** Opt in only for a server-owned configuration file, never for a connection sent by the browser. */

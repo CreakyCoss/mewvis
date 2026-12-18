@@ -192,3 +192,9 @@ export interface KnowledgeConnectionOptions {
   readonly provider: string;
   readonly config: KnowledgeMetadata;
 }
+
+// 服务端注册表与 SDK 复用同一套参数规则。
+export {
+  parseProviderDescriptor,
+  validate as validateProviderConfig,
+} from "./internal/schema.js";

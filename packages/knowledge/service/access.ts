@@ -4,7 +4,7 @@ import {
   type KnowledgeMethod,
   type KnowledgeRequest,
 } from "@mewvis/knowledge-sdk";
-import type { KnowledgeAccess } from "./types.js";
+import type { KnowledgeAccess } from "./index.js";
 import { fail } from "./util.js";
 export interface AccessView {
   subjectId: string;

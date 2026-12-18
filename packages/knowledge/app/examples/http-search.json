@@ -1,8 +1,7 @@
 {
-  "provider": "adapter",
-  "adapter": "http-search",
-  "endpoint": "http://127.0.0.1:8080/ask",
-  "options": {
+  "provider": "http-search",
+  "config": {
+    "endpoint": "http://127.0.0.1:8080/ask",
     "serviceId": "team-handbook",
     "baseId": "team",
     "baseName": "团队手册",

@@ -12,7 +12,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "design-system/components/ui/dialog";
-import type { ConnectionProfile } from "../connections.js";
+import type { ConnectionProfile } from "../index.js";
 import { errorText } from "./helpers.js";
 
 function Field({

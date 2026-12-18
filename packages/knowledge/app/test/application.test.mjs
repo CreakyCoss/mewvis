@@ -13,7 +13,7 @@ test("complete web mode, headless mode and restart share caller-owned persistent
   const directory = await mkdtemp(join(tmpdir(), "knowledge-app-"));
   const configuration = {
     provider: "builtin",
-    storage: { kind: "sqlite", directory },
+    config: { directory },
   };
   let app;
   t.after(async () => {
@@ -41,7 +41,7 @@ test("token is required for non-loopback binding and verified for RPC", async (t
   const directory = await mkdtemp(join(tmpdir(), "knowledge-app-token-"));
   const configuration = {
     provider: "builtin",
-    storage: { kind: "sqlite", directory },
+    config: { directory },
   };
   await assert.rejects(
     startTestServer({ configuration, host: "0.0.0.0", port: 0 }),
@@ -91,31 +91,29 @@ test("CLI explains explicit storage, rejects ambiguous flags and invalid ports",
     );
 });
 
-test("CLI lists registered adapters and rejects unknown names or bad JSON before listening", async (t) => {
+test("CLI lists registered providers and rejects unknown names or bad JSON before listening", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "knowledge-config-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const file = join(root, "service.json");
   const run = promisify(execFile);
   const cli = new URL("../dist/standalone/cli.js", import.meta.url).pathname;
-  assert.match(
-    (await run(process.execPath, [cli, "--list-adapters"])).stdout,
-    /^http-search$/m,
-  );
+  const { registry } = await import("@mewvis/knowledge-service");
+  const { stdout } = await run(process.execPath, [cli, "--list-providers"]);
+  assert.deepEqual(stdout.trim().split("\n"), registry.ids);
+  await assert.rejects(run(process.execPath, [cli, "--list-adapters"]));
   for (const [config, error] of [
     ['{"private":"SECRET","field":', /JSON/],
     [
       JSON.stringify({
-        provider: "adapter",
-        adapter: "not-installed",
-        options: { api: "SECRET" },
+        provider: "not-installed",
+        config: { api: "SECRET" },
       }),
       /not registered/,
     ],
     [
       JSON.stringify({
-        provider: "adapter",
-        adapter: "http-search",
-        options: { token: "SECRET" },
+        provider: "http-search",
+        config: { serviceId: "SECRET" },
       }),
       /endpoint/,
     ],
@@ -140,7 +138,7 @@ test("default SDK can access a standard protected service directly with no page"
   const app = await startTestServer({
     configuration: {
       provider: "builtin",
-      storage: { kind: "sqlite", directory },
+      config: { directory },
     },
     web: false,
     port: 0,

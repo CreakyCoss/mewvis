@@ -1,4 +1,4 @@
-import { parseKnowledgeTransferOrigins } from "../configuration.js";
+import { parseKnowledgeTransferOrigins } from "./transfer.js";
 import { randomUUID } from "node:crypto";
 import {
   KNOWLEDGE_PROTOCOL_VERSION,
@@ -17,7 +17,7 @@ import {
   type KnowledgeServiceDescription,
   type KnowledgeTransport,
 } from "@mewvis/knowledge-sdk";
-import type { KnowledgeAccess, KnowledgeService } from "../types.js";
+import type { KnowledgeAccess, KnowledgeService } from "../index.js";
 import { authorize, view } from "../access.js";
 import { checkSignal, fail, hash, safeError } from "../util.js";
 

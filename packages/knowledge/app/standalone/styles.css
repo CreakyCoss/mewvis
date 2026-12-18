@@ -2,6 +2,7 @@
 @import "design-system/theme.css";
 @source "../pages";
 @source "../components";
+@source "../index.tsx";
 @source "../App.tsx";
 
 html,

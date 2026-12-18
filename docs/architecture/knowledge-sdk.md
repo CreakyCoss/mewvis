@@ -42,7 +42,7 @@ const progress = await kb.jobs.get({ knowledgeBaseId, jobId: job.id });
 | `testConnection(options)` | 打开临时连接，读取能力与探测结果，随后释放 |
 | `connect(options, { timeoutMs })` | 创建独立连接，返回业务方法和 `close()` |
 
-环境决定可用服务商。默认的 `Knowledge` 可以直接访问标准 HTTP 协议。Node 启动代码通过 [Service](knowledge-service.md) 的 `createServiceSDK()` 一次装配内置服务、WeKnora 等实现，业务代码只持有返回的 `KnowledgeSDK`。自定义环境可通过 `createKnowledgeSDK(drivers)` 传入自己的实现。各实例的注册表彼此隔离。
+环境决定可用服务商。默认的 `Knowledge` 可以直接访问标准 HTTP 协议。Node 启动代码通过 [Service](knowledge-service.md) 的 `createServiceSDK()` 一次装配内置服务、WeKnora 等实现，业务代码只持有返回的 `KnowledgeSDK`。自定义环境可通过 `createKnowledgeSDK(drivers)` 传入自己的实现。各实例的注册表彼此隔离。宿主通过 `createServiceSDK({ registry })` 选择[已注册服务商](knowledge-service.md#注册与配置适配器)，服务端启动配置与 SDK 连接都采用 `{ provider, config }`。凭据引用和直传来源只接受服务端配置。
 
 每个 `KnowledgeDriver` 声明 `id`、`name`、`configSchema` 和 `connect(config)`。配置使用 JSON Schema 的子集，支持对象、数组、字符串、枚举、HTTP(S) 地址、数字、整数、布尔值、必填项、默认值和取值范围。对象拒绝未知字段。凭据用 `writeOnly: true` 标记。[整页应用](knowledge-app.md) 用同一份描述生成表单。权限、连通性及跨字段限制由具体实现检查。
 

@@ -1,13 +1,43 @@
 import { randomUUID } from "node:crypto";
-import { serviceDrivers, bindDrivers } from "../drivers.js";
-import { KnowledgeError, type KnowledgeMetadata } from "@mewvis/knowledge-sdk";
 import {
+  createKnowledgeSDK,
+  KnowledgeError,
+  type ConfigurationField,
+  type KnowledgeMetadata,
+} from "@mewvis/knowledge-sdk";
+import {
+  registry,
   type KnowledgeServiceOptions,
   type KnowledgeService,
 } from "../index.js";
+import { openProvider } from "../providers/runtime.js";
 
 function invalid(message: string): never {
   throw new KnowledgeError({ code: "INVALID_ARGUMENT", message });
+}
+
+/** The SDK already validated the shape. Apply the browser transport policy to every URL. */
+function checkBrowserAddresses(
+  field: ConfigurationField,
+  value: unknown,
+): void {
+  if (value === undefined) return;
+  if (field.type === "object") {
+    for (const [key, child] of Object.entries(field.properties))
+      checkBrowserAddresses(child, (value as KnowledgeMetadata)[key]);
+  } else if (field.type === "array" && Array.isArray(value)) {
+    for (const entry of value) checkBrowserAddresses(field.items, entry);
+  } else if (field.type === "string" && field.format === "uri") {
+    const url = new URL(value as string);
+    if (
+      url.protocol !== "https:" &&
+      !(
+        url.protocol === "http:" &&
+        ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)
+      )
+    )
+      invalid("本机可用 HTTP，远端请使用 HTTPS。");
+  }
 }
 
 /** Only the local, unrestricted standalone UI may open connections. Never resolve a browser-supplied env name. */
@@ -17,8 +47,16 @@ export function connectionSessions(
   enabled: boolean,
   options?: KnowledgeServiceOptions,
 ) {
-  const drivers = enabled ? serviceDrivers(options, true) : [];
-  const sdk = bindDrivers(drivers);
+  const providers = options?.registry ?? registry;
+  const drivers = enabled
+    ? providers
+        .drivers(options)
+        .filter(
+          (driver) =>
+            providers.get(driver.id)?.allowBrowserConnections === true,
+        )
+    : [];
+  const sdk = createKnowledgeSDK(drivers);
   const sessions = new Map<
     string,
     { service: KnowledgeService; last: number }
@@ -77,28 +115,19 @@ export function connectionSessions(
         provider: driver.id,
         config: config as KnowledgeMetadata,
       });
-      if (typeof resolved.endpoint === "string") {
-        const url = new URL(resolved.endpoint);
-        if (
-          url.search ||
-          url.hash ||
-          !(
-            url.protocol === "https:" ||
-            (url.protocol === "http:" &&
-              ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname))
-          )
-        )
-          return invalid(
-            "本机可用 HTTP，远端请使用 HTTPS。地址中请勿包含凭据或查询参数。",
-          );
-      }
-      const secret = resolved.token ?? resolved.apiKey;
+      const definition = providers.get(driver.id)!;
+      checkBrowserAddresses(driver.configSchema, resolved);
+      const secret = definition.credentialField
+        ? resolved[definition.credentialField]
+        : undefined;
       if (
         secret !== undefined &&
         (typeof secret !== "string" || !/^[!-~]{1,4096}$/.test(secret))
       )
         return invalid("访问令牌格式错误。");
-      const service = await driver.open(resolved);
+      const service = await openProvider(definition, resolved, {
+        fetch: options?.fetch ?? globalThis.fetch,
+      });
       let kept = false;
       try {
         const opts = { signal, timeoutMs: 8000 };

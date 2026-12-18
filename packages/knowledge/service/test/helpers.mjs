@@ -8,7 +8,7 @@ import { createKnowledgeService } from "@mewvis/knowledge-service";
 export async function fixture(t, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "mewvis-knowledge-service-"));
   let current = await createKnowledgeService(
-    { provider: "builtin", storage: { kind: "sqlite", directory } },
+    { provider: "builtin", config: { directory, files: false } },
     options,
   );
   t.after(async () => {
@@ -23,7 +23,7 @@ export async function fixture(t, options = {}) {
     async reopen(nextOptions = options) {
       await current.close();
       current = await createKnowledgeService(
-        { provider: "builtin", storage: { kind: "sqlite", directory } },
+        { provider: "builtin", config: { directory, files: false } },
         nextOptions,
       );
       return current;

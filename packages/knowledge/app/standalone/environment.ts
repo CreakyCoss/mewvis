@@ -12,7 +12,7 @@ import type {
   ConnectionProfile,
   KnowledgeAppStorage,
   KnowledgeAppProps,
-} from "../connections.js";
+} from "../index.js";
 
 const key = "knowledge:profiles";
 const primary: ConnectionProfile = {

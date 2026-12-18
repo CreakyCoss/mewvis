@@ -1,4 +1,4 @@
-import type { KnowledgeAttachmentStorageConfiguration } from "../../../configuration.js";
+import type { KnowledgeAttachmentStorageConfiguration } from "../configuration.js";
 import { createLocalAttachmentStorage } from "./local.js";
 import { fail } from "../../../util.js";
 

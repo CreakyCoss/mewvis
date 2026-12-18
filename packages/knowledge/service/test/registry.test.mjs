@@ -1,19 +1,40 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
+import {
+  createKnowledgeClient,
+  defineKnowledgeProvider,
+} from "@mewvis/knowledge-sdk";
 import {
   createKnowledgeService,
-  createKnowledgeAdapterRegistry,
-  defaultKnowledgeAdapterRegistry,
+  createProviderRegistry,
+  registry as defaults,
+  createServiceSDK,
+  defineProvider,
 } from "@mewvis/knowledge-service";
-import { defineKnowledgeProvider } from "@mewvis/knowledge-sdk";
 
-const named = { provider: "adapter", adapter: "team.catalog" };
+const named = { provider: "team.catalog", config: {} };
+const descriptor = {
+  id: named.provider,
+  name: "Team catalog",
+  credentialField: "key",
+  configSchema: {
+    type: "object",
+    additionalProperties: false,
+    properties: {
+      key: { type: "string", writeOnly: true, minLength: 1 },
+      endpoint: { type: "string", format: "uri" },
+      dataset: {
+        type: "object",
+        additionalProperties: false,
+        properties: { id: { type: "integer" } },
+      },
+    },
+  },
+};
 const http = {
-  provider: "adapter",
-  adapter: "http-search",
-  endpoint: "http://127.0.0.1:9900/ask",
-  options: {
+  provider: "http-search",
+  config: {
+    endpoint: "http://127.0.0.1:9900/ask",
     serviceId: "faq-service",
     baseId: "faq",
     baseName: "FAQ",
@@ -24,7 +45,7 @@ const query = { knowledgeBaseIds: ["faq"], query: "报销" };
 
 test("registries snapshot valid, non-conflicting factories and are scoped to a deployment", async () => {
   const entry = {
-    id: named.adapter,
+    ...descriptor,
     create() {
       return defineKnowledgeProvider({
         serviceId: "one",
@@ -32,41 +53,43 @@ test("registries snapshot valid, non-conflicting factories and are scoped to a d
       });
     },
   };
-  const registry = createKnowledgeAdapterRegistry([entry]);
-  assert.deepEqual(registry.ids, ["http-search", "weknora", named.adapter]);
+  const registry = createProviderRegistry([entry]);
+  assert.deepEqual(registry.ids, [named.provider]);
   assert(Object.isFrozen(registry.ids));
-  assert(Object.isFrozen(registry.get(named.adapter)));
-  assert.equal(defaultKnowledgeAdapterRegistry.get(named.adapter), undefined);
+  assert(Object.isFrozen(registry.get(named.provider)));
+  assert.equal(defaults.get(named.provider), undefined);
   assert.equal(registry.get("constructor"), undefined);
   for (const id of [
-    "builtin",
-    "mock",
+    "adapter",
     "custom",
-    "mewvis",
+    "UPPER",
+    "x".repeat(65),
+    "a..b",
+    "__proto__",
+    "@scope/pkg",
     "mewvis-v1",
     "",
     "../lib",
     "lib.js/other",
   ]) {
-    assert.throws(() => createKnowledgeAdapterRegistry([{ ...entry, id }]), {
+    assert.throws(() => createProviderRegistry([{ ...entry, id }]), {
       code: "INVALID_ARGUMENT",
     });
   }
-  assert.throws(() => createKnowledgeAdapterRegistry([{ id: "a" }]), {
+  assert.throws(() => createProviderRegistry([{ id: "a" }]), {
     code: "INVALID_ARGUMENT",
   });
-  assert.throws(
-    () => createKnowledgeAdapterRegistry([{ ...entry, id: http.adapter }]),
-    { code: "CONFLICT" },
-  );
-  assert.throws(() => createKnowledgeAdapterRegistry([entry, entry]), {
+  assert.throws(() => defaults.with({ ...entry, id: http.provider }), {
+    code: "CONFLICT",
+  });
+  assert.throws(() => createProviderRegistry([entry, entry]), {
     code: "CONFLICT",
   });
   entry.create = () => {
     throw Error("registration mutated");
   };
   const service = await createKnowledgeService(named, {
-    adapterRegistry: registry,
+    registry,
   });
   try {
     assert.equal((await service.service.describe()).serviceId, "one");
@@ -78,15 +101,88 @@ test("registries snapshot valid, non-conflicting factories and are scoped to a d
   }
 });
 
+test("one registration drives discovery, startup and connection without modifying the default registry", async (t) => {
+  let opened = 0;
+  const local = defaults.with(
+    defineProvider({
+      ...descriptor,
+      create() {
+        opened++;
+        return defineKnowledgeProvider({ serviceId: "catalog", handlers: {} });
+      },
+    }),
+  );
+  const sdk = createServiceSDK({ registry: local });
+  assert.deepEqual(
+    sdk.listProviders().map((p) => p.id),
+    local.ids,
+  );
+  assert.deepEqual(sdk.getProvider(named.provider), {
+    id: named.provider,
+    name: descriptor.name,
+    configSchema: descriptor.configSchema,
+  });
+  assert.equal(opened, 0);
+  const connection = await sdk.connect(named);
+  t.after(() => connection.close());
+  const service = await createKnowledgeService(named, { registry: local });
+  t.after(() => service.close());
+  assert.equal(opened, 2);
+  assert.equal(
+    (await connection.service.describe()).serviceId,
+    (await service.service.describe()).serviceId,
+  );
+  assert.equal(defaults.get(named.provider), undefined);
+  for (const bad of [
+    { credentialField: "endpoint" },
+    {
+      configSchema: {
+        ...descriptor.configSchema,
+        properties: { credentialRef: { type: "string" } },
+      },
+    },
+    {
+      configSchema: {
+        ...descriptor.configSchema,
+        properties: {
+          key: { type: "string", writeOnly: true, default: "secret" },
+        },
+      },
+    },
+  ]) {
+    assert.throws(
+      () => defaults.with({ ...descriptor, create: () => {}, ...bad }),
+      { code: "INVALID_ARGUMENT" },
+    );
+  }
+});
+
+test("trusted configuration snapshots are reusable only within their original registry", async () => {
+  const create = () =>
+    defineKnowledgeProvider({ serviceId: "private", handlers: {} });
+  const one = createProviderRegistry([
+    {
+      ...descriptor,
+      create,
+      parseDeployment: () => ({ privateKey: "resolved" }),
+    },
+  ]);
+  const two = createProviderRegistry([{ ...descriptor, create }]);
+  const parsed = one.parse(named);
+  const service = await one.create(parsed);
+  await service.close();
+  await assert.rejects(two.create(parsed), { code: "INVALID_ARGUMENT" });
+});
+
 test("one factory per service receives isolated frozen data and only its own lazy credential", async (t) => {
   const contexts = [],
     credentials = [],
     closed = [];
-  const adapterRegistry = createKnowledgeAdapterRegistry([
+  const registry = createProviderRegistry([
     {
-      id: named.adapter,
-      async create(context) {
-        const id = String(contexts.push(context));
+      ...descriptor,
+      async create(config, context) {
+        const id = String(contexts.push({ config, context }));
         return defineKnowledgeProvider({
           serviceId: id,
           handlers: {
@@ -108,11 +204,10 @@ test("one factory per service receives isolated frozen data and only its own laz
   ]);
   const config = {
     ...named,
-    credentialRef: "user-key",
-    options: { dataset: { id: 7 } },
+    config: { credentialRef: "user-key", dataset: { id: 7 } },
   };
   const options = {
-    adapterRegistry,
+    registry,
     async resolveCredential(ref) {
       credentials.push(ref);
       return "token";
@@ -126,23 +221,18 @@ test("one factory per service receives isolated frozen data and only its own laz
   const second = await createKnowledgeService(
     {
       ...named,
-      endpoint: http.endpoint,
-      credentialRef: "second-key",
+      config: { endpoint: http.config.endpoint, credentialRef: "second-key" },
     },
     options,
   );
   t.after(() => second.close());
   assert.deepEqual(credentials, []);
-  config.options.dataset.id = 9;
-  assert.equal(contexts[0].options.dataset.id, 7);
-  assert(Object.isFrozen(contexts[0].options.dataset));
-  assert.deepEqual(Object.keys(contexts[0]).sort(), [
-    "credential",
-    "fetch",
-    "options",
-  ]);
-  assert.deepEqual(contexts[1].options, {});
-  assert.equal(contexts[1].endpoint, http.endpoint);
+  config.config.dataset.id = 9;
+  assert.equal(contexts[0].config.dataset.id, 7);
+  assert(Object.isFrozen(contexts[0].config.dataset));
+  assert.deepEqual(Object.keys(contexts[0].config), ["dataset"]);
+  assert.equal(contexts[0].context.resolveCredential, undefined);
+  assert.deepEqual(contexts[1].config, { endpoint: http.config.endpoint });
   await first.service.probe();
   await first.service.probe();
   await Promise.all([first.close(), first.close()]);
@@ -156,9 +246,7 @@ test("one factory per service receives isolated frozen data and only its own laz
 test("initialization failures are sanitized, close invalid instances and never fall back", async () => {
   let closed = false;
   const withFactory = (create) => ({
-    adapterRegistry: createKnowledgeAdapterRegistry([
-      { id: named.adapter, create },
-    ]),
+    registry: createProviderRegistry([{ ...descriptor, create }]),
   });
   await assert.rejects(
     createKnowledgeService(
@@ -167,7 +255,10 @@ test("initialization failures are sanitized, close invalid instances and never f
         throw Error("PRIVATE: driver failed");
       }),
     ),
-    { code: "UNAVAILABLE", message: "Knowledge adapter initialization failed" },
+    {
+      code: "UNAVAILABLE",
+      message: "Knowledge provider initialization failed",
+    },
   );
   await assert.rejects(
     createKnowledgeService(
@@ -184,20 +275,23 @@ test("initialization failures are sanitized, close invalid instances and never f
   );
   assert(closed);
   await assert.rejects(
-    createKnowledgeService({ ...http, credentialRef: "secret" }),
+    createKnowledgeService({
+      ...http,
+      config: { ...http.config, credentialRef: "secret" },
+    }),
     { code: "UNAUTHENTICATED" },
   );
   const invalid = [
-    { ...named, adapter: http.adapter, options: http.options },
+    { provider: "adapter", adapter: "http-search", options: http.config },
     ...[
       {},
-      { ...http.options, token: "raw" },
-      { ...http.options, maxResults: 0 },
-      { ...http.options, fields: { query: "limit" } },
-      { ...http.options, fields: { text: "title" } },
-      { ...http.options, fields: { path: "/test" } },
-      { ...http.options, baseId: "" },
-    ].map((options) => ({ ...http, options })),
+      { ...http.config, token: "raw" },
+      { ...http.config, maxResults: 0 },
+      { ...http.config, fields: { query: "limit" } },
+      { ...http.config, fields: { text: "title" } },
+      { ...http.config, fields: { path: "/test" } },
+      { ...http.config, baseId: "" },
+    ].map((config) => ({ ...http, config })),
   ];
   for (const config of invalid)
     await assert.rejects(createKnowledgeService(config), {
@@ -211,9 +305,9 @@ test("HTTP search supports custom keys, credential rotation and result projectio
   const service = await createKnowledgeService(
     {
       ...http,
-      credentialRef: "faq-token",
-      options: {
-        ...http.options,
+      config: {
+        credentialRef: "faq-token",
+        ...http.config,
         fields: {
           query: "question",
           limit: "k",
@@ -271,7 +365,7 @@ test("HTTP search supports custom keys, credential rotation and result projectio
   assert.equal(calls.length, 2);
   assert.equal(calls[0].request.headers.authorization, "Bearer one");
   const { url, request } = calls[1];
-  assert.equal(url, http.endpoint);
+  assert.equal(url, http.config.endpoint);
   assert.deepEqual(JSON.parse(request.body), { question: "报销", k: 1 });
   assert.equal(request.headers.authorization, "Bearer two");
   assert.equal(request.redirect, "error");
@@ -289,8 +383,7 @@ test("HTTP search rejects malformed answers, failed credentials and timeouts wit
   const service = await createKnowledgeService(
     {
       ...http,
-      credentialRef: "faq-token",
-      options: { ...http.options, timeoutMs: 50 },
+      config: { credentialRef: "faq-token", ...http.config, timeoutMs: 50 },
     },
     {
       resolveCredential() {
@@ -313,7 +406,7 @@ test("HTTP search rejects malformed answers, failed credentials and timeouts wit
   t.after(() => service.close());
   await assert.rejects(service.search(query), {
     code: "UNAUTHENTICATED",
-    message: "Knowledge adapter credential is unavailable",
+    message: "Knowledge provider credential is unavailable",
   });
   assert.equal(requests, 0);
   failCredential = false;

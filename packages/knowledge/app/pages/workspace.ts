@@ -2,6 +2,8 @@ import { availableBase, importModes } from "../components/capabilities.js";
 import { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import {
   KnowledgeError,
+  type OriginalFile,
+  type KnowledgeAttachmentReference,
   type KnowledgeBase,
   type KnowledgeDocument,
   type KnowledgeSearchHit,
@@ -12,6 +14,7 @@ import {
   type KnowledgeMutationOptions,
 } from "@mewvis/knowledge-sdk";
 import type { WorkspaceProps, KnowledgeView } from "./types.js";
+import { downloadOriginal } from "../components/original-file.js";
 import { useLoad, usePages } from "../components/resources.js";
 import {
   activeStates,
@@ -35,6 +38,7 @@ export type KnowledgeDialog =
 
 export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const { client } = props;
+  const [original, setOriginal] = useState<OriginalFile>();
   const [view, setView] = useState<KnowledgeView>("workspace");
   const [baseId, setBaseId] = useState("");
   const [documentId, setDocumentId] = useState("");
@@ -475,8 +479,15 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   );
 
   return {
-    props,
     client,
+    original,
+    closeOriginal: () => setOriginal(undefined),
+    async openAttachment(ref: KnowledgeAttachmentReference) {
+      setOriginal(await client.attachments.download(ref));
+    },
+    async downloadAttachment(ref: KnowledgeAttachmentReference) {
+      downloadOriginal(await client.attachments.download(ref));
+    },
     view,
     setView,
     baseId,

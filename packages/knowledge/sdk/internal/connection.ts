@@ -11,8 +11,8 @@ import type {
 } from "../index.js";
 import type { KnowledgeTransport, KnowledgeMetadata } from "../contracts.js";
 import { KnowledgeError } from "../errors.js";
-import { copyJson, freeze, isRecord } from "./validation.js";
-import { checkSchema, validate } from "./schema.js";
+import { isRecord } from "./validation.js";
+import { parseProviderDescriptor, validate } from "./schema.js";
 import { createTransportClient } from "./client.js";
 import { createFileActions } from "./files.js";
 import {
@@ -155,15 +155,9 @@ export function createKnowledgeSDK(
     }
   >();
   for (const driver of drivers) {
-    const { id, name, description, configSchema } = driver;
-    if (
-      typeof id !== "string" ||
-      typeof name !== "string" ||
-      !/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/.test(id) ||
-      !name?.trim() ||
-      typeof driver.connect !== "function" ||
-      configSchema?.type !== "object"
-    )
+    const descriptor = parseProviderDescriptor(driver);
+    const { id } = descriptor;
+    if (typeof driver.connect !== "function")
       throw new KnowledgeError({
         code: "INVALID_ARGUMENT",
         message: "Invalid knowledge provider",
@@ -173,13 +167,6 @@ export function createKnowledgeSDK(
         code: "CONFLICT",
         message: "Duplicate knowledge provider",
       });
-    const descriptor = freeze(
-      copyJson(
-        { id, name, configSchema, ...(description ? { description } : {}) },
-        "INVALID_ARGUMENT",
-      ),
-    ) as KnowledgeProviderDescriptor;
-    checkSchema(descriptor.configSchema);
     entries.set(id, { descriptor, open: driver.connect.bind(driver) });
   }
   function find(id: string) {

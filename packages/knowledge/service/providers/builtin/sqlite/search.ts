@@ -5,10 +5,8 @@ import type {
   KnowledgeSearchResult,
   KnowledgeSearchTarget,
 } from "@mewvis/knowledge-sdk";
-import type {
-  KnowledgeEmbeddingProvider,
-  ServiceLimits,
-} from "../../../types.js";
+import type { KnowledgeEmbeddingProvider } from "../../../index.js";
+import type { ServiceLimits } from "./types.js";
 import { SqliteKnowledgeStore, type BaseRow, type ChunkRow } from "./store.js";
 import { abortable, cosine, normalized } from "../embeddings.js";
 import { checkSignal, fail, safeError, yieldTask } from "../../../util.js";

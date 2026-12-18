@@ -28,11 +28,13 @@ async function fixture(t, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-originals-"));
   const configuration = {
     provider: "builtin",
-    storage: { kind: "sqlite", directory: join(directory, "db") },
-    attachmentStorage: {
-      kind: "local",
-      storageId: "test-originals",
-      directory: join(directory, "originals"),
+    config: {
+      directory: join(directory, "db"),
+      attachmentStorage: {
+        kind: "local",
+        storageId: "test-originals",
+        directory: join(directory, "originals"),
+      },
     },
   };
   let service = await createKnowledgeService(configuration, options);
@@ -288,9 +290,12 @@ test("storage binding is immutable and old database formats are rejected without
   await assert.rejects(
     createKnowledgeService({
       ...f.configuration,
-      attachmentStorage: {
-        ...f.configuration.attachmentStorage,
-        directory: join(f.directory, "other"),
+      config: {
+        ...f.configuration.config,
+        attachmentStorage: {
+          ...f.configuration.config.attachmentStorage,
+          directory: join(f.directory, "other"),
+        },
       },
     }),
     { code: "CONFLICT" },
@@ -298,7 +303,7 @@ test("storage binding is immutable and old database formats are rejected without
   await assert.rejects(
     createKnowledgeService({
       provider: "builtin",
-      storage: f.configuration.storage,
+      config: { directory: f.configuration.config.directory, files: false },
     }),
     { code: "CONFLICT" },
   );

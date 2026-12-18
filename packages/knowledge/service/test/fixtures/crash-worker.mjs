@@ -2,7 +2,7 @@ import { createKnowledgeService } from "@mewvis/knowledge-service";
 const directory = process.argv[2];
 let receipt;
 const service = await createKnowledgeService(
-  { provider: "builtin", storage: { kind: "sqlite", directory } },
+  { provider: "builtin", config: { directory, files: false } },
   {
     embedding: {
       signature: "crash-test",

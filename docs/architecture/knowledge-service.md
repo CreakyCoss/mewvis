@@ -25,7 +25,7 @@ try {
 
 | 服务商 | 连接参数 | 支持范围 |
 | --- | --- | --- |
-| `builtin` | `directory`，可选 `chunkSize` 和 `chunkOverlap` | SQLite、原件、解析、检索及持久化任务 |
+| `builtin` | `directory`，可选 `chunkSize`、`chunkOverlap` 和 `files` | SQLite、原件、解析、检索及持久化任务 |
 | `mewvis` | `endpoint`，可选 `token` | 标准协议 RPC 及文件转发 |
 | `mock` | 空对象 | 只读示例 |
 | `http-search` | `endpoint`、`serviceId`、`baseId`、`baseName` 等 | 可映射请求和结果字段的只读接口 |
@@ -52,15 +52,15 @@ try {
 
 ```text
 packages/knowledge/service/
-  index.ts               公共入口
-  drivers.ts             提供给 SDK 的服务商与连接工厂
-  configuration.ts       可信服务启动配置及校验
-  registry.ts            已注册适配器、凭据绑定和实例生命周期
-  service.ts             按启动配置创建服务
+  index.ts               创建 SDK 和单个服务，定义启动参数、服务接口与访问范围
+  configuration.ts       启动配置与存储配置的校验入口
   access.ts              访问范围与操作授权
   providers/
+    registry.ts          默认服务商清单与隔离注册表
+    definition.ts        注册项校验
+    runtime.ts           连接级凭据与实例生命周期
     builtin/             SQLite、原件、解析器、分块、向量化与排序
-    remote/              标准协议转发
+    mewvis/              标准协议转发
     mock/                只读示例
     http-search/         HTTP JSON 检索适配器
     weknora/             WeKnora 适配器
@@ -72,86 +72,87 @@ packages/knowledge/service/
 
 按需从 `@mewvis/knowledge-service/server` 调用 `startKnowledgeServer` 启动 HTTP 服务。默认只提供 API，传入 `staticDirectory` 可托管[独立应用](knowledge-app.md)。SQLite 使用 v2 数据库，直接拒绝旧格式。MongoDB 返回 `NOT_SUPPORTED`。
 
-原始附件新增了独立的[存储契约](knowledge-attachments.md)，调用方可以声明本地目录、OSS/S3 或其他适配器。SQLite 已实现本地附件元数据、上传确认、下载授权、引用检查与清理。配置本地 `attachmentStorage` 后提供 7 个附件操作。注入 `fileParser` 后再开放预览、文件入库及重新解析。OSS/S3 与自定义存储保留适配接口并明确返回 `NOT_SUPPORTED`。独立应用默认装配本地原件目录，服务工厂本身仍要求显式配置。
+内置 SQLite 默认使用 `<directory>/originals` 保存原件并加载内置解析器。设置 `config.files: false` 可只启用文本能力。可信启动配置可通过 `config.attachmentStorage` 自定义[原件存储](knowledge-attachments.md)，也可通过服务选项注入 `fileParser`。当前支持本地原件，OSS/S3 和自定义存储会返回 `NOT_SUPPORTED`。
 
 ## 选择服务实现
 
-服务启动配置面向部署人员和可信代码，包括目录、存储、向量化与凭据引用。类型和解析器从 `@mewvis/knowledge-service/configuration` 引入。它与业务端调用 `sdk.connect` 用的连接参数分开维护。
-
-| 方式 | 创建入口 | 适用情况 |
-| --- | --- | --- |
-| 内置 | `createKnowledgeService({ provider: "builtin", storage })` | 本地维护数据库和任务，可注入解析或向量服务 |
-| 同协议 | `createKnowledgeService({ provider: "mewvis", endpoint, credentialRef }, { resolveCredential })` | 转发到本机或远端完整 RPC 地址 |
-| 只读示例 | `createKnowledgeService({ provider: "mock" })` | 用固定资料测试工作台 |
-| 已注册适配器 | `createKnowledgeService({ provider: "adapter", adapter, options }, { adapterRegistry })` | 通过启动配置选择一个已注册的实现 |
-| 自定义 | `createKnowledgeService({ provider: "custom", implementation })` | 进程内函数、本机进程或其他协议的服务，由可信代码提供适配 |
-| 已有 v2 通道 | `createKnowledgeProviderService({ transport, bytes, close })` | 已经实现 RPC 时直接包装，字节通道与关闭钩子按需提供 |
-
-### 注册与配置适配器
-
-服务启动时按名称选择工厂。默认注册表包含 `weknora` 和 `http-search`，可直接使用[HTTP 检索配置](knowledge-app.md#配置已有检索接口)。`builtin`、`mewvis` 和 `mock` 继续使用独立的 `provider` 配置。
-
-新增私有协议时，在可信服务代码中注册一次。下例假设已有一个 `openCatalog` 客户端，它接受服务地址及可选的取凭据函数，返回符合下文 `KnowledgeSearchSource` 契约的对象。适配器负责检查自己的选项，`create` 每次返回一个新实例。
+`sdk.connect`、`createKnowledgeService`、`startKnowledgeServer` 的 `configuration` 和 CLI 配置文件统一使用 `{ provider, config }`。服务商 ID 直接选择工厂。配置中只接受数据，旧的 `adapter`、`custom` 包装和顶层 `storage` 已移除。
 
 ```ts
-import { KnowledgeError } from "@mewvis/knowledge-sdk";
-import { startKnowledgeServer } from "@mewvis/knowledge-service/server";
-import {
-  createKnowledgeAdapterRegistry,
-  createKnowledgeSearchProvider,
-} from "@mewvis/knowledge-service";
-
-const adapterRegistry = createKnowledgeAdapterRegistry([
-  {
-    id: "team.catalog",
-    name: "团队资料",
-    configSchema: {
-      type: "object",
-      additionalProperties: false,
-      required: ["dataset", "endpoint"],
-      properties: {
-        dataset: { type: "string", minLength: 1 },
-        endpoint: { type: "string", format: "uri" },
-        apiKey: { type: "string", writeOnly: true },
-      },
-    },
-    async create({ options, endpoint, credential, fetch }) {
-      const { dataset } = options;
-      if (typeof dataset !== "string" || !dataset.trim()) {
-        throw new KnowledgeError({
-          code: "INVALID_ARGUMENT",
-          message: "请指定资料集。",
-        });
-      }
-      const source = await openCatalog({ dataset, endpoint, credential, fetch });
-      return createKnowledgeSearchProvider(source);
-    },
-  },
-]);
-
-await startKnowledgeServer({
-  configurationFile: "/etc/mewvis/knowledge.json",
-  serviceOptions: { adapterRegistry, resolveCredential },
-});
-```
-
-对应的配置文件可以写成
-
-```json
-{
-  "provider": "adapter",
-  "adapter": "team.catalog",
-  "endpoint": "https://catalog.example.com/search",
-  "credentialRef": "catalog-reader",
-  "options": { "dataset": "handbook" }
+const connection = { provider: "builtin", config: { directory: "./data" } };
+const service = await createKnowledgeService(connection);
+try {
+  const transport = service.createTransport({ subjectId: "reader", methods: ["bases.list"] });
+  // 将限定了身份和权限的通道交给调用方。
+} finally {
+  await service.close();
 }
 ```
 
-- 将同一个注册表传给 `createServiceSDK({ adapterRegistry })` 即可在 SDK 发现声明了 `configSchema` 的适配器。动态表单中的 `endpoint` 映射为服务地址，`apiKey` 绑定到凭据读取函数，其他字段进入 `options`。只有明确设置 `allowBrowserConnections: true` 的适配器才在独立网页开放。
-- 每个注册表独立保存工厂，`ids` 列出名称，`get(id)` 查找工厂。重名报 `CONFLICT`，未注册报 `NOT_SUPPORTED`，不会创建 SQLite 作为后备。需要随默认 CLI 一起发布的适配器可加入 `registry.ts` 的内置清单并重新构建。
-- 工厂只接收已冻结的 `options`、可选的 `endpoint`、`fetch` 和可选的 `credential()`。该函数只解析当前 `credentialRef`，可在发请求前调用以支持凭据轮换。进程内实现可以省略地址和凭据。配置只存非敏感参数，禁止从配置加载脚本。
-- 适配器可返回 `createKnowledgeSearchProvider`、`defineKnowledgeProvider` 或实现了 v2 通道的 `KnowledgeProvider`。它们共用授权、范围校验、文件授权与关闭逻辑。工厂在返回前失败时负责清理自身已申请的资源。服务接收实例后负责关闭。
-- 切换数据空间时应更新 `serviceId`，避免历史选库指向新数据。同一数据空间重启或轮换凭据时保持 ID 稳定。
+启动配置可以额外指定由服务端持有的目录、Embedding 配置、凭据引用和直传来源。`parseKnowledgeProviderConfiguration(input, registry)` 用于单独校验并冻结启动配置。只读的 `sdk.listProviders()` 仅返回公开描述和连接参数规则。
+
+### 注册与配置适配器
+
+新增随包发布的实现时，在 `providers/<id>/index.ts` 声明服务商，通过动态导入加载同目录的 `service.ts`。将注册项导入 `providers/registry.ts` 并加入默认列表。构建后 SDK、CLI 与配置文件都能识别该 ID。本机独立网页还要求注册项明确设置 `allowBrowserConnections: true`。
+
+下例中，接入方的 `openCatalog` 每次创建一个符合 SDK `KnowledgeProvider` 契约的实例。
+
+```ts
+import { defineProvider } from "../definition.js";
+
+export default defineProvider({
+  id: "team.catalog",
+  name: "团队资料",
+  credentialField: "accessKey",
+  configSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["endpoint", "accessKey"],
+    properties: {
+      endpoint: { type: "string", format: "uri", title: "服务地址" },
+      accessKey: { type: "string", writeOnly: true, minLength: 1, title: "访问密钥" },
+    },
+  },
+  async create(config, { credential, fetch }) {
+    const { openCatalog } = await import("./service.js");
+    return openCatalog(config.endpoint as string, { credential, fetch });
+  },
+});
+```
+
+宿主私有的实现可从 `@mewvis/knowledge-service` 引入 `defineProvider`，通过 `registry.with(...)` 追加到独立的注册表。若只允许指定的服务商，使用 `createProviderRegistry([catalog])`。两种方式都不会改变默认列表。
+
+```ts
+import { createServiceSDK, registry } from "@mewvis/knowledge-service";
+import { startKnowledgeServer } from "@mewvis/knowledge-service/server";
+import catalog from "./catalog/index.js";
+
+const providers = registry.with(catalog);
+const sdk = createServiceSDK({ registry: providers });
+const descriptor = sdk.getProvider("team.catalog");
+
+const server = await startKnowledgeServer({
+  configurationFile: "./knowledge.json",
+  serviceOptions: { registry: providers, resolveCredential },
+});
+```
+
+`knowledge.json` 可以引用宿主管理的密钥。
+
+```json
+{
+  "provider": "team.catalog",
+  "config": {
+    "endpoint": "https://example.org/search",
+    "credentialRef": "TEAM_CATALOG_KEY"
+  }
+}
+```
+
+- `credentialField` 指定一个 `writeOnly` 字符串字段。SDK 连接时传入该字段的值，服务端启动时可以改用 `config.credentialRef`。两者互斥。工厂通过绑定到当前连接的 `credential()` 读取密钥，可在每次请求时重新获取。
+- `create` 收到已校验、冻结并移除绑定密钥的配置。可返回 `createKnowledgeSearchProvider`、`defineKnowledgeProvider` 构造的实例，也可返回完整的 `KnowledgeService`。工厂在返回前负责清理初始化失败产生的资源，服务接收实例后负责关闭。
+- 注册表的 `ids` 列出名称，`get(id)` 查找工厂。重复 ID 报 `CONFLICT`，未知 ID 报 `NOT_SUPPORTED`。查询服务商列表不会加载 SQLite、解析器或外部服务实现。
+- 切换数据空间时更新 `serviceId`，避免历史选库指向新数据。同一数据空间重启或轮换凭据时保持 ID 稳定。
 
 ### 直接注入实现
 
@@ -159,7 +160,7 @@ await startKnowledgeServer({
 
 ```ts
 import {
-  createKnowledgeService,
+  createKnowledgeProviderService,
   createKnowledgeSearchProvider,
 } from "@mewvis/knowledge-service";
 
@@ -173,10 +174,10 @@ const implementation = createKnowledgeSearchProvider({
     return rows.map(row => ({ title: row.title, text: row.excerpt }));
   },
 });
-const service = await createKnowledgeService({ provider: "custom", implementation });
+const service = createKnowledgeProviderService(implementation);
 ```
 
-同一个 `configuration: { provider: "custom", implementation }` 也可以交给 `startKnowledgeServer`。每个实现实例由一个服务负责关闭。自定义实现只接受可信代码注入，CLI 配置、连接管理和业务请求均不能加载代码。工作台使用的最小方法集包括 `service.describe`、`service.probe`、`bases.list` 和 `search`。
+需要通过 SDK 或独立服务发现该实现时，将上述构造逻辑放入注册项的 `create` 工厂。每个实现实例由一个服务负责关闭。自定义实现只接受可信代码注入，CLI 配置、连接管理和业务请求均不能加载代码。工作台使用的最小方法集包括 `service.describe`、`service.probe`、`bases.list` 和 `search`。
 
 ### 接入原始文件和查询接口
 
@@ -259,7 +260,7 @@ import { createKnowledgeService } from "@mewvis/knowledge-service";
 
 const knowledge = await createKnowledgeService({
   provider: "builtin",
-  storage: { kind: "sqlite", directory: "/caller/owned/knowledge" },
+  config: { directory: "/caller/owned/knowledge" },
 });
 
 try {
@@ -338,13 +339,15 @@ SQLite 后端在指定目录创建 `knowledge.sqlite`，运行时可能出现 `-
 const knowledge = await createKnowledgeService(
   {
     provider: "builtin",
-    storage: { kind: "sqlite", directory: "/caller/owned/knowledge" },
-    embedding: {
-      provider: "openai-compatible",
-      endpoint: "https://embedding.example/v1",
-      model: "embedding-model",
-      credentialRef: "embedding-secret",
-      options: { batchSize: 32, queryTimeoutMs: 5000 },
+    config: {
+      directory: "/caller/owned/knowledge",
+      embedding: {
+        provider: "openai-compatible",
+        endpoint: "https://embedding.example/v1",
+        model: "embedding-model",
+        credentialRef: "embedding-secret",
+        options: { batchSize: 32, queryTimeoutMs: 5000 },
+      },
     },
   },
   {

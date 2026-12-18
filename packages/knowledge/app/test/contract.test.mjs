@@ -3,12 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import {
-  createKnowledgeAdapterRegistry,
-  createKnowledgeSearchProvider,
-} from "@mewvis/knowledge-service";
+import { createKnowledgeSearchProvider } from "@mewvis/knowledge-service";
 import { KNOWLEDGE_METHODS } from "@mewvis/knowledge-sdk";
-import { startTestServer } from "./server.mjs";
+import { startTestServer, providerOptions } from "./server.mjs";
 import { connect, contents, file, verifyContract } from "./contract.mjs";
 import { listen, objectStore } from "./direct-fixture.mjs";
 
@@ -28,7 +25,7 @@ async function builtin(t) {
   t.after(() => rm(directory, { recursive: true, force: true }));
   return open(t, {
     provider: "builtin",
-    storage: { kind: "sqlite", directory },
+    config: { directory },
   });
 }
 function proxy(t, endpoint, transferOrigins = []) {
@@ -36,33 +33,23 @@ function proxy(t, endpoint, transferOrigins = []) {
     t,
     {
       provider: "mewvis",
-      endpoint,
-      credentialRef: "upstream",
-      transferOrigins,
+      config: { endpoint, credentialRef: "upstream", transferOrigins },
     },
     { serviceOptions: { resolveCredential: () => "host-secret" } },
   );
 }
 async function directApp(t, store, overrides = {}) {
-  const adapterRegistry = createKnowledgeAdapterRegistry([
-    { id: "objects", create: store.create },
+  const { configuration, serviceOptions } = providerOptions(store.create, [
+    store.origin,
   ]);
-  return open(
-    t,
-    {
-      provider: "adapter",
-      adapter: "objects",
-      transferOrigins: [store.origin],
-    },
-    { serviceOptions: { adapterRegistry }, ...overrides },
-  );
+  return open(t, configuration, { serviceOptions, ...overrides });
 }
 const fixtures = {
   builtin,
   async forwarded(t) {
     return proxy(t, await builtin(t));
   },
-  mock: (t) => open(t, { provider: "mock" }),
+  mock: (t) => open(t, { provider: "mock", config: {} }),
   async "http-search"(t) {
     const endpoint = await listen(t, async (req, res) => {
       if (req.method === "HEAD") return res.end();
@@ -78,10 +65,13 @@ const fixtures = {
       );
     });
     return open(t, {
-      provider: "adapter",
-      adapter: "http-search",
-      endpoint,
-      options: { serviceId: "external", baseId: "team", baseName: "team" },
+      provider: "http-search",
+      config: {
+        endpoint,
+        serviceId: "external",
+        baseId: "team",
+        baseName: "team",
+      },
     });
   },
   async custom(t) {
@@ -114,7 +104,10 @@ const fixtures = {
         return text?.includes(query) ? [{ title: "manual", text }] : [];
       },
     });
-    return open(t, { provider: "custom", implementation });
+    const { configuration, serviceOptions } = providerOptions(
+      () => implementation,
+    );
+    return open(t, configuration, { serviceOptions });
   },
   async "direct HTTP"(t) {
     return directApp(t, await objectStore(t));

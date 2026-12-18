@@ -1,6 +1,10 @@
 import { KnowledgeError } from "../errors.js";
 import type { KnowledgeJsonValue, KnowledgeMetadata } from "../contracts.js";
-import type { ConfigurationSchema, ConfigurationField } from "../provider.js";
+import type {
+  ConfigurationSchema,
+  ConfigurationField,
+  KnowledgeProviderDescriptor,
+} from "../provider.js";
 import { copyJson, freeze, isRecord } from "./validation.js";
 
 function invalid(path: string): never {
@@ -71,6 +75,7 @@ function parse(
           !["https:", "http:"].includes(url.protocol) ||
           url.username ||
           url.password ||
+          url.search ||
           url.hash
         )
           invalid(path);
@@ -81,7 +86,7 @@ function parse(
   }
 }
 
-export function checkSchema(field: ConfigurationField): void {
+function checkSchema(field: ConfigurationField): void {
   if (!field || typeof field !== "object" || Array.isArray(field))
     invalid("schema");
   const common = ["type", "title", "description", "writeOnly", "default"];
@@ -167,4 +172,28 @@ export function validate(
   return freeze(
     parse(schema, copyJson(config, "INVALID_ARGUMENT"), "config"),
   ) as KnowledgeMetadata;
+}
+
+/** Validate and snapshot just the public portion of a driver or service registration. */
+export function parseProviderDescriptor(
+  input: KnowledgeProviderDescriptor,
+): KnowledgeProviderDescriptor {
+  const { id, name, description, configSchema } = input ?? {};
+  if (
+    typeof id !== "string" ||
+    !/^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$/.test(id) ||
+    typeof name !== "string" ||
+    !name.trim() ||
+    (description !== undefined && typeof description !== "string") ||
+    configSchema?.type !== "object"
+  )
+    invalid("provider");
+  const descriptor = freeze(
+    copyJson(
+      { id, name, configSchema, ...(description ? { description } : {}) },
+      "INVALID_ARGUMENT",
+    ),
+  ) as KnowledgeProviderDescriptor;
+  checkSchema(descriptor.configSchema);
+  return descriptor;
 }

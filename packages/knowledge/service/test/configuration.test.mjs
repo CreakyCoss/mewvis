@@ -9,31 +9,33 @@ test("caller-selected backends are explicit, isolated host configuration", () =>
   const configs = [
     {
       provider: "builtin",
-      storage: { kind: "sqlite", directory: "/caller/owned/knowledge" },
+      config: { directory: "/caller/owned/knowledge", files: true },
     },
     {
       provider: "builtin",
-      storage: {
-        kind: "mongodb",
-        uri: "mongodb://localhost:27017/?replicaSet=rs0",
-        database: "knowledge_c",
-        credentialRef: "mongo-secret",
-      },
-      embedding: {
-        provider: "cloud-adapter",
-        endpoint: "https://embedding.example/v1",
-        model: "model-a",
-        dimensions: 768,
-        credentialRef: "embedding-secret",
+      config: {
+        files: true,
+        mongodb: {
+          uri: "mongodb://localhost:27017/?replicaSet=rs0",
+          database: "knowledge_c",
+          credentialRef: "mongo-secret",
+        },
+        embedding: {
+          provider: "cloud-adapter",
+          endpoint: "https://embedding.example/v1",
+          model: "model-a",
+          dimensions: 768,
+          credentialRef: "embedding-secret",
+        },
       },
     },
   ];
   for (const config of configs) {
     const result = parseKnowledgeProviderConfiguration(config);
     assert.deepEqual(result, config);
-    assert.notEqual(result.storage, config.storage);
-    assert.ok(Object.isFrozen(result.storage));
-    assert.ok(!Object.isFrozen(config.storage));
+    assert.notEqual(result.config, config.config);
+    assert.ok(Object.isFrozen(result.config));
+    assert.ok(!Object.isFrozen(config.config));
   }
 });
 
@@ -76,11 +78,10 @@ test("original storage is caller-selected independently from metadata storage an
     assert.notEqual(original, attachmentStorage);
     const config = parseKnowledgeProviderConfiguration({
       provider: "builtin",
-      storage: { kind: "sqlite", directory: "/caller/metadata" },
-      attachmentStorage,
+      config: { directory: "/caller/metadata", attachmentStorage },
     });
-    assert.deepEqual(config.attachmentStorage, attachmentStorage);
-    assert.ok(Object.isFrozen(config.attachmentStorage));
+    assert.deepEqual(config.config.attachmentStorage, attachmentStorage);
+    assert.ok(Object.isFrozen(config.config.attachmentStorage));
   }
   for (const config of [
     {},
@@ -118,171 +119,127 @@ test("original storage is caller-selected independently from metadata storage an
     () =>
       parseKnowledgeProviderConfiguration({
         provider: "mewvis",
-        endpoint: "https://knowledge.example/rpc",
-        attachmentStorage: { kind: "local", storageId: "a", directory: "/a" },
+        config: {
+          endpoint: "https://knowledge.example/rpc",
+          attachmentStorage: { kind: "local", storageId: "a", directory: "/a" },
+        },
       }),
     (error) => error.code === "INVALID_ARGUMENT",
   );
 });
 
-test("configuration validation does not invent storage or accept secrets in public fields", () => {
-  for (const config of [
+test("connection envelopes are strict and obsolete configuration formats are rejected", () => {
+  const parse = parseKnowledgeProviderConfiguration;
+  const endpoint = "https://example.com";
+  for (const invalid of [
     {},
     { backend: {} },
-    { provider: "builtin", storage: { kind: "sqlite", directory: " " } },
-    {
-      provider: "builtin",
-      storage: { kind: "sqlite", directory: "/a", hostDatabase: "/config.db" },
-    },
-    {
-      provider: "builtin",
-      storage: {
-        kind: "mongodb",
-        uri: "mongodb://user:password@localhost:27017",
-        database: "a",
+    { provider: "builtin", storage: { kind: "sqlite", directory: "/a" } },
+    { provider: "custom", implementation: "module.js" },
+    { provider: "adapter", adapter: "weknora" },
+    { provider: "mock" },
+    { provider: "mewvis", endpoint },
+    { provider: "mock", config: {}, storage: {} },
+    ...[
+      {},
+      { directory: " " },
+      { directory: "/a", hostDatabase: "/config.db" },
+      {
+        directory: "/a",
+        embedding: { provider: "cloud", endpoint, model: "m", dimensions: 0 },
       },
-    },
-    {
-      provider: "builtin",
-      storage: { kind: "mongodb", uri: "http://localhost", database: "a" },
-    },
-    {
-      provider: "mewvis",
-      endpoint: "file:///data",
-    },
-    {
-      provider: "mewvis",
-      endpoint: "https://user:password@example.com",
-    },
-    {
-      provider: "mewvis",
-      endpoint: "https://example.com",
+      {
+        directory: "/a",
+        files: false,
+        attachmentStorage: { kind: "local", storageId: "one", directory: "a" },
+      },
+      ...["http://localhost", "mongodb://user:password@localhost:27017"].map(
+        (uri) => ({ mongodb: { uri, database: "a" } }),
+      ),
+    ].map((config) => ({ provider: "builtin", config })),
+    ...[
+      { endpoint, token: "abc", credentialRef: "other" },
+      { endpoint, apiKey: "secret" },
+      { endpoint, embedding: {} },
+      { endpoint, credentialRef: " " },
+      ...[
+        "file:///data",
+        "https://a:b@example.com",
+        "https://example.org?secret=x",
+      ].map((endpoint) => ({ endpoint })),
+    ].map((config) => ({ provider: "mewvis", config })),
+    { provider: "mock", config: { credentialRef: "SECRET" } },
+    { provider: "mock", config: { transferOrigins: [] } },
+    { provider: "mock", config: { getToken() {} } },
+  ]) {
+    assert.throws(() => parse(invalid), { code: "INVALID_ARGUMENT" });
+  }
+  assert.throws(() => parse({ provider: "../evil.js", config: {} }), {
+    code: "NOT_SUPPORTED",
+  });
+});
+test("SDK fields and trusted configuration share validation and defaults without exposing references", async () => {
+  const { createServiceSDK } = await import("@mewvis/knowledge-service");
+  const sdk = createServiceSDK();
+  const publicInput = {
+    provider: "weknora",
+    config: {
+      endpoint: "https://example.org/api/v1",
+      baseId: "docs",
       apiKey: "secret",
     },
-    {
-      provider: "mewvis",
-      endpoint: "https://example.com",
-      embedding: {
-        provider: "other",
-        endpoint: "https://example.com",
-        model: "other",
-      },
-    },
-    {
-      provider: "builtin",
-      storage: { kind: "sqlite", directory: "/a" },
-      embedding: {
-        provider: "cloud",
-        endpoint: "https://example.com",
-        model: "m",
-        dimensions: 0,
-      },
-    },
-  ])
-    assert.throws(
-      () => parseKnowledgeProviderConfiguration(config),
-      (error) => error.code === "INVALID_ARGUMENT",
-    );
-});
-
-test("provider selection keeps credentials and storage separate and rejects obsolete backend configs", async () => {
-  const { parseKnowledgeProviderConfiguration: parse } =
-    await import("@mewvis/knowledge-service/configuration");
-  const storage = { kind: "sqlite", directory: "/example" };
-  const remote = {
-    provider: "mewvis",
-    endpoint: "http://127.0.0.1:4321/api/knowledge",
-    credentialRef: "api",
   };
-  for (const backend of [
-    storage,
-    { kind: "remote", ...remote },
-    { kind: "remote", ...remote, provider: "mewvis-v1" },
-  ])
-    assert.throws(() => parse({ backend }), { code: "INVALID_ARGUMENT" });
-  for (const item of [
-    remote,
-    { provider: "mock" },
-    { provider: "builtin", storage },
-  ])
-    assert.deepEqual(parse(item), item);
-  for (const item of [
-    { provider: "mock", storage },
-    { provider: "custom", implementation: "external.js" },
-    { provider: "builtin" },
-    { ...remote, storage },
-    { ...remote, token: "x" },
-    { ...remote, endpoint: "https://user:secret@example.test" },
-  ])
-    assert.throws(() => parse(item), { code: "INVALID_ARGUMENT" });
-});
-
-test("a named adapter accepts immutable data only and rejects legacy remote names", async () => {
-  const { parseKnowledgeProviderConfiguration: parse } =
-    await import("@mewvis/knowledge-service/configuration");
-  const remote = {
-    provider: "adapter",
-    adapter: "company.catalog-v2",
-    endpoint: "https://example.test/search",
-    credentialRef: "company",
-    options: { base: { name: "Docs" } },
+  const serviceInput = {
+    provider: "weknora",
+    config: {
+      endpoint: publicInput.config.endpoint,
+      baseId: "docs",
+      credentialRef: "API_KEY",
+    },
   };
-  const result = parse(remote);
-  assert.deepEqual(result, remote);
+  const parse = parseKnowledgeProviderConfiguration;
+  assert.deepEqual(parse(publicInput).config, sdk.validateConfig(publicInput));
+  assert.equal(parse(serviceInput).config.allowImport, false);
+  assert.throws(() => sdk.validateConfig(serviceInput), {
+    code: "INVALID_ARGUMENT",
+  });
   assert.throws(
     () =>
       parse({
-        backend: {
-          kind: "remote",
-          provider: remote.adapter,
-          endpoint: remote.endpoint,
-        },
+        ...publicInput,
+        config: { ...publicInput.config, credentialRef: "KEY" },
       }),
     { code: "INVALID_ARGUMENT" },
   );
-  remote.options.base.name = "updated";
-  assert.equal(result.options.base.name, "Docs");
-  assert(Object.isFrozen(result.options.base));
-  assert.deepEqual(parse({ provider: "adapter", adapter: "in-process" }), {
-    provider: "adapter",
-    adapter: "in-process",
-  });
-  for (const patch of [
-    ...[
-      "",
-      "mock",
-      "builtin",
-      "mewvis",
-      "custom",
-      "adapter",
-      "../file",
-      "@scope/pkg",
-      "http://host",
-      "__proto__",
-      "a..b",
-      "UPPER",
-      "x".repeat(65),
-    ].map((adapter) => ({ adapter })),
-    { storage: {} },
-    { embedding: {} },
-    { token: "secret" },
-    { implementation: "module.js" },
-    { options: [] },
-    { endpoint: "https://a:b@example.org" },
-    { endpoint: "https://example.org?secret=x" },
-    { endpoint: "file:///tmp/adapter" },
-    { credentialRef: " " },
-    { options: { getToken() {} } },
-  ])
-    assert.throws(() => parse({ ...remote, ...patch }), {
-      code: "INVALID_ARGUMENT",
-    });
+  assert.throws(
+    () =>
+      parse({
+        ...serviceInput,
+        config: { ...serviceInput.config, baseId: "" },
+      }),
+    { code: "INVALID_ARGUMENT" },
+  );
+});
+test("trusted startup keeps connection snapshots separate from host data", () => {
+  const input = {
+    provider: "http-search",
+    config: {
+      endpoint: "https://example.org/search",
+      serviceId: "test",
+      baseId: "docs",
+      baseName: "Docs",
+      fields: { title: "name" },
+    },
+  };
+  const snapshot = parseKnowledgeProviderConfiguration(input);
+  input.config.fields.title = "changed";
+  assert.equal(snapshot.config.fields.title, "name");
+  assert.ok(Object.isFrozen(snapshot.config.fields));
 });
 
 test("file destinations must be explicit secure origins or loopback HTTP", () => {
   for (const provider of [
-    { provider: "mewvis", endpoint: "https://example.org/rpc" },
-    { provider: "adapter", adapter: "files" },
+    { provider: "mewvis", config: { endpoint: "https://example.org/rpc" } },
   ]) {
     const transferOrigins = [
       "https://files.example",
@@ -290,8 +247,10 @@ test("file destinations must be explicit secure origins or loopback HTTP", () =>
       "http://[::1]:8080",
     ];
     assert.deepEqual(
-      parseKnowledgeProviderConfiguration({ ...provider, transferOrigins })
-        .transferOrigins,
+      parseKnowledgeProviderConfiguration({
+        ...provider,
+        config: { ...provider.config, transferOrigins },
+      }).config.transferOrigins,
       transferOrigins,
     );
     for (const origin of [
@@ -309,7 +268,7 @@ test("file destinations must be explicit secure origins or loopback HTTP", () =>
         () =>
           parseKnowledgeProviderConfiguration({
             ...provider,
-            transferOrigins: [origin],
+            config: { ...provider.config, transferOrigins: [origin] },
           }),
         { code: "INVALID_ARGUMENT" },
       );

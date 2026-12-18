@@ -1,7 +1,4 @@
-import type {
-  KnowledgeConnection,
-  KnowledgeAttachmentReference,
-} from "@mewvis/knowledge-sdk";
+import type { KnowledgeConnection } from "@mewvis/knowledge-sdk";
 
 export type KnowledgeView = "workspace" | "manage" | "tasks";
 export interface WorkspaceProps {
@@ -10,10 +7,4 @@ export interface WorkspaceProps {
   readonly preferences?: Pick<Storage, "getItem" | "setItem">;
   readonly onUnauthenticated: () => void;
   readonly onConnectionSettings?: () => void;
-  readonly onDownloadAttachment: (
-    reference: KnowledgeAttachmentReference,
-  ) => Promise<void>;
-  readonly onOpenAttachment: (
-    reference: KnowledgeAttachmentReference,
-  ) => Promise<void>;
 }

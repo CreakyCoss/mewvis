@@ -1,10 +1,10 @@
 import { readProviderJson } from "../../provider-json.js";
-import type { KnowledgeEmbeddingConfiguration } from "../../configuration.js";
+import type { KnowledgeEmbeddingConfiguration } from "./configuration.js";
 import { KnowledgeError } from "@mewvis/knowledge-sdk";
 import type {
   KnowledgeEmbeddingProvider,
   KnowledgeServiceOptions,
-} from "../../types.js";
+} from "../../index.js";
 import { checkSignal, fail, hash, positive } from "../../util.js";
 
 export function normalized(

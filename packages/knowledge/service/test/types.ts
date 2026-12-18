@@ -58,7 +58,7 @@ const wrongRead: ReturnType<KnowledgeAttachmentStorage["get"]> =
 void wrongRead;
 
 import {
-  createKnowledgeAdapterRegistry,
+  createProviderRegistry,
   createKnowledgeService,
   createKnowledgeSearchProvider,
 } from "@mewvis/knowledge-service";
@@ -89,6 +89,7 @@ const implementation = defineKnowledgeProvider({
     },
   },
 });
+// @ts-expect-error Implementations must be registered before connecting.
 void createKnowledgeService({ provider: "custom", implementation });
 void createKnowledgeSearchProvider({
   serviceId: "raw",
@@ -122,64 +123,45 @@ void createKnowledgeSearchProvider({
   },
 });
 
-const adapterRegistry = createKnowledgeAdapterRegistry([
+const registry = createProviderRegistry([
   {
     id: "catalog",
-    async create(context) {
+    name: "Catalog",
+    credentialField: "key",
+    configSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        key: { type: "string", writeOnly: true },
+        dataset: { type: "integer" },
+      },
+    },
+    async create(config, context) {
+      void config.dataset;
       const credential: string | undefined = await context.credential?.();
       void credential;
       // @ts-expect-error The resolver only exposes the configured reference.
       await context.credential?.("other");
-      // @ts-expect-error No database options or access grants in adapter context.
-      void context.storage;
+      // @ts-expect-error Factories cannot choose a reference.
+      void context.resolveCredential;
       return implementation;
     },
   },
 ]);
 void createKnowledgeService(
-  { provider: "adapter", adapter: "catalog", options: { dataset: 1 } },
-  { adapterRegistry },
+  { provider: "catalog", config: { dataset: 1 } },
+  { registry },
 );
-
-import {
-  parseKnowledgeProviderConfiguration,
-  type KnowledgeProviderConfiguration,
-} from "@mewvis/knowledge-service/configuration";
-const configuration: KnowledgeProviderConfiguration = {
+void createKnowledgeService({
   provider: "builtin",
-  storage: { kind: "sqlite", directory: "/caller/owned/data" },
-};
-void parseKnowledgeProviderConfiguration(configuration);
-void parseKnowledgeProviderConfiguration({
+  // @ts-expect-error Deployment settings belong in config.
+  storage: { kind: "sqlite", directory: "data" },
+});
+// @ts-expect-error New providers require a public descriptor and a schema.
+registry.with({ id: "other", create: () => implementation });
+import { parseKnowledgeProviderConfiguration } from "@mewvis/knowledge-service/configuration";
+const connection = parseKnowledgeProviderConfiguration({
   provider: "builtin",
-  storage: { kind: "sqlite", directory: "/caller/metadata" },
-  attachmentStorage: {
-    kind: "object-storage",
-    storageId: "originals-v1",
-    provider: "aliyun-oss",
-    bucket: "originals",
-    credentialRef: "oss-secret",
-  },
-} satisfies KnowledgeProviderConfiguration);
-const invalidOriginals: KnowledgeProviderConfiguration = {
-  provider: "mewvis",
-  endpoint: "https://knowledge.example",
-  // @ts-expect-error A delegated knowledge service owns its original-file storage.
-  attachmentStorage: {
-    kind: "local",
-    storageId: "originals-v1",
-    directory: "/caller/originals",
-  },
-};
-void invalidOriginals;
-const invalidConfig: KnowledgeProviderConfiguration = {
-  provider: "mewvis",
-  endpoint: "https://example.test",
-  // @ts-expect-error A remote service owns its embedding configuration.
-  embedding: {
-    provider: "other",
-    endpoint: "https://example.test",
-    model: "m",
-  },
-};
-void invalidConfig;
+  config: { directory: "data" },
+});
+void createKnowledgeService(connection);
