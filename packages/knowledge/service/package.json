@@ -8,9 +8,21 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./server": {
+      "types": "./dist/server/application.d.ts",
+      "default": "./dist/server/application.js"
+    },
+    "./configuration": {
+      "types": "./dist/configuration.d.ts",
+      "default": "./dist/configuration.js"
+    },
     "./attachments": {
-      "types": "./dist/attachments/index.d.ts",
-      "default": "./dist/attachments/index.js"
+      "types": "./dist/providers/builtin/attachments/index.d.ts",
+      "default": "./dist/providers/builtin/attachments/index.js"
+    },
+    "./cli": {
+      "types": "./dist/server/cli.d.ts",
+      "default": "./dist/server/cli.js"
     }
   },
   "files": [
@@ -25,7 +37,8 @@
     "test": "pnpm build && tsc -p test/tsconfig.json && node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@mewvis/knowledge-sdk": "workspace:*"
+    "@mewvis/knowledge-sdk": "workspace:*",
+    "pdfjs-dist": "6.4.299"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

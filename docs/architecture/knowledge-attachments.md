@@ -6,13 +6,15 @@
 
 ## 配置与接入边界
 
-宿主启动配置新增可选 `attachmentStorage`，与 `backend`、`embedding` 并列。服务工厂未配置时不隐式保存文件；独立应用会默认注入 `<data>/originals` 本地存储。业务请求不接受目录、Bucket、对象 Key、供应商配置或长期凭据。
+自定义服务若只接收文件并返回任务，可使用[临时文件导入适配](knowledge-service.md#接入原始文件和查询接口)。暂存区在内存中校验并传递原件，交接后不再持有文件，长期保存由接收方负责。
+
+内置服务启动配置包括可选的 `attachmentStorage`。服务工厂未配置时不隐式保存文件。独立应用和 `createServiceSDK()` 为内置 SQLite 默认注入 `<data>/originals` 本地存储。业务请求不接受目录、Bucket、对象 Key、供应商配置或长期凭据。
 
 ```ts
 import {
   parseKnowledgeAttachmentStorageConfiguration,
-  parseKnowledgeServiceConfiguration,
-} from "@mewvis/knowledge-sdk/configuration";
+  parseKnowledgeProviderConfiguration,
+} from "@mewvis/knowledge-service/configuration";
 
 // 仅校验并冻结配置，不创建目录或连接云服务。
 const local = parseKnowledgeAttachmentStorageConfiguration({
@@ -49,19 +51,22 @@ const custom = parseKnowledgeAttachmentStorageConfiguration({
   options: { namespace: "project-a" },
 });
 
-const configuration = parseKnowledgeServiceConfiguration({
-  backend: { kind: "sqlite", directory: "/caller/owned/metadata" },
+const configuration = parseKnowledgeProviderConfiguration({
+  provider: "builtin",
+  storage: { kind: "sqlite", directory: "/caller/owned/metadata" },
   attachmentStorage: local,
 });
 ```
 
 `storageId` 是持久化存储绑定，不是业务授权。SQLite 已记录并核对本地 `storageId` 和规范化目录的绑定，禁止更改目录、Bucket 或前缀后把旧附件悄悄指向另一个位置；切换位置需要明确的数据移动流程。`options` 只保存非秘密参数，凭据通过 `credentialRef` 交给调用方解析。
 
-`remote` 表示委托给完整的远端知识库服务，其附件存储和 Embedding 均由远端负责，因此不能同时传入本地 `attachmentStorage` 或 `embedding`。远端是否支持原件上传、下载，由能力发现决定。
+`provider: "mewvis"` 表示委托给完整的远端知识库服务，其附件存储和 Embedding 均由远端负责，因此不能同时传入本地 `attachmentStorage` 或 `embedding`。远端是否支持原件上传、下载，由能力发现决定。
 
 ## 业务接口
 
-`KnowledgeClient.attachments` 直接定义在 SDK 的 `src/index.ts`，通过现有 Transport 调用：
+需要直接上传、下载时，可用 `KnowledgeConnection.attachments.upload` 和 `download`。
+
+底层 `KnowledgeClient.attachments` 直接定义在 SDK 的 `index.ts`，通过现有 Transport 调用：
 
 | 方法             | 语义                                                                  |
 | ---------------- | --------------------------------------------------------------------- |
@@ -81,7 +86,7 @@ const configuration = parseKnowledgeServiceConfiguration({
 
 ## 上传与文档关联
 
-流程为：导入层计算原件摘要与大小 → 申请上传凭证 → 独立通道传输 → `completeUpload` 校验发布 → 解析出标准文本 → `source.attachmentId` 关联同库 ready 原件 → 标准文本入库。
+导入层计算原件摘要与大小，申请上传凭证并在独立通道传输。完成上传后按能力选择是否预览，提交时只传附件引用。服务在任务中解析原件并维护文档关联。
 
 以下示例适用于配置本地附件存储的 SQLite 服务；`transferBytes` 由接入方通过 `createAttachmentGateway(access)` 或独立应用的 HTTP 文件入口实现：
 
@@ -111,17 +116,10 @@ const original = await knowledge.attachments.completeUpload({
   knowledgeBaseId: "base-a",
   attachmentId: upload.attachment.id,
 });
-const job = await knowledge.documents.import({
+const job = await knowledge.documents.importFiles({
   knowledgeBaseId: "base-a",
-  documents: [
-    {
-      externalId: "manual/chapter-1",
-      title: "第一章",
-      text: "解析后的标准文本。",
-      source: { attachmentId: original.id, mediaType: original.mediaType },
-    },
-  ],
-  duplicatePolicy: "replace",
+  attachmentIds: [original.id],
+  duplicatePolicy: "skip",
 });
 ```
 
@@ -133,18 +131,32 @@ const job = await knowledge.documents.import({
 
 文件不作为 Base64、字节数组或本机路径进入 JSON RPC。短期传输授权有两种形式：
 
-- `http`：HTTP(S) URL、固定 GET/PUT 方法、必要请求头和过期时间，适合直传或代理。
+- `http` 包含签名 URL、固定 GET/PUT 方法、必要请求头和过期时间。浏览器直接访问文件服务。
 - `host`：交给调用方已认证二进制桥接处理的不透明短期 token，适合桌面宿主等接入。
 
 授权必须限制附件、对象、操作及有效期。SDK 只返回凭证，不自动访问 URL。直传 URL 可能包含对象定位信息，但业务端不能以任意对象 Key 替代授权。URL、请求头和 token 都是临时秘密，不写入文档、片段、检索结果或普通日志。下载时重新申请，不把过期地址作为 `source.uri` 保存。
 
-协议拒绝非 HTTP(S) URL、URL 内嵌用户名密码、错误传输方向，以及带控制字符或 Cookie 的传输请求头。
+内置本地原件使用 `host`。自定义实现或已注册适配器可以只签发 `http` 授权，无需实现 `bytes` 网关。受信任的服务启动配置通过 `transferOrigins` 指定直传来源。下面的转发实例允许上游签发指向指定文件服务的直传授权。
+
+```json
+{
+  "provider": "mewvis",
+  "endpoint": "https://knowledge.example/api/knowledge",
+  "credentialRef": "TEAM_KNOWLEDGE_TOKEN",
+  "transferOrigins": ["https://files.example"]
+}
+```
+
+- `adapter`、`custom` 和 `mewvis` 配置都支持这个字段。原服务和转发层分别核验来源。默认禁止直传，网页临时连接不能增加授权。只允许完整且规范化的 HTTPS 来源，HTTP 仅允许回环地址。不得带路径、查询、通配符或凭据。
+- 服务端拒绝过期授权和来源不符的 URL。协议校验传输方向及请求头，拒绝 Cookie、宿主专用头及重复头名。签名由文件服务验证。
+- 浏览器发起直传时仅使用授权提供的请求头，不附加宿主令牌、连接信息、Cookie 或来源页面地址，不跟随重定向。文件服务须允许页面来源的跨域访问及预检，允许 GET、PUT 和签名所需的请求头。嵌入页面的 CSP 也需允许该来源。
+- 上传确认要核对大小和 SHA-256，下载时也按元数据验证原件后才交给查看器。直传失败不会改走宿主通道。
 
 预签名上传必须指向暂存对象，不能指向 ready 原件，否则校验完成后仍可能被覆盖。本地服务将暂存字节发布为独立、不可变的最终对象，在写入过程中校验大小和摘要，再提交 ready 元数据。仅相信客户端声明、对象自定义元数据或 ETag 不足以完成 SHA-256 校验。
 
 ## 服务端适配接口
 
-核心定义位于 `packages/knowledge/service/src/attachments/index.ts`，通过 `@mewvis/knowledge-service` 和 `/attachments` 导出类型：
+核心定义位于 `packages/knowledge/service/providers/builtin/attachments/index.ts`，通过 `@mewvis/knowledge-service` 和 `/attachments` 导出类型：
 
 | 接口                                  | 职责                                                                          |
 | ------------------------------------- | ----------------------------------------------------------------------------- |

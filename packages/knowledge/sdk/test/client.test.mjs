@@ -39,15 +39,14 @@ const searchInput = {
   query: "蓝鹭计划的档案在哪里？",
 };
 
-test("public client covers the v1 operations using the same in-process/bridge envelope", async () => {
+test("public client covers the v2 operations using the same in-process/bridge envelope", async () => {
   const cases = [
     [
       "service.describe",
       {},
       {
-        protocolVersion: 1,
+        protocolVersion: 2,
         serviceId: "service-a",
-        backend: { kind: "sqlite", provider: "sqlite-vec" },
         capabilities,
       },
     ],
@@ -72,6 +71,17 @@ test("public client covers the v1 operations using the same in-process/bridge en
       { items: [summary], nextCursor: null },
     ],
     ["documents.get", docId, document],
+    [
+      "documents.preview",
+      attachmentReference,
+      { ...attachmentReference, title: document.title, text: document.text },
+    ],
+    [
+      "documents.importFiles",
+      { ...scoped, attachmentIds: [attachment.id] },
+      job,
+    ],
+    ["documents.reparse", docId, job],
     [
       "documents.import",
       {
@@ -125,10 +135,10 @@ test("public client covers the v1 operations using the same in-process/bridge en
   );
   const pending = [...cases];
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     async request(request, context) {
       const [method, params, value] = pending.shift();
-      assert.deepEqual(request, { version: 1, method, params });
+      assert.deepEqual(request, { version: 2, method, params });
       assert.ok(context.signal instanceof AbortSignal);
       assert.ok(Object.isFrozen(request.params));
       assert.deepEqual(parseKnowledgeRequest(request), request);
@@ -153,7 +163,7 @@ test("public client covers the v1 operations using the same in-process/bridge en
 test("import returns acceptance; polling, cancellation and publication remain explicit", async () => {
   const calls = [];
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     async request(request) {
       calls.push(request);
       if (request.method === "documents.import") return success(job);
@@ -203,7 +213,7 @@ test("import returns acceptance; polling, cancellation and publication remain ex
 test("validation rejects unsafe/ambiguous requests before transport is called", async () => {
   let calls = 0;
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     async request() {
       calls++;
       return success(search);
@@ -285,7 +295,7 @@ test("validation rejects unsafe/ambiguous requests before transport is called", 
 test("duplicate policy and Unicode source ranges are checked without rewriting plain text", async () => {
   const calls = [];
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     async request(request) {
       calls.push(request);
       return success(job);
@@ -340,7 +350,7 @@ test("inputs and results are isolated snapshots; independent clients have no sha
   const payload = copy(search);
   let request;
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     async request(value) {
       request = value;
       return success(payload);
@@ -357,7 +367,7 @@ test("inputs and results are isolated snapshots; independent clients have no sha
   payload.hits[0].text = "changed";
   assert.equal(result.hits[0].text, document.text);
   const another = createKnowledgeClient({
-    version: 1,
+    version: 2,
     request: async () =>
       success({ items: [{ ...base, id: "base-b" }], nextCursor: null }),
   });
@@ -395,7 +405,7 @@ test("well-formed responses must match the requested base/document/job and opera
     const value = copy(search);
     mutate(value);
     const client = createKnowledgeClient({
-      version: 1,
+      version: 2,
       request: async () => success(value),
     });
     await rejectsCode(client.search(searchInput), "INVALID_RESPONSE");
@@ -426,7 +436,7 @@ test("well-formed responses must match the requested base/document/job and opera
     await rejectsCode(
       invoke(
         createKnowledgeClient({
-          version: 1,
+          version: 2,
           request: async () => success(value),
         }),
       ),
@@ -443,7 +453,7 @@ test("partial search requires opt-in and retains failed-target diagnostics", asy
     error: { code: "UNAVAILABLE", message: "offline" },
   });
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     request: async () => success(value),
   });
   const input = { ...searchInput, knowledgeBaseIds: [base.id, "offline"] };
@@ -470,7 +480,7 @@ test("no results, service errors, invalid responses and transport failures remai
   assert.equal(
     (
       await createKnowledgeClient({
-        version: 1,
+        version: 2,
         request: async () => success(empty),
       }).search(searchInput)
     ).hits.length,
@@ -478,7 +488,7 @@ test("no results, service errors, invalid responses and transport failures remai
   );
   let calls = 0;
   const denied = createKnowledgeClient({
-    version: 1,
+    version: 2,
     async request() {
       calls++;
       return { ...failure("PERMISSION_DENIED"), requestId: "trace-1" };
@@ -492,7 +502,7 @@ test("no results, service errors, invalid responses and transport failures remai
   assert.equal(calls, 1);
   await rejectsCode(
     createKnowledgeClient({
-      version: 1,
+      version: 2,
       request: async () => {
         throw new Error("upstream private body");
       },
@@ -502,20 +512,20 @@ test("no results, service errors, invalid responses and transport failures remai
   for (const response of [
     null,
     { ok: true, value: search },
-    { version: 2, ok: true, value: search },
+    { version: 1, ok: true, value: search },
     { ...success(search), error: { code: "NOT_FOUND", message: "bad" } },
     failure("UNKNOWN_CODE"),
     success({}),
   ])
     await rejectsCode(
       createKnowledgeClient({
-        version: 1,
+        version: 2,
         request: async () => response,
       }).search(searchInput),
       "INVALID_RESPONSE",
     );
   const unsupported = createKnowledgeClient({
-    version: 1,
+    version: 2,
     request: async () => failure("NOT_SUPPORTED"),
   });
   await rejectsCode(unsupported.bases.create({ name: "new" }), "NOT_SUPPORTED");
@@ -525,7 +535,7 @@ test("deadlines and AbortSignal stop waiting even when a transport ignores cance
   let calls = 0;
   let signal;
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     request: (_request, options) => {
       calls++;
       signal = options.signal;
@@ -560,22 +570,25 @@ test("result evolution accepts additive fields and unknown advertised method nam
   const result = parseKnowledgeResponse(
     "service.describe",
     success({
-      protocolVersion: 1,
+      protocolVersion: 2,
       serviceId: "service-a",
-      backend: { kind: "remote", provider: "future" },
       capabilities: {
         ...capabilities,
         methods: [...capabilities.methods, "future.operation"],
+        futureField: true,
       },
-      futureField: true,
     }),
   );
-  assert.equal(result.value.futureField, true);
+  const projected = parseKnowledgeResponse("service.describe", result, {
+    stripUnknown: true,
+  });
+  assert(!("futureField" in projected.value.capabilities));
+  assert.equal(result.value.capabilities.futureField, true);
   assert.equal(result.value.capabilities.methods.at(-1), "future.operation");
   assert.throws(
     () =>
       parseKnowledgeRequest({
-        version: 1,
+        version: 2,
         method: "future.operation",
         params: {},
       }),
@@ -585,7 +598,7 @@ test("result evolution accepts additive fields and unknown advertised method nam
 
 test("additive fields cannot bypass request scope validation", async () => {
   const client = (value) =>
-    createKnowledgeClient({ version: 1, request: async () => success(value) });
+    createKnowledgeClient({ version: 2, request: async () => success(value) });
   await rejectsCode(
     client({
       ...document,
@@ -606,7 +619,7 @@ test("additive fields cannot bypass request scope validation", async () => {
 test("nested import location fields are strict and malformed job state is rejected", async () => {
   let calls = 0;
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     async request() {
       calls++;
       return success(job);
@@ -637,9 +650,85 @@ test("nested import location fields are strict and malformed job state is reject
   ])
     await rejectsCode(
       createKnowledgeClient({
-        version: 1,
+        version: 2,
         request: async () => success(value),
       }).jobs.get(jobId),
       "INVALID_RESPONSE",
     );
+});
+
+test("file operations accept scoped references only and validate preview and job ownership", async () => {
+  for (const params of [
+    { ...scoped, attachmentIds: [] },
+    { ...scoped, attachmentIds: ["a", "a"] },
+    { ...scoped, attachmentIds: ["a"], text: "untrusted" },
+    {
+      ...scoped,
+      attachmentIds: ["a", "b"],
+      replaceDocumentId: "x",
+      duplicatePolicy: "replace",
+    },
+    { ...scoped, attachmentIds: ["a"], replaceDocumentId: "x" },
+  ])
+    assert.throws(
+      () =>
+        parseKnowledgeRequest({
+          version: 2,
+          method: "documents.importFiles",
+          params,
+        }),
+      { code: "INVALID_ARGUMENT" },
+    );
+  const client = createKnowledgeClient({
+    version: 2,
+    async request({ method }) {
+      if (method === "documents.preview")
+        return success({
+          ...attachmentReference,
+          attachmentId: "other",
+          title: "X",
+          text: "Y",
+        });
+      return success({ ...job, kind: "reindex" });
+    },
+  });
+  await rejectsCode(
+    client.documents.preview(attachmentReference),
+    "INVALID_RESPONSE",
+  );
+  await rejectsCode(
+    client.documents.importFiles({ ...scoped, attachmentIds: ["a"] }),
+    "INVALID_RESPONSE",
+  );
+  await rejectsCode(client.documents.reparse(docId), "INVALID_RESPONSE");
+});
+
+test("v2 rejects the old envelope and any implementation description", () => {
+  assert.throws(
+    () =>
+      parseKnowledgeRequest({
+        version: 1,
+        method: "service.describe",
+        params: {},
+      }),
+    { code: "INVALID_ARGUMENT" },
+  );
+  const value = { protocolVersion: 2, serviceId: "x", capabilities };
+  assert.throws(
+    () =>
+      parseKnowledgeResponse("service.describe", {
+        version: 1,
+        ok: true,
+        value,
+      }),
+    { code: "INVALID_RESPONSE" },
+  );
+  assert.throws(
+    () =>
+      parseKnowledgeResponse(
+        "service.describe",
+        success({ ...value, backend: { kind: "sqlite", provider: "driver" } }),
+      ),
+    { code: "INVALID_RESPONSE" },
+  );
 });

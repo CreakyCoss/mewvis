@@ -104,9 +104,9 @@ export const search = {
     warnings: [],
   },
 };
-export const success = (value) => ({ version: 1, ok: true, value });
+export const success = (value) => ({ version: 2, ok: true, value });
 export const failure = (code, message = code) => ({
-  version: 1,
+  version: 2,
   ok: false,
   error: { code, message },
 });

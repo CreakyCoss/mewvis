@@ -1,5 +1,7 @@
 import {
   createKnowledgeClient,
+  Knowledge,
+  type KnowledgeConnection,
   type KnowledgeClient,
   type KnowledgeTransport,
   type KnowledgeRequest,
@@ -9,19 +11,15 @@ import {
   type KnowledgeAttachmentUpload,
 } from "@mewvis/knowledge-sdk";
 import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
-import {
-  parseKnowledgeServiceConfiguration,
-  type KnowledgeServiceConfiguration,
-} from "@mewvis/knowledge-sdk/configuration";
 import type {
   KnowledgeClient as ContractKnowledgeClient,
   KnowledgeFilter,
 } from "@mewvis/knowledge-sdk/contracts";
 
 const transport: KnowledgeTransport = {
-  version: 1,
+  version: 2,
   request: async () => ({
-    version: 1,
+    version: 2,
     ok: false,
     error: { code: "NOT_SUPPORTED", message: "test transport" },
   }),
@@ -56,10 +54,6 @@ void client.bases.list();
 void createKnowledgeClient(
   createKnowledgeHttpTransport({ endpoint: "https://example.test/rpc" }),
 );
-const configuration: KnowledgeServiceConfiguration = {
-  backend: { kind: "sqlite", directory: "/caller/owned/data" },
-};
-void parseKnowledgeServiceConfiguration(configuration);
 const upload: Promise<KnowledgeAttachmentUpload> =
   client.attachments.createUpload(
     {
@@ -88,16 +82,6 @@ void client.documents.import({
     },
   ],
 });
-void parseKnowledgeServiceConfiguration({
-  backend: { kind: "sqlite", directory: "/caller/metadata" },
-  attachmentStorage: {
-    kind: "object-storage",
-    storageId: "originals-v1",
-    provider: "aliyun-oss",
-    bucket: "originals",
-    credentialRef: "oss-secret",
-  },
-} satisfies KnowledgeServiceConfiguration);
 // @ts-expect-error Original lookup is scoped to a knowledge base.
 void client.attachments.get({ attachmentId: "original-1" });
 void client.attachments.createUpload({
@@ -114,20 +98,6 @@ void client.attachments.createDownload(
   // @ts-expect-error A download grant is a read, not an idempotent mutation.
   { idempotencyKey: "not-a-mutation" },
 );
-// @ts-expect-error A delegated knowledge service owns its original-file storage.
-const invalidOriginals: KnowledgeServiceConfiguration = {
-  backend: {
-    kind: "remote",
-    provider: "mewvis-v1",
-    endpoint: "https://knowledge.example",
-  },
-  attachmentStorage: {
-    kind: "local",
-    storageId: "originals-v1",
-    directory: "/caller/originals",
-  },
-};
-void invalidOriginals;
 function hostDispatch(request: KnowledgeRequest) {
   if (request.method === "search") {
     const query: string = request.params.query;
@@ -176,17 +146,18 @@ void client.search(
   // @ts-expect-error Idempotency keys are only accepted by mutating operations.
   { idempotencyKey: "key" },
 );
-// @ts-expect-error A remote service owns its embedding configuration.
-const invalidConfig: KnowledgeServiceConfiguration = {
-  backend: {
-    kind: "remote",
-    provider: "mewvis-v1",
-    endpoint: "https://example.test",
-  },
-  embedding: {
-    provider: "other",
-    endpoint: "https://example.test",
-    model: "m",
-  },
-};
-void invalidConfig;
+
+const connection: Promise<KnowledgeConnection> = Knowledge.connect({
+  provider: "mewvis",
+  config: { endpoint: "https://example.org/api/knowledge" },
+});
+void connection.then(async (kb) => {
+  const receipt: KnowledgeJob = await kb.documents.upload({
+    knowledgeBaseId: "one",
+    files: [new File(["text"], "one.txt")],
+  });
+  await kb.jobs.get({ knowledgeBaseId: "one", jobId: receipt.id });
+  await kb.close();
+});
+// @ts-expect-error Storage profile IDs are not SDK connection parameters.
+void Knowledge.connect({ id: "profile", provider: "mock", config: {} });

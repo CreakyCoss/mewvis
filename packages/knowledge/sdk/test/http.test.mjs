@@ -33,7 +33,7 @@ test("HTTP round trip uses the exact endpoint and the same contract as a host br
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   });
-  const endpoint = `http://127.0.0.1:${server.address().port}/knowledge/v1?connection=a`;
+  const endpoint = `http://127.0.0.1:${server.address().port}/knowledge/v2?connection=a`;
   let headerCalls = 0;
   const client = createKnowledgeClient(
     createKnowledgeHttpTransport({
@@ -47,12 +47,12 @@ test("HTTP round trip uses the exact endpoint and the same contract as a host br
   assert.deepEqual(await client.search(input), search);
   assert.equal(headerCalls, 1);
   assert.equal(received.length, 1);
-  assert.equal(received[0].url, "/knowledge/v1?connection=a");
+  assert.equal(received[0].url, "/knowledge/v2?connection=a");
   assert.equal(received[0].method, "POST");
   assert.equal(received[0].headers.authorization, "Bearer fixture-only");
   assert.equal(received[0].headers["content-type"], "application/json");
   assert.deepEqual(received[0].request, {
-    version: 1,
+    version: 2,
     method: "search",
     params: input,
   });
@@ -153,8 +153,8 @@ test("HTTP rejects malformed, oversized and incompatible responses", async () =>
   const responses = [
     () => new Response("<html>login</html>"),
     () => new Response(Uint8Array.of(0xff)),
-    () => Response.json({ version: 2, ok: true, value: search }),
-    () => Response.json({ version: 1, ok: true, value: {} }),
+    () => Response.json({ version: 1, ok: true, value: search }),
+    () => Response.json({ version: 2, ok: true, value: {} }),
   ];
   for (const response of responses) {
     const client = createKnowledgeClient(

@@ -1,9 +1,36 @@
 {
   "compilerOptions": {
     "skipLibCheck": true,
-    "target": "ES2022", "module": "NodeNext", "moduleResolution": "NodeNext", "lib": ["ES2022", "DOM"], "types": ["node"],
-    "strict": true, "exactOptionalPropertyTypes": true, "noUncheckedIndexedAccess": true,
-    "noUnusedLocals": true, "noUnusedParameters": true, "noEmitOnError": true,
-    "declaration": true, "rootDir": "src", "outDir": "dist/server"
-  }, "include": ["src/**/*.ts"]
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "types": [
+      "node",
+      "vite/client"
+    ],
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmitOnError": true,
+    "declaration": true,
+    "rootDir": ".",
+    "outDir": "dist",
+    "jsx": "react-jsx"
+  },
+  "include": [
+    "**/*.ts",
+    "**/*.tsx"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "test",
+    "vite.config.ts"
+  ]
 }

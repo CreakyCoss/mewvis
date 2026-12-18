@@ -2,7 +2,7 @@ import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
 export default defineConfig({
-  root: fileURLToPath(new URL("./web/", import.meta.url)),
+  root: fileURLToPath(new URL("./standalone/", import.meta.url)),
   plugins: [tailwindcss()],
   esbuild: { jsx: "automatic" },
   build: {

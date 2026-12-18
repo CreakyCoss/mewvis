@@ -68,7 +68,8 @@ async function setup(
   });
   service = await createKnowledgeService(
     {
-      backend: { kind: "sqlite", directory },
+      provider: "builtin",
+      storage: { kind: "sqlite", directory },
       embedding: {
         provider,
         endpoint: `http://127.0.0.1:${server.address().port}${endpointPath}`,

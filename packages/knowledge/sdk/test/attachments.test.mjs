@@ -21,13 +21,13 @@ import {
 const rejectsCode = (promise, code) =>
   assert.rejects(promise, (error) => error.code === code);
 const responding = (value) =>
-  createKnowledgeClient({ version: 1, request: async () => success(value) });
+  createKnowledgeClient({ version: 2, request: async () => success(value) });
 
 test("attachment transfers remain separate from RPC and preserve scoped short-lived authority", async () => {
   const calls = [];
   const results = [upload, attachment, download];
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     request: async (request) => {
       calls.push(request);
       return success(results.shift());
@@ -74,7 +74,7 @@ test("attachment transfers remain separate from RPC and preserve scoped short-li
 test("upload metadata rejects paths, secret fields, binary JSON and invalid integrity declarations before transport", async () => {
   let requests = 0;
   const client = createKnowledgeClient({
-    version: 1,
+    version: 2,
     request: async () => {
       requests++;
       return success(upload);
@@ -109,7 +109,7 @@ test("upload metadata rejects paths, secret fields, binary JSON and invalid inte
   assert.equal(requests, 0);
   assert.doesNotThrow(() =>
     parseKnowledgeRequest({
-      version: 1,
+      version: 2,
       method: "attachments.createUpload",
       params: { ...attachmentInput, sizeBytes: 0 },
     }),
@@ -119,6 +119,25 @@ test("upload metadata rejects paths, secret fields, binary JSON and invalid inte
 test("transfer responses reject invalid protocols, direction, headers and premature ready states", () => {
   for (const transfer of [
     { kind: "http", url: "file:///secret", method: "PUT" },
+    { kind: "http", url: "http://storage.example/a", method: "PUT" },
+    {
+      kind: "http",
+      url: "https://files.example/a",
+      method: "PUT",
+      headers: { "X-Knowledge-Transfer": "private" },
+    },
+    {
+      kind: "http",
+      url: "https://files.example/a",
+      method: "PUT",
+      headers: { "Content-Length": "500" },
+    },
+    {
+      kind: "http",
+      url: "https://files.example/a",
+      method: "PUT",
+      headers: { "X-Foo": "a", "x-foo": "b" },
+    },
     { kind: "http", url: "https://files.example/a\n", method: "PUT" },
     { kind: "http", url: "https://user:secret@example.test", method: "PUT" },
     { kind: "http", url: "https://files.example/a#secret", method: "PUT" },
@@ -273,7 +292,7 @@ test("managed originals use explicit source IDs while provenance URIs remain pas
     documents: [{ title: document.title, text: document.text, source }],
   };
   const request = parseKnowledgeRequest({
-    version: 1,
+    version: 2,
     method: "documents.import",
     params: input,
   });
@@ -293,7 +312,7 @@ test("managed originals use explicit source IDs while provenance URIs remain pas
   assert.throws(
     () =>
       parseKnowledgeRequest({
-        version: 1,
+        version: 2,
         method: "documents.import",
         params: changed,
       }),

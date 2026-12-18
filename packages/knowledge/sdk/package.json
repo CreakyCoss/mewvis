@@ -12,13 +12,13 @@
       "types": "./dist/contracts.d.ts",
       "default": "./dist/contracts.js"
     },
-    "./configuration": {
-      "types": "./dist/configuration.d.ts",
-      "default": "./dist/configuration.js"
-    },
     "./http": {
-      "types": "./dist/http.d.ts",
-      "default": "./dist/http.js"
+      "types": "./dist/internal/http.d.ts",
+      "default": "./dist/internal/http.js"
+    },
+    "./validation": {
+      "types": "./dist/internal/validation.d.ts",
+      "default": "./dist/internal/validation.js"
     }
   },
   "files": [

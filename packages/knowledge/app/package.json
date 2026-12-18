@@ -3,35 +3,32 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Standalone knowledge web application and headless service launcher.",
+  "description": "Complete embeddable knowledge application and standalone web entry",
   "exports": {
     ".": {
-      "types": "./dist/server/index.d.ts",
-      "default": "./dist/server/index.js"
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     }
   },
   "bin": {
-    "mewvis-knowledge": "./dist/server/cli.js"
+    "mewvis-knowledge": "./dist/standalone/cli.js"
   },
   "engines": {
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build": "pnpm --filter @mewvis/knowledge-service build && pnpm --filter @mewvis/knowledge-server build && pnpm --filter @mewvis/knowledge-ui build && node scripts/build.mjs",
-    "dev": "pnpm build && node dist/server/cli.js",
-    "start": "node dist/server/cli.js",
-    "check": "tsc -p tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "build": "pnpm --filter @mewvis/knowledge-service build && node scripts/build.mjs",
+    "dev": "pnpm build && node dist/standalone/cli.js",
+    "start": "node dist/standalone/cli.js",
+    "check": "tsc -p tsconfig.json --noEmit",
     "test": "pnpm build && node --test test/*.test.mjs"
   },
   "dependencies": {
     "pdfjs-dist": "6.4.299",
     "@mewvis/knowledge-sdk": "workspace:*",
     "@mewvis/knowledge-service": "workspace:*",
-    "@mewvis/knowledge-server": "workspace:*",
-    "@mewvis/knowledge-ui": "workspace:*",
     "design-system": "workspace:*",
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "lucide-react": "^0.500.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -40,7 +37,13 @@
     "typescript": "~5.8.3",
     "vite": "^7.0.4",
     "@tailwindcss/vite": "^4.3.0",
-    "tailwindcss": "^4.3.0"
+    "tailwindcss": "^4.3.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "peerDependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  }
 }

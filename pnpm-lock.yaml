@@ -1443,27 +1443,18 @@ importers:
       '@mewvis/knowledge-sdk':
         specifier: workspace:*
         version: link:../sdk
-      '@mewvis/knowledge-server':
-        specifier: workspace:*
-        version: link:../server
       '@mewvis/knowledge-service':
         specifier: workspace:*
         version: link:../service
-      '@mewvis/knowledge-ui':
-        specifier: workspace:*
-        version: link:../ui
       design-system:
         specifier: workspace:*
         version: link:../../design-system
+      lucide-react:
+        specifier: ^0.500.0
+        version: 0.500.0(react@19.1.0)
       pdfjs-dist:
         specifier: 6.4.299
         version: 6.4.299
-      react:
-        specifier: ^19.1.0
-        version: 19.1.0
-      react-dom:
-        specifier: ^19.1.0
-        version: 19.1.0(react@19.1.0)
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4.3.0
@@ -1477,6 +1468,12 @@ importers:
       '@types/react-dom':
         specifier: ^19.1.6
         version: 19.1.6(@types/react@19.1.8)
+      react:
+        specifier: ^19.1.0
+        version: 19.1.0
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.1.0(react@19.1.0)
       tailwindcss:
         specifier: ^4.3.0
         version: 4.3.0
@@ -1493,62 +1490,18 @@ importers:
         specifier: ~5.8.3
         version: 5.8.3
 
-  packages/knowledge/server:
-    dependencies:
-      '@mewvis/knowledge-sdk':
-        specifier: workspace:*
-        version: link:../sdk
-    devDependencies:
-      '@mewvis/knowledge-service':
-        specifier: workspace:*
-        version: link:../service
-      '@types/node':
-        specifier: ^22.0.0
-        version: 22.0.0
-      typescript:
-        specifier: ~5.8.3
-        version: 5.8.3
-
   packages/knowledge/service:
     dependencies:
       '@mewvis/knowledge-sdk':
         specifier: workspace:*
         version: link:../sdk
+      pdfjs-dist:
+        specifier: 6.4.299
+        version: 6.4.299
     devDependencies:
       '@types/node':
         specifier: ^22.0.0
         version: 22.19.19
-      typescript:
-        specifier: ~5.8.3
-        version: 5.8.3
-
-  packages/knowledge/ui:
-    dependencies:
-      '@mewvis/knowledge-sdk':
-        specifier: workspace:*
-        version: link:../sdk
-      design-system:
-        specifier: workspace:*
-        version: link:../../design-system
-      lucide-react:
-        specifier: ^0.500.0
-        version: 0.500.0(react@19.1.0)
-      react:
-        specifier: ^19.1.0
-        version: 19.1.0
-      react-dom:
-        specifier: ^19.1.0
-        version: 19.1.0(react@19.1.0)
-    devDependencies:
-      '@types/react':
-        specifier: ^19.1.8
-        version: 19.1.8
-      '@types/react-dom':
-        specifier: ^19.1.6
-        version: 19.1.6(@types/react@19.1.8)
-      esbuild:
-        specifier: ^0.28.0
-        version: 0.28.1
       typescript:
         specifier: ~5.8.3
         version: 5.8.3

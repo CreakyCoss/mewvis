@@ -1,0 +1,18 @@
+{
+  "provider": "adapter",
+  "adapter": "http-search",
+  "endpoint": "http://127.0.0.1:8080/ask",
+  "options": {
+    "serviceId": "team-handbook",
+    "baseId": "team",
+    "baseName": "团队手册",
+    "maxResults": 5,
+    "timeoutMs": 10000,
+    "fields": {
+      "query": "question",
+      "limit": "k",
+      "title": "name",
+      "text": "excerpt"
+    }
+  }
+}

@@ -14,16 +14,9 @@ const compiler = spawnSync(
   { cwd: root, stdio: "inherit" },
 );
 if (compiler.status !== 0) process.exit(compiler.status ?? 1);
-const web = spawnSync(
-  process.execPath,
-  [
-    createRequire(import.meta.url).resolve("typescript/bin/tsc"),
-    "-p",
-    "web/tsconfig.json",
-  ],
-  { cwd: root, stdio: "inherit" },
-);
-if (web.status !== 0) process.exit(web.status ?? 1);
+await cp(new URL("styles/", root), new URL("dist/styles/", root), {
+  recursive: true,
+});
 await build({ configFile: new URL("vite.config.ts", root).pathname });
 const pdfRoot = new URL("../", import.meta.resolve("pdfjs-dist/build/pdf.mjs"));
 await cp(

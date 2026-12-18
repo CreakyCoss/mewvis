@@ -36,7 +36,7 @@ test("an abruptly exited worker releases ownership and resumes its durable job o
   assert.equal(db.prepare("SELECT COUNT(*) n FROM kb_documents").get().n, 0);
   db.close();
   service = await createKnowledgeService(
-    { backend: { kind: "sqlite", directory } },
+    { provider: "builtin", storage: { kind: "sqlite", directory } },
     {
       embedding: {
         signature: "crash-test",
@@ -66,7 +66,10 @@ test("newer or unrelated SQLite databases are rejected without destructive repai
   );
   db.close();
   await rejectsCode(
-    createKnowledgeService({ backend: { kind: "sqlite", directory } }),
+    createKnowledgeService({
+      provider: "builtin",
+      storage: { kind: "sqlite", directory },
+    }),
     "CONFLICT",
   );
   db = new DatabaseSync(path);
@@ -74,7 +77,10 @@ test("newer or unrelated SQLite databases are rejected without destructive repai
   db.exec("PRAGMA user_version=99");
   db.close();
   await rejectsCode(
-    createKnowledgeService({ backend: { kind: "sqlite", directory } }),
+    createKnowledgeService({
+      provider: "builtin",
+      storage: { kind: "sqlite", directory },
+    }),
     "NOT_SUPPORTED",
   );
 });

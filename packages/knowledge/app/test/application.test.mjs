@@ -1,29 +1,32 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
+import { Knowledge, createKnowledgeClient } from "@mewvis/knowledge-sdk";
 import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
-import { startKnowledgeApplication } from "../dist/server/index.js";
+import { startTestServer } from "./server.mjs";
 
 test("complete web mode, headless mode and restart share caller-owned persistent data", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-app-"));
-  const configuration = { backend: { kind: "sqlite", directory } };
+  const configuration = {
+    provider: "builtin",
+    storage: { kind: "sqlite", directory },
+  };
   let app;
   t.after(async () => {
     await app?.close();
     await rm(directory, { recursive: true, force: true });
   });
-  app = await startKnowledgeApplication({ configuration, port: 0 });
+  app = await startTestServer({ configuration, port: 0 });
   const html = await fetch(app.server.url);
   assert.equal(html.status, 200);
   assert.match(await html.text(), /Mewvis 知识库/);
   const base = await app.service.bases.create({ name: "保留的知识库" });
   await Promise.all([app.close(), app.close()]);
-  app = await startKnowledgeApplication({ configuration, port: 0, web: false });
+  app = await startTestServer({ configuration, port: 0, web: false });
   assert.equal((await fetch(app.server.url)).status, 404);
   const client = createKnowledgeClient(
     createKnowledgeHttpTransport({ endpoint: app.server.rpcEndpoint }),
@@ -36,12 +39,15 @@ test("complete web mode, headless mode and restart share caller-owned persistent
 
 test("token is required for non-loopback binding and verified for RPC", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-app-token-"));
-  const configuration = { backend: { kind: "sqlite", directory } };
+  const configuration = {
+    provider: "builtin",
+    storage: { kind: "sqlite", directory },
+  };
   await assert.rejects(
-    startKnowledgeApplication({ configuration, host: "0.0.0.0", port: 0 }),
+    startTestServer({ configuration, host: "0.0.0.0", port: 0 }),
     { code: "INVALID_ARGUMENT" },
   );
-  const app = await startKnowledgeApplication({
+  const app = await startTestServer({
     configuration,
     port: 0,
     web: false,
@@ -59,7 +65,7 @@ test("token is required for non-loopback binding and verified for RPC", async (t
       }),
     );
     if (token === "fixture-token")
-      assert.equal((await client.service.describe()).backend.kind, "sqlite");
+      assert.equal((await client.service.describe()).protocolVersion, 2);
     else
       await assert.rejects(client.service.describe(), {
         code: "UNAUTHENTICATED",
@@ -69,7 +75,7 @@ test("token is required for non-loopback binding and verified for RPC", async (t
 
 test("CLI explains explicit storage, rejects ambiguous flags and invalid ports", async () => {
   const run = promisify(execFile);
-  const cli = new URL("../dist/server/cli.js", import.meta.url).pathname;
+  const cli = new URL("../dist/standalone/cli.js", import.meta.url).pathname;
   assert.match(
     (await run(process.execPath, [cli, "--help"])).stdout,
     /--headless/,
@@ -83,4 +89,98 @@ test("CLI explains explicit storage, rejects ambiguous flags and invalid ports",
       run(process.execPath, [cli, ...args]),
       (error) => error.code === 1 && !error.stderr.includes("at file:"),
     );
+});
+
+test("CLI lists registered adapters and rejects unknown names or bad JSON before listening", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "knowledge-config-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const file = join(root, "service.json");
+  const run = promisify(execFile);
+  const cli = new URL("../dist/standalone/cli.js", import.meta.url).pathname;
+  assert.match(
+    (await run(process.execPath, [cli, "--list-adapters"])).stdout,
+    /^http-search$/m,
+  );
+  for (const [config, error] of [
+    ['{"private":"SECRET","field":', /JSON/],
+    [
+      JSON.stringify({
+        provider: "adapter",
+        adapter: "not-installed",
+        options: { api: "SECRET" },
+      }),
+      /not registered/,
+    ],
+    [
+      JSON.stringify({
+        provider: "adapter",
+        adapter: "http-search",
+        options: { token: "SECRET" },
+      }),
+      /endpoint/,
+    ],
+  ]) {
+    await writeFile(file, config);
+    await assert.rejects(
+      run(
+        process.execPath,
+        [cli, "--config", file, "--headless", "--port", "0"],
+        { timeout: 5000 },
+      ),
+      (err) =>
+        err.code === 1 &&
+        error.test(err.stderr) &&
+        !err.stderr.includes("SECRET"),
+    );
+  }
+});
+
+test("default SDK can access a standard protected service directly with no page", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "knowledge-direct-"));
+  const app = await startTestServer({
+    configuration: {
+      provider: "builtin",
+      storage: { kind: "sqlite", directory },
+    },
+    web: false,
+    port: 0,
+    token: "private",
+  });
+  t.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const options = {
+    provider: "mewvis",
+    config: { endpoint: app.server.rpcEndpoint, token: "private" },
+  };
+  assert.equal((await Knowledge.testConnection(options)).status, "ready");
+  const kb = await Knowledge.connect(options);
+  try {
+    const { id: knowledgeBaseId } = await kb.bases.create({ name: "Team" });
+    const file = new File(["hello"], "file.txt", { type: "text/plain" });
+    await assert.rejects(
+      kb.documents.upload({
+        knowledgeBaseId,
+        files: [file],
+        duplicatePolicy: "unknown",
+      }),
+      { code: "INVALID_ARGUMENT" },
+    );
+    assert.equal(
+      (await kb.attachments.list({ knowledgeBaseId })).items.length,
+      0,
+    );
+    const { id: attachmentId } = await kb.attachments.upload({
+      knowledgeBaseId,
+      file,
+    });
+    const { bytes } = await kb.attachments.download({
+      knowledgeBaseId,
+      attachmentId,
+    });
+    assert.equal(new TextDecoder().decode(bytes), "hello");
+  } finally {
+    await kb.close();
+  }
 });

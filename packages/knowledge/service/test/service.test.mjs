@@ -18,7 +18,15 @@ test("caller-owned SQLite service implements the text/index lifecycle and surviv
   const description = await service.service.describe();
   assert.deepEqual(
     description.capabilities.methods,
-    KNOWLEDGE_METHODS.filter((method) => !method.startsWith("attachments.")),
+    KNOWLEDGE_METHODS.filter(
+      (method) =>
+        !method.startsWith("attachments.") &&
+        ![
+          "documents.preview",
+          "documents.reparse",
+          "documents.importFiles",
+        ].includes(method),
+    ),
   );
   assert.deepEqual(description.capabilities.searchModes, ["keyword"]);
   assert.equal((await service.service.probe()).status, "ready");
@@ -470,7 +478,7 @@ test("host-created access views enforce method/base scope and isolate idempotenc
     (await ownerB.bases.create({ name: "same" }, { idempotencyKey: "key" })).id,
   );
   const raw = await service.transport.request({
-    version: 1,
+    version: 2,
     method: "search",
     params: { knowledgeBaseIds: [a.id], query: "q", applicationId: "spoof" },
   });
@@ -537,13 +545,15 @@ test("directory ownership and service lifecycle are explicit; unsupported backen
   const f = await fixture(t);
   await rejectsCode(
     createKnowledgeService({
-      backend: { kind: "sqlite", directory: f.directory },
+      provider: "builtin",
+      storage: { kind: "sqlite", directory: f.directory },
     }),
     "CONFLICT",
   );
   await rejectsCode(
     createKnowledgeService({
-      backend: {
+      provider: "builtin",
+      storage: {
         kind: "mongodb",
         uri: "mongodb://localhost:27017",
         database: "x",
@@ -553,11 +563,9 @@ test("directory ownership and service lifecycle are explicit; unsupported backen
   );
   await rejectsCode(
     createKnowledgeService({
-      backend: {
-        kind: "remote",
-        provider: "future",
-        endpoint: "https://example.test",
-      },
+      provider: "adapter",
+      adapter: "future",
+      endpoint: "https://example.test",
     }),
     "NOT_SUPPORTED",
   );
@@ -639,7 +647,8 @@ test("attachments require explicit storage and unsupported drivers never fall ba
   ])
     await rejectsCode(
       createKnowledgeService({
-        backend: {
+        provider: "builtin",
+        storage: {
           kind: "sqlite",
           directory: join(directory, "attachment-db"),
         },

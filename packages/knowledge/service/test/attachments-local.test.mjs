@@ -15,7 +15,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { createKnowledgeService } from "../dist/index.js";
 import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
-import { createLocalAttachmentStorage } from "../dist/attachments/local.js";
+import { createLocalAttachmentStorage } from "../dist/providers/builtin/attachments/local.js";
 import { waitJob } from "./helpers.mjs";
 
 const bytes = Buffer.from("原始附件 🐈\n第二行");
@@ -27,7 +27,8 @@ const body = (data = bytes) =>
 async function fixture(t, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-originals-"));
   const configuration = {
-    backend: { kind: "sqlite", directory: join(directory, "db") },
+    provider: "builtin",
+    storage: { kind: "sqlite", directory: join(directory, "db") },
     attachmentStorage: {
       kind: "local",
       storageId: "test-originals",
@@ -295,7 +296,10 @@ test("storage binding is immutable and old database formats are rejected without
     { code: "CONFLICT" },
   );
   await assert.rejects(
-    createKnowledgeService({ backend: f.configuration.backend }),
+    createKnowledgeService({
+      provider: "builtin",
+      storage: f.configuration.storage,
+    }),
     { code: "CONFLICT" },
   );
   const db = new DatabaseSync(join(f.directory, "db", "knowledge.sqlite"));

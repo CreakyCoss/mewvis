@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { parseOriginal } from "../dist/server/parsing/index.js";
-import { startKnowledgeApplication } from "../dist/server/index.js";
+import { parseOriginal } from "../../service/dist/providers/builtin/parsing/index.js";
+import { startTestServer } from "./server.mjs";
 import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
 import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
 const fixture = (name) =>
@@ -37,8 +37,11 @@ test("PDF parser preserves Unicode offsets and page numbers and rejects reserved
 });
 test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct page-two evidence after restart", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-pdf-http-"));
-  let app = await startKnowledgeApplication({
-    configuration: { backend: { kind: "sqlite", directory } },
+  let app = await startTestServer({
+    configuration: {
+      provider: "builtin",
+      storage: { kind: "sqlite", directory },
+    },
     port: 0,
     token: "fixture",
   });
@@ -87,19 +90,12 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
   );
   const ref = { knowledgeBaseId: base.id, attachmentId: upload.attachment.id };
   await client.attachments.completeUpload(ref);
-  const parsed = await fetch(`${app.server.rpcEndpoint}/parse`, {
-    method: "POST",
-    headers: {
-      authorization: "Bearer fixture",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(ref),
-  });
-  assert.equal(parsed.status, 200);
-  const document = await parsed.json();
-  const job = await client.documents.import({
+  const preview = await client.documents.preview(ref);
+  assert.match(preview.text, /海鸥计划/);
+  assert.deepEqual(preview.metadata, { pageCount: 2, emptyPages: 0 });
+  const job = await client.documents.importFiles({
     knowledgeBaseId: base.id,
-    documents: [document],
+    attachmentIds: [ref.attachmentId],
   });
   let final;
   for (let i = 0; i < 100; i++) {
@@ -116,19 +112,10 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
   assert.equal(result.hits[0].location.page, 2);
   assert.match(result.hits[0].text, /林老师/);
   assert.equal(result.hits[0].source.attachmentId, ref.attachmentId);
-  const reparsed = await fetch(`${app.server.rpcEndpoint}/parse`, {
-    method: "POST",
-    headers: {
-      authorization: "Bearer fixture",
-      "content-type": "application/json",
-    },
-    body: JSON.stringify(ref),
-  });
-  assert.equal(reparsed.status, 200);
-  const replacement = await client.documents.import({
+  assert.deepEqual(result.hits[0].metadata, preview.metadata);
+  const replacement = await client.documents.reparse({
     knowledgeBaseId: base.id,
-    duplicatePolicy: "replace",
-    documents: [await reparsed.json()],
+    documentId: result.hits[0].documentId,
   });
   for (let i = 0; i < 100; i++) {
     final = await client.jobs.get({
@@ -163,8 +150,11 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
     403,
   );
   await app.close();
-  app = await startKnowledgeApplication({
-    configuration: { backend: { kind: "sqlite", directory } },
+  app = await startTestServer({
+    configuration: {
+      provider: "builtin",
+      storage: { kind: "sqlite", directory },
+    },
     port: 0,
     token: "fixture",
   });
@@ -197,8 +187,11 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
 
 test("PDF parsing obeys attachment permissions and validates request references", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-pdf-permission-"));
-  const app = await startKnowledgeApplication({
-    configuration: { backend: { kind: "sqlite", directory } },
+  const app = await startTestServer({
+    configuration: {
+      provider: "builtin",
+      storage: { kind: "sqlite", directory },
+    },
     port: 0,
     access: { subjectId: "reader", methods: ["attachments.get"] },
   });
@@ -227,11 +220,9 @@ test("PDF parsing obeys attachment permissions and validates request references"
     [ref, "PERMISSION_DENIED"],
     [{}, "INVALID_ARGUMENT"],
   ]) {
-    const response = await fetch(`${app.server.rpcEndpoint}/parse`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(input),
-    });
-    assert.equal((await response.json()).error.code, code);
+    const client = createKnowledgeClient(
+      createKnowledgeHttpTransport({ endpoint: app.server.rpcEndpoint }),
+    );
+    await assert.rejects(client.documents.preview(input), { code });
   }
 });

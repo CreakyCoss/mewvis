@@ -1,47 +1,265 @@
 # 知识库服务实现
 
-`@mewvis/knowledge-service` 位于 `packages/knowledge/service`，实现[知识库 SDK](knowledge-sdk.md)的公共接口。当前提供独立的 SQLite 后端、标准文本入库、关键词/向量/混合检索和持久化任务。它没有接入现有宿主、子应用或旧知识库，也不读取、迁移或删除旧数据。
+`@mewvis/knowledge-service` 在可信执行环境中装配[知识库 SDK](knowledge-sdk.md)。解析、分块、向量化、索引和排序都由具体实现负责。
+
+## 装配 SDK
+
+```ts
+import { createServiceSDK } from "@mewvis/knowledge-service";
+
+const sdk = createServiceSDK();
+const providers = sdk.listProviders();
+const kb = await sdk.connect({
+  provider: "builtin",
+  config: { directory: "/absolute/path/to/data" },
+});
+try {
+  const page = await kb.bases.list();
+  console.log(page.items);
+} finally {
+  await kb.close();
+}
+```
+
+只需在可信入口装配一次。业务代码接收 `sdk` 或已建立的连接，无需引入任何供应商模块。每种服务商声明自己的连接字段，详情可用 `sdk.getProvider(id).configSchema` 查询。
+
+| 服务商 | 连接参数 | 支持范围 |
+| --- | --- | --- |
+| `builtin` | `directory`，可选 `chunkSize` 和 `chunkOverlap` | SQLite、原件、解析、检索及持久化任务 |
+| `mewvis` | `endpoint`，可选 `token` | 标准协议 RPC 及文件转发 |
+| `mock` | 空对象 | 只读示例 |
+| `http-search` | `endpoint`、`serviceId`、`baseId`、`baseName` 等 | 可映射请求和结果字段的只读接口 |
+| `weknora` | `endpoint`、`apiKey`、`baseId`，可选 `allowImport` | 访问一个已有知识库，按需开放文件导入 |
+
+### WeKnora
+
+```ts
+const connection = await sdk.connect({
+  provider: "weknora",
+  config: { endpoint: "https://weknora.example.com/api/v1", apiKey, baseId },
+});
+try {
+  const result = await connection.search({ knowledgeBaseIds: [baseId], query });
+  console.log(result.hits);
+} finally {
+  await connection.close();
+}
+```
+
+连接使用 `X-API-Key`，限定到指定的知识库。默认只读，打开 `allowImport` 并授予上游写入权限后可以每次上传一份原始文件，并通过 `jobs.get` 查询处理状态。适配器不提供建库、原位替换或本地文档管理。映射依据为 [WeKnora 知识库接口](https://github.com/Tencent/WeKnora/blob/main/website-docs/04-api/02-api-knowledge.md)和[检索客户端](https://github.com/Tencent/WeKnora/blob/main/packages/dsh-weknora/src/client.ts)。仓库测试使用模拟响应，部署前需核对实际服务版本和权限。
 
 ## 边界与目录
 
 ```text
-packages/knowledge/service/src/
-  service.ts                 公共工厂与后端选择
-  types.ts                   服务生命周期、可信访问视图、运行选项
-  attachments/               原始附件契约、工厂与本地不可变文件存储
-  embeddings.ts              Embedding 适配与向量校验
-  ingestion/text.ts          保留出处的分块及中英文索引规范化
-  retrieval/ranking.ts       RRF 排名融合
-  providers/sqlite/
-    index.ts                 SQLite 专用配置与创建入口
-    service.ts               SQLite 后端的 SDK 操作实现
-    store.ts                 数据结构、事务、实例租约、幂等与游标
-    jobs.ts                  持久化任务及原子发布
-    search.ts                范围内检索与降级诊断
-    filter.ts                元数据过滤到绑定参数 SQL 的映射
-    attachments.ts           附件元数据、短期授权、引用检查与持久化清理
-  providers/mongodb/         MongoDB 空适配入口
-  providers/remote/          远端服务空适配入口
+packages/knowledge/service/
+  index.ts               公共入口
+  drivers.ts             提供给 SDK 的服务商与连接工厂
+  configuration.ts       可信服务启动配置及校验
+  registry.ts            已注册适配器、凭据绑定和实例生命周期
+  service.ts             按启动配置创建服务
+  access.ts              访问范围与操作授权
+  providers/
+    builtin/             SQLite、原件、解析器、分块、向量化与排序
+    remote/              标准协议转发
+    mock/                只读示例
+    http-search/         HTTP JSON 检索适配器
+    weknora/             WeKnora 适配器
+    adapter.ts           外部实现的请求范围、响应与附件授权校验
+    search.ts            单库检索能力
+    ingestion.ts         临时上传和异步任务适配
+  server/                HTTP 服务、连接会话、配置文件加载与 CLI
 ```
 
-后端实现以同一 `KnowledgeService / KnowledgeTransport` 接口交付。SQL、队列持久化和查询方式集中在 SQLite 适配目录；文本分块、Embedding 和排名融合组件独立维护。新增数据库后端需要实现对应存储与检索语义，公共工厂不能把不支持的数据库悄悄替换为 SQLite。当前数据库格式为 v2；旧格式明确拒绝打开，不迁移、不清空。
+按需从 `@mewvis/knowledge-service/server` 调用 `startKnowledgeServer` 启动 HTTP 服务。默认只提供 API，传入 `staticDirectory` 可托管[独立应用](knowledge-app.md)。SQLite 使用 v2 数据库，直接拒绝旧格式。MongoDB 返回 `NOT_SUPPORTED`。
 
-公共工厂完成配置校验和后端选择后，通过 `providers/sqlite/index.ts` 创建 SQLite 实例。该入口定义 `SqliteKnowledgeServiceConfiguration` 与 `createSqliteKnowledgeService`，具体 SDK 操作保留在目录内的 `service.ts`。应用仍通过包的公共工厂接入。
+原始附件新增了独立的[存储契约](knowledge-attachments.md)，调用方可以声明本地目录、OSS/S3 或其他适配器。SQLite 已实现本地附件元数据、上传确认、下载授权、引用检查与清理。配置本地 `attachmentStorage` 后提供 7 个附件操作。注入 `fileParser` 后再开放预览、文件入库及重新解析。OSS/S3 与自定义存储保留适配接口并明确返回 `NOT_SUPPORTED`。独立应用默认装配本地原件目录，服务工厂本身仍要求显式配置。
 
-当前 `mongodb / remote` 配置类型仍可被 SDK 结构校验，但服务工厂会明确返回 `NOT_SUPPORTED`。PDF 解析由独立应用负责；远端知识库转发和应用 SDK 桥接尚未实现。HTTP 监听与独立网页由[独立应用和 HTTP 接入层](knowledge-app.md)提供，服务包本身不监听端口。
+## 选择服务实现
 
-原始附件新增了独立的[存储契约](knowledge-attachments.md)，调用方可以声明本地目录、OSS/S3 或其他适配器。SQLite 已实现本地附件元数据、上传确认、下载授权、引用检查与清理。配置本地 `attachmentStorage` 后声明全部 26 个操作；未配置时附件操作返回 `NOT_SUPPORTED`。OSS/S3 与自定义存储保留适配接口并明确返回 `NOT_SUPPORTED`。独立应用默认装配本地原件目录，服务工厂本身仍要求显式配置。
+服务启动配置面向部署人员和可信代码，包括目录、存储、向量化与凭据引用。类型和解析器从 `@mewvis/knowledge-service/configuration` 引入。它与业务端调用 `sdk.connect` 用的连接参数分开维护。
+
+| 方式 | 创建入口 | 适用情况 |
+| --- | --- | --- |
+| 内置 | `createKnowledgeService({ provider: "builtin", storage })` | 本地维护数据库和任务，可注入解析或向量服务 |
+| 同协议 | `createKnowledgeService({ provider: "mewvis", endpoint, credentialRef }, { resolveCredential })` | 转发到本机或远端完整 RPC 地址 |
+| 只读示例 | `createKnowledgeService({ provider: "mock" })` | 用固定资料测试工作台 |
+| 已注册适配器 | `createKnowledgeService({ provider: "adapter", adapter, options }, { adapterRegistry })` | 通过启动配置选择一个已注册的实现 |
+| 自定义 | `createKnowledgeService({ provider: "custom", implementation })` | 进程内函数、本机进程或其他协议的服务，由可信代码提供适配 |
+| 已有 v2 通道 | `createKnowledgeProviderService({ transport, bytes, close })` | 已经实现 RPC 时直接包装，字节通道与关闭钩子按需提供 |
+
+### 注册与配置适配器
+
+服务启动时按名称选择工厂。默认注册表包含 `weknora` 和 `http-search`，可直接使用[HTTP 检索配置](knowledge-app.md#配置已有检索接口)。`builtin`、`mewvis` 和 `mock` 继续使用独立的 `provider` 配置。
+
+新增私有协议时，在可信服务代码中注册一次。下例假设已有一个 `openCatalog` 客户端，它接受服务地址及可选的取凭据函数，返回符合下文 `KnowledgeSearchSource` 契约的对象。适配器负责检查自己的选项，`create` 每次返回一个新实例。
+
+```ts
+import { KnowledgeError } from "@mewvis/knowledge-sdk";
+import { startKnowledgeServer } from "@mewvis/knowledge-service/server";
+import {
+  createKnowledgeAdapterRegistry,
+  createKnowledgeSearchProvider,
+} from "@mewvis/knowledge-service";
+
+const adapterRegistry = createKnowledgeAdapterRegistry([
+  {
+    id: "team.catalog",
+    name: "团队资料",
+    configSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["dataset", "endpoint"],
+      properties: {
+        dataset: { type: "string", minLength: 1 },
+        endpoint: { type: "string", format: "uri" },
+        apiKey: { type: "string", writeOnly: true },
+      },
+    },
+    async create({ options, endpoint, credential, fetch }) {
+      const { dataset } = options;
+      if (typeof dataset !== "string" || !dataset.trim()) {
+        throw new KnowledgeError({
+          code: "INVALID_ARGUMENT",
+          message: "请指定资料集。",
+        });
+      }
+      const source = await openCatalog({ dataset, endpoint, credential, fetch });
+      return createKnowledgeSearchProvider(source);
+    },
+  },
+]);
+
+await startKnowledgeServer({
+  configurationFile: "/etc/mewvis/knowledge.json",
+  serviceOptions: { adapterRegistry, resolveCredential },
+});
+```
+
+对应的配置文件可以写成
+
+```json
+{
+  "provider": "adapter",
+  "adapter": "team.catalog",
+  "endpoint": "https://catalog.example.com/search",
+  "credentialRef": "catalog-reader",
+  "options": { "dataset": "handbook" }
+}
+```
+
+- 将同一个注册表传给 `createServiceSDK({ adapterRegistry })` 即可在 SDK 发现声明了 `configSchema` 的适配器。动态表单中的 `endpoint` 映射为服务地址，`apiKey` 绑定到凭据读取函数，其他字段进入 `options`。只有明确设置 `allowBrowserConnections: true` 的适配器才在独立网页开放。
+- 每个注册表独立保存工厂，`ids` 列出名称，`get(id)` 查找工厂。重名报 `CONFLICT`，未注册报 `NOT_SUPPORTED`，不会创建 SQLite 作为后备。需要随默认 CLI 一起发布的适配器可加入 `registry.ts` 的内置清单并重新构建。
+- 工厂只接收已冻结的 `options`、可选的 `endpoint`、`fetch` 和可选的 `credential()`。该函数只解析当前 `credentialRef`，可在发请求前调用以支持凭据轮换。进程内实现可以省略地址和凭据。配置只存非敏感参数，禁止从配置加载脚本。
+- 适配器可返回 `createKnowledgeSearchProvider`、`defineKnowledgeProvider` 或实现了 v2 通道的 `KnowledgeProvider`。它们共用授权、范围校验、文件授权与关闭逻辑。工厂在返回前失败时负责清理自身已申请的资源。服务接收实例后负责关闭。
+- 切换数据空间时应更新 `serviceId`，避免历史选库指向新数据。同一数据空间重启或轮换凭据时保持 ID 稳定。
+
+### 直接注入实现
+
+若已有服务只接受问题并返回资料，可以只实现探测和查询。下面的 `probeUpstream` 和 `lookup` 由接入方提供，按业务需要调用本机程序或远端服务。适配器提供单个已配置库的目录，并拒绝不支持的过滤和检索模式。
+
+```ts
+import {
+  createKnowledgeService,
+  createKnowledgeSearchProvider,
+} from "@mewvis/knowledge-service";
+
+const implementation = createKnowledgeSearchProvider({
+  serviceId: "handbook-service",
+  base: { id: "team", name: "团队手册" },
+  maxResults: 5,
+  probe: probeUpstream,
+  async search(question, limit, signal) {
+    const rows = await lookup(question, { limit, signal });
+    return rows.map(row => ({ title: row.title, text: row.excerpt }));
+  },
+});
+const service = await createKnowledgeService({ provider: "custom", implementation });
+```
+
+同一个 `configuration: { provider: "custom", implementation }` 也可以交给 `startKnowledgeServer`。每个实现实例由一个服务负责关闭。自定义实现只接受可信代码注入，CLI 配置、连接管理和业务请求均不能加载代码。工作台使用的最小方法集包括 `service.describe`、`service.probe`、`bases.list` 和 `search`。
+
+### 接入原始文件和查询接口
+
+如果已有系统能收文件、查任务和检索，可以给上面的 `createKnowledgeSearchProvider` 增加 `ingestion`。下面假定 `archive` 是接入方自己的客户端。它可以执行本机函数，也可以请求独立服务。示例中的 `toImportJob` 把业务任务映射成 `KnowledgeIngestionJob`，保留任务 ID、状态、时间和进度，库 ID 和任务类型由适配层填入。
+
+```ts
+import type { KnowledgeFileIngestion } from "@mewvis/knowledge-service";
+
+const ingestion: KnowledgeFileIngestion = {
+  extensions: [".pdf", ".docx"],
+  maxImportDocuments: 1,
+  async importFiles({ files, duplicatePolicy, replaceDocumentId }, signal) {
+    const file = files[0]!;
+    const receipt = await archive.index(file.body, {
+      fileName: file.fileName,
+      mediaType: file.mediaType,
+      sha256: file.sha256,
+      duplicatePolicy,
+      replaceDocumentId,
+      signal,
+    });
+    return toImportJob(receipt);
+  },
+  async getJob(id, signal) {
+    return toImportJob(await archive.status(id, signal));
+  },
+};
+```
+
+- 服务只把校验过大小和 SHA-256 的 `Blob` 交给回调。原件可直接作为 `fetch` 请求体或加入 `FormData`。解析、持久化、重复策略、索引发布和检索顺序由接入方负责。上游不支持的策略应明确拒绝。
+- `preview(file, signal)` 和 `cancelJob(id, signal)` 可选。同步完成可省略 `getJob`，此时仅接受终态回执。异步任务必须能查进度。回调返回回执前须把文件移交给执行任务的系统。
+- 暂存区按服务实例共享容量，按调用主体隔离引用。默认单件 32 MiB、总暂存和单批各 64 MiB、单批 100 件，最多 256 个暂存项，15 分钟过期。可通过 `maxAttachmentBytes`、`maxStagedBytes`、`maxBatchBytes`、`maxImportDocuments`、`expiryMs` 调小或调大相应限额。
+- 导入期间锁定整批文件。收到合法回执后释放引用，未提交文件可删除，上传可中止，过期和关闭也会回收。临时引用不跨重启，不能用来长期下载或重新解析。该适配器不声明幂等支持。超时后应先确认上游是否已接收任务。
+- 业务方可通过 SDK 直接调用。无需配置 SQLite、内置解析器或 Embedding。完整接入样例见 `packages/knowledge/app/test/providers.test.mjs` 中分别调用本机函数和独立 HTTP 接口的测试。
+
+### 按业务方法接入多个库
+
+需要管理多个库、文档或原件时，使用 `defineKnowledgeProvider`。每个方法接收对应的 `KnowledgeInput` 并返回 `KnowledgeOutput`，可以同步或异步实现。示例中的 `listLibraries` 返回已经映射到公共库字段的分页结果，`searchLibraries` 返回有序证据和逐库诊断。
+
+```ts
+import { defineKnowledgeProvider } from "@mewvis/knowledge-sdk";
+
+const implementation = defineKnowledgeProvider({
+  serviceId: "libraries",
+  handlers: {
+    "service.probe": (_, { signal }) => probeUpstream(signal),
+    async "bases.list"(input, { capabilities, signal }) {
+      const page = await listLibraries(input, signal);
+      return {
+        items: page.items.map(item => ({ ...item, capabilities })),
+        nextCursor: page.nextCursor,
+      };
+    },
+    search: (input, { signal }) => searchLibraries(input, signal),
+  },
+});
+```
+
+`service.describe` 及方法清单自动生成。服务统一校验参数、授权、返回范围和 RPC 响应。未实现的方法、未声明的过滤操作或显式检索模式会被拒绝。声明 `capabilities.idempotency` 后，写操作回调需要按上下文的 `idempotencyKey` 实现重放与冲突判断。处理附件传输时，提供附件方法并选择宿主字节网关或签名直传。
+
+第三方字段、凭据、错误信息由接入方转换并脱敏。服务适配层会移除结构化结果中协议未定义的字段，保留明确传入的元数据和错误详情。回调抛出的普通异常转换为通用错误，面向用户的安全提示可使用 `KnowledgeError`。
+
+转发前检查调用者的授权库和方法，转发后校验返回范围并裁剪目录及能力。不同主体使用独立的上游幂等键。若上游使用 `host` 授权，转发服务会为当前连接映射短期凭证。若上游使用 `http` 授权，转发服务会校验允许的来源，客户端直接向文件服务上传或下载。配置见[字节传输与发布](knowledge-attachments.md#字节传输与发布)。上游账号由配置决定，建议为不同信任范围提供独立账号。
+
+内置服务支持通过 `serviceOptions.fileParser` 注入 `extensions`、`maxBatchBytes` 和异步函数 `parse(fileName, bytes, signal)`。函数可调用外部解析器并返回标准文本和出处。原件先校验摘要，任务持久化文件引用，在后台解析。若重新解析或替换失败，已发布版本保持可用。恢复任务时要装配相应解析器。
+
+## 验证服务契约
+
+运行 `pnpm test:knowledge`。其中 `packages/knowledge/app/test/contract.mjs` 通过公开 HTTP 端点和客户端调用服务，按声明的能力验证目录、文件、任务、检索、文档读写及不支持操作的错误。测试记录成功调用的方法，并与声明逐项核对。内置全功能实例需覆盖全部 29 个方法。
+
+`contract.test.mjs` 提供内置、转发、只读示例、HTTP 检索、进程内导入、已注册直传和转发直传七组样例。新增实现时使用独立的临时测试数据，测试会导入资料并执行已授权的删除操作。`no-builtin.test.mjs` 在禁止加载 SQLite、内置解析器、Embedding 和检索模块的进程中验证外部实现。
 
 ## 创建和使用
 
-运行环境为 Node.js 22.13 或更高版本，使用内置 `node:sqlite` 的 FTS5 与 JSON 功能。接入方必须提供目录，不存在宿主默认目录或隐式内存存储。
+运行环境为 Node.js 22.13 或更高版本，使用内置 `node:sqlite` 的 FTS5 与 JSON 功能。采用 SQLite 时接入方必须提供目录。
 
 ```ts
 import { setTimeout as delay } from "node:timers/promises";
 import { createKnowledgeService } from "@mewvis/knowledge-service";
 
 const knowledge = await createKnowledgeService({
-  backend: { kind: "sqlite", directory: "/caller/owned/knowledge" },
+  provider: "builtin",
+  storage: { kind: "sqlite", directory: "/caller/owned/knowledge" },
 });
 
 try {
@@ -102,7 +320,7 @@ SQLite 后端在指定目录创建 `knowledge.sqlite`，运行时可能出现 `-
 
 输入沿用 SDK 的标准文本契约，不直接读取 `source.uri`，也不从业务请求接受本机路径。服务保留原始标准文本，以保证 Unicode 码点偏移、页码/章节映射和引用可复核。清洗后的搜索表示与正文分开保存。
 
-默认分块最长 1200 个 Unicode 码点、重叠 160 个码点，优先在句子、换行和空白边界分割。可通过 `chunking.maxCharacters / overlapCharacters` 调整。每个片段保留标准文本中的半开字符范围和行号；提供 `locations` 时附带对应页码、章节等原始位置。提供页码范围时，分块在页面边界停止，不跨页重叠；PDF 逐页提取由独立应用完成，服务不直接解析文件。
+默认分块最长 1200 个 Unicode 码点、重叠 160 个码点，优先在句子、换行和空白边界分割。可通过 `chunking.maxCharacters / overlapCharacters` 调整。每个片段保留标准文本中的半开字符范围和行号；提供 `locations` 时附带对应页码、章节等原始位置。提供页码范围时，分块在页面边界停止，不跨页重叠；PDF 逐页提取由 `providers/builtin/parsing` 的独立工作线程完成。
 
 索引文本采用 NFKC、小写及 CJK 单字/双字组合，查询使用相同规则并排除部分常见中文功能字。原文、元数据值和出处不随检索规范化改变。这提供中文自然问句与短名称的基本词法召回；当前不包含专业分词词典、同义词扩展、查询改写或 reranker。
 
@@ -119,7 +337,8 @@ SQLite 后端在指定目录创建 `knowledge.sqlite`，运行时可能出现 `-
 ```ts
 const knowledge = await createKnowledgeService(
   {
-    backend: { kind: "sqlite", directory: "/caller/owned/knowledge" },
+    provider: "builtin",
+    storage: { kind: "sqlite", directory: "/caller/owned/knowledge" },
     embedding: {
       provider: "openai-compatible",
       endpoint: "https://embedding.example/v1",
@@ -181,7 +400,7 @@ const client = createKnowledgeClient(applicationTransport);
 
 服务在执行和召回前校验方法及知识库范围；知识库列表也受同一范围限制。文档、片段与任务查找同时约束所属知识库。幂等键按可信 `subjectId` 隔离，同一键同内容重放原始回执，不同内容返回 `CONFLICT`；重放的任务回执可能仍显示接受时状态，应使用 `jobs.get` 查询最新进度。
 
-该接入示例使用通用 Transport，尚未在 `@mewvis/app-sdk` 增加知识库桥接，也没有注册宿主网络接口。
+该示例展示可信侧如何限制 Transport。当前宿主工作台与聊天继续使用[目录知识库](rag.md)。
 
 ## 开源设计参考
 
