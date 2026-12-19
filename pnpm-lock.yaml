@@ -1094,6 +1094,12 @@ importers:
       '@mewvis/extension-host':
         specifier: workspace:*
         version: link:../../packages/extension/host
+      '@mewvis/knowledge-app':
+        specifier: workspace:*
+        version: link:../../packages/knowledge/app
+      '@mewvis/knowledge-sdk':
+        specifier: workspace:*
+        version: link:../../packages/knowledge/sdk
       '@mewvis/product-config':
         specifier: workspace:*
         version: link:../../packages/product-config

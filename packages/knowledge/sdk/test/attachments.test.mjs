@@ -1,7 +1,7 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createKnowledgeClient,
   parseKnowledgeRequest,
   parseKnowledgeResponse,
   isKnowledgeMutation,
@@ -21,12 +21,12 @@ import {
 const rejectsCode = (promise, code) =>
   assert.rejects(promise, (error) => error.code === code);
 const responding = (value) =>
-  createKnowledgeClient({ version: 2, request: async () => success(value) });
+  createTransportClient({ version: 2, request: async () => success(value) });
 
 test("attachment transfers remain separate from RPC and preserve scoped short-lived authority", async () => {
   const calls = [];
   const results = [upload, attachment, download];
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     request: async (request) => {
       calls.push(request);
@@ -73,7 +73,7 @@ test("attachment transfers remain separate from RPC and preserve scoped short-li
 
 test("upload metadata rejects paths, secret fields, binary JSON and invalid integrity declarations before transport", async () => {
   let requests = 0;
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     request: async () => {
       requests++;

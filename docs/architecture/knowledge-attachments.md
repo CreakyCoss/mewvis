@@ -1,8 +1,8 @@
 # 原始附件存储契约
 
-知识库元数据数据库和原始附件存储分别由接入方选择。例如，SQLite 可以搭配本地文件、阿里云 OSS、S3 兼容对象存储或自定义存储；更换数据库不应改变业务端的附件接口。
+SDK 负责上传、下载、原件引用和授权。各服务商自行决定原件的保存位置和生命周期，业务请求只持有授权和附件引用。
 
-已实现 SDK 契约、协议校验、SQLite 附件生命周期、本地存储驱动、上传下载网关及清理机制。独立应用支持 PDF/TXT/Markdown 的上传、解析、入库、原件查看和重新解析。OSS/S3 与自定义存储只保留接口，指定这些供应商会明确返回 `NOT_SUPPORTED`，不会回退到本地存储。
+内置 SQLite 实现使用本地存储，并提供上传确认、下载授权、引用检查和清理机制。独立应用支持 PDF/TXT/Markdown 的上传、解析、入库、原件查看和重新解析。OSS/S3 与自定义存储只保留内部契约，指定这些存储会返回 `NOT_SUPPORTED`。
 
 ## 配置与接入边界
 
@@ -10,50 +10,26 @@
 
 内置 SQLite 服务在 SDK、直接创建服务和独立应用中都默认使用 `<directory>/originals`。通过 `config.attachmentStorage` 可指定其他原件目录，纯文本服务可设置 `config.files: false`。业务请求不接受目录、Bucket、对象 Key、供应商配置或长期凭据。
 
+以下示例通过公共配置入口校验整份启动参数。具体字段的校验由选中的服务商完成。
+
 ```ts
-import {
-  parseKnowledgeAttachmentStorageConfiguration,
-  parseKnowledgeProviderConfiguration,
-} from "@mewvis/knowledge-service/configuration";
-
-// 仅校验并冻结配置，不创建目录或连接云服务。
-const local = parseKnowledgeAttachmentStorageConfiguration({
-  kind: "local",
-  storageId: "originals-v1",
-  directory: "/caller/owned/originals",
-});
-
-const oss = parseKnowledgeAttachmentStorageConfiguration({
-  kind: "object-storage",
-  storageId: "originals-v1",
-  provider: "aliyun-oss",
-  bucket: "knowledge-originals",
-  region: "cn-hangzhou",
-  prefix: "knowledge/",
-  credentialRef: "oss-credentials",
-});
-
-const s3 = parseKnowledgeAttachmentStorageConfiguration({
-  kind: "object-storage",
-  storageId: "originals-v2",
-  provider: "s3-compatible",
-  bucket: "knowledge-originals",
-  endpoint: "https://objects.example",
-  credentialRef: "s3-credentials",
-  options: { forcePathStyle: true },
-});
-
-const custom = parseKnowledgeAttachmentStorageConfiguration({
-  kind: "custom",
-  storageId: "originals-v3",
-  provider: "caller-storage",
-  credentialRef: "custom-storage-credentials",
-  options: { namespace: "project-a" },
-});
+import { parseKnowledgeProviderConfiguration } from "@mewvis/knowledge-service/configuration";
 
 const configuration = parseKnowledgeProviderConfiguration({
   provider: "builtin",
-  config: { directory: "/caller/owned/metadata", attachmentStorage: local },
+  config: {
+    directory: "/caller/owned/metadata",
+    attachmentStorage: {
+      kind: "local",
+      storageId: "originals-v1",
+      directory: "/caller/owned/originals",
+    },
+    attachments: {
+      maxBytes: 32 * 1024 * 1024,
+      uploadExpiryMs: 60 * 60 * 1000,
+      unreferencedRetentionMs: 24 * 60 * 60 * 1000,
+    },
+  },
 });
 ```
 
@@ -155,9 +131,9 @@ const job = await knowledge.documents.importFiles({
 
 预签名上传必须指向暂存对象，不能指向 ready 原件，否则校验完成后仍可能被覆盖。本地服务将暂存字节发布为独立、不可变的最终对象，在写入过程中校验大小和摘要，再提交 ready 元数据。仅相信客户端声明、对象自定义元数据或 ETag 不足以完成 SHA-256 校验。
 
-## 服务端适配接口
+## 内置实现的存储接口
 
-核心定义位于 `packages/knowledge/service/providers/builtin/attachments/index.ts`，通过 `@mewvis/knowledge-service` 和 `/attachments` 导出类型：
+以下接口仅位于 `packages/knowledge/service/providers/builtin/attachments/index.ts`，由内置实现内部使用。外部服务商通过 SDK 的 `KnowledgeProvider.bytes` 提供字节网关，或使用短期 HTTP 直传授权。
 
 | 接口                                  | 职责                                                                          |
 | ------------------------------------- | ----------------------------------------------------------------------------- |
@@ -175,7 +151,7 @@ Key 由服务生成，不来自原始文件名或业务请求。适配器负责�
 - 导入入队时固定附件引用，删除同时检查已发布文档和待执行任务，防止后台入库期间原件被清除。
 - 文档替换成功后释放旧引用。无引用原件是否保留由独立策略决定，不能删除其他文档仍在使用的附件。
 - 数据库和对象存储不能假装在同一原子事务中提交，需要持久化清理与恢复记录，处理上传失败、对象已写入但元数据未提交、删除失败和进程退出。
-- 默认上传会话 1 小时过期；ready 原件无引用满 24 小时后清理。可通过 `serviceOptions.attachments` 调整大小、会话期限和保留时间。服务每 30 秒及启动、关闭、附件变更时检查清理；删除失败的对象 Key 持久化，后续重试。
+- 默认上传会话 1 小时过期；ready 原件无引用满 24 小时后清理。可通过 内置连接的 `config.attachments` 调整大小、会话期限和保留时间。服务每 30 秒及启动、关闭、附件变更时检查清理；删除失败的对象 Key 持久化，后续重试。
 - 弹窗移除、取消和解析失败时主动放弃或删除待导入原件；崩溃、断网、导入失败或跳过重复资料遗留的无引用原件由保留策略回收。
 - 删除只处理模块保存的原件副本，不能跟随 `source.uri` 删除调用方原始来源。
 - 删除知识库会级联删除附件元数据并记录字节清理任务；删除文档或替换后无引用的原件遵循保留策略。宿主接入暂未实现。

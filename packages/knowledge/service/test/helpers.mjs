@@ -3,14 +3,13 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { createKnowledgeService } from "@mewvis/knowledge-service";
 
 export async function fixture(t, options = {}) {
   const directory = await mkdtemp(join(tmpdir(), "mewvis-knowledge-service-"));
-  let current = await createKnowledgeService(
-    { provider: "builtin", config: { directory, files: false } },
-    options,
-  );
+  const { openBuiltin } = await import("./builtin.mjs");
+  const open = ({ embedding, ...config }) =>
+    openBuiltin({ directory, files: false, ...config }, { embedding });
+  let current = await open(options);
   t.after(async () => {
     await current.close();
     await rm(directory, { recursive: true, force: true });
@@ -22,10 +21,7 @@ export async function fixture(t, options = {}) {
     },
     async reopen(nextOptions = options) {
       await current.close();
-      current = await createKnowledgeService(
-        { provider: "builtin", config: { directory, files: false } },
-        nextOptions,
-      );
+      current = await open(nextOptions);
       return current;
     },
   };

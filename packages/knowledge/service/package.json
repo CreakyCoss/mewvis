@@ -1,7 +1,7 @@
 {
   "name": "@mewvis/knowledge-service",
   "version": "0.1.0",
-  "description": "Standalone knowledge service implementation with caller-owned storage.",
+  "description": "Independent knowledge service with persistent connections and pluggable providers.",
   "type": "module",
   "exports": {
     ".": {
@@ -15,10 +15,6 @@
     "./configuration": {
       "types": "./dist/configuration.d.ts",
       "default": "./dist/configuration.js"
-    },
-    "./attachments": {
-      "types": "./dist/providers/builtin/attachments/index.d.ts",
-      "default": "./dist/providers/builtin/attachments/index.js"
     },
     "./cli": {
       "types": "./dist/server/cli.d.ts",

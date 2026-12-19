@@ -1,3 +1,4 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -6,7 +7,6 @@ import {
   createKnowledgeProviderService,
 } from "@mewvis/knowledge-service";
 import { defineKnowledgeProvider } from "@mewvis/knowledge-sdk";
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
 
 test("a query-only callback receives no database, identity, unrelated scopes or credentials", async (t) => {
   const calls = [];
@@ -37,7 +37,7 @@ test("a query-only callback receives no database, identity, unrelated scopes or 
   });
   const service = createKnowledgeProviderService(provider);
   t.after(() => service.close());
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     service.createTransport({
       subjectId: "caller",
       methods: ["bases.list", "search"],
@@ -160,7 +160,7 @@ test("typed operations derive capabilities, scope idempotency and validate custo
   const service = createKnowledgeProviderService(implementation);
   t.after(() => service.close());
   const client = (subjectId) =>
-    createKnowledgeClient(
+    createTransportClient(
       service.createTransport({
         subjectId,
         knowledgeBaseIds: ["a"],

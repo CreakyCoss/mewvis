@@ -69,6 +69,16 @@ async function copyPackage(name, resolver = serverRequire) {
   const resolveDependency = createRequire(join(root, "package.json"));
   for (const dependency of Object.keys(pkg.dependencies ?? {})) await copyPackage(dependency, resolveDependency);
 }
+// The knowledge CLI runs in its own Node process. Preserve package exports, worker URLs and the built web client.
+const knowledgeRoot = join(server, "../../packages/knowledge");
+for (const name of ["app", "service", "sdk"]) {
+  const source = join(knowledgeRoot, name);
+  const destination = join(output, "node_modules", "@mewvis", "knowledge-" + name);
+  await mkdir(destination, { recursive: true });
+  await cp(join(source, "package.json"), join(destination, "package.json"));
+  await cp(join(source, "dist"), join(destination, "dist"), { recursive: true });
+}
+await copyPackage("pdfjs-dist", createRequire(join(knowledgeRoot, "service/package.json")));
 await copyPackage("sqlite-vec");
 if (compiledVec) {
   const native = join(output, "native");

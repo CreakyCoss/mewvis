@@ -1,32 +1,31 @@
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-import {
-  createKnowledgeConnection,
-  createHttpProvider,
-} from "@mewvis/knowledge-sdk";
+import { Knowledge } from "@mewvis/knowledge-sdk";
 
 export const contents = "差旅报销需要在七天内提交申请。";
 export const file = () =>
   new File([contents], "资料.txt", { type: "text/plain" });
 
-export function connect(endpoint) {
-  const headers = () => ({ authorization: "Bearer host-secret" });
+export async function connect(t, endpoint) {
   const calls = new Set();
-  const provider = createHttpProvider({ endpoint, headers });
-  const client = createKnowledgeConnection(
-    {
-      ...provider,
-      transport: {
-        version: provider.transport.version,
-        async request(input, options) {
-          const result = await provider.transport.request(input, options);
-          if (result.ok) calls.add(input.method);
-          return result;
-        },
-      },
+  const knowledge = await Knowledge.connect({
+    endpoint,
+    token: "host-secret",
+    async fetch(url, init) {
+      const response = await fetch(url, init);
+      if (
+        response.ok &&
+        String(url) === endpoint &&
+        (await response.clone().json()).ok
+      ) {
+        calls.add(JSON.parse(init.body).method);
+      }
+      return response;
     },
-    { timeoutMs: 5000 },
-  );
+  });
+  t.after(() => knowledge.close());
+  const [profile] = await knowledge.connections.list();
+  const client = await knowledge.open(profile.id);
   const files = {
     uploadFile: (file, signal, base) =>
       client.attachments.upload({ knowledgeBaseId: base.id, file }, { signal }),
@@ -36,8 +35,8 @@ export function connect(endpoint) {
 }
 
 // Run on disposable test data only. Neither provider names nor implementation handles enter the suite.
-export async function verifyContract(endpoint) {
-  const { client, files, calls } = connect(endpoint);
+export async function verifyContract(t, endpoint) {
+  const { client, files, calls } = await connect(t, endpoint);
   const description = await client.service.describe();
   assert.deepEqual(Object.keys(description).sort(), [
     "capabilities",

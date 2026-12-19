@@ -124,6 +124,23 @@ export async function startHttpServer(
   const transferOrigins = parseKnowledgeTransferOrigins(
     options.transferOrigins ?? [],
   );
+  const frameOrigins = options.frameOrigins ?? [];
+  for (const origin of frameOrigins) {
+    let url: URL;
+    try {
+      url = new URL(origin);
+    } catch {
+      failure("INVALID_ARGUMENT", "Invalid embedding origin");
+    }
+    if (
+      !["https:", "http:", "tauri:"].includes(url.protocol) ||
+      !url.hostname ||
+      origin !== url.protocol + "//" + url.host ||
+      /[\s*;,]/.test(origin)
+    )
+      failure("INVALID_ARGUMENT", "Expected an exact embedding origin");
+  }
+  const ancestors = frameOrigins.length ? frameOrigins.join(" ") : "'none'";
   const connect = ["'self'", "blob:", ...transferOrigins].join(" ");
   const serveStatic = async (
     request: IncomingMessage,
@@ -177,7 +194,7 @@ export async function startHttpServer(
       "cache-control": path.startsWith("/assets/")
         ? "public, max-age=3600"
         : "no-store",
-      "content-security-policy": `default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ${connect}; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+      "content-security-policy": `default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src ${connect}; frame-ancestors ${ancestors}; base-uri 'none'; form-action 'self'`,
     });
     response.end(request.method === "HEAD" ? undefined : content);
     return true;
@@ -338,9 +355,11 @@ export function createKnowledgeHttpHandler(
         )
           failure("PERMISSION_DENIED", "Cannot delegate connection management");
         if (
-          !(await options.resolveTransport(request, {
-            signal: controller.signal,
-          }))
+          !(options.authorizeManagement
+            ? options.authorizeManagement(request)
+            : await options.resolveTransport(request, {
+                signal: controller.signal,
+              }))
         )
           failure("UNAUTHENTICATED", "Authentication required");
         json(

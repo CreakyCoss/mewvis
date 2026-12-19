@@ -36,6 +36,18 @@ export function registerCommands(services: Services) {
   ]);
   registerModule(commands, services.knowledge.commands(), knowledgeBare);
   registerModule(commands, services.applications.commands(), applicationsBare);
+  commands.register("get_knowledge_service", (args) => {
+    onlyKeys(args, []);
+    return services.managedKnowledge.status();
+  });
+  commands.register("save_knowledge_service", (args) => {
+    onlyKeys(args, ["input"]);
+    return services.managedKnowledge.save(object(args.input));
+  });
+  commands.register("list_knowledge_service_bases", (args) => {
+    onlyKeys(args, []);
+    return services.managedKnowledge.listBases();
+  });
   commands.register("open_system_dialog", (args, context) => {
     onlyKeys(args, ["input"]);
     return services.dialogs.open(object(args.input), context?.signal);

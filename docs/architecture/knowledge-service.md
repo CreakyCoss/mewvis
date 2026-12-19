@@ -1,31 +1,24 @@
 # 知识库服务实现
 
-`@mewvis/knowledge-service` 在可信执行环境中装配[知识库 SDK](knowledge-sdk.md)。解析、分块、向量化、索引和排序都由具体实现负责。
+`@mewvis/knowledge-service` 实现[知识库 SDK](knowledge-sdk.md) 定义的协议，负责注册供应商、管理连接、授权和调度。解析、分块、向量化、索引和排序由具体供应商实现。
 
-## 装配 SDK
+## 启动服务
+
+服务端启动 HTTP 监听。应用使用同一套 SDK 连接该地址，再发现和配置供应商。
 
 ```ts
-import { createServiceSDK } from "@mewvis/knowledge-service";
+import { startKnowledgeServer } from "@mewvis/knowledge-service/server";
 
-const sdk = createServiceSDK();
-const providers = sdk.listProviders();
-const kb = await sdk.connect({
-  provider: "builtin",
-  config: { directory: "/absolute/path/to/data" },
-});
-try {
-  const page = await kb.bases.list();
-  console.log(page.items);
-} finally {
-  await kb.close();
-}
+const app = await startKnowledgeServer({ port: 4317 });
+console.log(app.server.url);
+// 退出时调用 await app.close()
 ```
 
-只需在可信入口装配一次。业务代码接收 `sdk` 或已建立的连接，无需引入任何供应商模块。每种服务商声明自己的连接字段，详情可用 `sdk.getProvider(id).configSchema` 查询。
+应用通过 `knowledge.providers.list()` 读取服务端提供的公开描述。供应商类型和字段都由注册表决定。
 
 | 服务商 | 连接参数 | 支持范围 |
 | --- | --- | --- |
-| `builtin` | `directory`，可选 `chunkSize`、`chunkOverlap` 和 `files` | SQLite、原件、解析、检索及持久化任务 |
+| `builtin` | `directory`，可选 `chunkSize`、`chunkOverlap`、`files`、`limits` 和 `attachments` | SQLite、原件、解析、检索及持久化任务 |
 | `mewvis` | `endpoint`，可选 `token` | 标准协议 RPC 及文件转发 |
 | `mock` | 空对象 | 只读示例 |
 | `http-search` | `endpoint`、`serviceId`、`baseId`、`baseName` 等 | 可映射请求和结果字段的只读接口 |
@@ -34,10 +27,14 @@ try {
 ### WeKnora
 
 ```ts
-const connection = await sdk.connect({
-  provider: "weknora",
+// 在已经连接的管理页面中新增一次，后续按保存的连接 ID 打开。
+const provider = await knowledge.providers.get("weknora");
+const saved = await knowledge.connections.create({
+  name: "团队资料",
+  provider: provider.id,
   config: { endpoint: "https://weknora.example.com/api/v1", apiKey, baseId },
 });
+const connection = await knowledge.open(saved.id);
 try {
   const result = await connection.search({ knowledgeBaseIds: [baseId], query });
   console.log(result.hits);
@@ -52,7 +49,7 @@ try {
 
 ```text
 packages/knowledge/service/
-  index.ts               创建 SDK 和单个服务，定义启动参数、服务接口与访问范围
+  index.ts               创建单个服务，定义启动参数、服务接口与访问范围
   configuration.ts       启动配置与存储配置的校验入口
   access.ts              访问范围与操作授权
   providers/
@@ -67,19 +64,32 @@ packages/knowledge/service/
     adapter.ts           外部实现的请求范围、响应与附件授权校验
     search.ts            单库检索能力
     ingestion.ts         临时上传和异步任务适配
-  server/                HTTP 服务、连接会话、配置文件加载与 CLI
+  server/                HTTP 服务、管理操作、配置文件加载与 CLI
+  storage/connections.ts 服务商连接记录与密钥管理
 ```
 
 按需从 `@mewvis/knowledge-service/server` 调用 `startKnowledgeServer` 启动 HTTP 服务。默认只提供 API，传入 `staticDirectory` 可托管[独立应用](knowledge-app.md)。SQLite 使用 v2 数据库，直接拒绝旧格式。MongoDB 返回 `NOT_SUPPORTED`。
 
-内置 SQLite 默认使用 `<directory>/originals` 保存原件并加载内置解析器。设置 `config.files: false` 可只启用文本能力。可信启动配置可通过 `config.attachmentStorage` 自定义[原件存储](knowledge-attachments.md)，也可通过服务选项注入 `fileParser`。当前支持本地原件，OSS/S3 和自定义存储会返回 `NOT_SUPPORTED`。
+### 独立服务与连接存储
+
+`startKnowledgeServer({ port: 0 })` 在本机分配可用端口。返回值的 `server.url` 为实际服务地址，`close()` 关闭监听器和当前进程打开的所有连接。无固定配置时，启动不创建任何供应商实例。配置库默认位于 `~/.mewvis/knowledge/config.db`，可通过 `configDirectory` 修改。
+
+连接 ID 和名称用于目录展示。配置内容使用 AES-256-GCM 加密，密钥首次保存时生成在同目录的 `credentials.key`，备份需同时保留两者。此方式无法防止同时读取数据库和密钥的本机用户访问配置。SDK 读取时只返回可见字段和已配置密钥的字段名。服务端不接受用户通过管理接口指定环境变量凭据引用。
+
+每个连接按需打开。多个服务端口可以共享配置，SQLite 业务目录继续执行单实例写入限制。修改或删除配置后，其他进程会检测版本并释放旧实例。移除记录不会删除业务数据。
+
+内置 SQLite 默认使用 `<directory>/originals` 保存原件并加载内置解析器。设置 `config.files: false` 可只启用文本能力。可信启动配置可通过 `config.attachmentStorage` 自定义[原件存储](knowledge-attachments.md)。当前支持本地原件，OSS/S3 和自定义存储会返回 `NOT_SUPPORTED`。
+
+只有 `providers/registry.ts` 引入随包发布的具体服务商。每个服务商持有自己的解析器、模型、存储和限制。移除某个实现时，删除其目录和对应的导入及注册项即可。SDK、服务公共接口、Server 与 App 均可使用其余服务商。
+
+`KnowledgeServiceOptions` 只接收 `registry`、`resolveCredential` 和 `fetch`。工厂收到的 `ProviderContext` 只包含 `fetch`、为当前连接绑定的可选 `credential()` 和 `transferOrigins`。需要注入进程内依赖时，由各自的注册工厂通过闭包持有。服务商之间不共享这些依赖。
 
 ## 选择服务实现
 
-`sdk.connect`、`createKnowledgeService`、`startKnowledgeServer` 的 `configuration` 和 CLI 配置文件统一使用 `{ provider, config }`。服务商 ID 直接选择工厂。配置中只接受数据，旧的 `adapter`、`custom` 包装和顶层 `storage` 已移除。
+服务端的 `createKnowledgeService`、`startKnowledgeServer` 的 `configuration` 和 CLI 配置文件统一使用 `{ provider, config }`。服务商 ID 直接选择工厂。配置中只接受数据，旧的 `adapter`、`custom` 包装和顶层 `storage` 已移除。
 
 ```ts
-const connection = { provider: "builtin", config: { directory: "./data" } };
+const connection = { provider: "builtin", config: { directory: "/absolute/path/to/data" } };
 const service = await createKnowledgeService(connection);
 try {
   const transport = service.createTransport({ subjectId: "reader", methods: ["bases.list"] });
@@ -89,7 +99,7 @@ try {
 }
 ```
 
-启动配置可以额外指定由服务端持有的目录、Embedding 配置、凭据引用和直传来源。`parseKnowledgeProviderConfiguration(input, registry)` 用于单独校验并冻结启动配置。只读的 `sdk.listProviders()` 仅返回公开描述和连接参数规则。
+启动配置可以额外指定由服务端持有的目录、Embedding 配置、凭据引用和直传来源。`parseKnowledgeProviderConfiguration(input, registry)` 用于单独校验并冻结启动配置。注册表的 `registry.descriptors` 仅返回公开描述和连接参数规则。
 
 ### 注册与配置适配器
 
@@ -123,13 +133,12 @@ export default defineProvider({
 宿主私有的实现可从 `@mewvis/knowledge-service` 引入 `defineProvider`，通过 `registry.with(...)` 追加到独立的注册表。若只允许指定的服务商，使用 `createProviderRegistry([catalog])`。两种方式都不会改变默认列表。
 
 ```ts
-import { createServiceSDK, registry } from "@mewvis/knowledge-service";
+import { registry } from "@mewvis/knowledge-service";
 import { startKnowledgeServer } from "@mewvis/knowledge-service/server";
 import catalog from "./catalog/index.js";
 
 const providers = registry.with(catalog);
-const sdk = createServiceSDK({ registry: providers });
-const descriptor = sdk.getProvider("team.catalog");
+
 
 const server = await startKnowledgeServer({
   configurationFile: "./knowledge.json",
@@ -149,7 +158,7 @@ const server = await startKnowledgeServer({
 }
 ```
 
-- `credentialField` 指定一个 `writeOnly` 字符串字段。SDK 连接时传入该字段的值，服务端启动时可以改用 `config.credentialRef`。两者互斥。工厂通过绑定到当前连接的 `credential()` 读取密钥，可在每次请求时重新获取。
+- `credentialField` 指定一个 `writeOnly` 字符串字段。通过 SDK 新建供应商配置时传入该字段的值，服务端启动时可以改用 `config.credentialRef`。两者互斥。工厂通过绑定到当前连接的 `credential()` 读取密钥，可在每次请求时重新获取。
 - `create` 收到已校验、冻结并移除绑定密钥的配置。可返回 `createKnowledgeSearchProvider`、`defineKnowledgeProvider` 构造的实例，也可返回完整的 `KnowledgeService`。工厂在返回前负责清理初始化失败产生的资源，服务接收实例后负责关闭。
 - 注册表的 `ids` 列出名称，`get(id)` 查找工厂。重复 ID 报 `CONFLICT`，未知 ID 报 `NOT_SUPPORTED`。查询服务商列表不会加载 SQLite、解析器或外部服务实现。
 - 切换数据空间时更新 `serviceId`，避免历史选库指向新数据。同一数据空间重启或轮换凭据时保持 ID 稳定。
@@ -242,7 +251,7 @@ const implementation = defineKnowledgeProvider({
 
 转发前检查调用者的授权库和方法，转发后校验返回范围并裁剪目录及能力。不同主体使用独立的上游幂等键。若上游使用 `host` 授权，转发服务会为当前连接映射短期凭证。若上游使用 `http` 授权，转发服务会校验允许的来源，客户端直接向文件服务上传或下载。配置见[字节传输与发布](knowledge-attachments.md#字节传输与发布)。上游账号由配置决定，建议为不同信任范围提供独立账号。
 
-内置服务支持通过 `serviceOptions.fileParser` 注入 `extensions`、`maxBatchBytes` 和异步函数 `parse(fileName, bytes, signal)`。函数可调用外部解析器并返回标准文本和出处。原件先校验摘要，任务持久化文件引用，在后台解析。若重新解析或替换失败，已发布版本保持可用。恢复任务时要装配相应解析器。
+内置解析器和向量模型的注入接口只在 `providers/builtin/` 内使用。原件先校验摘要，任务持久化文件引用并在后台解析。重新解析或替换失败时，已发布版本保持可用。外部实现可自行选择解析方案，通过 SDK 的文件与任务接口报告结果。
 
 ## 验证服务契约
 
@@ -321,7 +330,7 @@ SQLite 后端在指定目录创建 `knowledge.sqlite`，运行时可能出现 `-
 
 输入沿用 SDK 的标准文本契约，不直接读取 `source.uri`，也不从业务请求接受本机路径。服务保留原始标准文本，以保证 Unicode 码点偏移、页码/章节映射和引用可复核。清洗后的搜索表示与正文分开保存。
 
-默认分块最长 1200 个 Unicode 码点、重叠 160 个码点，优先在句子、换行和空白边界分割。可通过 `chunking.maxCharacters / overlapCharacters` 调整。每个片段保留标准文本中的半开字符范围和行号；提供 `locations` 时附带对应页码、章节等原始位置。提供页码范围时，分块在页面边界停止，不跨页重叠；PDF 逐页提取由 `providers/builtin/parsing` 的独立工作线程完成。
+默认分块最长 1200 个 Unicode 码点、重叠 160 个码点，优先在句子、换行和空白边界分割。可通过 内置连接的 `config.chunkSize` 和 `config.chunkOverlap` 调整。每个片段保留标准文本中的半开字符范围和行号；提供 `locations` 时附带对应页码、章节等原始位置。提供页码范围时，分块在页面边界停止，不跨页重叠；PDF 逐页提取由 `providers/builtin/parsing` 的独立工作线程完成。
 
 索引文本采用 NFKC、小写及 CJK 单字/双字组合，查询使用相同规则并排除部分常见中文功能字。原文、元数据值和出处不随检索规范化改变。这提供中文自然问句与短名称的基本词法召回；当前不包含专业分词词典、同义词扩展、查询改写或 reranker。
 
@@ -333,7 +342,7 @@ SQLite 后端在指定目录创建 `knowledge.sqlite`，运行时可能出现 `-
 
 ## Embedding
 
-当前支持 `openai-compatible` 和 `ollama`，也可通过服务选项注入 `KnowledgeEmbeddingProvider`。配置和注入不能同时使用。
+内置服务的部署参数 `config.embedding` 支持 `openai-compatible` 和 `ollama`。凭据由服务端按当前连接的引用解析。
 
 ```ts
 const knowledge = await createKnowledgeService(
@@ -371,7 +380,7 @@ OpenAI-compatible 适配器调用 `/embeddings`，Ollama 调用 `/api/embed`；�
 
 适配器不猜测模型专用前缀。凭据由接入方解析，不写入知识库数据库或业务响应；不跟随重定向，不继承浏览器凭据。响应上限为 16 MiB，供应商错误只返回归一化错误与 HTTP 状态，不回传原始正文。
 
-向量空间身份包括提供方、模型、地址、维度和输入格式，排除凭据。旋转凭据不会令索引过期；更换向量空间后，已有知识库显示 `degraded`，显式向量检索返回 `NOT_READY`，`auto` 使用词法检索并给出警告。重新导入和局部重建被阻止，必须完成一次整库重建再原子切换空间。注入提供方必须保证自己的 `signature` 随实际模型/格式变化而变化。
+向量空间身份包括提供方、模型、地址、维度和输入格式，排除凭据。旋转凭据不会令索引过期；更换向量空间后，已有知识库显示 `degraded`，显式向量检索返回 `NOT_READY`，`auto` 使用词法检索并给出警告。重新导入和局部重建被阻止，必须完成一次整库重建再原子切换空间。内置模型实现的 `signature` 随实际模型和输入格式变化。
 
 ## 检索、过滤与限制
 
@@ -379,7 +388,7 @@ OpenAI-compatible 适配器调用 `/embeddings`，Ollama 调用 `/api/embed`；�
 
 当前 SQLite 后端没有 ANN 索引，精确向量扫描适合有限规模本地资料。默认单库每次向量查询最多扫描 20000 个片段、估算数据量 128 MiB。超过限制时，显式 `vector / hybrid` 返回错误；`auto` 回退词法召回并在 `warnings` 中解释。没有通用相似度阈值，调用方应根据结果和出处判断是否适合用于回答。
 
-其他默认限制为：每次导入 100 份文档，每份 2000000 个码点，每库 100000 个片段；请求 JSON 16 MiB，单任务向量准备区 128 MiB；每次检索 100 个结果、64 个知识库、8192 码点查询；列表每页最多 100 项。部分容量可通过 `options.limits` 调整，服务在能力描述中公布可表达的限制。
+其他默认限制为：每次导入 100 份文档，每份 2000000 个码点，每库 100000 个片段；请求 JSON 16 MiB，单任务向量准备区 128 MiB；每次检索 100 个结果、64 个知识库、8192 码点查询；列表每页最多 100 项。可在内置连接的 `config.limits` 中调整导入文档数、每篇字符数、每库片段数和向量检索上限，具体字段见 `(await knowledge.providers.get("builtin")).configSchema`。
 
 过滤覆盖 SDK 的全部操作符。`field` 是顶层文档元数据键，包含点号的键也按字面名称处理。标量比较保留 JSON 类型：数字 1、布尔 true 和字符串 "1" 不相等；null 与不存在的字段不同。`ne / notIn` 要求字段存在；逻辑 `not` 按子条件的真假取反。字段和值均绑定参数，不解释为 SQL 或 JSON 路径。过滤最多 128 个节点、16 层及 512 个参数。
 
@@ -387,16 +396,20 @@ OpenAI-compatible 适配器调用 `/embeddings`，Ollama 调用 `/api/embed`；�
 
 ## 宿主授权接入
 
-```ts
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
+可信服务启动时使用 `access` 限定身份和授权范围。调用方依然通过 `Knowledge.connect` 连接，读取已配置的连接并使用 `open(id)`。
 
-// 这段由可信宿主执行，身份和授权不来自子应用请求体。
-const applicationTransport = knowledge.createTransport({
-  subjectId: "application:reader",
-  knowledgeBaseIds: [allowedBaseId],
-  methods: ["service.describe", "bases.list", "bases.get", "search"],
+```ts
+import { startKnowledgeServer } from "@mewvis/knowledge-service/server";
+
+const app = await startKnowledgeServer({
+  configurationFile: "./knowledge.json",
+  token: serviceToken,
+  access: {
+    subjectId: "application:reader",
+    knowledgeBaseIds: [allowedBaseId],
+    methods: ["service.describe", "bases.list", "bases.get", "search"],
+  },
 });
-const client = createKnowledgeClient(applicationTransport);
 ```
 
 未指定知识库范围的 Transport 属于可信全库视图；`knowledgeBaseIds: []` 不授予任何知识库。受限视图不能创建新知识库，宿主应先创建并明确授权相应 ID。业务端不能更改 Transport 的身份、授权或存储后端。静态访问视图没有独立的用户/角色数据库，动态权限更新由宿主替换相应 Transport。

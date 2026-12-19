@@ -1,8 +1,8 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import { parseKnowledgeTransferOrigins } from "./transfer.js";
 import { randomUUID } from "node:crypto";
 import {
   KNOWLEDGE_PROTOCOL_VERSION,
-  createKnowledgeClient,
   isKnowledgeMethod,
   KnowledgeError,
   parseKnowledgeRequest,
@@ -209,7 +209,7 @@ export function createKnowledgeProviderService(
   const transport = createTransport({ subjectId: "host" });
   let closing: Promise<void> | undefined;
   return Object.freeze({
-    ...createKnowledgeClient(transport),
+    ...createTransportClient(transport),
     transferOrigins,
     transport,
     createTransport,

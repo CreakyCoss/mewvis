@@ -72,6 +72,8 @@ async function setup(
       config: {
         directory,
         files: false,
+        chunkSize: 12,
+        chunkOverlap: 0,
         embedding: {
           provider,
           endpoint: `http://127.0.0.1:${server.address().port}${endpointPath}`,
@@ -95,7 +97,6 @@ async function setup(
         assert.equal(reference, "embedding-credential");
         return "fixture-not-a-real-token";
       },
-      chunking: { maxCharacters: 12, overlapCharacters: 0 },
     },
   );
   return { service, requests, control, directory };

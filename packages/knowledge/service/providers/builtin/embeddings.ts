@@ -3,8 +3,8 @@ import type { KnowledgeEmbeddingConfiguration } from "./configuration.js";
 import { KnowledgeError } from "@mewvis/knowledge-sdk";
 import type {
   KnowledgeEmbeddingProvider,
-  KnowledgeServiceOptions,
-} from "../../index.js";
+  BuiltinRuntimeOptions,
+} from "./options.js";
 import { checkSignal, fail, hash, positive } from "../../util.js";
 
 export function normalized(
@@ -63,7 +63,7 @@ export function abortable<T>(
 }
 export function createEmbeddingProvider(
   config: KnowledgeEmbeddingConfiguration | undefined,
-  options: KnowledgeServiceOptions,
+  options: BuiltinRuntimeOptions,
 ): KnowledgeEmbeddingProvider | undefined {
   if (options.embedding) {
     if (config)
@@ -90,7 +90,8 @@ export function createEmbeddingProvider(
   if (!config) return undefined;
   if (!["openai-compatible", "ollama"].includes(config.provider))
     fail("NOT_SUPPORTED", "Embedding provider adapter is not implemented");
-  if (config.credentialRef && !options.resolveCredential)
+  const credential = options.credential;
+  if (config.credentialRef && !credential)
     fail(
       "INVALID_ARGUMENT",
       "Embedding credential reference requires a resolver",
@@ -136,7 +137,7 @@ export function createEmbeddingProvider(
     : path.endsWith("/embeddings")
       ? path
       : (path || "/v1") + "/embeddings";
-  const fetcher = options.fetch ?? globalThis.fetch;
+  const fetcher = options.fetch;
   const signature = hash({
     provider: config.provider,
     endpoint: endpoint.href,
@@ -176,13 +177,8 @@ export function createEmbeddingProvider(
         ]);
         let token: string | undefined;
         try {
-          token = config.credentialRef
-            ? await abortable(
-                Promise.resolve().then(() =>
-                  options.resolveCredential!(config.credentialRef!),
-                ),
-                signal,
-              )
+          token = credential
+            ? await abortable(credential(), signal)
             : undefined;
         } catch {
           checkSignal(context.signal);

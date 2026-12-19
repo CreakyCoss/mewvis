@@ -1,6 +1,8 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  mkdir,
   mkdtemp,
   rm,
   readFile,
@@ -14,8 +16,8 @@ import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { DatabaseSync } from "node:sqlite";
 import { createKnowledgeService } from "../dist/index.js";
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
 import { createLocalAttachmentStorage } from "../dist/providers/builtin/attachments/local.js";
+import { openBuiltin } from "./builtin.mjs";
 import { waitJob } from "./helpers.mjs";
 
 const bytes = Buffer.from("原始附件 🐈\n第二行");
@@ -24,11 +26,13 @@ const body = (data = bytes) =>
   (async function* () {
     yield data;
   })();
-async function fixture(t, options = {}) {
+async function fixture(t, { embedding, ...config } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-originals-"));
+  await mkdir(join(directory, "db"));
   const configuration = {
     provider: "builtin",
     config: {
+      ...config,
       directory: join(directory, "db"),
       attachmentStorage: {
         kind: "local",
@@ -37,7 +41,7 @@ async function fixture(t, options = {}) {
       },
     },
   };
-  let service = await createKnowledgeService(configuration, options);
+  let service = await openBuiltin(configuration.config, { embedding });
   t.after(async () => {
     await service.close();
     await rm(directory, { recursive: true, force: true });
@@ -58,7 +62,7 @@ async function fixture(t, options = {}) {
     configuration,
     async restart() {
       await service.close();
-      service = await createKnowledgeService(configuration, options);
+      service = await openBuiltin(configuration.config, { embedding });
       return service;
     },
   };
@@ -79,7 +83,7 @@ async function download(service, reference, subjectId = "host") {
   const client =
     subjectId === "host"
       ? service
-      : createKnowledgeClient(service.createTransport({ subjectId }));
+      : createTransportClient(service.createTransport({ subjectId }));
   const grant = await client.attachments.createDownload(reference);
   const file = await service
     .createAttachmentGateway({ subjectId })
@@ -144,7 +148,7 @@ test("local originals survive restart, preserve bytes, and enforce references", 
 });
 test("upload authority is bound to owner, base, method, state and expiry", async (t) => {
   const f = await fixture(t, { attachments: { uploadExpiryMs: 200 } });
-  const uploader = createKnowledgeClient(
+  const uploader = createTransportClient(
     f.service.createTransport({ subjectId: "alice" }),
   );
   const upload = await uploader.attachments.createUpload(f.input, {

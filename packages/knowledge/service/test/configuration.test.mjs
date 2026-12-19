@@ -1,9 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {
-  parseKnowledgeProviderConfiguration,
-  parseKnowledgeAttachmentStorageConfiguration,
-} from "@mewvis/knowledge-service/configuration";
+import { parseKnowledgeProviderConfiguration } from "@mewvis/knowledge-service/configuration";
 
 test("caller-selected backends are explicit, isolated host configuration", () => {
   const configs = [
@@ -71,17 +68,13 @@ test("original storage is caller-selected independently from metadata storage an
       options: { namespace: "a" },
     },
   ]) {
-    const original =
-      parseKnowledgeAttachmentStorageConfiguration(attachmentStorage);
-    assert.deepEqual(original, attachmentStorage);
-    assert.ok(Object.isFrozen(original));
-    assert.notEqual(original, attachmentStorage);
     const config = parseKnowledgeProviderConfiguration({
       provider: "builtin",
       config: { directory: "/caller/metadata", attachmentStorage },
     });
     assert.deepEqual(config.config.attachmentStorage, attachmentStorage);
     assert.ok(Object.isFrozen(config.config.attachmentStorage));
+    assert.notEqual(config.config.attachmentStorage, attachmentStorage);
   }
   for (const config of [
     {},
@@ -112,7 +105,11 @@ test("original storage is caller-selected independently from metadata storage an
     { kind: "custom", storageId: "a", provider: " " },
   ])
     assert.throws(
-      () => parseKnowledgeAttachmentStorageConfiguration(config),
+      () =>
+        parseKnowledgeProviderConfiguration({
+          provider: "builtin",
+          config: { directory: "/caller/metadata", attachmentStorage: config },
+        }),
       (error) => error.code === "INVALID_ARGUMENT",
     );
   assert.throws(
@@ -143,6 +140,10 @@ test("connection envelopes are strict and obsolete configuration formats are rej
     ...[
       {},
       { directory: " " },
+      { directory: "/a", limits: { maxImportDocuments: 0 } },
+      { directory: "/a", limits: { unknown: 1 } },
+      { directory: "/a", attachments: { uploadExpiryMs: -1 } },
+      { directory: "/a", attachments: { maxBytes: 129 * 1024 * 1024 } },
       { directory: "/a", hostDatabase: "/config.db" },
       {
         directory: "/a",
@@ -179,8 +180,9 @@ test("connection envelopes are strict and obsolete configuration formats are rej
   });
 });
 test("SDK fields and trusted configuration share validation and defaults without exposing references", async () => {
-  const { createServiceSDK } = await import("@mewvis/knowledge-service");
-  const sdk = createServiceSDK();
+  const { registry } = await import("@mewvis/knowledge-service");
+  const { validateProviderConfig } = await import("@mewvis/knowledge-sdk");
+  const schema = registry.get("weknora").configSchema;
   const publicInput = {
     provider: "weknora",
     config: {
@@ -198,9 +200,12 @@ test("SDK fields and trusted configuration share validation and defaults without
     },
   };
   const parse = parseKnowledgeProviderConfiguration;
-  assert.deepEqual(parse(publicInput).config, sdk.validateConfig(publicInput));
+  assert.deepEqual(
+    parse(publicInput).config,
+    validateProviderConfig(schema, publicInput.config),
+  );
   assert.equal(parse(serviceInput).config.allowImport, false);
-  assert.throws(() => sdk.validateConfig(serviceInput), {
+  assert.throws(() => validateProviderConfig(schema, serviceInput.config), {
     code: "INVALID_ARGUMENT",
   });
   assert.throws(
@@ -274,4 +279,33 @@ test("file destinations must be explicit secure origins or loopback HTTP", () =>
       );
     }
   }
+});
+
+test("builtin resolves both the data and original-file directories relative to the configuration file", async (t) => {
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const { tmpdir } = await import("node:os");
+  const { loadKnowledgeConfiguration } =
+    await import("@mewvis/knowledge-service/server");
+  const dir = await mkdtemp(join(tmpdir(), "knowledge-directories-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const configurationFile = join(dir, "knowledge.json");
+  const save = (input) => writeFile(configurationFile, JSON.stringify(input));
+  await save({
+    provider: "builtin",
+    config: {
+      directory: "db",
+      attachmentStorage: {
+        kind: "local",
+        storageId: "files",
+        directory: "originals",
+      },
+    },
+  });
+  const builtin = await loadKnowledgeConfiguration(configurationFile);
+  assert.equal(builtin.config.directory, join(dir, "db"));
+  assert.equal(
+    builtin.config.attachmentStorage.directory,
+    join(dir, "originals"),
+  );
 });

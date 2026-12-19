@@ -119,7 +119,7 @@ const fixtures = {
 };
 for (const [name, setup] of Object.entries(fixtures)) {
   test("v2 public contract: " + name, async (t) => {
-    const methods = await verifyContract(await setup(t));
+    const methods = await verifyContract(t, await setup(t));
     if (name === "builtin" || name === "forwarded")
       assert.deepEqual(methods, new Set(KNOWLEDGE_METHODS));
   });
@@ -138,7 +138,7 @@ test("signed bytes bypass host credentials, use exact origins, never follow redi
     "connect-src 'self' blob: " + store.origin,
   );
   await page.body.cancel();
-  const { client, files } = connect(endpoint);
+  const { client, files } = await connect(t, endpoint);
   const [base] = (await client.bases.list()).items;
   const upload = () =>
     files.uploadFile(file(), new AbortController().signal, base);
@@ -148,7 +148,7 @@ test("signed bytes bypass host credentials, use exact origins, never follow redi
   store.state.expired = true;
   await assert.rejects(upload(), { code: "INVALID_RESPONSE" });
   store.state.expired = false;
-  const denied = connect(await proxy(t, endpoint));
+  const denied = await connect(t, await proxy(t, endpoint));
   await assert.rejects(
     denied.files.uploadFile(file(), new AbortController().signal, base),
     { code: "PERMISSION_DENIED" },
@@ -195,7 +195,7 @@ test("signed bytes bypass host credentials, use exact origins, never follow redi
 });
 
 test("a file can replace and reparse the same document without an external ID", async (t) => {
-  const { client, files } = connect(await builtin(t));
+  const { client, files } = await connect(t, await builtin(t));
   const base = await client.bases.create({ name: "documents" });
   const scope = { knowledgeBaseId: base.id };
   const wait = async (receipt) => {

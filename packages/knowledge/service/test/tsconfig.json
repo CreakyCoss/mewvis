@@ -11,5 +11,5 @@
     "skipLibCheck": false,
     "noEmit": true
   },
-  "files": ["types.ts"]
+  "files": ["types.ts", "builtin-types.ts"]
 }

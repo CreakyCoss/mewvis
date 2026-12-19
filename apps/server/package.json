@@ -7,7 +7,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build": "node ../../scripts/maintenance/sync-product-config.mjs && pnpm --filter @mewvis/extension-host build && node scripts/build.mjs",
+    "build": "node ../../scripts/maintenance/sync-product-config.mjs && pnpm --filter @mewvis/extension-host build && pnpm --filter @mewvis/knowledge-app build && node scripts/build.mjs",
     "start": "node dist/cli.js",
     "dev": "pnpm build && node dist/cli.js",
     "test": "pnpm build && node scripts/test.mjs",
@@ -19,6 +19,8 @@
   "dependencies": {
     "@mewvis/chat-contracts": "workspace:*",
     "@mewvis/extension-host": "workspace:*",
+    "@mewvis/knowledge-app": "workspace:*",
+    "@mewvis/knowledge-sdk": "workspace:*",
     "ajv": "^8.20.0",
     "fs-native-extensions": "1.5.1",
     "sqlite-vec": "0.1.9",

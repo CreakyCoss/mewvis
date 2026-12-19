@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   Knowledge,
-  createKnowledgeSDK,
-  defineKnowledgeProvider,
+  parseProviderDescriptor,
+  validateProviderConfig,
 } from "@mewvis/knowledge-sdk";
 
 const schema = {
@@ -27,45 +27,32 @@ const schema = {
     },
   },
 };
-test("provider discovery and validation are isolated from storage and reject invalid input before opening", async () => {
-  let opens = 0,
-    closes = 0;
-  const driver = {
-    id: "sample",
-    name: "Sample",
-    configSchema: schema,
-    connect(config) {
-      opens++;
-      assert.ok(Object.isFrozen(config.params));
-      assert.equal(config.params.limit, 2);
-      return defineKnowledgeProvider({
-        serviceId: "example",
-        handlers: {
-          "service.probe": () => ({
-            status: "ready",
-            checks: [{ name: "catalog", status: "ok" }],
-            checkedAt: new Date().toISOString(),
-          }),
-        },
-        close: async () => {
-          closes++;
-        },
-      });
-    },
+test("only the service endpoint can be used to connect, and provider discovery is scoped to it", async () => {
+  assert.deepEqual(Object.keys(Knowledge), ["connect"]);
+  const endpoint = "http://127.0.0.1:4317";
+  const descriptor = { id: "sample", name: "Sample", configSchema: schema };
+  const fetch = async (url, init) => {
+    assert.equal(url, endpoint + "/api/knowledge/connections");
+    assert.deepEqual(JSON.parse(init.body), { action: "info" });
+    return Response.json({ enabled: true, providers: [descriptor] });
   };
-  const sdk = createKnowledgeSDK([driver]);
-  assert.deepEqual(
-    Knowledge.listProviders().map((d) => d.id),
-    ["mewvis"],
-  );
-  assert.throws(() => Knowledge.getProvider("sample"), {
+  for (const options of [
+    { provider: "mewvis", config: { endpoint } },
+    { endpoint, provider: "sample" },
+    { endpoint, config: {} },
+    { endpoint, apiKey: "sensitive" },
+  ]) {
+    await assert.rejects(Knowledge.connect({ ...options, fetch }), {
+      code: "INVALID_ARGUMENT",
+    });
+  }
+  const service = await Knowledge.connect({ endpoint, fetch });
+  assert.deepEqual(await service.providers.list(), [descriptor]);
+  await assert.rejects(service.providers.get("mewvis"), {
     code: "NOT_SUPPORTED",
   });
-  assert.throws(() => createKnowledgeSDK([driver, driver]), {
-    code: "CONFLICT",
-  });
-  assert.ok(Object.isFrozen(sdk.getProvider("sample").configSchema.properties));
-  const provider = "sample";
+  const provider = await service.providers.get("sample");
+  assert.ok(Object.isFrozen(provider.configSchema.properties));
   const config = { apiKey: "sensitive", params: { collections: ["a"] } };
   for (const bad of [
     {},
@@ -73,45 +60,30 @@ test("provider discovery and validation are isolated from storage and reject inv
     { ...config, params: { collections: ["x"] } },
     { ...config, params: { collections: [], limit: 10 } },
   ]) {
-    await assert.rejects(
-      sdk.connect({ provider, config: bad }),
+    assert.throws(
+      () => validateProviderConfig(provider.configSchema, bad),
       (err) =>
         err.code === "INVALID_ARGUMENT" && !err.message.includes("sensitive"),
     );
   }
-  assert.throws(
-    () => sdk.validateConfig({ provider, config, name: "stored" }),
-    { code: "INVALID_ARGUMENT" },
-  );
-  assert.equal(opens, 0);
-  assert.equal(
-    (await sdk.testConnection({ provider, config })).status,
-    "ready",
-  );
-  assert.equal(closes, 1);
-  const client = await sdk.connect({ provider, config });
+  const result = validateProviderConfig(provider.configSchema, config);
+  assert.equal(result.params.limit, 2);
   assert.equal(config.params.limit, undefined);
-  await Promise.all([client.close(), client.close()]);
-  assert.equal(closes, 2);
-  await assert.rejects(client.service.describe(), { code: "UNAVAILABLE" });
+  assert.ok(Object.isFrozen(result.params));
+  await service.close();
+  await assert.rejects(service.providers.list(), { code: "UNAVAILABLE" });
 });
-
 test("registration rejects invalid schemas and never includes default credentials", () => {
   const register = (rule) =>
-    createKnowledgeSDK([
-      {
-        id: "one",
-        name: "One",
-        connect() {
-          throw Error("not reached");
-        },
-        configSchema: {
-          type: "object",
-          additionalProperties: false,
-          properties: { field: rule },
-        },
+    parseProviderDescriptor({
+      id: "one",
+      name: "One",
+      configSchema: {
+        type: "object",
+        additionalProperties: false,
+        properties: { field: rule },
       },
-    ]);
+    });
   for (const rule of [
     { type: "string", writeOnly: true, default: "hidden" },
     {
@@ -126,4 +98,50 @@ test("registration rejects invalid schemas and never includes default credential
     { type: "string", unexpected: true },
   ])
     assert.throws(() => register(rule), { code: "INVALID_ARGUMENT" });
+});
+
+test("workspace control replies are checked before they can redirect a client to another connection", async () => {
+  const endpoint = "http://localhost:4317/";
+  const profile = { id: "other", provider: "mock", name: "Other", config: {} };
+  const workspace = await Knowledge.connect({
+    endpoint,
+    fetch: async (url, init) => {
+      assert.equal(url, endpoint + "api/knowledge/connections");
+      assert.equal(init.redirect, "error");
+      const { action } = JSON.parse(init.body);
+      return Response.json(
+        action === "info" ? { enabled: true, providers: [] } : profile,
+      );
+    },
+  });
+  await assert.rejects(workspace.open("expected"), {
+    code: "INVALID_RESPONSE",
+  });
+  await assert.rejects(workspace.connections.remove("expected"), {
+    code: "INVALID_RESPONSE",
+  });
+  await workspace.close();
+  await assert.rejects(workspace.connections.list(), { code: "UNAVAILABLE" });
+});
+test("malformed, unavailable and unauthenticated management endpoints return SDK errors", async () => {
+  const endpoint = "http://localhost:4317";
+  await assert.rejects(Knowledge.connect({ endpoint: "not a URL" }), {
+    code: "INVALID_ARGUMENT",
+  });
+  for (const [fetch, code] of [
+    [async () => new Response("not JSON"), "INVALID_RESPONSE"],
+    [async () => new Response("denied", { status: 401 }), "UNAUTHENTICATED"],
+    [
+      async () => {
+        throw new Error("offline");
+      },
+      "TRANSPORT_ERROR",
+    ],
+    [
+      async () => Response.json({ enabled: true, providers: [{}] }),
+      "INVALID_RESPONSE",
+    ],
+  ]) {
+    await assert.rejects(Knowledge.connect({ endpoint, fetch }), { code });
+  }
 });

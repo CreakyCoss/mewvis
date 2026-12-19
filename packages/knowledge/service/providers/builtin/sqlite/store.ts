@@ -1,5 +1,5 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { closeSync, mkdirSync, openSync, chmodSync } from "node:fs";
+import { closeSync, openSync, chmodSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { hostname } from "node:os";
 import {
@@ -89,7 +89,6 @@ export class SqliteKnowledgeStore {
   private closed = false;
 
   constructor(directory: string) {
-    mkdirSync(resolve(directory), { recursive: true, mode: 0o700 });
     const filename = join(resolve(directory), "knowledge.sqlite");
     closeSync(openSync(filename, "a", 0o600));
     if (process.platform !== "win32") chmodSync(filename, 0o600);

@@ -1,15 +1,11 @@
 import {
   validateProviderConfig,
-  type KnowledgeConnectionOptions,
-  type KnowledgeDriver,
+  type KnowledgeProviderConfig,
+  parseProviderDescriptor,
   type KnowledgeMetadata,
 } from "@mewvis/knowledge-sdk";
 import * as s from "@mewvis/knowledge-sdk/validation";
-import type {
-  ProviderRegistry,
-  ServiceProvider,
-  KnowledgeServiceOptions,
-} from "../index.js";
+import type { ProviderRegistry, ServiceProvider } from "../index.js";
 import { fail } from "../util.js";
 import { defineProvider } from "./definition.js";
 import { openProvider } from "./runtime.js";
@@ -75,18 +71,15 @@ export function createProviderRegistry(
     entries.set(provider.id, provider);
   }
   // Only reuse immutable snapshots parsed by this registry, e.g. from a configuration file.
-  const snapshots = new WeakSet<KnowledgeConnectionOptions>();
-  function parse(
-    input: unknown,
-    directory?: string,
-  ): KnowledgeConnectionOptions {
+  const snapshots = new WeakSet<KnowledgeProviderConfig>();
+  function parse(input: unknown, directory?: string): KnowledgeProviderConfig {
     const value = s.copyJson(input, "INVALID_ARGUMENT");
     s.object({ provider: s.text, config: s.metadata }).check(
       value,
       "connection",
       "INVALID_ARGUMENT",
     );
-    const { provider, config } = value as KnowledgeConnectionOptions;
+    const { provider, config } = value as KnowledgeProviderConfig;
     const entry = entries.get(provider);
     if (!entry)
       return fail("NOT_SUPPORTED", "Knowledge provider is not registered");
@@ -119,27 +112,9 @@ export function createProviderRegistry(
           : {}),
       });
     },
-    drivers(options: KnowledgeServiceOptions = {}) {
-      return Array.from(entries.values(), (provider): KnowledgeDriver => ({
-        id: provider.id,
-        name: provider.name,
-        configSchema: provider.configSchema,
-        ...(provider.description ? { description: provider.description } : {}),
-        async connect(config) {
-          const service = await openProvider(provider, config, options);
-          const gateway = () =>
-            service.createAttachmentGateway({ subjectId: "host" });
-          return {
-            transport: service.transport,
-            bytes: {
-              upload: (...args) => gateway().upload(...args),
-              download: (...args) => gateway().download(...args),
-            },
-            close: () => service.close(),
-          };
-        },
-      }));
-    },
+    descriptors: Object.freeze(
+      Array.from(entries.values(), (entry) => parseProviderDescriptor(entry)),
+    ),
   };
   return Object.freeze(result);
 }

@@ -11,6 +11,12 @@ function Standalone() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
+  useEffect(
+    () => () => {
+      void props?.knowledge.close();
+    },
+    [props],
+  );
   const login = useCallback(() => setProps(undefined), []);
   async function connect(token: string, signal?: AbortSignal) {
     setError("");
@@ -20,7 +26,7 @@ function Standalone() {
       if (!signal?.aborted) {
         setDraft("");
         setProps(options);
-      }
+      } else await options.knowledge.close();
     } catch (e) {
       if (
         !signal?.aborted &&

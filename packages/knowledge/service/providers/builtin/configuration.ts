@@ -137,6 +137,18 @@ export type BuiltinConfig = KnowledgeMetadata & {
   readonly files: boolean;
   readonly chunkSize?: number;
   readonly chunkOverlap?: number;
+  readonly limits?: {
+    readonly maxImportDocuments?: number;
+    readonly maxDocumentCharacters?: number;
+    readonly maxChunksPerBase?: number;
+    readonly maxVectorSearchChunks?: number;
+    readonly maxVectorSearchBytes?: number;
+  };
+  readonly attachments?: {
+    readonly maxBytes?: number;
+    readonly uploadExpiryMs?: number;
+    readonly unreferencedRetentionMs?: number;
+  };
   readonly embedding?: KnowledgeEmbeddingConfiguration;
   readonly attachmentStorage?: KnowledgeAttachmentStorageConfiguration;
 } & (

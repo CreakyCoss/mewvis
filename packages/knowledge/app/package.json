@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Complete embeddable knowledge application and standalone web entry",
   "exports": {
+    "./cli": "./dist/standalone/cli.js",
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

@@ -1,3 +1,4 @@
+import { KnowledgeServiceSettings } from "./knowledge-service";
 import { ChevronRight, Info, Settings, Shield } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "design-system/components/ui/button";
@@ -27,7 +28,7 @@ export const SettingsPage = () => (
   <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-surface/45">
     <PageHeader
       title="设置"
-      description="管理模型服务与工具执行环境"
+      description="管理模型、知识库服务与工具执行环境"
       titleAction={
         <Popover>
           <PopoverTrigger asChild>
@@ -78,6 +79,7 @@ export const SettingsPage = () => (
           </Link>
         ))}
       </nav>
+      <KnowledgeServiceSettings />
     </ScrollArea>
   </section>
 );

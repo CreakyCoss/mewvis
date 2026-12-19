@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { DatabaseSync } from "node:sqlite";
 import { createKnowledgeService } from "@mewvis/knowledge-service";
+import { openBuiltin } from "./builtin.mjs";
 import { waitJob, rejectsCode } from "./helpers.mjs";
 
 test("an abruptly exited worker releases ownership and resumes its durable job once", async (t) => {
@@ -35,8 +36,8 @@ test("an abruptly exited worker releases ownership and resumes its durable job o
   );
   assert.equal(db.prepare("SELECT COUNT(*) n FROM kb_documents").get().n, 0);
   db.close();
-  service = await createKnowledgeService(
-    { provider: "builtin", config: { directory, files: false } },
+  service = await openBuiltin(
+    { directory, files: false },
     {
       embedding: {
         signature: "crash-test",

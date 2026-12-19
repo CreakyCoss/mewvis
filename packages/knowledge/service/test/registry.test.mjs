@@ -1,14 +1,13 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
+import { setup } from "./workspace.mjs";
+import { readFile, readdir } from "node:fs/promises";
 import assert from "node:assert/strict";
-import {
-  createKnowledgeClient,
-  defineKnowledgeProvider,
-} from "@mewvis/knowledge-sdk";
+import { defineKnowledgeProvider } from "@mewvis/knowledge-sdk";
 import {
   createKnowledgeService,
   createProviderRegistry,
   registry as defaults,
-  createServiceSDK,
   defineProvider,
 } from "@mewvis/knowledge-service";
 
@@ -106,32 +105,38 @@ test("one registration drives discovery, startup and connection without modifyin
   const local = defaults.with(
     defineProvider({
       ...descriptor,
+      allowBrowserConnections: true,
       create() {
         opened++;
         return defineKnowledgeProvider({ serviceId: "catalog", handlers: {} });
       },
     }),
   );
-  const sdk = createServiceSDK({ registry: local });
+  const { knowledge } = await setup(t, { serviceOptions: { registry: local } });
   assert.deepEqual(
-    sdk.listProviders().map((p) => p.id),
+    (await knowledge.providers.list()).map((p) => p.id),
     local.ids,
   );
-  assert.deepEqual(sdk.getProvider(named.provider), {
+  assert.deepEqual(await knowledge.providers.get(named.provider), {
     id: named.provider,
     name: descriptor.name,
     configSchema: descriptor.configSchema,
   });
   assert.equal(opened, 0);
-  const connection = await sdk.connect(named);
+  const saved = await knowledge.connections.create({
+    ...named,
+    name: "catalog",
+  });
+  const connection = await knowledge.open(saved.id);
   t.after(() => connection.close());
   const service = await createKnowledgeService(named, { registry: local });
   t.after(() => service.close());
-  assert.equal(opened, 2);
+  assert.equal(opened, 1);
   assert.equal(
     (await connection.service.describe()).serviceId,
     (await service.service.describe()).serviceId,
   );
+  assert.equal(opened, 2);
   assert.equal(defaults.get(named.provider), undefined);
   for (const bad of [
     { credentialField: "endpoint" },
@@ -212,9 +217,6 @@ test("one factory per service receives isolated frozen data and only its own laz
       credentials.push(ref);
       return "token";
     },
-    get fileParser() {
-      throw Error("no parser");
-    },
   };
   const first = await createKnowledgeService(config, options);
   t.after(() => first.close());
@@ -232,6 +234,11 @@ test("one factory per service receives isolated frozen data and only its own laz
   assert(Object.isFrozen(contexts[0].config.dataset));
   assert.deepEqual(Object.keys(contexts[0].config), ["dataset"]);
   assert.equal(contexts[0].context.resolveCredential, undefined);
+  assert.deepEqual(Object.keys(contexts[0].context).sort(), [
+    "credential",
+    "fetch",
+    "transferOrigins",
+  ]);
   assert.deepEqual(contexts[1].config, { endpoint: http.config.endpoint });
   await first.service.probe();
   await first.service.probe();
@@ -338,7 +345,7 @@ test("HTTP search supports custom keys, credential rotation and result projectio
   t.after(() => service.close());
   assert.equal((await service.service.probe()).status, "degraded");
   token = "two";
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     service.createTransport({
       subjectId: "reader",
       knowledgeBaseIds: ["faq"],
@@ -423,5 +430,24 @@ test("HTTP search rejects malformed answers, failed credentials and timeouts wit
       service.search(query, { timeoutMs: 2000 }),
       (e) => e.code === code && !e.message.includes("PRIVATE"),
     );
+  }
+});
+
+test("only the registry imports the built-in implementation, including in emitted declarations", async () => {
+  const manifest = JSON.parse(
+    await readFile(new URL("../package.json", import.meta.url), "utf8"),
+  );
+  assert.doesNotMatch(JSON.stringify(manifest.exports), /providers\/builtin/);
+  const dist = new URL("../dist/", import.meta.url);
+  for (const path of await readdir(dist, { recursive: true })) {
+    const name = path.replaceAll("\\", "/");
+    if (
+      name.startsWith("providers/builtin/") ||
+      name === "providers/registry.js" ||
+      !name.match(/\.(js|d\.ts)$/)
+    )
+      continue;
+    const code = await readFile(new URL(name, dist), "utf8");
+    assert.doesNotMatch(code, /["'](?:[^"']*\/)?builtin(?:\/|["'])/, name);
   }
 });

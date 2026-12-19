@@ -1,7 +1,7 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
 import {
   createKnowledgeProviderService,
   createKnowledgeSearchProvider,
@@ -58,7 +58,7 @@ async function setup(t, options = {}) {
   t.after(() => service.close());
   function user(subjectId) {
     const access = { subjectId };
-    const client = createKnowledgeClient(service.createTransport(access));
+    const client = createTransportClient(service.createTransport(access));
     const gateway = service.createAttachmentGateway(access);
     async function upload(content = "abc") {
       const { attachment, transfer } =

@@ -23,7 +23,14 @@ export async function createLocalAttachmentStorage(
   directory: string,
   storageId: string,
 ): Promise<KnowledgeAttachmentStorage & { readonly directory: string }> {
-  await mkdir(directory, { recursive: true, mode: 0o700 });
+  await mkdir(directory, { mode: 0o700 }).catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "EEXIST")
+        fail("INVALID_ARGUMENT", "请先创建附件存储的上级目录。");
+    },
+  );
+  if (!(await lstat(directory)).isDirectory())
+    fail("INVALID_ARGUMENT", "附件目录不能是符号链接。");
   const root = await realpath(directory);
   for (const name of ["staging", "objects"]) {
     const path = join(root, name);

@@ -7,7 +7,7 @@ import {
   type KnowledgeRequestOptions,
   type KnowledgeTransport,
 } from "../contracts.js";
-import type { KnowledgeClient, KnowledgeClientOptions } from "../index.js";
+import type { KnowledgeClient } from "../index.js";
 import { KnowledgeError } from "../errors.js";
 import {
   parseKnowledgeRequest,
@@ -24,7 +24,10 @@ const validTimeout = (value: unknown) =>
     value <= 2_147_483_647);
 const optionsObject = (value: unknown): boolean => isRecord(value);
 
-/** Pure client: no provider drivers, hidden persistence, retries, polling or global service instance. */
+export interface KnowledgeClientOptions {
+  readonly timeoutMs?: number;
+}
+/** Bind the shared RPC contract to a transport for use by the SDK or a service adapter. */
 export function createTransportClient(
   transport: KnowledgeTransport,
   defaults: KnowledgeClientOptions = {},

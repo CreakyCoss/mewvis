@@ -16,6 +16,7 @@ import { Chats } from "../modules/chats/service.js";
 import { Skills } from "../modules/skills/service.js";
 import { VersionControl } from "../modules/version-control/service.js";
 import { Databases } from "../modules/database-admin/service.js";
+import { ManagedKnowledge } from "../modules/knowledge/managed.js";
 import { Knowledge } from "../modules/knowledge/service.js";
 import { KnowledgeRepository } from "../modules/knowledge/repository.js";
 import { WorkspaceService } from "../modules/workspaces/service.js";
@@ -38,6 +39,7 @@ export class ServerServices {
   private readonly applications: Applications;
   private database?: ConfigDatabase;
   private knowledge?: Knowledge;
+  private managedKnowledge?: ManagedKnowledge;
   private releaseLease?: () => void;
 
   constructor(
@@ -82,6 +84,7 @@ export class ServerServices {
     await this.applications.initialize();
     this.database = new ConfigDatabase(config.dataDir, true);
     const database = this.database;
+    this.managedKnowledge = new ManagedKnowledge(database, config.dataDir);
     this.knowledge = new Knowledge(
       new KnowledgeRepository(database),
       config.dataDir,
@@ -129,6 +132,7 @@ export class ServerServices {
       sandbox: new Sandbox(config),
       databases: new Databases(database),
       knowledge: this.knowledge,
+      managedKnowledge: this.managedKnowledge,
       applications: this.applications,
     };
   }
@@ -138,6 +142,7 @@ export class ServerServices {
     this.knowledge?.index.cancel();
     const results = await Promise.allSettled([
       this.dialogs.close(),
+      this.managedKnowledge?.close(),
       this.applications.close(),
       this.supervisor.close(),
     ]);

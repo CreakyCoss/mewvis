@@ -1,25 +1,74 @@
 # 知识库 SDK
 
-`@mewvis/knowledge-sdk` 提供连接、服务商发现、统一业务接口和协议校验。调用方只需传入 `{ provider, config }`。配置记录的名称、ID、默认选项、密钥托管和持久化方式由调用方决定。独立 SDK 不读写宿主数据库或浏览器存储。
+`@mewvis/knowledge-sdk` 提供服务连接、供应商发现、配置管理、目录、上传、检索和任务接口。管理页面、宿主和脚本使用同一个 SDK。数据持久化由[独立服务](knowledge-service.md)负责。
 
-## 直接调用
+## 连接独立服务
 
 ```ts
 import { Knowledge } from "@mewvis/knowledge-sdk";
 
-const options = {
-  provider: "mewvis",
-  config: { endpoint: "https://kb.example.com/api/knowledge", token },
-};
-const kb = await Knowledge.connect(options);
+const knowledge = await Knowledge.connect({ endpoint: "http://127.0.0.1:4317" });
+try {
+  const providers = await knowledge.providers.list();
+  const connections = await knowledge.connections.list();
+  const { items, unavailable } = await knowledge.bases.list();
+  console.log(providers, connections, unavailable);
+  const base = items.find(b => b.capabilities.methods.includes("search"));
+  if (base) {
+    const target = { connectionId: base.connectionId, knowledgeBaseId: base.id };
+    const results = await knowledge.search({ targets: [target], query: "差旅制度" });
+    console.log(results);
+  }
+} finally {
+  await knowledge.close();
+}
+```
+
+`endpoint` 可以指向服务根地址或完整 RPC 地址。启用认证时传入 `token`。`Knowledge.connect` 只接收知识库服务的地址、可选访问令牌和请求选项。服务端返回的 `canManage` 表示能否修改连接配置。供应商地址和 API Key 在连接建立后通过配置接口提交。
+
+| 接口 | 行为 |
+| --- | --- |
+| `providers.list()`、`providers.get(id)` | 返回服务端允许添加的服务商及其配置字段和默认值 |
+| `connections.list()`、`connections.get(id)` | 获取连接 ID、名称、服务商、可见配置和已设置的密钥字段名 |
+| `connections.test({ provider, config }, id?)` | 仅检查连接，编辑已有配置时可传入原连接 ID |
+| `connections.create({ name, provider, config })` | 创建配置并返回服务端分配 ID 的记录 |
+| `connections.update(id, input)`、`connections.remove(id)` | 更新同一供应商的连接，或移除连接记录 |
+| `bases.list({ connectionId })` | 返回指定连接的全部知识库。省略参数时汇总各连接，单独列出不可用的连接 |
+| `open(id)` | 打开完整业务客户端，可管理知识库、文档、任务和原件 |
+| `documents.upload({ connectionId, knowledgeBaseId, files })` | 向选定知识库上传文件，返回任务 |
+| `search({ targets, query })` | 按连接分组检索，结果保留连接 ID |
+
+同一服务商可保存多个连接，不同连接可能返回相同知识库 ID。宿主应保存 `connectionId` 和 `knowledgeBaseId` 这一对标识，并按返回的能力决定哪些操作可用。
+
+## 选择供应商和连接
+
+`providers` 列出可配置的供应商类型，`connections` 列出已经配置的实例。一个供应商可以有多个实例。先连接独立服务，再根据页面上选中的连接 ID 打开业务客户端。即使服务启动时已经指定固定供应商，也从连接列表读取它的 ID。
+
+```ts
+const profiles = await knowledge.connections.list();
+const selected = profiles.find(profile => profile.id === selectedConnectionId);
+if (!selected) throw new Error("请选择有效的连接");
+const kb = await knowledge.open(selected.id);
 try {
   const { items } = await kb.bases.list();
-  const base = items[0];
-  if (!base) throw new Error("没有可用的知识库");
+  const base = items.find(item => item.id === selectedBaseId);
+  if (!base) throw new Error("请选择有效的知识库");
   const result = await kb.search({ knowledgeBaseIds: [base.id], query: "差旅制度" });
   console.log(result.hits);
 } finally {
   await kb.close();
+}
+```
+
+如果还没有连接，可在 `canManage` 为真时新增。下面的 `providerId` 来自用户选择，`config` 由表单按 `configSchema` 收集。固定部署中的连接标有 `readOnly`，它的配置由启动参数控制。
+
+```ts
+const provider = await knowledge.providers.get(providerId);
+const input = { provider: provider.id, config };
+const probe = await knowledge.connections.test(input);
+if (probe.status === "ready") {
+  const saved = await knowledge.connections.create({ name, ...input });
+  console.log(saved.id);
 }
 ```
 
@@ -32,25 +81,15 @@ const progress = await kb.jobs.get({ knowledgeBaseId, jobId: job.id });
 
 需要在提交前预览时，先调用 `kb.attachments.upload({ knowledgeBaseId, file })` 获取附件，使用附件 ID 请求 `documents.preview`，再调用 `documents.importFiles`。可通过 `kb.attachments.download({ knowledgeBaseId, attachmentId })` 取得已校验的原件字节、文件名及媒体类型。
 
-## 服务商与连接
+## 供应商配置
 
-| SDK 方法 | 用途 |
-| --- | --- |
-| `listProviders()` | 读取当前环境注册的服务商描述，未包含连接实例和凭据 |
-| `getProvider(id)` | 获取单个服务商和 `configSchema` |
-| `validateConfig(options)` | 校验配置，应用默认值，返回冻结的参数副本 |
-| `testConnection(options)` | 打开临时连接，读取能力与探测结果，随后释放 |
-| `connect(options, { timeoutMs })` | 创建独立连接，返回业务方法和 `close()` |
-
-环境决定可用服务商。默认的 `Knowledge` 可以直接访问标准 HTTP 协议。Node 启动代码通过 [Service](knowledge-service.md) 的 `createServiceSDK()` 一次装配内置服务、WeKnora 等实现，业务代码只持有返回的 `KnowledgeSDK`。自定义环境可通过 `createKnowledgeSDK(drivers)` 传入自己的实现。各实例的注册表彼此隔离。宿主通过 `createServiceSDK({ registry })` 选择[已注册服务商](knowledge-service.md#注册与配置适配器)，服务端启动配置与 SDK 连接都采用 `{ provider, config }`。凭据引用和直传来源只接受服务端配置。
-
-每个 `KnowledgeDriver` 声明 `id`、`name`、`configSchema` 和 `connect(config)`。配置使用 JSON Schema 的子集，支持对象、数组、字符串、枚举、HTTP(S) 地址、数字、整数、布尔值、必填项、默认值和取值范围。对象拒绝未知字段。凭据用 `writeOnly: true` 标记。[整页应用](knowledge-app.md) 用同一份描述生成表单。权限、连通性及跨字段限制由具体实现检查。
+服务端注册供应商，SDK 在建立连接时读取服务返回的公开描述。配置使用 JSON Schema 的子集，支持对象、数组、字符串、枚举、HTTP(S) 地址、数字、整数、布尔值、必填项、默认值和取值范围。对象拒绝未知字段。凭据用 `writeOnly: true` 标记。[整页应用](knowledge-app.md) 用同一份描述生成表单。权限、连通性及跨字段限制由具体实现检查。
 
 ## 包入口
 
-`packages/knowledge/sdk/index.ts` 声明 `KnowledgeSDK`、`KnowledgeConnection` 与 `KnowledgeClient`。业务数据和消息定义在 `contracts.ts`，驱动与能力实现接口在 `provider.ts`，执行、校验和传输代码位于 `internal/`。SDK 无运行时包依赖。
+应用从 `@mewvis/knowledge-sdk` 导入 `Knowledge`。调用 `Knowledge.connect` 得到 `KnowledgeWorkspace`，再通过 `open(connectionId)` 获得 `KnowledgeConnection`。下文的 `kb` 均指打开后的业务客户端。调用 `knowledge.close()` 会关闭它创建的所有业务客户端，服务进程仍由启动方管理。
 
-服务实现可以用 `defineKnowledgeProvider` 声明支持的操作。已有 RPC 通道可以传给 `createKnowledgeClient(transport)`，需要文件传输和关闭能力时用 `createKnowledgeConnection(provider)`。服务部署配置由 `@mewvis/knowledge-service/configuration` 处理。业务消息不传存储目录、原始向量或凭据。
+协议消息定义在 `contracts.ts`，服务商能力和配置描述定义在 `provider.ts`。服务适配器可以使用 `defineKnowledgeProvider` 声明实现，用 `@mewvis/knowledge-sdk/protocol` 处理底层协议和上游服务转发。部署专用配置由 `@mewvis/knowledge-service/configuration` 处理。
 
 ## 对外操作
 
@@ -103,7 +142,7 @@ RPC 只接受版本 2。请求参数和 `service.describe` 的顶层字段严格
 `documents.import` 的输入文档为 `KnowledgeTextDocument`：标题、纯文本、可选来源、元数据、稳定 `externalId`，以及文本范围到页码或章节的映射。输入不接受宿主路径、文件对象、Base64 或原始向量。来源可用 `source.attachmentId` 关联同库已完成上传的原件，SQLite 服务在配置附件存储后校验此关联。已获得标准文本的接入方可以直接调用此接口。
 
 ```ts
-const accepted = await knowledge.documents.import(
+const accepted = await kb.documents.import(
   {
     knowledgeBaseId: "base-a",
     duplicatePolicy: "replace",
@@ -120,7 +159,7 @@ const accepted = await knowledge.documents.import(
   { idempotencyKey: "chapter-1-revision-2" },
 );
 
-const job = await knowledge.jobs.get({
+const job = await kb.jobs.get({
   knowledgeBaseId: "base-a",
   jobId: accepted.id,
 });
@@ -137,7 +176,7 @@ const job = await knowledge.jobs.get({
 ## 检索与出处
 
 ```ts
-const result = await knowledge.search(
+const result = await kb.search(
   {
     knowledgeBaseIds: ["base-a"],
     query: "蓝鹭计划的档案在哪里？",
@@ -161,50 +200,41 @@ const result = await knowledge.search(
 
 检索始终包含每个请求库的诊断：成功的空结果也是 `ok`。默认任一库失败即返回错误；只有显式 `allowPartial: true` 才能返回 `partial`，并逐库携带失败原因。失败库不能贡献结果片段。嵌入模型异常等降级信息进入 `warnings`，不能静默伪装为“没有资料”。
 
-## Transport 与错误
+## HTTP 请求与业务 RPC
 
-```ts
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
+RPC 指远程过程调用。本项目使用自定义的 v2 消息格式，通过 HTTP 传输。应用调用方法，SDK 负责把方法名和参数编码成请求，并校验服务端的返回值。
 
-const knowledge = createKnowledgeClient({
-  version: 2,
-  async request(request, options) {
-    // 由宿主实现应用桥接；身份和授权绑定在此连接上。
-    return hostTransport.request(request, options);
-  },
-});
+| 操作 | HTTP 行为 |
+| --- | --- |
+| `Knowledge.connect({ endpoint })` | 向 `/api/knowledge/connections` 发送 `POST`，请求体为 `{"action":"info"}` |
+| `knowledge.providers.list()` | 读取初始化时取得的供应商描述 |
+| `knowledge.connections.list()` | 向同一管理端点发送 `{"action":"list"}` |
+| `knowledge.open(id)` | 用 `{"action":"get","id":"…"}` 确认连接，再将 ID 绑定到后续请求头 |
+| `kb.search(params)` | 向 `/api/knowledge` 发送带方法名和参数的 v2 请求 |
+
+例如调用 `kb.search({ knowledgeBaseIds: ["guide"], query: "出差报销" })` 时，假设当前连接 ID 为 `conn-1`，关键报文如下。
+
+```http
+POST /api/knowledge HTTP/1.1
+Content-Type: application/json
+X-Knowledge-Connection: conn-1
+
+{"version":2,"method":"search","params":{"knowledgeBaseIds":["guide"],"query":"出差报销"}}
 ```
 
-消息均为可序列化 JSON，调用选项中的 `AbortSignal` 不进入消息。请求包含 `{ version: 2, method, params, idempotencyKey? }`；成功响应为 `{ version: 2, ok: true, value, requestId? }`，失败为 `{ version: 2, ok: false, error, requestId? }`。`parseKnowledgeRequest` 供服务端共用结构校验，`parseKnowledgeResponse` 和 `validateKnowledgeResult` 检查返回结构及请求范围。
+服务端按连接 ID 找到供应商实例，校验方法、权限及知识库范围，再执行检索。跨连接的 `knowledge.search({ targets, query })` 会按连接分组调用。原件字节走单独的文件传输通道。
+
+业务 RPC 的消息均为可序列化 JSON，调用选项中的 `AbortSignal` 不进入消息。请求包含 `{ version: 2, method, params, idempotencyKey? }`；成功响应为 `{ version: 2, ok: true, value, requestId? }`，失败为 `{ version: 2, ok: false, error, requestId? }`。`parseKnowledgeRequest` 供服务端共用结构校验，`parseKnowledgeResponse` 和 `validateKnowledgeResult` 检查返回结构及请求范围。
 
 SDK 在发送前复制并冻结请求，在交付前复制并冻结结果；拒绝循环、类实例、访问器、稀疏数组、`undefined`、`bigint`、符号和非有限数值。JSON 最多嵌套 64 层、遍历 100,000 个节点，文本长度和业务批次限制另由服务能力描述。可选字段应省略，不能显式传入 `undefined`。
 
 `KnowledgeError` 保留稳定错误码、可选 `requestId`、`retryAfterMs` 和结构化详情。错误分为参数/认证/权限、未找到/冲突、不支持/未就绪、限流/不可用、超时/取消、服务内部错误、无效响应和传输错误。未知错误码和损坏响应归为 `INVALID_RESPONSE`。无结果返回空列表，不能与错误混淆。
 
-`signal / timeoutMs` 控制当前调用的等待和传输；取消或超时不能证明服务未执行写入，也不撤销已经接受的任务。取消服务端工作使用 `jobs.cancel`。SDK 不设默认超时，可由客户端构造参数或每次调用指定。
+`signal / timeoutMs` 控制当前调用的等待和传输；取消或超时不能证明服务未执行写入，也不撤销已经接受的任务。取消服务端工作使用 `jobs.cancel`。业务客户端默认超时 60 秒，可在单次调用中指定 `timeoutMs`。
 
 幂等键只允许用于写操作。服务声明支持时，同一键和相同方法/参数应返回原操作；同一键对应不同内容应返回 `CONFLICT`。不支持时返回 `NOT_SUPPORTED`。SDK 不实现幂等记录，也不会自动重发付费或写请求。
 
-### HTTP Transport
-
-```ts
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
-import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
-
-const knowledge = createKnowledgeClient(
-  createKnowledgeHttpTransport({
-    endpoint: "https://knowledge.example/rpc",
-    headers: async () => ({
-      authorization: `Bearer ${await resolveServiceToken()}`,
-    }),
-  }),
-  { timeoutMs: 5000 },
-);
-```
-
-HTTP Transport 向指定的完整端点发送 POST，不自动追加路径。它只理解本 SDK 的协议，不是 Dify、RAGFlow 或 MongoDB 客户端。应用沙箱可由接入方提供授权通道，HTTP 凭据解析留在可信侧。
-
-Transport 使用 `credentials: omit`、禁用重定向和缓存，不自动重试。默认响应上限 16 MiB，可用 `maxResponseBytes` 调整；响应按 UTF-8 校验。非成功 HTTP 响应中的合法协议错误仍交给客户端处理；代理等返回的非协议错误按 HTTP 状态归一化，保留可用的 `Retry-After`，不把原始错误正文暴露为错误消息。
+SDK 发送请求时不携带浏览器 Cookie，禁止重定向和缓存。业务响应默认上限为 16 MiB，按 UTF-8 校验。合法协议错误由 SDK 解析，非协议错误按 HTTP 状态归一化。
 
 ## 开源参考与取舍
 

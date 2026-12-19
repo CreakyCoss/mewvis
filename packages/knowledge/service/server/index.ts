@@ -18,6 +18,8 @@ export interface KnowledgeHttpServerOptions {
   readonly rpcPath?: string;
   /** 仅服务模式省略；只提供目录中的网页与 assets，不暴露服务数据目录。 */
   readonly staticDirectory?: string;
+  /** Exact origins allowed to embed the page. Does not enable cross-origin API access. */
+  readonly frameOrigins?: readonly string[];
   readonly maxRequestBytes?: number;
   readonly requestTimeoutMs?: number;
   /** 反向代理等额外可信 Host / Origin；不支持通配符。 */
@@ -31,6 +33,7 @@ export interface KnowledgeHttpServerOptions {
     | null
     | Promise<KnowledgeAttachmentByteGateway | null>;
   /** Optional, authenticated standalone control endpoint, separate from business RPC. */
+  readonly authorizeManagement?: (request: IncomingMessage) => boolean;
   readonly manageConnections?: (
     input: unknown,
     signal: AbortSignal,

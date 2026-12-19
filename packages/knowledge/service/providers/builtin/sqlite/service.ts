@@ -1,8 +1,8 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import { view, authorize, type AccessView } from "../../../access.js";
 import { randomUUID } from "node:crypto";
 import {
   KNOWLEDGE_PROTOCOL_VERSION,
-  createKnowledgeClient,
   KNOWLEDGE_METHODS,
   isKnowledgeMutation,
   parseKnowledgeRequest,
@@ -20,11 +20,8 @@ import {
   type KnowledgeTransport,
 } from "@mewvis/knowledge-sdk";
 import type { SqliteKnowledgeServiceConfiguration } from "./index.js";
-import type {
-  KnowledgeAccess,
-  KnowledgeService,
-  KnowledgeServiceOptions,
-} from "../../../index.js";
+import type { KnowledgeAccess, KnowledgeService } from "../../../index.js";
+import type { BuiltinRuntimeOptions } from "../options.js";
 import type { ServiceLimits } from "./types.js";
 import { SqliteKnowledgeStore, type BaseRow } from "./store.js";
 import {
@@ -86,14 +83,13 @@ const supportedMethods = [
 /** Creates a trusted, in-process service. It never reads host configuration or registers network/UI endpoints. */
 export async function createSqliteService(
   configuration: SqliteKnowledgeServiceConfiguration,
-  options: KnowledgeServiceOptions = {},
+  options: BuiltinRuntimeOptions,
 ): Promise<KnowledgeService> {
   const config = configuration;
   const embedding = createEmbeddingProvider(config.embedding, options);
-  const maxCharacters = positive(options.chunking?.maxCharacters, 1200, 16_384);
+  const maxCharacters = positive(config.chunkSize, 1200, 16_384);
   const overlapCharacters =
-    options.chunking?.overlapCharacters ??
-    Math.min(160, Math.floor(maxCharacters / 5));
+    config.chunkOverlap ?? Math.min(160, Math.floor(maxCharacters / 5));
   if (
     !Number.isSafeInteger(overlapCharacters) ||
     overlapCharacters < 0 ||
@@ -101,33 +97,33 @@ export async function createSqliteService(
   )
     fail("INVALID_ARGUMENT", "Chunk overlap must be smaller than chunk size");
   const limits: ServiceLimits = {
-    maxImportDocuments: positive(options.limits?.maxImportDocuments, 100, 1000),
+    maxImportDocuments: positive(config.limits?.maxImportDocuments, 100, 1000),
     maxDocumentCharacters: positive(
-      options.limits?.maxDocumentCharacters,
+      config.limits?.maxDocumentCharacters,
       2_000_000,
       16_000_000,
     ),
-    maxChunksPerBase: positive(options.limits?.maxChunksPerBase, 100_000),
+    maxChunksPerBase: positive(config.limits?.maxChunksPerBase, 100_000),
     maxVectorSearchChunks: positive(
-      options.limits?.maxVectorSearchChunks,
+      config.limits?.maxVectorSearchChunks,
       20_000,
     ),
     maxVectorSearchBytes: positive(
-      options.limits?.maxVectorSearchBytes,
+      config.limits?.maxVectorSearchBytes,
       128 * 1024 * 1024,
     ),
   };
   const maxAttachmentBytes = positive(
-    options.attachments?.maxBytes,
+    config.attachments?.maxBytes,
     32 * 1024 * 1024,
     128 * 1024 * 1024,
   );
   const uploadExpiry = positive(
-    options.attachments?.uploadExpiryMs,
+    config.attachments?.uploadExpiryMs,
     60 * 60_000,
   );
   const retention = positive(
-    options.attachments?.unreferencedRetentionMs,
+    config.attachments?.unreferencedRetentionMs,
     24 * 60 * 60_000,
   );
   const parser = options.fileParser;
@@ -751,7 +747,7 @@ export async function createSqliteService(
     } satisfies KnowledgeTransport);
   };
   const transport = createTransport({ subjectId: "host" });
-  const client: KnowledgeClient = createKnowledgeClient(transport);
+  const client: KnowledgeClient = createTransportClient(transport);
   jobs.wake();
   return Object.freeze({
     ...client,

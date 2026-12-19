@@ -1,3 +1,7 @@
+import {
+  createTransportClient,
+  createKnowledgeHttpTransport,
+} from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, readdir } from "node:fs/promises";
@@ -5,13 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createHash } from "node:crypto";
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
-import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
 import { createServer } from "node:http";
 import {
   registry as defaults,
   createProviderRegistry,
-  createServiceSDK,
   createKnowledgeSearchProvider,
 } from "@mewvis/knowledge-service";
 import {
@@ -28,6 +29,7 @@ async function fixture(t, options = {}) {
   };
   const app = await startTestServer({
     configuration: config,
+    configDirectory: join(directory, "config"),
     port: 0,
     ...options,
   });
@@ -38,7 +40,7 @@ async function fixture(t, options = {}) {
   return app;
 }
 function http(app, headers = {}) {
-  return createKnowledgeClient(
+  return createTransportClient(
     createKnowledgeHttpTransport({ endpoint: app.server.rpcEndpoint, headers }),
   );
 }
@@ -88,10 +90,10 @@ async function upload(
   await client.attachments.completeUpload(ref);
   return ref;
 }
-test("local management tests and switches isolated sessions without exposing upstream credentials", async (t) => {
+test("local management tests and switches stored connections without exposing upstream credentials", async (t) => {
   const upstream = await fixture(t, { web: false, token: "secret" });
   const base = await upstream.service.bases.create({ name: "团队资料" });
-  const host = await fixture(t, { manageConnections: true, token: "local" });
+  const host = await fixture(t, { token: "local" });
   const headers = { authorization: "Bearer local" };
   const profile = {
     action: "test",
@@ -107,7 +109,7 @@ test("local management tests and switches isolated sessions without exposing ups
   );
   assert.equal(
     info.providers.some((p) => p.id === "builtin"),
-    false,
+    true,
   );
   assert.equal(
     info.providers.find((p) => p.id === "weknora").configSchema.properties
@@ -115,9 +117,15 @@ test("local management tests and switches isolated sessions without exposing ups
     true,
   );
   for (const request of [
-    { action: "connect", provider: "builtin", config: { directory: "/tmp" } },
     {
-      action: "connect",
+      action: "create",
+      name: "test",
+      provider: "builtin",
+      config: { directory: "." },
+    },
+    {
+      action: "create",
+      name: "test",
       provider: "mewvis",
       endpoint: upstream.server.rpcEndpoint,
     },
@@ -155,7 +163,11 @@ test("local management tests and switches isolated sessions without exposing ups
   assert.equal(probe.body.firstBase, base.name);
   assert.equal(probe.body.id, undefined);
   assert(!JSON.stringify(probe).includes("secret"));
-  const linked = await manage(host, { ...profile, action: "connect" }, headers);
+  const linked = await manage(
+    host,
+    { ...profile, action: "create", name: "test" },
+    headers,
+  );
   assert.equal(linked.status, 200);
   const via = { ...headers, "x-knowledge-connection": linked.body.id };
   assert.equal((await http(host, via).bases.list()).items[0].id, base.id);
@@ -164,25 +176,30 @@ test("local management tests and switches isolated sessions without exposing ups
     (
       await manage(
         host,
-        { action: "connect", provider: "mock", config: {} },
+        { action: "create", name: "test", provider: "mock", config: {} },
         via,
       )
     ).status,
     403,
   );
-  await manage(host, { action: "close", id: linked.body.id }, headers);
-  await assert.rejects(http(host, via).bases.list(), { code: "NOT_READY" });
+  await manage(host, { action: "remove", id: linked.body.id }, headers);
+  await assert.rejects(http(host, via).bases.list(), { code: "NOT_FOUND" });
 });
 test("read-only mock has no document dependencies and limited deployments cannot open other connections", async (t) => {
   const app = await fixture(t, {
     configuration: { provider: "mock", config: {} },
-    manageConnections: true,
     access: { subjectId: "limited" },
   });
   const client = http(app);
   assert.equal(
-    (await manage(app, { action: "connect", provider: "mock", config: {} }))
-      .status,
+    (
+      await manage(app, {
+        action: "create",
+        name: "test",
+        provider: "mock",
+        config: {},
+      })
+    ).status,
     403,
   );
   const caps = (await client.service.describe()).capabilities;
@@ -281,130 +298,6 @@ test("HTTP provider scopes forwarded bases, requests and byte grants, and import
     doc.id,
   );
 });
-test("an injected parser controls accepted formats and supplies the indexed text", async (t) => {
-  let calls = 0;
-  const app = await fixture(t, {
-    serviceOptions: {
-      fileParser: {
-        extensions: [".DATA"],
-        maxBatchBytes: 512,
-        async parse(name, bytes, signal) {
-          assert.equal(name, "示例.data");
-          assert.equal(Buffer.from(bytes).toString(), "input");
-          assert(!signal.aborted);
-          calls++;
-          return {
-            title: "自定义格式",
-            text: calls === 1 ? "预览" : "正式资料",
-          };
-        },
-      },
-    },
-  });
-  const client = http(app);
-  const { id: knowledgeBaseId } = await client.bases.create({
-    name: "第三方解析",
-  });
-  const denied = await upload(app, client, knowledgeBaseId, {});
-  await assert.rejects(client.documents.preview(denied), {
-    code: "NOT_SUPPORTED",
-  });
-  await assert.rejects(
-    client.documents.importFiles({
-      knowledgeBaseId,
-      attachmentIds: [denied.attachmentId],
-    }),
-    { code: "NOT_SUPPORTED" },
-  );
-  assert.equal(calls, 0);
-  const ref = await upload(
-    app,
-    client,
-    knowledgeBaseId,
-    {},
-    "input",
-    "示例.data",
-  );
-  assert.equal((await client.documents.preview(ref)).text, "预览");
-  const job = await client.documents.importFiles({
-    knowledgeBaseId,
-    attachmentIds: [ref.attachmentId],
-  });
-  assert.equal((await done(client, job)).state, "succeeded");
-  const result = await client.search({
-    knowledgeBaseIds: [knowledgeBaseId],
-    query: "正式资料",
-  });
-  assert.equal(result.hits[0].text, "正式资料");
-  assert.equal(result.hits[0].source.attachmentId, ref.attachmentId);
-  assert.equal(calls, 2);
-});
-
-test("queued file jobs protect originals through restart, support cancellation and retain published text on failure", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "knowledge-file-job-"));
-  const configuration = {
-    provider: "builtin",
-    config: { directory },
-  };
-  const parser = {
-    extensions: [".txt"],
-    maxBatchBytes: 1024,
-    parse: async () => new Promise(() => {}),
-  };
-  let app = await startTestServer({
-    configuration,
-    port: 0,
-    serviceOptions: { fileParser: parser },
-  });
-  t.after(async () => {
-    await app.close();
-    await rm(directory, { recursive: true, force: true });
-  });
-  const base = await app.service.bases.create({ name: "restart" });
-  const ref = await upload(app, http(app), base.id, {});
-  const input = { knowledgeBaseId: base.id, attachmentIds: [ref.attachmentId] };
-  const cancelled = await app.service.documents.importFiles(input);
-  await app.service.jobs.cancel({
-    knowledgeBaseId: base.id,
-    jobId: cancelled.id,
-  });
-  assert.equal((await done(app.service, cancelled)).state, "cancelled");
-  const receipt = await app.service.documents.importFiles(input);
-  await delay(15);
-  await assert.rejects(app.service.attachments.delete(ref), {
-    code: "CONFLICT",
-  });
-  await app.close();
-  app = await startTestServer({ configuration, port: 0 });
-  assert.equal((await done(app.service, receipt)).state, "succeeded");
-  const doc = (await app.service.documents.list({ knowledgeBaseId: base.id }))
-    .items[0];
-  const bad = await upload(
-    app,
-    http(app),
-    base.id,
-    {},
-    "invalid",
-    "broken.pdf",
-  );
-  const failed = await app.service.documents.importFiles({
-    ...input,
-    attachmentIds: [bad.attachmentId],
-    replaceDocumentId: doc.id,
-    duplicatePolicy: "replace",
-  });
-  assert.equal((await done(app.service, failed)).state, "failed");
-  assert.equal(
-    (
-      await app.service.documents.get({
-        knowledgeBaseId: base.id,
-        documentId: doc.id,
-      })
-    ).text,
-    "项目代号为葡萄。",
-  );
-});
-
 test("custom provider can accept a file without preview, document listing or local storage", async (t) => {
   const stamp = new Date().toISOString();
   const caps = {
@@ -606,17 +499,10 @@ test("one client imports and searches through a local function or an unrelated H
         }));
       },
     });
-    const bound = providerOptions(() => implementation);
-    const options = {
-      ...bound,
-      serviceOptions: {
-        ...bound.serviceOptions,
-        get fileParser() {
-          throw Error("must not load a built-in parser");
-        },
-      },
-    };
-    const app = await fixture(t, { ...options, web: false });
+    const app = await fixture(t, {
+      ...providerOptions(() => implementation),
+      web: false,
+    });
     const client = http(app);
     const [base] = (await client.bases.list()).items;
     const methods = base.capabilities.methods;
@@ -676,23 +562,6 @@ test("startup file chooses pre-registered code for headless and standalone servi
   t.after(() => rm(dir, { recursive: true, force: true }));
   const configurationFile = join(dir, "knowledge.json");
   const save = (config) => writeFile(configurationFile, JSON.stringify(config));
-  await save({
-    provider: "builtin",
-    config: {
-      directory: "db",
-      attachmentStorage: {
-        kind: "local",
-        storageId: "files",
-        directory: "originals",
-      },
-    },
-  });
-  const builtin = await loadKnowledgeConfiguration(configurationFile);
-  assert.equal(builtin.config.directory, join(dir, "db"));
-  assert.equal(
-    builtin.config.attachmentStorage.directory,
-    join(dir, "originals"),
-  );
   let starts = 0;
   const secrets = [];
   const deployments = [];
@@ -754,13 +623,14 @@ test("startup file chooses pre-registered code for headless and standalone servi
   const standalone = await startTestServer({
     ...options,
     port: 0,
-    manageConnections: true,
+    configDirectory: join(dir, "settings"),
   });
   t.after(() => standalone.close());
   assert.equal(
     (
       await manage(standalone, {
-        action: "connect",
+        action: "create",
+        name: "test",
         provider: "beta",
         config: { name: "disabled" },
       })
@@ -777,15 +647,17 @@ test("startup file chooses pre-registered code for headless and standalone servi
   assert.equal((await http(standalone).search(input)).hits[0].text, "first");
   assert.equal((await http(headless).search(input)).hits[0].text, "second");
   assert.equal(starts, 2);
-  const sdk = createServiceSDK({ registry });
   const { body: info } = await manage(standalone, { action: "info" });
-  assert.deepEqual(info.providers, [sdk.getProvider("alpha")]);
+  assert.deepEqual(info.providers, [
+    registry.descriptors.find((p) => p.id === "alpha"),
+  ]);
   assert.deepEqual(
-    sdk.listProviders().map((p) => p.id),
+    registry.descriptors.map((p) => p.id),
     ["alpha", "beta"],
   );
   const request = {
-    action: "connect",
+    action: "create",
+    name: "test",
     provider: "alpha",
     config: { name: "private", accessCode: "private-key" },
   };
@@ -809,7 +681,14 @@ test("startup file chooses pre-registered code for headless and standalone servi
   assert.equal(starts, 2);
   const session = await manage(standalone, request);
   assert.equal(session.status, 200);
-  assert.equal(session.body.firstBase, "private");
+  assert.equal(
+    (
+      await http(standalone, {
+        "x-knowledge-connection": session.body.id,
+      }).bases.list()
+    ).items[0].name,
+    "private",
+  );
   assert.ok(!JSON.stringify(session.body).includes("private-key"));
   assert.deepEqual(secrets, ["private-key"]);
   assert.deepEqual(deployments, [
@@ -817,10 +696,11 @@ test("startup file chooses pre-registered code for headless and standalone servi
     { id: "beta", directory: dir },
   ]);
   assert.equal(
-    (await manage(standalone, { action: "close", id: session.body.id })).status,
+    (await manage(standalone, { action: "remove", id: session.body.id }))
+      .status,
     200,
   );
-  assert.deepEqual(await readdir(dir), ["knowledge.json"]);
+  assert.deepEqual((await readdir(dir)).sort(), ["knowledge.json", "settings"]);
   await assert.rejects(
     startTestServer({
       ...options,

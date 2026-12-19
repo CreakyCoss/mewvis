@@ -27,7 +27,12 @@ export function defineProvider(input: ServiceProvider): ServiceProvider {
     if (flag !== undefined && typeof flag !== "boolean")
       fail("INVALID_ARGUMENT", "Invalid provider flag");
   }
-  for (const hook of [input.parseDeployment, input.credentialReference]) {
+  for (const hook of [
+    input.parseDeployment,
+    input.credentialReference,
+    input.fromDataDirectory,
+    input.checkLocalConfig,
+  ]) {
     if (hook !== undefined && typeof hook !== "function")
       fail("INVALID_ARGUMENT", "Invalid provider hook");
   }

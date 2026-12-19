@@ -1,18 +1,17 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readdir } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 import { join } from "node:path";
 import { createKnowledgeService } from "@mewvis/knowledge-service";
-import {
-  createKnowledgeClient,
-  KNOWLEDGE_METHODS,
-} from "@mewvis/knowledge-sdk";
+import { KNOWLEDGE_METHODS } from "@mewvis/knowledge-sdk";
 import { fixture, importText, waitJob, rejectsCode } from "./helpers.mjs";
 
 test("caller-owned SQLite service implements the text/index lifecycle and survives restart", async (t) => {
   const f = await fixture(t, {
-    chunking: { maxCharacters: 18, overlapCharacters: 3 },
+    chunkSize: 18,
+    chunkOverlap: 3,
   });
   let service = f.service;
   const description = await service.service.describe();
@@ -240,7 +239,8 @@ test("Chinese questions and English BM25 rankings work without a vector service"
 
 test("metadata filters preserve JSON types and are applied before scoped candidate limits", async (t) => {
   const { service } = await fixture(t, {
-    chunking: { maxCharacters: 32, overlapCharacters: 0 },
+    chunkSize: 32,
+    chunkOverlap: 0,
   });
   const base = await service.bases.create({ name: "target" });
   const other = await service.bases.create({ name: "distractors" });
@@ -425,7 +425,7 @@ test("host-created access views enforce method/base scope and isolate idempotenc
     { title: "private", text: "private planet" },
   ]);
   const scope = [a.id];
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     service.createTransport({
       subjectId: "app:a",
       knowledgeBaseIds: scope,
@@ -467,10 +467,10 @@ test("host-created access views enforce method/base scope and isolate idempotenc
     }),
     "NOT_FOUND",
   );
-  const ownerA = createKnowledgeClient(
+  const ownerA = createTransportClient(
     service.createTransport({ subjectId: "owner:a" }),
   );
-  const ownerB = createKnowledgeClient(
+  const ownerB = createTransportClient(
     service.createTransport({ subjectId: "owner:b" }),
   );
   assert.notEqual(
@@ -509,7 +509,7 @@ test("cursors are opaque, authenticated and bound to operation and access scope"
     }),
     "INVALID_ARGUMENT",
   );
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     service.createTransport({ subjectId: "other" }),
   );
   await rejectsCode(
@@ -614,7 +614,7 @@ test("attachments require explicit storage and unsupported drivers never fall ba
     (await service.jobs.list({ knowledgeBaseId: base.id })).items.length,
     0,
   );
-  const restricted = createKnowledgeClient(
+  const restricted = createTransportClient(
     service.createTransport({
       subjectId: "reader",
       knowledgeBaseIds: [base.id],
@@ -625,7 +625,7 @@ test("attachments require explicit storage and unsupported drivers never fall ba
     restricted.attachments.createUpload(input),
     "PERMISSION_DENIED",
   );
-  const scoped = createKnowledgeClient(
+  const scoped = createTransportClient(
     service.createTransport({
       subjectId: "uploader",
       knowledgeBaseIds: [base.id],
@@ -649,7 +649,7 @@ test("attachments require explicit storage and unsupported drivers never fall ba
       createKnowledgeService({
         provider: "builtin",
         config: {
-          directory: join(directory, "attachment-db"),
+          directory,
           attachmentStorage,
         },
       }),

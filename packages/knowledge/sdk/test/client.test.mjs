@@ -1,7 +1,7 @@
+import { createTransportClient } from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createKnowledgeClient,
   KnowledgeError,
   KNOWLEDGE_METHODS,
   parseKnowledgeRequest,
@@ -134,7 +134,7 @@ test("public client covers the v2 operations using the same in-process/bridge en
     new Set(KNOWLEDGE_METHODS),
   );
   const pending = [...cases];
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     async request(request, context) {
       const [method, params, value] = pending.shift();
@@ -162,7 +162,7 @@ test("public client covers the v2 operations using the same in-process/bridge en
 
 test("import returns acceptance; polling, cancellation and publication remain explicit", async () => {
   const calls = [];
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     async request(request) {
       calls.push(request);
@@ -212,7 +212,7 @@ test("import returns acceptance; polling, cancellation and publication remain ex
 
 test("validation rejects unsafe/ambiguous requests before transport is called", async () => {
   let calls = 0;
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     async request() {
       calls++;
@@ -294,7 +294,7 @@ test("validation rejects unsafe/ambiguous requests before transport is called", 
 
 test("duplicate policy and Unicode source ranges are checked without rewriting plain text", async () => {
   const calls = [];
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     async request(request) {
       calls.push(request);
@@ -349,7 +349,7 @@ test("inputs and results are isolated snapshots; independent clients have no sha
   };
   const payload = copy(search);
   let request;
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     async request(value) {
       request = value;
@@ -366,7 +366,7 @@ test("inputs and results are isolated snapshots; independent clients have no sha
   assert.notEqual(result.hits[0], payload.hits[0]);
   payload.hits[0].text = "changed";
   assert.equal(result.hits[0].text, document.text);
-  const another = createKnowledgeClient({
+  const another = createTransportClient({
     version: 2,
     request: async () =>
       success({ items: [{ ...base, id: "base-b" }], nextCursor: null }),
@@ -404,7 +404,7 @@ test("well-formed responses must match the requested base/document/job and opera
   ]) {
     const value = copy(search);
     mutate(value);
-    const client = createKnowledgeClient({
+    const client = createTransportClient({
       version: 2,
       request: async () => success(value),
     });
@@ -435,7 +435,7 @@ test("well-formed responses must match the requested base/document/job and opera
   for (const [invoke, value] of cases)
     await rejectsCode(
       invoke(
-        createKnowledgeClient({
+        createTransportClient({
           version: 2,
           request: async () => success(value),
         }),
@@ -452,7 +452,7 @@ test("partial search requires opt-in and retains failed-target diagnostics", asy
     status: "error",
     error: { code: "UNAVAILABLE", message: "offline" },
   });
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     request: async () => success(value),
   });
@@ -479,7 +479,7 @@ test("no results, service errors, invalid responses and transport failures remai
   empty.hits = [];
   assert.equal(
     (
-      await createKnowledgeClient({
+      await createTransportClient({
         version: 2,
         request: async () => success(empty),
       }).search(searchInput)
@@ -487,7 +487,7 @@ test("no results, service errors, invalid responses and transport failures remai
     0,
   );
   let calls = 0;
-  const denied = createKnowledgeClient({
+  const denied = createTransportClient({
     version: 2,
     async request() {
       calls++;
@@ -501,7 +501,7 @@ test("no results, service errors, invalid responses and transport failures remai
   );
   assert.equal(calls, 1);
   await rejectsCode(
-    createKnowledgeClient({
+    createTransportClient({
       version: 2,
       request: async () => {
         throw new Error("upstream private body");
@@ -518,13 +518,13 @@ test("no results, service errors, invalid responses and transport failures remai
     success({}),
   ])
     await rejectsCode(
-      createKnowledgeClient({
+      createTransportClient({
         version: 2,
         request: async () => response,
       }).search(searchInput),
       "INVALID_RESPONSE",
     );
-  const unsupported = createKnowledgeClient({
+  const unsupported = createTransportClient({
     version: 2,
     request: async () => failure("NOT_SUPPORTED"),
   });
@@ -534,7 +534,7 @@ test("no results, service errors, invalid responses and transport failures remai
 test("deadlines and AbortSignal stop waiting even when a transport ignores cancellation", async () => {
   let calls = 0;
   let signal;
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     request: (_request, options) => {
       calls++;
@@ -598,7 +598,7 @@ test("result evolution accepts additive fields and unknown advertised method nam
 
 test("additive fields cannot bypass request scope validation", async () => {
   const client = (value) =>
-    createKnowledgeClient({ version: 2, request: async () => success(value) });
+    createTransportClient({ version: 2, request: async () => success(value) });
   await rejectsCode(
     client({
       ...document,
@@ -618,7 +618,7 @@ test("additive fields cannot bypass request scope validation", async () => {
 
 test("nested import location fields are strict and malformed job state is rejected", async () => {
   let calls = 0;
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     async request() {
       calls++;
@@ -649,7 +649,7 @@ test("nested import location fields are strict and malformed job state is reject
     { ...job, createdAt: "2026-02-30T00:00:00.000Z" },
   ])
     await rejectsCode(
-      createKnowledgeClient({
+      createTransportClient({
         version: 2,
         request: async () => success(value),
       }).jobs.get(jobId),
@@ -679,7 +679,7 @@ test("file operations accept scoped references only and validate preview and job
         }),
       { code: "INVALID_ARGUMENT" },
     );
-  const client = createKnowledgeClient({
+  const client = createTransportClient({
     version: 2,
     async request({ method }) {
       if (method === "documents.preview")

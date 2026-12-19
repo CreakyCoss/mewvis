@@ -1,12 +1,12 @@
 /**
  * 知识库 SDK 的消费端入口：服务检查、知识库管理、附件、文本导入、片段读取、检索和任务控制。
  *
- * 通过 Knowledge.connect 连接当前环境注册的服务。SDK 不保存配置。
+ * 通过 Knowledge.connect 连接独立服务，再选择或创建供应商连接。
  * 数据结构与消息协议定义在 contracts.ts，调用执行和校验由 internal/ 负责。
  *
  * @example
- * const knowledge = await Knowledge.connect({ provider:"mewvis", config:{endpoint} });
- * const result = await knowledge.search({ knowledgeBaseIds: [baseId], query: "资料在哪里？" });
+ * const knowledge = await Knowledge.connect({ endpoint });
+ * const {items} = await knowledge.bases.list();
  */
 import type {
   KnowledgeBase,
@@ -22,35 +22,11 @@ import type {
   KnowledgeProbeResult,
   KnowledgeRequestOptions,
   KnowledgeServiceDescription,
-  KnowledgeTransport,
 } from "./contracts.js";
-import { createTransportClient } from "./internal/client.js";
-
-import type {
-  KnowledgeConnectionOptions,
-  KnowledgeProviderDescriptor,
-} from "./provider.js";
+import { connectKnowledgeService } from "./workspace.js";
 import type { OriginalFile } from "./internal/files.js";
 export type { OriginalFile };
-export {
-  Knowledge,
-  createKnowledgeSDK,
-  createKnowledgeConnection,
-  createHttpProvider,
-} from "./internal/connection.js";
 
-export interface KnowledgeSDK {
-  listProviders(): readonly KnowledgeProviderDescriptor[];
-  getProvider(id: string): KnowledgeProviderDescriptor;
-  validateConfig(options: KnowledgeConnectionOptions): KnowledgeMetadata;
-  connect(
-    options: KnowledgeConnectionOptions,
-    defaults?: KnowledgeClientOptions,
-  ): Promise<KnowledgeConnection>;
-  testConnection(
-    options: KnowledgeConnectionOptions,
-  ): Promise<KnowledgeProbeResult>;
-}
 export type KnowledgeUploadInput = Omit<
   KnowledgeFileImportInput,
   "attachmentIds"
@@ -143,19 +119,6 @@ export interface KnowledgeClient {
   };
 }
 
-export interface KnowledgeClientOptions {
-  /** 默认等待上限；省略时不设置默认超时，每次调用仍可单独指定。 */
-  readonly timeoutMs?: number;
-}
-
-/** 创建消费端客户端；不创建数据库，不自动重试或轮询，也不持有全局服务实例。 */
-export function createKnowledgeClient(
-  transport: KnowledgeTransport,
-  options: KnowledgeClientOptions = {},
-): KnowledgeClient {
-  return createTransportClient(transport, options);
-}
-
 export * from "./contracts.js";
 export { KnowledgeError } from "./errors.js";
 export {
@@ -168,3 +131,8 @@ export {
 } from "./internal/protocol.js";
 
 export * from "./provider.js";
+
+export type * from "./workspace.js";
+
+/** 只连接服务地址。具体供应商及其参数由服务提供和保存。 */
+export const Knowledge = Object.freeze({ connect: connectKnowledgeService });

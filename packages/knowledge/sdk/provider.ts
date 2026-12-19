@@ -26,12 +26,6 @@ export interface KnowledgeProvider {
   /** Optional isolated access to transient resources. The key is opaque and scoped to this service lifetime. */
   forSubject?(key: string): KnowledgeTransport;
   readonly bytes?: KnowledgeAttachmentByteGateway;
-  /** Authenticated HTTP channel for host grants only. */
-  transfer?(
-    token: string,
-    body: File | undefined,
-    signal: AbortSignal,
-  ): Promise<Response>;
   close?(): Promise<void>;
 }
 
@@ -183,12 +177,8 @@ export interface KnowledgeProviderDescriptor {
   readonly description?: string;
   readonly configSchema: ConfigurationSchema;
 }
-export interface KnowledgeDriver extends KnowledgeProviderDescriptor {
-  connect(
-    config: KnowledgeMetadata,
-  ): KnowledgeProvider | Promise<KnowledgeProvider>;
-}
-export interface KnowledgeConnectionOptions {
+/** 连接建立后，用于测试和保存供应商配置。 */
+export interface KnowledgeProviderConfig {
   readonly provider: string;
   readonly config: KnowledgeMetadata;
 }

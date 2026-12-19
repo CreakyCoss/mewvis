@@ -1,8 +1,8 @@
-import { createKnowledgeService } from "@mewvis/knowledge-service";
+import { openBuiltin } from "../builtin.mjs";
 const directory = process.argv[2];
 let receipt;
-const service = await createKnowledgeService(
-  { provider: "builtin", config: { directory, files: false } },
+const service = await openBuiltin(
+  { directory, files: false },
   {
     embedding: {
       signature: "crash-test",

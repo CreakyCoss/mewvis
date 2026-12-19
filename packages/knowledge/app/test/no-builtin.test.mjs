@@ -21,19 +21,15 @@ register(
 );
 
 test("discovery and config validation do not load provider implementations", async () => {
-  const { createServiceSDK, registry } =
-    await import("@mewvis/knowledge-service");
+  const { registry } = await import("@mewvis/knowledge-service");
   assert.deepEqual(
-    createServiceSDK()
-      .listProviders()
-      .map((p) => p.id),
+    registry.descriptors.map((p) => p.id),
     registry.ids,
   );
-  assert.equal(
-    registry.parse({ provider: "builtin", config: { directory: "./unused" } })
-      .config.files,
-    true,
-  );
+  assert.deepEqual(registry.parse({ provider: "mock", config: {} }), {
+    provider: "mock",
+    config: {},
+  });
 });
 test("an external provider runs the public file contract with all local engines disabled", async (t) => {
   const { startTestServer, providerOptions } = await import("./server.mjs");
@@ -47,5 +43,5 @@ test("an external provider runs the public file contract with all local engines 
     token: "host-secret",
   });
   t.after(() => app.close());
-  await verifyContract(app.server.rpcEndpoint);
+  await verifyContract(t, app.server.rpcEndpoint);
 });

@@ -2,13 +2,13 @@ import { readFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { KnowledgeError } from "@mewvis/knowledge-sdk";
 import { registry, type ProviderRegistry } from "../index.js";
-import type { KnowledgeConnectionOptions } from "@mewvis/knowledge-sdk";
+import type { KnowledgeProviderConfig } from "@mewvis/knowledge-sdk";
 
 /** Only trusted startup code reads configuration. Adapter options are never interpreted as paths. */
 export async function loadKnowledgeConfiguration(
   file: string,
   providers: ProviderRegistry = registry,
-): Promise<KnowledgeConnectionOptions> {
+): Promise<KnowledgeProviderConfig> {
   if (typeof file !== "string" || !file.trim())
     throw new KnowledgeError({
       code: "INVALID_ARGUMENT",

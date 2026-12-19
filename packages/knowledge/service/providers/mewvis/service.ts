@@ -1,5 +1,5 @@
+import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/protocol";
 import { Readable } from "node:stream";
-import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
 import type { ProviderContext } from "../../index.js";
 import { fail } from "../../util.js";
 import type { KnowledgeProvider } from "@mewvis/knowledge-sdk";

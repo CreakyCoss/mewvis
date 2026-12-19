@@ -1,12 +1,12 @@
+import {
+  createTransportClient,
+  createKnowledgeHttpTransport,
+} from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import {
-  createKnowledgeClient,
-  parseKnowledgeRequest,
-} from "@mewvis/knowledge-sdk";
-import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
+import { parseKnowledgeRequest } from "@mewvis/knowledge-sdk";
 import { base, search, success, failure } from "./fixtures.mjs";
 
 const input = { knowledgeBaseIds: [base.id], query: "档案在哪里？" };
@@ -35,7 +35,7 @@ test("HTTP round trip uses the exact endpoint and the same contract as a host br
   });
   const endpoint = `http://127.0.0.1:${server.address().port}/knowledge/v2?connection=a`;
   let headerCalls = 0;
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     createKnowledgeHttpTransport({
       endpoint,
       headers: async () => {
@@ -71,7 +71,7 @@ test("HTTP authentication is caller-owned; credentials and redirects are not imp
     },
   });
   headers.authorization = "changed";
-  await createKnowledgeClient(transport).search(input);
+  await createTransportClient(transport).search(input);
   assert.equal(actual.headers.get("authorization"), "Bearer fixture");
   assert.equal(actual.credentials, "omit");
   assert.equal(actual.redirect, "error");
@@ -109,7 +109,7 @@ test("HTTP errors preserve protocol errors, normalize proxy failures and never r
     [500, "TRANSPORT_ERROR"],
   ]) {
     let calls = 0;
-    const client = createKnowledgeClient(
+    const client = createTransportClient(
       createKnowledgeHttpTransport({
         endpoint: "https://example.test/rpc",
         fetch: async () => {
@@ -130,7 +130,7 @@ test("HTTP errors preserve protocol errors, normalize proxy failures and never r
     );
     assert.equal(calls, 1);
   }
-  const protocol = createKnowledgeClient(
+  const protocol = createTransportClient(
     createKnowledgeHttpTransport({
       endpoint: "https://example.test/rpc",
       fetch: async () =>
@@ -157,7 +157,7 @@ test("HTTP rejects malformed, oversized and incompatible responses", async () =>
     () => Response.json({ version: 2, ok: true, value: {} }),
   ];
   for (const response of responses) {
-    const client = createKnowledgeClient(
+    const client = createTransportClient(
       createKnowledgeHttpTransport({
         endpoint: "https://example.test/rpc",
         fetch: async () => response(),
@@ -165,7 +165,7 @@ test("HTTP rejects malformed, oversized and incompatible responses", async () =>
     );
     await rejectsCode(client.search(input), "INVALID_RESPONSE");
   }
-  const limited = createKnowledgeClient(
+  const limited = createTransportClient(
     createKnowledgeHttpTransport({
       endpoint: "https://example.test/rpc",
       maxResponseBytes: 20,
@@ -178,7 +178,7 @@ test("HTTP rejects malformed, oversized and incompatible responses", async () =>
 test("HTTP transport receives the request deadline and does not manufacture a server cancellation", async () => {
   let signal;
   let calls = 0;
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     createKnowledgeHttpTransport({
       endpoint: "https://example.test/rpc",
       fetch: async (_url, init) => {

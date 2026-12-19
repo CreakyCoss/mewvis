@@ -56,17 +56,6 @@ export async function openProvider(
     fetch: options.fetch ?? globalThis.fetch,
     ...(credential ? { credential } : {}),
     transferOrigins: deployment?.transferOrigins ?? Object.freeze([]),
-    // Never give a factory access to the registry or an unbound credential resolver.
-    get resources() {
-      const { embedding, fileParser, chunking, limits, attachments } = options;
-      return {
-        ...(embedding ? { embedding } : {}),
-        ...(fileParser ? { fileParser } : {}),
-        ...(chunking ? { chunking } : {}),
-        ...(limits ? { limits } : {}),
-        ...(attachments ? { attachments } : {}),
-      };
-    },
   });
   let instance: KnowledgeProvider | KnowledgeService | undefined;
   try {

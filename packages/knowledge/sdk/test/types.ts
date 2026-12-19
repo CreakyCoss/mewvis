@@ -1,5 +1,8 @@
 import {
-  createKnowledgeClient,
+  createTransportClient,
+  createKnowledgeHttpTransport,
+} from "@mewvis/knowledge-sdk/protocol";
+import {
   Knowledge,
   type KnowledgeConnection,
   type KnowledgeClient,
@@ -10,7 +13,6 @@ import {
   type KnowledgeAttachment,
   type KnowledgeAttachmentUpload,
 } from "@mewvis/knowledge-sdk";
-import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
 import type {
   KnowledgeClient as ContractKnowledgeClient,
   KnowledgeFilter,
@@ -24,7 +26,7 @@ const transport: KnowledgeTransport = {
     error: { code: "NOT_SUPPORTED", message: "test transport" },
   }),
 };
-const client: KnowledgeClient = createKnowledgeClient(transport);
+const client: KnowledgeClient = createTransportClient(transport);
 const contractClient: ContractKnowledgeClient = client;
 const entryClient: KnowledgeClient = contractClient;
 void entryClient;
@@ -51,7 +53,7 @@ void result;
 void job;
 void client.service.describe();
 void client.bases.list();
-void createKnowledgeClient(
+void createTransportClient(
   createKnowledgeHttpTransport({ endpoint: "https://example.test/rpc" }),
 );
 const upload: Promise<KnowledgeAttachmentUpload> =
@@ -147,17 +149,32 @@ void client.search(
   { idempotencyKey: "key" },
 );
 
-const connection: Promise<KnowledgeConnection> = Knowledge.connect({
-  provider: "mewvis",
-  config: { endpoint: "https://example.org/api/knowledge" },
+const workspace = Knowledge.connect({
+  endpoint: "https://example.org/api/knowledge",
 });
-void connection.then(async (kb) => {
+void workspace.then(async (service) => {
+  const providers = await service.providers.list();
+  const saved = await service.connections.create({
+    provider: providers[0]!.id,
+    name: "team",
+    config: {},
+  });
+  const kb: KnowledgeConnection = await service.open(saved.id);
   const receipt: KnowledgeJob = await kb.documents.upload({
     knowledgeBaseId: "one",
     files: [new File(["text"], "one.txt")],
   });
   await kb.jobs.get({ knowledgeBaseId: "one", jobId: receipt.id });
   await kb.close();
+  await service.close();
 });
 // @ts-expect-error Storage profile IDs are not SDK connection parameters.
 void Knowledge.connect({ id: "profile", provider: "mock", config: {} });
+void Knowledge.connect({
+  endpoint: "https://example.org",
+  // @ts-expect-error A provider cannot be supplied to the service connection.
+  provider: "mewvis",
+  config: {},
+});
+// @ts-expect-error Discovery is bound to a connected service.
+void Knowledge.listProviders();

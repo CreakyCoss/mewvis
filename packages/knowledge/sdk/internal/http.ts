@@ -76,46 +76,7 @@ export function createKnowledgeHttpTransport(
         redirect: "error",
         cache: "no-store",
       });
-      const reader = response.body?.getReader();
-      let body = "";
-      let bytes = 0;
-      if (reader) {
-        const decoder = new TextDecoder("utf-8", { fatal: true });
-        try {
-          while (true) {
-            const part = await reader.read();
-            if (part.done) break;
-            bytes += part.value.byteLength;
-            if (bytes > maxBytes)
-              throw new KnowledgeError({
-                code: "INVALID_RESPONSE",
-                message:
-                  "Knowledge HTTP response exceeded the configured size limit",
-              });
-            body += decoder.decode(part.value, { stream: true });
-          }
-          body += decoder.decode();
-        } catch (cause) {
-          await reader.cancel().catch(() => {});
-          if (cause instanceof KnowledgeError || context?.signal?.aborted)
-            throw cause;
-          throw new KnowledgeError(
-            {
-              code: "INVALID_RESPONSE",
-              message: "Knowledge HTTP response was not valid UTF-8",
-            },
-            { cause },
-          );
-        } finally {
-          reader.releaseLock();
-        }
-      }
-      let value: unknown;
-      try {
-        value = JSON.parse(body);
-      } catch {
-        /* Non-JSON error bodies are normalized below without exposing upstream content. */
-      }
+      const value = await readResponseJson(response, maxBytes, context?.signal);
       if (
         response.ok ||
         (isRecord(value) &&
@@ -157,4 +118,52 @@ export function createKnowledgeHttpTransport(
       });
     },
   } satisfies KnowledgeTransport);
+}
+
+/** Apply the same size and decoding limits to management and business responses. */
+export async function readResponseJson(
+  response: Response,
+  maxBytes: number,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const reader = response.body?.getReader();
+  let body = "";
+  let bytes = 0;
+  if (reader) {
+    const decoder = new TextDecoder("utf-8", { fatal: true });
+    try {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        bytes += part.value.byteLength;
+        if (bytes > maxBytes)
+          throw new KnowledgeError({
+            code: "INVALID_RESPONSE",
+            message:
+              "Knowledge HTTP response exceeded the configured size limit",
+          });
+        body += decoder.decode(part.value, { stream: true });
+      }
+      body += decoder.decode();
+    } catch (cause) {
+      await reader.cancel().catch(() => {});
+      if (cause instanceof KnowledgeError || signal?.aborted) throw cause;
+      throw new KnowledgeError(
+        {
+          code: "INVALID_RESPONSE",
+          message: "Knowledge HTTP response was not valid UTF-8",
+        },
+        { cause },
+      );
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(body);
+  } catch {
+    /* Non-JSON error bodies are normalized below without exposing upstream content. */
+  }
+  return value;
 }

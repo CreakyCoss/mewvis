@@ -39,6 +39,10 @@ export async function startServer(options: ServerOptions) {
       shutdown: () => resources.shutdown(),
       dispose: () => resources.dispose(),
     });
+    await services.managedKnowledge.initialize([
+      http.url,
+      ...(options.allowedOrigins ?? []),
+    ]);
     return { ...http, supervisor: resources.supervisor, host: services.agent };
   } catch (error) {
     try {

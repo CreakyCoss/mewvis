@@ -65,7 +65,9 @@ export function App({
       )}
       {connections.settings && manageConnections && (
         <Connections
-          sdk={connections.sdk}
+          initialError={connections.error}
+          knowledge={connections.knowledge}
+          providers={connections.providers}
           profiles={connections.profiles}
           activeId={active?.id}
           onSelect={connections.select}

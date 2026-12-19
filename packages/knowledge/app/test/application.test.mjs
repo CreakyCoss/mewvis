@@ -1,3 +1,7 @@
+import {
+  createTransportClient,
+  createKnowledgeHttpTransport,
+} from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -5,8 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { Knowledge, createKnowledgeClient } from "@mewvis/knowledge-sdk";
-import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
+import { Knowledge } from "@mewvis/knowledge-sdk";
 import { startTestServer } from "./server.mjs";
 
 test("complete web mode, headless mode and restart share caller-owned persistent data", async (t) => {
@@ -28,7 +31,7 @@ test("complete web mode, headless mode and restart share caller-owned persistent
   await Promise.all([app.close(), app.close()]);
   app = await startTestServer({ configuration, port: 0, web: false });
   assert.equal((await fetch(app.server.url)).status, 404);
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     createKnowledgeHttpTransport({ endpoint: app.server.rpcEndpoint }),
   );
   assert.equal(
@@ -58,7 +61,7 @@ test("token is required for non-loopback binding and verified for RPC", async (t
     await rm(directory, { recursive: true, force: true });
   });
   for (const token of [undefined, "wrong", "fixture-token"]) {
-    const client = createKnowledgeClient(
+    const client = createTransportClient(
       createKnowledgeHttpTransport({
         endpoint: app.server.rpcEndpoint,
         headers: token ? { authorization: `Bearer ${token}` } : {},
@@ -81,7 +84,7 @@ test("CLI explains explicit storage, rejects ambiguous flags and invalid ports",
     /--headless/,
   );
   for (const args of [
-    [],
+    ["--demo"],
     ["--data", "/tmp/unused", "--config", "unused.json"],
     ["--data", "/tmp/unused", "--port", "wrong"],
   ])
@@ -122,7 +125,16 @@ test("CLI lists registered providers and rejects unknown names or bad JSON befor
     await assert.rejects(
       run(
         process.execPath,
-        [cli, "--config", file, "--headless", "--port", "0"],
+        [
+          cli,
+          "--config-dir",
+          root,
+          "--config",
+          file,
+          "--headless",
+          "--port",
+          "0",
+        ],
         { timeout: 5000 },
       ),
       (err) =>
@@ -148,13 +160,16 @@ test("default SDK can access a standard protected service directly with no page"
     await app.close();
     await rm(directory, { recursive: true, force: true });
   });
-  const options = {
-    provider: "mewvis",
-    config: { endpoint: app.server.rpcEndpoint, token: "private" },
-  };
-  assert.equal((await Knowledge.testConnection(options)).status, "ready");
-  const kb = await Knowledge.connect(options);
+  const knowledge = await Knowledge.connect({
+    endpoint: app.server.url,
+    token: "private",
+  });
+  const [profile] = await knowledge.connections.list();
+  assert.equal(profile.readOnly, true);
+  assert.equal(knowledge.canManage, false);
+  const kb = await knowledge.open(profile.id);
   try {
+    assert.equal((await kb.service.probe()).status, "ready");
     const { id: knowledgeBaseId } = await kb.bases.create({ name: "Team" });
     const file = new File(["hello"], "file.txt", { type: "text/plain" });
     await assert.rejects(
@@ -179,6 +194,6 @@ test("default SDK can access a standard protected service directly with no page"
     });
     assert.equal(new TextDecoder().decode(bytes), "hello");
   } finally {
-    await kb.close();
+    await knowledge.close();
   }
 });

@@ -5,7 +5,6 @@ import type {
   KnowledgeClient,
   KnowledgeAttachmentReference,
   KnowledgeAttachmentTransfer,
-  KnowledgeProvider,
   KnowledgeUploadInput,
   KnowledgeMutationOptions,
   KnowledgeRequestOptions,
@@ -97,7 +96,11 @@ function failure(message: string): never {
 
 export function createFileActions(
   client: KnowledgeClient,
-  provider: KnowledgeProvider,
+  transferBytes: (
+    token: string,
+    body: File | undefined,
+    signal: AbortSignal,
+  ) => Promise<Response>,
   shutdown: AbortSignal,
   defaultTimeout?: number,
 ) {
@@ -124,37 +127,7 @@ export function createFileActions(
         message: "文件传输授权已过期。",
       });
     if (grant.kind === "http") return direct(grant, body, signal);
-    if (provider.transfer) return provider.transfer(grant.token, body, signal);
-    if (!provider.bytes)
-      throw new KnowledgeError({
-        code: "NOT_SUPPORTED",
-        message: "No file transfer channel",
-      });
-    if (body) {
-      await provider.bytes.upload(
-        grant.token,
-        (async function* () {
-          yield new Uint8Array(await body.arrayBuffer());
-        })(),
-        { signal },
-      );
-      return new Response(null);
-    }
-    const file = await provider.bytes.download(grant.token, { signal });
-    const reader = file.body[Symbol.asyncIterator]();
-    return new Response(
-      new ReadableStream<Uint8Array>({
-        async pull(controller) {
-          signal.throwIfAborted();
-          const { done, value } = await reader.next();
-          if (done) controller.close();
-          else controller.enqueue(value);
-        },
-        async cancel() {
-          await reader.return?.();
-        },
-      }),
-    );
+    return transferBytes(grant.token, body, signal);
   }
   async function download(
     reference: KnowledgeAttachmentReference,

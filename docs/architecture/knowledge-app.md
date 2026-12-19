@@ -1,6 +1,6 @@
 # 知识库整页应用
 
-`packages/knowledge` 下有三个包。Mewvis 当前工作台、聊天和智能体仍使用原有[目录知识库](rag.md)，本次重构不接入宿主。
+`packages/knowledge` 下有三个包。宿主设置页可启动并管理独立服务。原有工作台、聊天和智能体仍使用[目录知识库](rag.md)，这两套数据互不迁移。
 
 | 包 | 职责 |
 | --- | --- |
@@ -8,40 +8,37 @@
 | [service](knowledge-service.md) | 提供内置和外部实现，负责解析、检索、授权和可选 HTTP 服务 |
 | app | 提供完整的知识库页面与独立网页入口 |
 
+## 宿主启动和关闭
+
+在「设置 → 知识库服务」打开「随宿主启动」，填写端口并保存。开关默认关闭，保存后立即生效。端口 `0` 表示由系统分配，设置页显示实际地址。也可以为独立服务保留 `4317`，把宿主端口设为 `4318`。端口冲突时宿主提示错误，不接管已有服务。
+
+宿主 Node 后端通过子进程启动知识库，收到就绪通知后用 SDK 连接。关闭开关、修改端口或退出宿主会关闭它所启动的进程。子进程在父进程断开后也会退出。独立启动的进程仍可使用。
+
+「管理知识库」内嵌整页，「在浏览器打开」访问同一地址。「查看知识库」通过宿主后端的 SDK 查询实时目录。只有启动开关和端口保存在宿主设置库。知识库在宿主数据根目录下的 `knowledge/` 中维护自己的连接记录。默认数据根目录是 `~/.mewvis`。
+
 ## 嵌入页面
 
-`@mewvis/knowledge-app` 只导出整页组件 `KnowledgeApp` 及其类型。宿主在 `storage` 中将自己的记录映射为 `ConnectionProfile`，可自行选择数据库或其他存储方式。需要完全自定义交互时可直接使用 SDK。
-
-- `app/index.tsx` 定义公开参数和整页入口，加载样式，处理初始化、连接失败与重试。
-- `app/connections.ts` 负责读取配置、获取连接、切换和释放资源。
-- `app/App.tsx` 使用已准备好的连接和操作函数，组织导航、工作台、管理页面、任务中心和服务连接对话框。
-- `app/standalone/main.tsx` 负责独立运行时的登录与 DOM 挂载。嵌入时由宿主挂载 `KnowledgeApp`。
+管理页面和自定义页面都可使用 [SDK](knowledge-sdk.md)。在同源部署下可以直接挂载整页组件。
 
 ```tsx
-import { KnowledgeApp, type KnowledgeAppStorage } from "@mewvis/knowledge-app";
+import { Knowledge } from "@mewvis/knowledge-sdk";
+import { KnowledgeApp } from "@mewvis/knowledge-app";
 
-const storage: KnowledgeAppStorage = {
-  list: () => repository.listConnections(),
-  save: profile => repository.upsertConnection(profile),
-  remove: id => repository.deleteConnection(id),
-};
-
-<KnowledgeApp storage={storage} sdk={sdk} initialConnectionId="team" />;
+const knowledge = await Knowledge.connect({ endpoint: location.origin });
+const page = <KnowledgeApp knowledge={knowledge} />;
 ```
 
 | 属性 | 约定 |
 | --- | --- |
-| `storage` | 必传。三个异步方法仅管理连接记录，保存与移除完成后重新读取列表 |
-| `sdk` | 默认使用 SDK 的标准 HTTP 实现。传入已装配好的 SDK 可切换可用服务商 |
+| `knowledge` | 必传。调用方创建并最终关闭的服务客户端 |
 | `initialConnectionId` | 默认打开列表首项，无记录时进入连接管理 |
-| `acquire(profile)` | 可选。返回 `Promise<{ client, release? }>`，用于复用宿主连接 |
-| `manageConnections` | 默认开启。固定服务可关闭连接管理 |
+| `manageConnections` | 可设为 false 隐藏管理入口，服务端授权仍独立生效 |
 | `preferences` | 可选的页面偏好读写对象，仅需 `getItem` 和 `setItem` |
 | `onUnauthenticated` | 可选的重新认证回调 |
 
-连接记录包含 `id`、`name`、`provider`、`config` 和可选的 `readOnly`。新增时页面生成 ID，编辑时保留 ID。保存并切换前会先打开连接并读取能力。连接失败时保留当前页面。列表、文档、原件、任务和检索都通过 SDK 读取。
+`app/index.tsx` 提供入口和初始化界面，`app/connections.ts` 使用 SDK 加载和切换连接。`app/App.tsx` 组织工作台、管理页和任务中心。页面只释放自己打开的业务客户端。配置不再经过浏览器存储或宿主的读写回调。
 
-宿主在初始化时已经连接的场景可以传入 `acquire={async profile => ({ client: await pool.get(profile.id) })}`。页面切换、卸载时只调用返回的 `release`，省略它时由宿主自行关闭。未传入 `acquire` 时由 App 打开和关闭连接。建议让 `storage`、`sdk` 和回调引用在组件生命周期内保持稳定。
+不同端口属于不同来源。宿主可以用 iframe 嵌入服务自带的网页，或在自己的 Node 后端使用 SDK。默认禁止其他来源嵌入。启动参数 `--frame-origin http://127.0.0.1:4173` 指定允许嵌入的完整来源，可以重复指定。它不授予跨域 API 访问权。
 
 嵌入构建需支持 React、CSS 和 Vite 的 `?url` 资源导入。示例见 `app/standalone`。独立构建会将 PDF.js 字符映射和字体复制到 `/assets/pdf-cmaps/` 和 `/assets/pdf-fonts/`，嵌入页面也需要提供这些资源。页面样式由包入口引入，主题与 Tailwind 扫描配置参考 `standalone/styles.css`。
 
@@ -52,10 +49,10 @@ const storage: KnowledgeAppStorage = {
 ```bash
 pnpm install
 pnpm build:knowledge
-pnpm start:knowledge --data /absolute/path/to/knowledge
+pnpm start:knowledge --port 4317
 ```
 
-默认访问 `http://127.0.0.1:4317`，API 为 `POST /api/knowledge`。使用内置 SQLite 时需显式提供数据目录，其中存放 `knowledge.sqlite`、SQLite 的伴随文件及默认的 `originals/` 原件目录。旧格式数据库会被明确拒绝，不迁移或删除旧数据；升级试用时请指定新目录。
+默认访问 `http://127.0.0.1:4317`，API 为 `POST /api/knowledge`。不带供应商参数也能启动，首次进入页面选择供应商。使用内置 SQLite 时需手动输入已有专用目录的绝对路径，其中存放 `knowledge.sqlite`、SQLite 的伴随文件及默认的 `originals/` 原件目录。旧格式数据库会被明确拒绝，不迁移或删除旧数据；升级试用时请指定新目录。
 
 ```bash
 # 只提供 API，不托管网页
@@ -68,7 +65,7 @@ pnpm start:knowledge --data /absolute/path/to/demo-knowledge --demo
 pnpm start:knowledge --config /absolute/path/to/knowledge.json --port 4318
 ```
 
-`--data` 和 `--config` 二选一。配置文件结构见[服务配置](knowledge-service.md)，SQLite 目录按配置文件所在目录解析。独立 CLI 的 `credentialRef` 从同名环境变量解析，不写入数据库。`--demo` 只对没有知识库的数据空间生效。
+使用 `--config` 指定固定连接。固定模式默认禁止修改连接记录，本机可加 `--config-dir` 同时启用连接管理。只有一个已注册服务商支持按目录启动时，也可以用 `--data` 代替 `--config`。配置文件结构见[服务配置](knowledge-service.md)，SQLite 目录按配置文件所在目录解析。独立 CLI 的 `credentialRef` 从同名环境变量解析，不写入数据库。`--demo` 只对没有知识库的数据空间生效。
 
 完整应用和纯服务模式共用相同数据与生命周期。SIGINT/SIGTERM 会停止 HTTP 请求并关闭服务；未发布任务遵循[恢复机制](knowledge-service.md)。
 
@@ -78,9 +75,8 @@ pnpm start:knowledge --config /absolute/path/to/knowledge.json --port 4318
 
 - 选择「只读示例」，试搜「出差怎么报销」。该服务仅有目录与检索，返回证据和页码，不提供文档列表、附件或任务。输入没有匹配的词可检查空结果。
 - 要验证转发，在另一个终端用独立空目录启动第二个实例。执行 `pnpm start:knowledge --data /absolute/path/to/second --port 4318 --headless --demo`，将完整地址 `http://127.0.0.1:4318/api/knowledge` 填入服务地址。先测试，再保存并切换。测试依次检查服务描述、探测状态和读取一条目录记录，检索结果另在工作台验证。
-- 独立网页按服务商描述生成表单，只将非敏感字段保存到浏览器。标记为 `writeOnly` 的令牌和 API Key 仅保留在页面及服务会话内存，刷新后需重新输入。切换时关闭旧会话，空闲一小时后过期。刷新返回启动时的默认服务。长期固定连接可以写入启动配置，引用服务端环境变量。
-
-服务商列表由独立服务返回。网页可选择标准服务、只读示例、HTTP 检索或 WeKnora。添加自定义服务商需要声明配置字段并明确允许浏览器连接。内置数据库路径由启动参数指定，网页无法直接打开任意本地目录。
+- 从服务端读取内置、标准协议、只读示例、HTTP 检索、WeKnora 等服务商和表单字段。保存后的连接由服务分配 ID，编辑时保持 ID 不变。留空密钥可沿用旧值，更换服务地址需要重新输入密钥。删除连接只移除配置。
+- 测试内置目录和保存连接时不创建业务文件。点击「保存并切换」会在保存后立即打开该连接，首次打开时初始化数据目录。不同端口可共用配置库，同一内置数据目录同时只能由一个服务实例打开。需要并行独立管理时可指定不同的 `--config-dir` 和不同的数据目录。
 
 同协议转发可以采用以下启动配置。
 
@@ -96,7 +92,7 @@ pnpm start:knowledge --config /absolute/path/to/knowledge.json --port 4318
 
 仅需只读示例时，使用 `{"provider":"mock","config":{}}`。内置服务可使用 `{"provider":"builtin","config":{"directory":"./data"}}`。服务、客户端及同协议上游须使用 v2。已废弃旧的 `backend` 启动配置。仅内置服务可以使用 `--demo` 写入样本。
 
-连接管理端点 `POST /api/knowledge/connections` 使用独立应用的认证，业务请求不能指定任意上游地址或环境变量名。CLI 仅在本机回环监听的完整网页模式开放动态连接。程序化启动需显式传入 `manageConnections: true`，指定受限身份或额外 Host、Origin 时仍关闭。网页只接受回环 HTTP 或 HTTPS 地址，禁止内嵌凭据、查询参数和重定向。只支持一层同协议转发。受限部署可由管理员使用启动配置指定固定服务。
+连接管理端点 `POST /api/knowledge/connections` 使用独立应用的认证，业务请求不能指定任意上游地址或环境变量名。本机回环监听的网页和纯 API 模式均可管理配置。指定受限身份或额外 Host、Origin 时只提供管理员指定的固定连接。网页只接受回环 HTTP 或 HTTPS 地址，禁止内嵌凭据、查询参数和重定向。只支持一层同协议转发。受限部署可由管理员使用启动配置指定固定服务。
 
 ## 配置已有检索接口
 

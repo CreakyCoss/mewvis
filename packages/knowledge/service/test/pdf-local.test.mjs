@@ -1,3 +1,7 @@
+import {
+  createTransportClient,
+  createKnowledgeHttpTransport,
+} from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
@@ -5,10 +9,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
-import { parseOriginal } from "../../service/dist/providers/builtin/parsing/index.js";
-import { startTestServer } from "./server.mjs";
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
-import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
+import { parseOriginal } from "../dist/providers/builtin/parsing/index.js";
+import { startKnowledgeServer } from "@mewvis/knowledge-service/server";
 const fixture = (name) =>
   readFile(new URL(`./fixtures/${name}`, import.meta.url));
 test("PDF parser preserves Unicode offsets and page numbers and rejects reserved/invalid inputs", async () => {
@@ -37,7 +39,7 @@ test("PDF parser preserves Unicode offsets and page numbers and rejects reserved
 });
 test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct page-two evidence after restart", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-pdf-http-"));
-  let app = await startTestServer({
+  let app = await startKnowledgeServer({
     configuration: {
       provider: "builtin",
       config: { directory },
@@ -49,7 +51,7 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
     await app.close();
     await rm(directory, { recursive: true, force: true });
   });
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     createKnowledgeHttpTransport({
       endpoint: app.server.rpcEndpoint,
       headers: { authorization: "Bearer fixture" },
@@ -150,7 +152,7 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
     403,
   );
   await app.close();
-  app = await startTestServer({
+  app = await startKnowledgeServer({
     configuration: {
       provider: "builtin",
       config: { directory },
@@ -158,7 +160,7 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
     port: 0,
     token: "fixture",
   });
-  const restartedClient = createKnowledgeClient(
+  const restartedClient = createTransportClient(
     createKnowledgeHttpTransport({
       endpoint: app.server.rpcEndpoint,
       headers: { authorization: "Bearer fixture" },
@@ -187,7 +189,7 @@ test("standalone HTTP uploads, parses, reparses and retrieves a PDF with correct
 
 test("PDF parsing obeys attachment permissions and validates request references", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-pdf-permission-"));
-  const app = await startTestServer({
+  const app = await startKnowledgeServer({
     configuration: {
       provider: "builtin",
       config: { directory },
@@ -220,7 +222,7 @@ test("PDF parsing obeys attachment permissions and validates request references"
     [ref, "PERMISSION_DENIED"],
     [{}, "INVALID_ARGUMENT"],
   ]) {
-    const client = createKnowledgeClient(
+    const client = createTransportClient(
       createKnowledgeHttpTransport({ endpoint: app.server.rpcEndpoint }),
     );
     await assert.rejects(client.documents.preview(input), { code });

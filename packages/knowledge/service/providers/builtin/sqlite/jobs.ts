@@ -5,7 +5,7 @@ import type {
   KnowledgeJob,
   KnowledgeTextDocument,
 } from "@mewvis/knowledge-sdk";
-import type { KnowledgeEmbeddingProvider } from "../../../index.js";
+import type { KnowledgeEmbeddingProvider } from "../options.js";
 import type { PendingJob, ServiceLimits } from "./types.js";
 import { SqliteKnowledgeStore, type DocumentRow } from "./store.js";
 import { abortable, normalized, vectorBytes } from "../embeddings.js";

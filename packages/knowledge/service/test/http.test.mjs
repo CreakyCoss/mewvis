@@ -1,3 +1,7 @@
+import {
+  createTransportClient,
+  createKnowledgeHttpTransport,
+} from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, mkdir, symlink } from "node:fs/promises";
@@ -6,8 +10,6 @@ import { join } from "node:path";
 import { request as httpRequest } from "node:http";
 import { setTimeout as delay } from "node:timers/promises";
 import { createKnowledgeService } from "@mewvis/knowledge-service";
-import { createKnowledgeClient } from "@mewvis/knowledge-sdk";
-import { createKnowledgeHttpTransport } from "@mewvis/knowledge-sdk/http";
 import { createKnowledgeHttpServer } from "../dist/server/index.js";
 
 async function fixture(t, overrides = {}) {
@@ -26,7 +28,7 @@ async function fixture(t, overrides = {}) {
     await service.close();
     await rm(directory, { recursive: true, force: true });
   });
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     createKnowledgeHttpTransport({ endpoint: server.rpcEndpoint }),
   );
   return { service, server, client };
@@ -107,7 +109,7 @@ test("transport resolution enforces authentication and scoped authorization", as
       .status,
     401,
   );
-  const client = createKnowledgeClient(
+  const client = createTransportClient(
     createKnowledgeHttpTransport({
       endpoint: server.rpcEndpoint,
       headers: { authorization: "Bearer fixture" },

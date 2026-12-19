@@ -1,14 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
-import { tmpdir } from "node:os";
+import { setup } from "./workspace.mjs";
 import { defineKnowledgeProvider } from "@mewvis/knowledge-sdk";
 import {
   registry as defaults,
   createKnowledgeService,
   createProviderRegistry,
-  createServiceSDK,
 } from "@mewvis/knowledge-service";
 import { waitJob } from "./helpers.mjs";
 
@@ -16,20 +15,22 @@ const file = new File(["Orchid research"], "orchid.txt", {
   type: "text/plain",
 });
 
-test("the service SDK discovers implementations and uploads, searches and downloads without HTTP or UI", async (t) => {
-  const sdk = createServiceSDK();
+test("the SDK discovers service providers, uploads, searches and downloads over HTTP", async (t) => {
+  const { root, knowledge } = await setup(t);
   assert.deepEqual(
-    sdk.listProviders().map((d) => d.id),
+    (await knowledge.providers.list()).map((p) => p.id),
     defaults.ids,
   );
-  for (const id of ["builtin", "http-search", "mewvis", "mock", "weknora"])
-    assert.equal(sdk.getProvider(id).id, id);
-  const directory = await mkdtemp(join(tmpdir(), "kb-sdk-"));
-  const kb = await sdk.connect({ provider: "builtin", config: { directory } });
-  t.after(async () => {
-    await kb.close();
-    await rm(directory, { recursive: true, force: true });
+  for (const id of defaults.ids)
+    assert.equal((await knowledge.providers.get(id)).id, id);
+  const directory = join(root, "library");
+  await mkdir(directory);
+  const saved = await knowledge.connections.create({
+    name: "Local",
+    provider: "builtin",
+    config: { directory },
   });
+  const kb = await knowledge.open(saved.id);
   const { id: knowledgeBaseId } = await kb.bases.create({ name: "SDK" });
   const receipt = await kb.documents.upload({ knowledgeBaseId, files: [file] });
   assert.equal((await waitJob(kb, receipt)).state, "succeeded");
@@ -48,13 +49,13 @@ test("the service SDK discovers implementations and uploads, searches and downlo
 });
 
 test("builtin has identical file capabilities through the SDK and direct service entry", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "kb-defaults-"));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  const { root, knowledge } = await setup(t);
   for (const files of [true, false]) {
     const config = {
       directory: join(root, String(files)),
       ...(files ? {} : { files: false }),
     };
+    await mkdir(config.directory);
     const input = { provider: "builtin", config };
     const direct = await createKnowledgeService(input);
     let methods;
@@ -65,7 +66,11 @@ test("builtin has identical file capabilities through the SDK and direct service
     } finally {
       await direct.close();
     }
-    const kb = await createServiceSDK().connect(input);
+    const saved = await knowledge.connections.create({
+      ...input,
+      name: String(files),
+    });
+    const kb = await knowledge.open(saved.id);
     try {
       assert.deepEqual(
         (await kb.service.describe()).capabilities.methods,
@@ -86,49 +91,54 @@ test("WeKnora limits every request to one library and enables multipart uploads 
   const requests = [];
   let duplicate = false;
   let foreign = false;
-  const sdk = createServiceSDK({
-    fetch: async (url, init) => {
-      assert.equal(new Headers(init.headers).get("X-API-Key"), settings.apiKey);
-      assert.equal(init.redirect, "error");
-      const { pathname } = new URL(url);
-      requests.push(pathname);
-      let data;
-      const record = {
-        knowledge_base_id: foreign ? "other" : "selected",
-        id: "job-1",
-      };
-      switch (pathname) {
-        case "/api/v1/knowledge-bases/selected":
-          data = { id: "selected", name: "Orchid" };
-          break;
-        case "/api/v1/knowledge-search":
-          assert.deepEqual(JSON.parse(init.body), {
-            query: "Orchid",
-            knowledge_base_ids: ["selected"],
-          });
-          data = [
-            {
-              ...record,
-              knowledge_id: "doc",
-              knowledge_title: "Guide",
-              content: "Orchid research",
-            },
-          ];
-          break;
-        case "/api/v1/knowledge-bases/selected/knowledge/file":
-          assert.equal(init.method, "POST");
-          assert.equal(await init.body.get("file").text(), await file.text());
-          data = { ...record, parse_status: "pending" };
-          if (duplicate)
-            return Response.json({ success: false, data }, { status: 409 });
-          break;
-        case "/api/v1/knowledge/job-1":
-          data = { ...record, parse_status: "completed" };
-          break;
-        default:
-          assert.fail("unexpected request");
-      }
-      return Response.json({ success: true, data });
+  const { knowledge } = await setup(t, {
+    serviceOptions: {
+      fetch: async (url, init) => {
+        assert.equal(
+          new Headers(init.headers).get("X-API-Key"),
+          settings.apiKey,
+        );
+        assert.equal(init.redirect, "error");
+        const { pathname } = new URL(url);
+        requests.push(pathname);
+        let data;
+        const record = {
+          knowledge_base_id: foreign ? "other" : "selected",
+          id: "job-1",
+        };
+        switch (pathname) {
+          case "/api/v1/knowledge-bases/selected":
+            data = { id: "selected", name: "Orchid" };
+            break;
+          case "/api/v1/knowledge-search":
+            assert.deepEqual(JSON.parse(init.body), {
+              query: "Orchid",
+              knowledge_base_ids: ["selected"],
+            });
+            data = [
+              {
+                ...record,
+                knowledge_id: "doc",
+                knowledge_title: "Guide",
+                content: "Orchid research",
+              },
+            ];
+            break;
+          case "/api/v1/knowledge-bases/selected/knowledge/file":
+            assert.equal(init.method, "POST");
+            assert.equal(await init.body.get("file").text(), await file.text());
+            data = { ...record, parse_status: "pending" };
+            if (duplicate)
+              return Response.json({ success: false, data }, { status: 409 });
+            break;
+          case "/api/v1/knowledge/job-1":
+            data = { ...record, parse_status: "completed" };
+            break;
+          default:
+            assert.fail("unexpected request");
+        }
+        return Response.json({ success: true, data });
+      },
     },
   });
   const provider = "weknora";
@@ -136,11 +146,20 @@ test("WeKnora limits every request to one library and enables multipart uploads 
   const query = { knowledgeBaseIds: [knowledgeBaseId], query: "Orchid" };
   const batch = { knowledgeBaseId, files: [file] };
   await assert.rejects(
-    sdk.connect({ provider, config: { ...settings, apiKey: "" } }),
+    knowledge.connections.create({
+      name: "invalid",
+      provider,
+      config: { ...settings, apiKey: "" },
+    }),
     { code: "INVALID_ARGUMENT" },
   );
   assert.deepEqual(requests, []);
-  const reader = await sdk.connect({ provider, config: settings });
+  const readOnly = await knowledge.connections.create({
+    name: "Reader",
+    provider,
+    config: settings,
+  });
+  const reader = await knowledge.open(readOnly.id);
   t.after(() => reader.close());
   assert.equal(
     (await reader.search(query)).hits[0].knowledgeBaseId,
@@ -149,10 +168,12 @@ test("WeKnora limits every request to one library and enables multipart uploads 
   await assert.rejects(reader.documents.upload(batch), {
     code: "NOT_SUPPORTED",
   });
-  const writer = await sdk.connect({
+  const writable = await knowledge.connections.create({
+    name: "Writer",
     provider,
     config: { ...settings, allowImport: true },
   });
+  const writer = await knowledge.open(writable.id);
   t.after(() => writer.close());
   await assert.rejects(
     writer.documents.upload({ ...batch, files: [file, file] }),
@@ -175,11 +196,12 @@ test("WeKnora limits every request to one library and enables multipart uploads 
   await assert.rejects(reader.search(query), { code: "INVALID_RESPONSE" });
 });
 
-test("a named adapter exposes its own fields to the SDK and isolates its credential", async () => {
+test("a named adapter exposes its own fields to the SDK and isolates its credential", async (t) => {
   let seen;
   const registry = createProviderRegistry([
     {
       id: "team.catalog",
+      allowBrowserConnections: true,
       name: "Team",
       credentialField: "apiKey",
       configSchema: {
@@ -197,20 +219,24 @@ test("a named adapter exposes its own fields to the SDK and isolates its credent
       },
     },
   ]);
-  const sdk = createServiceSDK({ registry });
+  const { knowledge } = await setup(t, { serviceOptions: { registry } });
   const provider = "team.catalog";
-  assert.throws(() => createServiceSDK().getProvider(provider), {
-    code: "NOT_SUPPORTED",
-  });
-  const kb = await sdk.connect({
+  assert.equal(defaults.get(provider), undefined);
+  assert.equal(
+    (await knowledge.providers.get(provider)).configSchema.properties.apiKey
+      .writeOnly,
+    true,
+  );
+  const saved = await knowledge.connections.create({
+    name: "Team",
     provider,
     config: { category: "team", apiKey: "private" },
   });
-  try {
-    assert.deepEqual(seen, { options: { category: "team" }, key: "private" });
-    assert.equal((await kb.service.describe()).serviceId, "custom");
-    assert.ok(!JSON.stringify(sdk.listProviders()).includes("private"));
-  } finally {
-    await kb.close();
-  }
+  const kb = await knowledge.open(saved.id);
+  assert.equal((await kb.service.describe()).serviceId, "custom");
+  assert.deepEqual(seen, { options: { category: "team" }, key: "private" });
+  assert.ok(
+    !JSON.stringify(await knowledge.providers.list()).includes("private"),
+  );
+  assert.equal(saved.config.apiKey, undefined);
 });

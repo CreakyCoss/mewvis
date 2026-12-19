@@ -174,7 +174,7 @@ export function validate(
   ) as KnowledgeMetadata;
 }
 
-/** Validate and snapshot just the public portion of a driver or service registration. */
+/** Validate and snapshot just the public portion of a service registration. */
 export function parseProviderDescriptor(
   input: KnowledgeProviderDescriptor,
 ): KnowledgeProviderDescriptor {

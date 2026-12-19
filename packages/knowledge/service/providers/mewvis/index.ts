@@ -1,8 +1,22 @@
-import { Knowledge } from "@mewvis/knowledge-sdk";
 import { defineProvider } from "../definition.js";
 
 export default defineProvider({
-  ...Knowledge.getProvider("mewvis"),
+  id: "mewvis",
+  name: "标准知识库服务",
+  configSchema: {
+    type: "object",
+    additionalProperties: false,
+    required: ["endpoint"],
+    properties: {
+      endpoint: { type: "string", title: "服务地址", format: "uri" },
+      token: {
+        type: "string",
+        title: "访问令牌",
+        writeOnly: true,
+        minLength: 1,
+      },
+    },
+  },
   allowBrowserConnections: true,
   allowTransferOrigins: true,
   forwardsRequests: true,

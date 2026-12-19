@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type {
   ConfigurationField,
-  KnowledgeSDK,
+  KnowledgeWorkspace,
+  KnowledgeProviderDescriptor,
   KnowledgeJsonValue,
   KnowledgeMetadata,
 } from "@mewvis/knowledge-sdk";
@@ -13,7 +14,7 @@ import {
   DialogTitle,
 } from "design-system/components/ui/dialog";
 import type { ConnectionProfile } from "../index.js";
-import { errorText } from "./helpers.js";
+import { connectionError } from "../connections.js";
 
 function Field({
   name,
@@ -31,9 +32,9 @@ function Field({
   const label = rule.title ?? name;
   if (rule.type === "object") {
     const fields = (value ?? {}) as KnowledgeMetadata;
-    return (
+    const children = (
       <fieldset>
-        {name && <legend>{label}</legend>}
+        {name && required && <legend>{label}</legend>}
         {Object.entries(rule.properties).map(([key, field]) => (
           <Field
             key={key}
@@ -50,6 +51,14 @@ function Field({
           />
         ))}
       </fieldset>
+    );
+    return name && !required ? (
+      <details>
+        <summary>{label}</summary>
+        {children}
+      </details>
+    ) : (
+      children
     );
   }
   if (rule.type === "array") {
@@ -158,27 +167,30 @@ function Field({
 }
 
 export function Connections({
-  sdk,
+  knowledge,
+  providers,
+  initialError,
   profiles,
   activeId,
   onSelect,
   onRemove,
   onClose,
 }: {
-  sdk: KnowledgeSDK;
+  initialError: string;
+  knowledge: KnowledgeWorkspace;
+  providers: readonly KnowledgeProviderDescriptor[];
   profiles: readonly ConnectionProfile[];
   activeId: string | undefined;
-  onSelect: (profile: ConnectionProfile, save?: boolean) => Promise<void>;
+  onSelect: (profile: ConnectionProfile, saved?: boolean) => Promise<void>;
   onRemove: (id: string) => Promise<void>;
   onClose: () => void;
 }) {
-  const providers = sdk.listProviders();
   const [editing, setEditing] = useState<ConnectionProfile>();
   const [name, setName] = useState("");
   const [provider, setProvider] = useState(providers[0]?.id ?? "");
   const [config, setConfig] = useState<KnowledgeMetadata>({});
   const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [test, setTest] = useState("");
   const descriptor = providers.find((d) => d.id === provider);
   function edit(profile?: ConnectionProfile) {
@@ -196,7 +208,7 @@ export function Connections({
     try {
       await action();
     } catch (e) {
-      setError(errorText(e));
+      setError(connectionError(e));
     } finally {
       setPending(false);
     }
@@ -279,17 +291,14 @@ export function Connections({
             }}
             onSubmit={(e) => {
               e.preventDefault();
-              void run(() =>
-                onSelect(
-                  {
-                    id: editing?.id ?? crypto.randomUUID(),
-                    name: name.trim(),
-                    provider,
-                    config: sdk.validateConfig({ provider, config }),
-                  },
-                  true,
-                ),
-              );
+              void run(async () => {
+                const input = { name: name.trim(), provider, config };
+                const saved = editing
+                  ? await knowledge.connections.update(editing.id, input)
+                  : await knowledge.connections.create(input);
+                edit(saved);
+                await onSelect(saved, true);
+              });
             }}
           >
             <fieldset disabled={pending}>
@@ -315,6 +324,7 @@ export function Connections({
                 <select
                   className="knowledge-input"
                   value={provider}
+                  disabled={!!editing}
                   onChange={(e) => {
                     setProvider(e.target.value);
                     setConfig({});
@@ -332,23 +342,39 @@ export function Connections({
                   ))}
                 </select>
               </label>
+              {!!editing?.configuredSecrets?.length && (
+                <small>
+                  密钥留空会沿用已保存的值，更换服务地址时请重新填写。
+                </small>
+              )}
               {descriptor && (
                 <Field
                   key={provider}
                   name=""
-                  rule={descriptor.configSchema}
+                  rule={{
+                    ...descriptor.configSchema,
+                    required: (descriptor.configSchema.required ?? []).filter(
+                      (key) => !editing?.configuredSecrets?.includes(key),
+                    ),
+                  }}
                   value={config}
                   required
                   change={(v) => setConfig(v as KnowledgeMetadata)}
                 />
               )}
               <div className="knowledge-profile-actions">
-                {editing && editing.id !== activeId && (
+                {editing && (
                   <Button
                     type="button"
                     variant="ghost"
                     onClick={() =>
                       void run(async () => {
+                        if (
+                          !window.confirm(
+                            "仅移除连接记录，保留知识库和文件。确认移除？",
+                          )
+                        )
+                          return;
                         await onRemove(editing.id);
                         edit();
                       })
@@ -363,10 +389,13 @@ export function Connections({
                   variant="outline"
                   onClick={() =>
                     void run(async () => {
-                      const result = await sdk.testConnection({
-                        provider,
-                        config,
-                      });
+                      const result = await knowledge.connections.test(
+                        {
+                          provider,
+                          config,
+                        },
+                        editing?.id,
+                      );
                       setTest(
                         result.status === "ready"
                           ? "连接正常"

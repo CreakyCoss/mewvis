@@ -12,9 +12,9 @@
       "types": "./dist/contracts.d.ts",
       "default": "./dist/contracts.js"
     },
-    "./http": {
-      "types": "./dist/internal/http.d.ts",
-      "default": "./dist/internal/http.js"
+    "./protocol": {
+      "types": "./dist/protocol.d.ts",
+      "default": "./dist/protocol.js"
     },
     "./validation": {
       "types": "./dist/internal/validation.d.ts",
