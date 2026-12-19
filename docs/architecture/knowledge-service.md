@@ -14,6 +14,8 @@ console.log(app.server.url);
 // 退出时调用 await app.close()
 ```
 
+浏览器从不同来源直连时，使用 `clientOrigins` 或 CLI 的 `--client-origin` 设置可信来源。服务仅为连接管理和 RPC 的 POST、文件传输的 GET 和 PUT 处理跨域预检。预检不打开供应商，实际请求仍沿用服务认证。网页嵌入由 `frameOrigins` 独立控制。部署示例见[已有服务](knowledge-app.md#已有服务)。
+
 应用通过 `knowledge.providers.list()` 读取服务端提供的公开描述。供应商类型和字段都由注册表决定。
 
 | 服务商 | 连接参数 | 支持范围 |

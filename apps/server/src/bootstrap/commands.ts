@@ -36,18 +36,24 @@ export function registerCommands(services: Services) {
   ]);
   registerModule(commands, services.knowledge.commands(), knowledgeBare);
   registerModule(commands, services.applications.commands(), applicationsBare);
-  commands.register("get_knowledge_service", (args) => {
+  commands.register("get_knowledge_service_status", (args) => {
     onlyKeys(args, []);
     return services.managedKnowledge.status();
   });
-  commands.register("save_knowledge_service", (args) => {
+  commands.register("save_knowledge_service_settings", (args) => {
     onlyKeys(args, ["input"]);
     return services.managedKnowledge.save(object(args.input));
   });
-  commands.register("list_knowledge_service_bases", (args) => {
-    onlyKeys(args, []);
-    return services.managedKnowledge.listBases();
+  commands.register("get_knowledge_service_connection", (args) => {
+    onlyKeys(args, ["sessionId"]);
+    return services.managedKnowledge.connection(args.sessionId);
   });
+  for (const action of ["start", "stop", "restart"] as const) {
+    commands.register(action + "_knowledge_service", (args) => {
+      onlyKeys(args, []);
+      return services.managedKnowledge.control(action);
+    });
+  }
   commands.register("open_system_dialog", (args, context) => {
     onlyKeys(args, ["input"]);
     return services.dialogs.open(object(args.input), context?.signal);

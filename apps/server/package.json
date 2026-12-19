@@ -20,7 +20,6 @@
     "@mewvis/chat-contracts": "workspace:*",
     "@mewvis/extension-host": "workspace:*",
     "@mewvis/knowledge-app": "workspace:*",
-    "@mewvis/knowledge-sdk": "workspace:*",
     "ajv": "^8.20.0",
     "fs-native-extensions": "1.5.1",
     "sqlite-vec": "0.1.9",
@@ -29,6 +28,7 @@
     "@mewvis/product-config": "workspace:*"
   },
   "devDependencies": {
+    "@mewvis/knowledge-sdk": "workspace:*",
     "@types/node": "^22.0.0",
     "@types/yauzl": "^3.4.0",
     "typescript": "~5.8.3"

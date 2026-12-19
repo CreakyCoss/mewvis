@@ -148,7 +148,7 @@ test("packaged desktop backend runs outside the repository, authenticates HTTP/S
   const compiled = await build({
     stdin: {
       contents:
-        'export { getLlmSettings } from "./src/api/llm.ts"; export { initializeConfigDatabase } from "./src/api/recovery.ts"; export { readEvents } from "./src/transport/sse.ts";',
+        'export * from "./src/knowledge-client/index.ts"; export { getLlmSettings } from "./src/api/llm.ts"; export { initializeConfigDatabase } from "./src/api/recovery.ts"; export { readEvents } from "./src/transport/sse.ts";',
       resolveDir: desktop,
     },
     bundle: true,
@@ -164,6 +164,13 @@ test("packaged desktop backend runs outside the repository, authenticates HTTP/S
   const [settings, status] = await Promise.all([api.getLlmSettings(), api.initializeConfigDatabase()]);
   assert.ok(Array.isArray(settings.providers));
   assert.equal(status.setupError, null);
+  await api.saveKnowledgeSettings({ mode: "managed", port: 0, autoStart: false });
+  await api.controlKnowledgeService("start");
+  const knowledge = await api.getKnowledgeClient();
+  assert.equal(knowledge.web, "embeddable");
+  const knowledgeUrl = api.useKnowledgeClient.getState().service.url;
+  await knowledge.connections.create({ provider: "mock", name: "Packaged", config: {} });
+  assert.equal((await knowledge.bases.list()).items[0].connectionName, "Packaged");
   assert.deepEqual(shellCalls, ["get_backend_connection"]);
   globalThis.fetch = nativeFetch;
 
@@ -249,6 +256,7 @@ test("packaged desktop backend runs outside the repository, authenticates HTTP/S
   abort.abort();
   session.child.stdin.end();
   assert.equal((await waitFor(session.exited, "graceful shutdown"))[0], 0, session.errors());
+  await assert.rejects(fetch(knowledgeUrl));
   assert.throws(() => process.kill(workerPid, 0), { code: "ESRCH" });
   assert.ok(!session.errors().includes(token), "credential must stay in the private handshake");
   const restarted = await launch(root, runtime, true);

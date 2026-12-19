@@ -45,6 +45,8 @@ export interface KnowledgeServiceEndpoint {
 }
 export interface KnowledgeWorkspace {
   readonly canManage: boolean;
+  /** Whether a web page is served and can be embedded by this caller. */
+  readonly web: "none" | "standalone" | "embeddable";
   readonly providers: {
     list(): Promise<readonly KnowledgeProviderDescriptor[]>;
     get(id: string): Promise<KnowledgeProviderDescriptor>;
@@ -218,6 +220,10 @@ export async function connectKnowledgeService(
   if (
     !isRecord(info) ||
     !Array.isArray(info.providers) ||
+    (info.web !== undefined &&
+      info.web !== "none" &&
+      info.web !== "standalone" &&
+      info.web !== "embeddable") ||
     typeof info.enabled !== "boolean"
   )
     return invalid();
@@ -294,6 +300,7 @@ export async function connectKnowledgeService(
   }
   return {
     canManage: info.enabled,
+    web: info.web ?? "none",
     providers: {
       async list() {
         check();

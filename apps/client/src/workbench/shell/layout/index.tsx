@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { mountKnowledgeClient } from "@/knowledge-client";
 import { FilePreviewHost } from "../files";
 import { Toaster } from "design-system/components/ui/sonner";
 import { useMatch } from "react-router";
@@ -9,6 +11,7 @@ import { MainOutlet } from "./outlet";
 import { AppWorkspace } from "./workspace";
 
 export const AppLayout = () => {
+  useEffect(mountKnowledgeClient, []);
   const refreshWorkspaces = useWorkspaceStore((store) => store.refreshWorkspaces);
   const chatHome = useMatch("/chat");
   const chat = useMatch("/chats/:workspaceId/:chatId");

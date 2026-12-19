@@ -1,29 +1,13 @@
 import { fork, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
-import { Knowledge, type KnowledgeWorkspace } from "@mewvis/knowledge-sdk";
-import { Serial } from "../../shared/serial.js";
+import { randomBytes, randomUUID } from "node:crypto";
 import {
-  invalid,
-  object,
-  onlyKeys,
-  ServiceError,
-  type JsonObject,
-} from "../../shared/validation.js";
+  KnowledgeClientSettings,
+  type ClientSettings,
+} from "./client-settings.js";
+import { Serial } from "../../shared/serial.js";
+import { ServiceError, type JsonObject } from "../../shared/validation.js";
 import type { ConfigDatabase } from "../../storage/config/database.js";
-
-function settings(input: JsonObject) {
-  onlyKeys(input, ["enabled", "port"]);
-  const { enabled, port } = input;
-  if (
-    typeof enabled !== "boolean" ||
-    typeof port !== "number" ||
-    !Number.isInteger(port) ||
-    port < 0 ||
-    port > 65535
-  )
-    invalid("请指定是否随宿主启动，并填写 0 至 65535 的整数端口。");
-  return { enabled, port };
-}
 
 class PortInUse extends Error {}
 function ready(child: ChildProcess) {
@@ -82,99 +66,145 @@ async function terminate(child: ChildProcess) {
 
 export class ManagedKnowledge {
   private serial = new Serial();
-  private config = { enabled: false, port: 0 };
-  private running?: {
-    child: ChildProcess;
-    knowledge: KnowledgeWorkspace;
-    url: string;
-  };
+  private settings: KnowledgeClientSettings;
+  private config: ClientSettings = { mode: "disabled" };
+  private running?: { child: ChildProcess; url: string; token: string };
+  private sessionId?: string;
   private error?: string;
   private closed = false;
-  private frameOrigins: readonly string[] = [];
-  constructor(
-    private database: ConfigDatabase,
-    private dataDir: string,
-  ) {}
+  private origins: readonly string[] = [];
 
-  initialize(frameOrigins: readonly string[]) {
-    this.frameOrigins = frameOrigins;
+  constructor(
+    database: ConfigDatabase,
+    private dataDir: string,
+    private onChange: () => void,
+  ) {
+    this.settings = new KnowledgeClientSettings(database, dataDir);
+  }
+
+  initialize(origins: readonly string[]) {
+    this.origins = origins;
     return this.serial.run(async () => {
       try {
-        const raw = this.database.connection
-          .prepare(
-            "SELECT value_json FROM knowledge_settings WHERE key='managedService'",
-          )
-          .get()?.value_json;
-        if (raw) this.config = settings(object(JSON.parse(String(raw))));
+        this.config = this.settings.load();
       } catch {
-        this.error = "无法读取知识库启动设置。";
+        this.error = "无法读取知识库连接设置。";
         return;
       }
-      if (!this.closed && this.config.enabled) await this.start();
+      if (this.config.mode === "external") this.sessionId = randomUUID();
+      if (
+        !this.closed &&
+        this.config.mode === "managed" &&
+        this.config.autoStart
+      )
+        await this.start(this.config.port);
     });
   }
+
   status() {
+    const config = this.config;
     return {
-      ...this.config,
+      settings:
+        config.mode === "external"
+          ? {
+              mode: config.mode,
+              endpoint: config.endpoint,
+              hasToken: !!config.credential,
+            }
+          : config,
       running: !!this.running,
       ...(this.running ? { url: this.running.url } : {}),
+      ...(this.sessionId ? { sessionId: this.sessionId } : {}),
       ...(this.error ? { error: this.error } : {}),
     };
   }
+
+  /** Only the authenticated client requesting this exact session receives its credential. */
+  connection(sessionId: unknown) {
+    if (!this.closed && this.sessionId && sessionId === this.sessionId) {
+      if (this.config.mode === "external")
+        return {
+          endpoint: this.config.endpoint,
+          token: this.settings.token(this.config),
+        };
+      if (this.running)
+        return { endpoint: this.running.url, token: this.running.token };
+    }
+    throw new ServiceError(409, "SESSION_CHANGED", "服务连接已变化，请刷新。");
+  }
+
   save(input: JsonObject) {
-    const config = settings(input);
     return this.serial.run(async () => {
       if (this.closed)
         throw new ServiceError(503, "UNAVAILABLE", "宿主正在关闭。");
-      this.database.connection
-        .prepare(
-          "INSERT INTO knowledge_settings (key,value_json,updated_at) VALUES('managedService',?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at",
-        )
-        .run(JSON.stringify(config), Date.now());
-      const restart = config.port !== this.config.port;
+      const before = this.config;
+      const config = this.settings.save(input, before);
       this.config = config;
       this.error = undefined;
-      if (!config.enabled || restart) await this.stop();
-      if (config.enabled && !this.running) await this.start();
+      // Saving the next launch preference never starts or stops a process.
+      if (config.mode !== "managed") {
+        await this.stop();
+        if (config.mode === "external") this.sessionId = randomUUID();
+      } else if (before.mode !== "managed") {
+        this.sessionId = undefined;
+      } else if (this.running && before.port !== config.port) {
+        await this.stop();
+        await this.start(config.port);
+      }
+      this.onChange();
       return this.status();
     });
   }
-  async listBases() {
-    const client = this.running?.knowledge;
-    if (!client)
-      throw new ServiceError(503, "UNAVAILABLE", "知识库服务未启动。");
-    return client.bases.list();
+
+  control(action: "start" | "stop" | "restart") {
+    return this.serial.run(async () => {
+      if (this.closed)
+        throw new ServiceError(503, "UNAVAILABLE", "宿主正在关闭。");
+      if (this.config.mode !== "managed")
+        throw new ServiceError(409, "NOT_MANAGED", "只能控制本地托管服务。");
+      this.error = undefined;
+      if (action !== "start") await this.stop();
+      if (action !== "stop" && !this.running)
+        await this.start(this.config.port);
+      this.onChange();
+      return this.status();
+    });
   }
-  private async start() {
+
+  private async start(port: number) {
     let child: ChildProcess | undefined;
     try {
+      const token = randomBytes(32).toString("hex");
       child = fork(
         new URL(import.meta.resolve("@mewvis/knowledge-app/cli")),
         [
           "--port",
-          String(this.config.port),
+          String(port),
           "--config-dir",
           join(this.dataDir, "knowledge"),
-          ...this.frameOrigins.flatMap((origin) => ["--frame-origin", origin]),
+          ...this.origins.flatMap((origin) => [
+            "--frame-origin",
+            origin,
+            "--client-origin",
+            origin,
+          ]),
         ],
-        { execArgv: [], stdio: ["ignore", "ignore", "ignore", "ipc"] },
+        {
+          env: { ...process.env, KNOWLEDGE_CLIENT_TOKEN: token },
+          execArgv: [],
+          stdio: ["ignore", "ignore", "ignore", "ipc"],
+        },
       );
       const url = await ready(child);
-      const knowledge = await Knowledge.connect({
-        endpoint: url,
-        token: process.env.KNOWLEDGE_API_TOKEN,
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!child.connected) {
-        await knowledge.close();
-        throw new Error("知识库服务已退出。");
-      }
-      this.running = { child, knowledge, url };
+      if (!child.connected) throw new Error("知识库服务已退出。");
+      this.running = { child, url, token };
+      this.sessionId = randomUUID();
       child.once("exit", () => {
         if (this.running?.child === child) {
           this.running = undefined;
-          this.error = "知识库服务意外退出，重新保存可再次启动。";
-          void knowledge.close();
+          this.sessionId = undefined;
+          this.error = "知识库服务意外退出，请重新启动。";
+          this.onChange();
         }
       });
     } catch (error) {
@@ -185,15 +215,12 @@ export class ManagedKnowledge {
           : "知识库服务启动失败，请检查安装和配置目录。";
     }
   }
+
   private async stop() {
     const current = this.running;
     this.running = undefined;
-    if (current)
-      try {
-        await current.knowledge.close();
-      } finally {
-        await terminate(current.child);
-      }
+    this.sessionId = undefined;
+    if (current) await terminate(current.child);
   }
   close() {
     this.closed = true;

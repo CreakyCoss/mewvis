@@ -1,5 +1,5 @@
 import { PRODUCT_CONFIG } from "@mewvis/product-config";
-import { Blocks, Bot, ChevronRight, Database, House, Puzzle, Settings, Wrench } from "lucide-react";
+import { Blocks, Bot, ChevronRight, Database, DatabaseZap, House, Puzzle, Settings, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import {
@@ -22,6 +22,7 @@ type MenuItem = {
 const primaryNavItems: MenuItem[] = [
   { to: "/apps", label: "应用", icon: Blocks },
   { to: "/knowledge", label: "知识库", icon: Database },
+  { to: "/knowledge-service", label: "新知识库", icon: DatabaseZap },
   { to: "/agents", label: "智能体", icon: Bot },
   { to: "/skills", label: "技能", icon: Wrench },
   { to: "/extensions", label: "插件", icon: Puzzle },

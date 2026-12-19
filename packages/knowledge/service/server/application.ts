@@ -39,6 +39,9 @@ export interface KnowledgeServerOptions {
   readonly port?: number;
   readonly staticDirectory?: string;
   readonly frameOrigins?: readonly string[];
+  readonly clientOrigins?: readonly string[];
+  /** Optional per-process credential for trusted browser clients. */
+  readonly clientToken?: string;
   readonly token?: string;
   /** 启动参数可额外提供一个只读的固定连接。 */
   readonly configuration?: KnowledgeProviderConfig;
@@ -79,8 +82,20 @@ export async function startKnowledgeServer(
   if ((!local && !token) || (token !== undefined && !/^[!-~]+$/.test(token)))
     fail("INVALID_ARGUMENT", "非本机监听需要有效的访问令牌。");
 
-  const expected = token ? Buffer.from("Bearer " + token) : undefined;
+  const clientOrigins = new Set(options.clientOrigins);
+  if (
+    options.clientToken !== undefined &&
+    (!clientOrigins.size || !/^[!-~]+$/.test(options.clientToken))
+  )
+    fail("INVALID_ARGUMENT", "请指定有效的客户端来源及凭证。");
+  const standard = token ? Buffer.from("Bearer " + token) : undefined;
+  const browser = options.clientToken
+    ? Buffer.from("Bearer " + options.clientToken)
+    : standard;
   function authenticated(req: IncomingMessage) {
+    const expected = clientOrigins.has(req.headers.origin ?? "")
+      ? browser
+      : standard;
     if (!expected) return true;
     const actual = Buffer.from(req.headers.authorization ?? "");
     return (
@@ -187,7 +202,7 @@ export async function startKnowledgeServer(
       throw error;
     }
   }
-  async function manage(raw: unknown, signal: AbortSignal) {
+  async function manage(raw: unknown, signal: AbortSignal, origin?: string) {
     if (
       !isRecord(raw) ||
       Object.keys(raw).some(
@@ -196,7 +211,14 @@ export async function startKnowledgeServer(
     )
       return fail("INVALID_ARGUMENT", "无效连接管理请求。");
     const { action, id, provider, name } = raw;
-    if (action === "info") return { enabled: !!store, providers: descriptors };
+    if (action === "info") {
+      const web = !options.staticDirectory
+        ? "none"
+        : origin && options.frameOrigins?.includes(origin)
+          ? "embeddable"
+          : "standalone";
+      return { enabled: !!store, providers: descriptors, web };
+    }
     if (action === "list")
       return [
         ...(primary ? [primary] : []),
@@ -325,6 +347,7 @@ export async function startKnowledgeServer(
       ...(options.allowedOrigins
         ? { allowedOrigins: options.allowedOrigins }
         : {}),
+      clientOrigins: [...clientOrigins],
       ...(options.frameOrigins ? { frameOrigins: options.frameOrigins } : {}),
       ...(options.staticDirectory
         ? { staticDirectory: options.staticDirectory }

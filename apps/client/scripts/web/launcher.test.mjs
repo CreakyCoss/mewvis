@@ -69,6 +69,19 @@ for (const mode of ["dev", "web"])
         return response.json();
       };
       assert.equal((await command("get_config_database_status")).setupError, null);
+      await command("save_knowledge_service_settings", { input: { mode: "managed", port: 0, autoStart: false } });
+      const knowledge = await command("start_knowledge_service");
+      assert.equal(knowledge.running, true);
+      const preflight = await fetch(knowledge.url + "/api/knowledge/connections", {
+        method: "OPTIONS",
+        headers: {
+          origin: url,
+          "access-control-request-method": "POST",
+          "access-control-request-headers": "authorization,content-type",
+        },
+      });
+      assert.equal(preflight.status, 204);
+      assert.equal(preflight.headers.get("access-control-allow-origin"), url);
       await command("run_agent_runtime_agent", {
         input: {
           taskId: "launcher-task",
@@ -92,6 +105,7 @@ for (const mode of ["dev", "web"])
       const [code, signal] = await exit;
       abort.abort();
       assert.equal(code, 0, `signal=${signal}\n${output}`);
+      await assert.rejects(fetch(knowledge.url));
       assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
     },
   );

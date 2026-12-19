@@ -843,6 +843,9 @@ importers:
       '@mewvis/extension-host':
         specifier: workspace:*
         version: link:../../packages/extension/host
+      '@mewvis/knowledge-sdk':
+        specifier: workspace:*
+        version: link:../../packages/knowledge/sdk
       '@mewvis/product-config':
         specifier: workspace:*
         version: link:../../packages/product-config
@@ -1097,9 +1100,6 @@ importers:
       '@mewvis/knowledge-app':
         specifier: workspace:*
         version: link:../../packages/knowledge/app
-      '@mewvis/knowledge-sdk':
-        specifier: workspace:*
-        version: link:../../packages/knowledge/sdk
       '@mewvis/product-config':
         specifier: workspace:*
         version: link:../../packages/product-config
@@ -1123,6 +1123,9 @@ importers:
         specifier: 2.1.1
         version: 2.1.1
     devDependencies:
+      '@mewvis/knowledge-sdk':
+        specifier: workspace:*
+        version: link:../../packages/knowledge/sdk
       '@types/node':
         specifier: ^22.0.0
         version: 22.19.19

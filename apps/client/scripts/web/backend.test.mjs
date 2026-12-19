@@ -289,3 +289,46 @@ test("SSE parser handles every UTF-8 and CRLF split, multiline data and unsubscr
     assert.deepEqual(events, [{ id: "epoch:1", name: "probe", payload: { text: "中文" } }]);
   }
 });
+
+test("concurrent knowledge consumers share one direct SDK connection until a new service session", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "mewvis-knowledge-client-"));
+  const token = "knowledge-client-host-test-token";
+  const host = await startServer({ token, port: 0, runtime: { cliPath: fixture, dataDir: root } });
+  t.after(async () => {
+    globalThis.fetch = nativeFetch;
+    await host.close();
+    await rm(root, { recursive: true, force: true });
+  });
+  const calls = [];
+  globalThis.fetch = (path, init) => {
+    const url = new URL(path, host.url);
+    const headers = new Headers(init.headers);
+    headers.set("origin", host.url);
+    if (url.origin === host.url) headers.set("authorization", "Bearer " + token);
+    else assert.notEqual(headers.get("authorization"), "Bearer " + token);
+    calls.push(url);
+    return nativeFetch(url, { ...init, headers });
+  };
+  const api = await bundle('export * from "./src/knowledge-client/index.ts";');
+  const settings = { mode: "managed", autoStart: false, port: 0 };
+  const command = (name, args = {}) => fetch("/api/commands/" + name, { method: "POST", body: JSON.stringify(args) });
+  await command("save_knowledge_service_settings", { input: settings });
+  await command("start_knowledge_service");
+  const [first, second] = await Promise.all([api.getKnowledgeClient(), api.getKnowledgeClient()]);
+  assert.equal(first, second);
+  assert.equal(calls.filter((url) => url.pathname === "/api/knowledge/connections").length, 1);
+  await api.saveKnowledgeSettings({ ...settings, autoStart: true });
+  assert.equal(await api.getKnowledgeClient(), first);
+  calls.length = 0;
+  await first.connections.create({ name: "Sample", provider: "mock", config: {} });
+  assert.ok((await first.bases.list()).items.length);
+  assert.ok(calls.every((url) => url.origin !== host.url));
+  await api.controlKnowledgeService("restart");
+  await assert.rejects(first.connections.list(), { code: "UNAVAILABLE" });
+  const next = await api.getKnowledgeClient();
+  assert.notEqual(next, first);
+  assert.equal((await next.connections.list())[0].name, "Sample");
+  await api.controlKnowledgeService("stop");
+  await assert.rejects(next.connections.list(), { code: "UNAVAILABLE" });
+  await assert.rejects(api.getKnowledgeClient(), /未连接/);
+});

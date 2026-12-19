@@ -84,7 +84,13 @@ export class ServerServices {
     await this.applications.initialize();
     this.database = new ConfigDatabase(config.dataDir, true);
     const database = this.database;
-    this.managedKnowledge = new ManagedKnowledge(database, config.dataDir);
+    this.managedKnowledge = new ManagedKnowledge(
+      database,
+      config.dataDir,
+      () => {
+        this.supervisor.events.publish("knowledge_service_changed", {});
+      },
+    );
     this.knowledge = new Knowledge(
       new KnowledgeRepository(database),
       config.dataDir,

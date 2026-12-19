@@ -82,6 +82,61 @@ async function body(
   }
 }
 
+const clientHeaders = [
+  "authorization",
+  "content-type",
+  "x-knowledge-connection",
+  "x-knowledge-transfer",
+];
+
+/** A preflight must never open a provider or require a bearer token. */
+function browserRequest(
+  request: IncomingMessage,
+  response: ServerResponse,
+  origin: string,
+  path: string,
+  rpcPath: string,
+) {
+  const methods =
+    path === rpcPath + "/files"
+      ? ["GET", "PUT"]
+      : path === rpcPath || path === rpcPath + "/connections"
+        ? ["POST"]
+        : [];
+  const preflight = request.method === "OPTIONS";
+  const method = preflight
+    ? request.headers["access-control-request-method"]
+    : request.method;
+  if (typeof method !== "string" || !methods.includes(method))
+    failure("PERMISSION_DENIED", "Cross-origin method or path is not allowed");
+  if (preflight) {
+    const headers = String(
+      request.headers["access-control-request-headers"] ?? "",
+    )
+      .toLowerCase()
+      .split(",")
+      .map((h) => h.trim())
+      .filter(Boolean);
+    if (headers.some((h) => !clientHeaders.includes(h)))
+      failure("PERMISSION_DENIED", "Cross-origin header is not allowed");
+    response.writeHead(204, {
+      "access-control-allow-origin": origin,
+      "access-control-allow-methods": methods.join(", "),
+      "access-control-allow-headers": clientHeaders.join(", "),
+      vary: "Origin, Access-Control-Request-Method, Access-Control-Request-Headers",
+    });
+    response.end();
+    return;
+  }
+  response.setHeader("access-control-allow-origin", origin);
+  response.setHeader(
+    "access-control-expose-headers",
+    "Content-Disposition, Retry-After",
+  );
+  if (request.headers["x-knowledge-forwarded"] !== undefined)
+    failure("PERMISSION_DENIED", "Client requests cannot be forwarded");
+}
+
 export async function startHttpServer(
   options: KnowledgeHttpServerOptions,
 ): Promise<KnowledgeHttpServer> {
@@ -125,12 +180,13 @@ export async function startHttpServer(
     options.transferOrigins ?? [],
   );
   const frameOrigins = options.frameOrigins ?? [];
-  for (const origin of frameOrigins) {
+  const clientOrigins = new Set(options.clientOrigins);
+  for (const origin of [...frameOrigins, ...clientOrigins]) {
     let url: URL;
     try {
       url = new URL(origin);
     } catch {
-      failure("INVALID_ARGUMENT", "Invalid embedding origin");
+      failure("INVALID_ARGUMENT", "Invalid browser origin");
     }
     if (
       !["https:", "http:", "tauri:"].includes(url.protocol) ||
@@ -138,7 +194,7 @@ export async function startHttpServer(
       origin !== url.protocol + "//" + url.host ||
       /[\s*;,]/.test(origin)
     )
-      failure("INVALID_ARGUMENT", "Expected an exact embedding origin");
+      failure("INVALID_ARGUMENT", "Expected an exact browser origin");
   }
   const ancestors = frameOrigins.length ? frameOrigins.join(" ") : "'none'";
   const connect = ["'self'", "blob:", ...transferOrigins].join(" ");
@@ -202,11 +258,14 @@ export async function startHttpServer(
 
   const handler = createKnowledgeHttpHandler(
     options,
-    (request) => {
+    (request, response, path) => {
       const authority = request.headers.host?.toLowerCase();
       if (!authority || !hosts.has(authority))
         failure("PERMISSION_DENIED", "HTTP Host is not allowed");
       const origin = request.headers.origin;
+      if (clientOrigins.size) response.setHeader("vary", "Origin");
+      if (origin && clientOrigins.has(origin))
+        return browserRequest(request, response, origin, path, rpcPath);
       if (origin && !origins.has(origin))
         failure("PERMISSION_DENIED", "HTTP Origin is not allowed");
     },
@@ -261,7 +320,11 @@ export async function startHttpServer(
 /** Mount only behind the host's own Host, Origin and authentication checks. */
 export function createKnowledgeHttpHandler(
   options: KnowledgeHttpServerOptions,
-  guard?: (request: IncomingMessage) => void,
+  guard?: (
+    request: IncomingMessage,
+    response: ServerResponse,
+    path: string,
+  ) => void,
   serveStatic?: (
     request: IncomingMessage,
     response: ServerResponse,
@@ -289,13 +352,14 @@ export function createKnowledgeHttpHandler(
     response.setHeader("referrer-policy", "no-referrer");
     const requestId = randomUUID();
     const operation = async () => {
-      guard?.(request);
       let path: string;
       try {
         path = new URL(request.url ?? "/", `http://localhost`).pathname;
       } catch {
         return failure("INVALID_ARGUMENT", "Invalid HTTP request path");
       }
+      guard?.(request, response, path);
+      if (response.writableEnded) return;
       if (path === "/healthz" && request.method === "GET") {
         json(response, 200, { status: "ok" });
         return;
@@ -368,6 +432,7 @@ export function createKnowledgeHttpHandler(
           await options.manageConnections(
             await body(request, 16384, controller.signal),
             controller.signal,
+            request.headers.origin,
           ),
         );
         return;

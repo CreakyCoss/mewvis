@@ -20,6 +20,8 @@ export interface KnowledgeHttpServerOptions {
   readonly staticDirectory?: string;
   /** Exact origins allowed to embed the page. Does not enable cross-origin API access. */
   readonly frameOrigins?: readonly string[];
+  /** Exact browser origins authorized for cross-origin SDK requests. */
+  readonly clientOrigins?: readonly string[];
   readonly maxRequestBytes?: number;
   readonly requestTimeoutMs?: number;
   /** 反向代理等额外可信 Host / Origin；不支持通配符。 */
@@ -37,6 +39,7 @@ export interface KnowledgeHttpServerOptions {
   readonly manageConnections?: (
     input: unknown,
     signal: AbortSignal,
+    origin?: string,
   ) => Promise<unknown>;
   readonly transferOrigins?: readonly string[];
 }

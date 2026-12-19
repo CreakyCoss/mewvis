@@ -35,6 +35,7 @@ const usage = [
   "  --list-providers   列出已注册的知识库服务商",
   "  --host <地址>      默认 127.0.0.1",
   "  --port <端口>      默认 4317，0 自动分配",
+  "  --client-origin <源> 允许指定来源通过 SDK 跨域访问 API，可重复指定",
   "  --frame-origin <源> 允许指定来源内嵌网页，可重复指定",
   "  --headless         只启动 API，不提供网页",
   ...(supportsDemo
@@ -66,6 +67,7 @@ export async function runKnowledgeCLI(staticDirectory?: string) {
         "list-providers": { type: "boolean" },
         host: { type: "string" },
         port: { type: "string" },
+        "client-origin": { type: "string", multiple: true },
         "frame-origin": { type: "string", multiple: true },
         headless: { type: "boolean" },
         demo: { type: "boolean" },
@@ -112,6 +114,12 @@ export async function runKnowledgeCLI(staticDirectory?: string) {
           : {}),
         port,
         ...(values.host ? { host: values.host } : {}),
+        ...(values["client-origin"]
+          ? { clientOrigins: values["client-origin"] }
+          : {}),
+        ...(process.env.KNOWLEDGE_CLIENT_TOKEN
+          ? { clientToken: process.env.KNOWLEDGE_CLIENT_TOKEN }
+          : {}),
         ...(values["frame-origin"]
           ? { frameOrigins: values["frame-origin"] }
           : {}),
