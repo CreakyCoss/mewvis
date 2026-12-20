@@ -132,7 +132,8 @@ export function KnowledgeMenu({
 interface DialogProps {
   className: string;
   title: ReactNode;
-  description: ReactNode;
+  description?: ReactNode;
+  dismissOnBackdrop?: boolean;
   icon?: ReactNode;
   busy?: boolean | undefined;
   onClose: () => void;
@@ -144,6 +145,7 @@ export function KnowledgeDialog({
   className,
   title,
   description,
+  dismissOnBackdrop = true,
   icon,
   busy,
   onClose,
@@ -156,7 +158,14 @@ export function KnowledgeDialog({
     const dialog = panel.current;
     if (!dialog || !root) return;
     const stage = root.querySelector<HTMLElement>(":scope > .knowledge-stage")!;
-    const previous = root.ownerDocument.activeElement;
+    const active = root.ownerDocument.activeElement;
+    // Menu items disappear as the dialog opens. Restore focus to the row trigger.
+    const triggerId = active
+      ?.closest(".knowledge-menu")
+      ?.getAttribute("aria-labelledby");
+    const previous = triggerId
+      ? root.ownerDocument.getElementById(triggerId)
+      : active;
     stage.inert = true;
     const input = dialog.querySelector<HTMLElement>(
       "input:not([type=hidden], [type=file], :disabled)",
@@ -167,7 +176,8 @@ export function KnowledgeDialog({
       if (
         previous instanceof HTMLElement &&
         stage.contains(previous) &&
-        dialog.contains(root.ownerDocument.activeElement)
+        (dialog.contains(root.ownerDocument.activeElement) ||
+          root.ownerDocument.activeElement === root.ownerDocument.body)
       ) {
         previous.focus({ preventScroll: true });
       }
@@ -178,7 +188,8 @@ export function KnowledgeDialog({
     <div
       className="knowledge-backdrop"
       onClick={(event) => {
-        if (!busy && event.target === event.currentTarget) onClose();
+        if (!busy && dismissOnBackdrop && event.target === event.currentTarget)
+          onClose();
       }}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
@@ -190,7 +201,7 @@ export function KnowledgeDialog({
         ref={panel}
         role="dialog"
         aria-labelledby={id}
-        aria-describedby={id + "-description"}
+        aria-describedby={description ? id + "-description" : undefined}
         tabIndex={-1}
         className={"knowledge-ui knowledge-dialog " + className}
       >
@@ -198,7 +209,7 @@ export function KnowledgeDialog({
           {icon && <span className="knowledge-icon-tile">{icon}</span>}
           <div>
             <h2 id={id}>{title}</h2>
-            <p id={id + "-description"}>{description}</p>
+            {description && <p id={id + "-description"}>{description}</p>}
           </div>
         </div>
         {children}

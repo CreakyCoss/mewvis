@@ -39,7 +39,9 @@ export function usePages<T>(
   loader: PageLoader<T> | undefined,
   version: number,
   maxPageSize = 100,
+  { preservePages = false } = {},
 ) {
+  const loadedPages = useRef(1);
   const [items, setItems] = useState<readonly T[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [pending, setPending] = useState(Boolean(loader));
@@ -52,36 +54,47 @@ export function usePages<T>(
     const controller = new AbortController();
     current.current = controller;
     if (previousLoader.current !== loader || !loader) {
+      loadedPages.current = 1;
       setItems([]);
       setCursor(null);
     }
     previousLoader.current = loader;
     setError(undefined);
     setPending(Boolean(loader));
-    if (loader)
-      void loader(
-        { limit: Math.min(100, maxPageSize) },
-        controller.signal,
-      ).then(
-        (page) => {
-          if (!controller.signal.aborted && epoch === generation.current) {
-            setItems(page.items);
-            setCursor(page.nextCursor);
-            setPending(false);
-          }
-        },
-        (reason: unknown) => {
-          if (!controller.signal.aborted && epoch === generation.current) {
-            setError(reason);
-            setPending(false);
-          }
-        },
-      );
+    async function reload(load: PageLoader<T>) {
+      const limit = Math.min(100, maxPageSize);
+      const count = preservePages ? loadedPages.current : 1;
+      try {
+        // Cursors are opaque. Replay the loaded pages and replace the list atomically.
+        let page = await load({ limit }, controller.signal);
+        const next = [...page.items];
+        let depth = 1;
+        while (depth < count && page.nextCursor && !controller.signal.aborted) {
+          page = await load(
+            { limit, cursor: page.nextCursor },
+            controller.signal,
+          );
+          next.push(...page.items);
+          depth++;
+        }
+        if (controller.signal.aborted || epoch !== generation.current) return;
+        loadedPages.current = depth;
+        setItems(next);
+        setCursor(page.nextCursor);
+      } catch (reason) {
+        if (!controller.signal.aborted && epoch === generation.current)
+          setError(reason);
+      } finally {
+        if (!controller.signal.aborted && epoch === generation.current)
+          setPending(false);
+      }
+    }
+    if (loader) void reload(loader);
     return () => {
       controller.abort();
       current.current?.abort();
     };
-  }, [loader, version, maxPageSize]);
+  }, [loader, version, maxPageSize, preservePages]);
   const more = useCallback(async () => {
     if (!loader || !cursor || pending) return;
     const epoch = generation.current;
@@ -95,6 +108,7 @@ export function usePages<T>(
         controller.signal,
       );
       if (!controller.signal.aborted && epoch === generation.current) {
+        loadedPages.current++;
         setItems((old) => [...old, ...page.items]);
         setCursor(page.nextCursor);
       }

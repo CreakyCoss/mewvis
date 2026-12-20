@@ -1,15 +1,12 @@
 import { KnowledgeMenu } from "../components/layers.js";
 import { useCallback, useState, type ReactNode } from "react";
 import {
-  Database,
   FileText,
   MoreVertical,
   Search,
   Upload,
-  ExternalLink,
   RefreshCw,
   Trash2,
-  Pencil,
   ArrowLeft,
   LoaderCircle,
   ListTodo,
@@ -29,7 +26,7 @@ import {
   TabsTrigger,
   TabsContent,
 } from "design-system/components/ui/tabs";
-import type { KnowledgeBase, KnowledgeJob } from "@mewvis/knowledge-sdk";
+import type { KnowledgeJob } from "@mewvis/knowledge-sdk";
 import type { KnowledgeWorkspace } from "./workspace.js";
 import {
   KnowledgeDocumentView,
@@ -37,7 +34,6 @@ import {
 } from "../components/reader.js";
 import {
   activeStates,
-  baseLabels,
   formatTime,
   jobLabels,
   kindLabels,
@@ -64,238 +60,6 @@ export function KnowledgeEmpty({
   );
 }
 
-function BaseActions({
-  workspace: w,
-  base,
-}: {
-  workspace: KnowledgeWorkspace;
-  base: KnowledgeBase;
-}) {
-  const allowed = (method: string) => w.can(method, base);
-  if (
-    !w.canImport(base) &&
-    !["bases.update", "bases.reindex", "bases.delete"].some(allowed)
-  )
-    return null;
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`${base.name}的更多操作`}
-        >
-          <MoreVertical size={18} />
-        </Button>
-      </DropdownMenuTrigger>
-      <KnowledgeMenu>
-        {allowed("bases.update") && (
-          <DropdownMenuItem
-            onSelect={() => w.setDialog({ kind: "edit-base", base })}
-          >
-            <Pencil />
-            编辑信息
-          </DropdownMenuItem>
-        )}
-        {w.canImport(base) && (
-          <DropdownMenuItem
-            onSelect={() => {
-              w.selectBase(base.id);
-              w.setDialog({ kind: "import" });
-            }}
-          >
-            <Upload />
-            导入资料
-          </DropdownMenuItem>
-        )}
-        {allowed("bases.reindex") && (
-          <DropdownMenuItem
-            onSelect={() =>
-              w.setDialog({
-                kind: "confirm",
-                title: "重建知识库索引",
-                description: `将根据「${base.name}」已保存的正文重建全部索引。完成前继续使用现有索引。`,
-                action: async () =>
-                  w.accepted(
-                    await w.client.bases.reindex(
-                      { knowledgeBaseId: base.id },
-                      w.mutationOptions(base),
-                    ),
-                  ),
-              })
-            }
-          >
-            <RefreshCw />
-            重建索引
-          </DropdownMenuItem>
-        )}
-        {allowed("bases.delete") && (
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() =>
-              w.setDialog({
-                kind: "confirm",
-                title: "删除知识库",
-                description: `将删除「${base.name}」中的全部文档、片段和索引，此操作无法撤销。用户的源文件不会被删除。`,
-                destructive: true,
-                action: async () =>
-                  w.accepted(
-                    await w.client.bases.delete(
-                      { knowledgeBaseId: base.id },
-                      w.mutationOptions(base),
-                    ),
-                  ),
-              })
-            }
-          >
-            <Trash2 />
-            删除知识库
-          </DropdownMenuItem>
-        )}
-      </KnowledgeMenu>
-    </DropdownMenu>
-  );
-}
-
-export function KnowledgeManagerPage({
-  workspace: w,
-}: {
-  workspace: KnowledgeWorkspace;
-}) {
-  const [filter, setFilter] = useState("");
-  const bases = w.bases.items.filter((base) =>
-    `${base.name} ${base.description ?? ""}`
-      .toLowerCase()
-      .includes(filter.toLowerCase()),
-  );
-  return (
-    <section className="knowledge-management">
-      <div className="knowledge-list-heading">
-        <h2>
-          全部知识库{" "}
-          <span>
-            {w.bases.items.length}
-            {w.bases.hasMore ? "+" : ""}
-          </span>
-        </h2>
-        <div className="knowledge-filter">
-          <Search size={18} />
-          <Input
-            aria-label="搜索知识库"
-            placeholder="搜索知识库"
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
-          />
-        </div>
-      </div>
-      <div className="knowledge-table-scroll">
-        <table className="knowledge-base-table">
-          <thead>
-            <tr>
-              <th>知识库</th>
-              <th>文档</th>
-              <th>片段</th>
-              <th>状态</th>
-              <th>最近更新</th>
-              <th>操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bases.map((base) => (
-              <tr key={base.id}>
-                <td>
-                  <div className="knowledge-base-identity">
-                    <span className="knowledge-icon-tile">
-                      <Database />
-                    </span>
-                    <div>
-                      <strong>{base.name}</strong>
-                      <p>{base.description || "尚未添加描述"}</p>
-                    </div>
-                  </div>
-                </td>
-                <td>{base.documentCount ?? "—"}</td>
-                <td>{base.chunkCount ?? "—"}</td>
-                <td>
-                  <span className={`knowledge-state is-${base.state}`}>
-                    {baseLabels[base.state]}
-                  </span>
-                </td>
-                <td>{formatTime(base.updatedAt)}</td>
-                <td>
-                  <div className="knowledge-row-actions">
-                    <Button
-                      variant={
-                        base.state === "empty" && w.canImport(base)
-                          ? "ghost"
-                          : "outline"
-                      }
-                      onClick={() => {
-                        w.selectBase(base.id);
-                        w.setView("workspace");
-                        if (base.state === "empty" && w.canImport(base))
-                          w.setDialog({ kind: "import" });
-                      }}
-                    >
-                      {base.state === "empty" && w.canImport(base) ? (
-                        <>
-                          <Upload />
-                          导入资料
-                        </>
-                      ) : (
-                        <>
-                          <ExternalLink />
-                          打开
-                        </>
-                      )}
-                    </Button>
-                    <BaseActions workspace={w} base={base} />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {!bases.length && (
-        <KnowledgeEmpty
-          title={
-            w.bases.pending
-              ? "正在加载知识库…"
-              : filter
-                ? "没有匹配的知识库"
-                : "从一个知识库开始"
-          }
-        >
-          {filter
-            ? "试试其他名称。"
-            : w.globalCan("bases.create")
-              ? "新建知识库，然后导入需要整理和检索的资料。"
-              : "请检查当前连接和知识库访问权限。"}
-        </KnowledgeEmpty>
-      )}
-      <div className="knowledge-list-footer">
-        <span>已加载 {w.bases.items.length} 个知识库</span>
-        {w.bases.items.some(
-          (base) =>
-            w.can("bases.update", base) ||
-            w.can("bases.reindex", base) ||
-            w.can("bases.delete", base),
-        ) && <span>名称、描述及索引操作可在更多菜单中管理。</span>}
-      </div>
-      {w.bases.hasMore && (
-        <Button
-          variant="outline"
-          onClick={() => void w.bases.more()}
-          disabled={w.bases.pending}
-        >
-          加载更多知识库
-        </Button>
-      )}
-    </section>
-  );
-}
-
 export function KnowledgeWorkbench({
   workspace: w,
 }: {
@@ -318,6 +82,7 @@ export function KnowledgeWorkbench({
   };
   return (
     <div
+      hidden={w.managing}
       className={`knowledge-workbench ${showReader ? "" : "search-only"}`}
       onKeyDown={(event) => {
         if (
@@ -459,7 +224,11 @@ export function KnowledgeWorkbench({
                     {canReplace && (
                       <DropdownMenuItem
                         onSelect={() =>
-                          w.setDialog({ kind: "import", replace: document })
+                          w.setDialog({
+                            kind: "import",
+                            base: w.base!,
+                            replace: document,
+                          })
                         }
                       >
                         <Upload />

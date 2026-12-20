@@ -43,23 +43,24 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
   const id = useId();
   const [name, setName] = useState(props.base?.name ?? "");
   const [description, setDescription] = useState(props.base?.description ?? "");
+  const changed =
+    name.trim() !== (props.base?.name ?? "") ||
+    description.trim() !== (props.base?.description ?? "");
+  const invalid = !name.trim() || !changed || props.pending;
   const [error, setError] = useState("");
   return (
     <KnowledgeDialog
-      className={
-        props.base
-          ? "knowledge-base-dialog knowledge-edit-drawer"
-          : "knowledge-base-dialog"
-      }
+      className="knowledge-base-dialog"
       title={props.base ? "编辑知识库" : "新建知识库"}
       icon={<Database />}
-      description="为资料起一个容易识别的名称。"
+      dismissOnBackdrop={!changed}
       busy={props.pending}
       onClose={props.onClose}
     >
       <form
         onSubmit={(event) => {
           event.preventDefault();
+          if (invalid) return;
           setError("");
           void props
             .onSubmit({ name: name.trim(), description: description.trim() })
@@ -69,6 +70,7 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
         <label htmlFor={id + "-base-name"}>知识库名称</label>
         <Input
           id={id + "-base-name"}
+          placeholder="例如，员工手册"
           value={name}
           onChange={(event) => setName(event.target.value)}
           maxLength={200}
@@ -85,7 +87,7 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
           rows={3}
           maxLength={2000}
           disabled={props.pending}
-          placeholder="这里保存哪些资料？"
+          placeholder="简要说明收录的内容和用途"
         />
         {error && (
           <p role="alert" className="knowledge-error">
@@ -101,7 +103,7 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
           >
             取消
           </Button>
-          <Button type="submit" disabled={!name.trim() || props.pending}>
+          <Button type="submit" disabled={invalid}>
             {props.pending && <LoaderCircle className="knowledge-spin" />}
             {props.base ? "保存修改" : "创建知识库"}
           </Button>
@@ -141,7 +143,8 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
   const [preferredTab, setTab] = useState("files");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selected, setSelected] = useState("");
-  const [title, setTitle] = useState(props.replacement?.title ?? "未命名文本");
+  const initialTitle = props.replacement?.title ?? "未命名文本";
+  const [title, setTitle] = useState(initialTitle);
   const [text, setText] = useState("");
   const [policy, setPolicy] = useState<"skip" | "reject" | "replace">("skip");
   const [error, setError] = useState("");
@@ -193,9 +196,11 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
   const selectedEntry =
     entries.find((entry) => entry.id === selected) ?? entries[0];
   const preview = tab === "text" ? text : (selectedEntry?.preview?.text ?? "");
+  const [previewText, setPreviewText] = useState(false);
   const showPreview =
-    !!preview ||
-    (tab === "files" && !!selectedEntry?.preview?.warnings?.length);
+    tab === "text"
+      ? previewText && !!text.trim()
+      : !!preview || !!selectedEntry?.preview?.warnings?.length;
   const previewTitle =
     tab === "text"
       ? title
@@ -372,24 +377,25 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
       icon={<Upload />}
       title={props.replacement ? "替换文档" : "导入文档"}
       description={`导入到「${props.base.name}」`}
+      dismissOnBackdrop={
+        !entries.length && !text.trim() && title === initialTitle
+      }
       busy={busy}
       onClose={props.onClose}
     >
       <div className="knowledge-import-body">
         <div className="knowledge-import-input">
           <Tabs value={tab} onValueChange={setTab}>
-            <TabsList variant="line">
-              {allowFiles && (
+            {allowFiles && allowText && (
+              <TabsList variant="line">
                 <TabsTrigger value="files" disabled={busy}>
                   上传文件
                 </TabsTrigger>
-              )}
-              {allowText && (
                 <TabsTrigger value="text" disabled={busy}>
                   粘贴文本
                 </TabsTrigger>
-              )}
-            </TabsList>
+              </TabsList>
+            )}
             <TabsContent value="files">
               <div
                 className={`knowledge-dropzone ${dragging ? "is-dragging" : ""}`}
@@ -496,7 +502,19 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
                 maxLength={200}
                 disabled={busy}
               />
-              <label htmlFor={id + "-paste-text"}>正文</label>
+              <div className="knowledge-text-heading">
+                <label htmlFor={id + "-paste-text"}>正文</label>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={!text.trim() || busy}
+                  aria-expanded={showPreview}
+                  onClick={() => setPreviewText(!previewText)}
+                >
+                  {showPreview ? "收起预览" : "预览正文"}
+                </Button>
+              </div>
               <Textarea
                 id={id + "-paste-text"}
                 value={text}
@@ -582,14 +600,15 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
       </div>
       <div className="knowledge-import-footer">
         <div>
-          <p>
-            {preparing
-              ? "正在准备资料…"
-              : `已准备 ${tab === "text" ? (text.trim() ? 1 : 0) : ready.length} 份文档`}
+          <p role="status">
+            {tab === "text"
+              ? `${previewChars.length.toLocaleString()} 字`
+              : preparing
+                ? "正在准备资料…"
+                : ready.length
+                  ? `已准备 ${ready.length} 份文档`
+                  : null}
           </p>
-          {caps.methods.includes("jobs.list") && (
-            <small>导入进度可在任务中查看。</small>
-          )}
         </div>
         <div>
           {error && (

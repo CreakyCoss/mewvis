@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from "react";
 import { Plus, X, CircleCheck, AlertCircle } from "lucide-react";
+import { KnowledgeManagerPage } from "./pages/manager.js";
 import { WorkspaceToolbar } from "./components/toolbar.js";
 import { Button } from "design-system/components/ui/button";
 import { KnowledgeDialog } from "./components/layers.js";
@@ -10,11 +11,7 @@ import {
   KnowledgeBaseDialog,
   KnowledgeImportDialog,
 } from "./components/dialogs.js";
-import {
-  KnowledgeWorkbench,
-  KnowledgeManagerPage,
-  KnowledgeEmpty,
-} from "./pages/pages.js";
+import { KnowledgeWorkbench, KnowledgeEmpty } from "./pages/pages.js";
 import {
   useKnowledgeWorkspace,
   type KnowledgeWorkspace,
@@ -95,7 +92,7 @@ function Confirmation({ workspace: w }: { workspace: KnowledgeWorkspace }) {
               .catch((reason) => setError(errorText(reason)));
           }}
         >
-          {w.busy ? "提交中…" : "确认"}
+          {w.busy ? "提交中…" : dialog.title}
         </Button>
       </div>
     </KnowledgeDialog>
@@ -108,7 +105,7 @@ function Workspace(
   },
 ) {
   const w = useKnowledgeWorkspace(props);
-  const managing = w.view === "manage";
+  const { managing } = w;
   const probe = w.connection.data?.probe;
   const status =
     probe?.status === "ready"
@@ -125,6 +122,9 @@ function Workspace(
             className={`knowledge-notice is-${w.notice.tone}`}
             role={w.notice.tone === "error" ? "alert" : "status"}
           >
+            {w.notice.tone === "success" && (
+              <CircleCheck size={16} className="knowledge-success" />
+            )}
             <span>{w.notice.text}</span>
             <Button
               variant="ghost"
@@ -161,11 +161,9 @@ function Workspace(
           >
             {errorText(w.connection.error)}
           </KnowledgeEmpty>
-        ) : managing ? (
-          <KnowledgeManagerPage workspace={w} />
         ) : w.base ? (
           <KnowledgeWorkbench key={w.baseId} workspace={w} />
-        ) : (
+        ) : managing ? null : (
           <KnowledgeEmpty
             title={
               w.bases.pending || w.basePending
@@ -190,6 +188,9 @@ function Workspace(
               : "请检查当前连接和知识库访问权限。"}
           </KnowledgeEmpty>
         )}
+        {managing && w.connection.data && (
+          <KnowledgeManagerPage workspace={w} />
+        )}
       </main>
       {(w.dialog?.kind === "create-base" || w.dialog?.kind === "edit-base") && (
         <KnowledgeBaseDialog
@@ -199,28 +200,36 @@ function Workspace(
           onClose={() => w.setDialog(undefined)}
           onSubmit={async (input) =>
             w.run(async () => {
-              if (w.dialog?.kind === "edit-base")
+              if (w.dialog?.kind === "edit-base") {
                 await w.client.bases.update(
                   { knowledgeBaseId: w.dialog.base.id, patch: input },
                   w.mutationOptions(w.dialog.base),
                 );
-              else {
+                w.setNotice({
+                  tone: "success",
+                  text: `已保存「${input.name}」的修改`,
+                });
+              } else {
                 const base = await w.client.bases.create(
                   input,
                   w.mutationOptions(),
                 );
-                w.selectBase(base.id);
-                w.setView("workspace");
+                if (managing)
+                  w.setNotice({
+                    tone: "success",
+                    text: `已创建「${base.name}」`,
+                  });
+                else w.selectBase(base.id);
               }
-              w.refresh();
+              w.refreshBases();
               w.setDialog(undefined);
             })
           }
         />
       )}
-      {w.dialog?.kind === "import" && w.base && (
+      {w.dialog?.kind === "import" && (
         <KnowledgeImportDialog
-          base={w.base}
+          base={w.dialog.base}
           client={w.client}
           onSubmitFiles={w.importFiles}
           {...(w.dialog.replace ? { replacement: w.dialog.replace } : {})}

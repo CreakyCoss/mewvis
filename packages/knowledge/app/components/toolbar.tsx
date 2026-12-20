@@ -12,7 +12,9 @@ import {
   Upload,
   Activity,
   AlertCircle,
+  X,
 } from "lucide-react";
+import { Input } from "design-system/components/ui/input";
 import { Button } from "design-system/components/ui/button";
 import {
   DropdownMenu,
@@ -40,7 +42,7 @@ export function WorkspaceToolbar({
   const [switching, setSwitching] = useState(false);
   const { active, profiles, manageConnections, showSettings, select } =
     connections;
-  const managing = w.view === "manage";
+  const { managing } = w;
   const probe = w.connection.data?.probe;
   const canCreate = w.globalCan("bases.create");
   const canManage =
@@ -77,9 +79,14 @@ export function WorkspaceToolbar({
       aria-label="知识库工具栏"
     >
       {managing ? (
-        <Button variant="ghost" onClick={() => w.setView("workspace")}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          title="返回工作台"
+          aria-label="返回工作台"
+          onClick={w.closeManager}
+        >
           <ArrowLeft />
-          返回
         </Button>
       ) : (
         w.base &&
@@ -190,7 +197,7 @@ export function WorkspaceToolbar({
                 </DropdownMenuItem>
               )}
               {canManage && (
-                <DropdownMenuItem onSelect={() => w.setView("manage")}>
+                <DropdownMenuItem onSelect={w.manageBases}>
                   <Settings2 />
                   管理知识库
                 </DropdownMenuItem>
@@ -199,14 +206,53 @@ export function WorkspaceToolbar({
           </DropdownMenu>
         </>
       )}
+      {managing && (
+        <>
+          <span className="knowledge-muted">/</span>
+          <h1 className="knowledge-manager-title">
+            管理知识库{" "}
+            <span>
+              {w.matchingBases.length}
+              {w.bases.hasMore ? "+" : ""}
+            </span>
+          </h1>
+        </>
+      )}
       <div className="knowledge-context-actions">
         {managing ? (
-          canCreate && (
-            <Button onClick={() => w.setDialog({ kind: "create-base" })}>
-              <Plus />
-              新建知识库
-            </Button>
-          )
+          <>
+            <div className="knowledge-filter">
+              <Search size={16} />
+              <Input
+                aria-label="搜索知识库"
+                placeholder="搜索名称或描述"
+                value={w.managerFilter}
+                onChange={(event) => w.setManagerFilter(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && w.managerFilter) {
+                    event.stopPropagation();
+                    w.setManagerFilter("");
+                  }
+                }}
+              />
+              {w.managerFilter && (
+                <Button
+                  aria-label="清空搜索"
+                  size="icon-xs"
+                  variant="ghost"
+                  onClick={() => w.setManagerFilter("")}
+                >
+                  <X />
+                </Button>
+              )}
+            </div>
+            {canCreate && (
+              <Button onClick={() => w.setDialog({ kind: "create-base" })}>
+                <Plus />
+                新建知识库
+              </Button>
+            )}
+          </>
         ) : (
           <>
             {w.base && w.can("search") && w.showReader && (
@@ -238,7 +284,9 @@ export function WorkspaceToolbar({
               </Button>
             )}
             {w.base && w.canImport() && (
-              <Button onClick={() => w.setDialog({ kind: "import" })}>
+              <Button
+                onClick={() => w.setDialog({ kind: "import", base: w.base! })}
+              >
                 <Upload />
                 导入文档
               </Button>

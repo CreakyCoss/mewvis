@@ -1,6 +1,7 @@
 import "./styles/surface.css";
 import "./styles/workspace.css";
 import "./styles/components.css";
+import "./styles/manager.css";
 import { Button } from "design-system/components/ui/button";
 import { KnowledgeSurface } from "./components/layers.js";
 import { App } from "./App.js";

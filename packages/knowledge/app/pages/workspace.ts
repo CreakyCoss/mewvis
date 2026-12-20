@@ -26,7 +26,7 @@ import {
 export type KnowledgeDialog =
   | { kind: "create-base" }
   | { kind: "edit-base"; base: KnowledgeBase }
-  | { kind: "import"; replace?: KnowledgeDocument }
+  | { kind: "import"; base: KnowledgeBase; replace?: KnowledgeDocument }
   | { kind: "status" }
   | {
       kind: "confirm";
@@ -40,9 +40,13 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const { client } = props;
   const [original, setOriginal] = useState<OriginalFile>();
   const [view, setView] = useState<KnowledgeView>("workspace");
+  // Management overlays the current reader. Only opening a base changes that selection.
+  const [managing, setManaging] = useState(false);
+  const [managerFilter, setManagerFilter] = useState("");
   const [baseId, setBaseId] = useState("");
   const [documentId, setDocumentId] = useState("");
-  const [version, setVersion] = useState(0);
+  const [basesVersion, setBasesVersion] = useState(0);
+  const [contentVersion, setContentVersion] = useState(0);
   const [probeVersion, setProbeVersion] = useState(0);
   const [sidebar, setSidebar] = useState(true);
   const [dialog, setDialog] = useState<KnowledgeDialog>();
@@ -50,7 +54,10 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     text: string;
     tone: "success" | "error" | "warning";
   }>();
-  const [activeJob, setActiveJob] = useState<KnowledgeJob>();
+  const [activeJob, setActiveJob] = useState<{
+    job: KnowledgeJob;
+    target: KnowledgeBase | undefined;
+  }>();
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState<KnowledgeSearchMode>("auto");
@@ -58,7 +65,10 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const [searching, setSearching] = useState(false);
   const [evidence, setEvidence] = useState<KnowledgeSearchHit>();
   const searchController = useRef<AbortController | undefined>(undefined);
-  const refresh = useCallback(() => setVersion((value) => value + 1), []);
+  const refreshBases = useCallback(
+    () => setBasesVersion((value) => value + 1),
+    [],
+  );
   const fail = useCallback(
     (error: unknown) => {
       if (
@@ -92,8 +102,9 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     connection.data?.description.capabilities.methods.includes("bases.list")
       ? baseLoader
       : undefined,
-    version,
+    basesVersion,
     connection.data?.description.capabilities.limits?.maxPageSize,
+    { preservePages: true },
   );
   const description = connection.data?.description;
   const bases = {
@@ -108,6 +119,16 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       [description, pages.items],
     ),
   };
+  const matchingBases = useMemo(() => {
+    const query = managerFilter.trim().toLowerCase();
+    return query
+      ? bases.items.filter((item) =>
+          [item.name, item.description].some((value) =>
+            value?.toLowerCase().includes(query),
+          ),
+        )
+      : bases.items;
+  }, [bases.items, managerFilter]);
   const listedBase = bases.items.find((item) => item.id === baseId);
   const baseIsListed = Boolean(listedBase);
   const selectedBase = useLoad(
@@ -124,7 +145,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
           description.capabilities,
         );
       },
-      [client, baseId, baseIsListed, description, version],
+      [client, baseId, baseIsListed, description, basesVersion],
     ),
   );
   const base =
@@ -145,7 +166,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   );
   const documents = usePages(
     base && can("documents.list") ? docLoader : undefined,
-    version,
+    contentVersion,
     base?.capabilities.limits?.maxPageSize,
   );
   const canReadDocument = !!base && can("documents.get");
@@ -160,7 +181,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       },
       [client, baseId, documentId, canReadDocument],
     ),
-    version,
+    contentVersion,
   );
   const chunkLoader = useCallback(
     (input: { cursor?: string; limit?: number }, signal: AbortSignal) =>
@@ -172,7 +193,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   );
   const chunks = usePages(
     base && documentId && can("chunks.list") ? chunkLoader : undefined,
-    version,
+    contentVersion,
     base?.capabilities.limits?.maxPageSize,
   );
   const [jobVersion, setJobVersion] = useState(0);
@@ -187,7 +208,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   );
   const jobs = usePages(
     base && can("jobs.list") ? jobLoader : undefined,
-    version + jobVersion,
+    contentVersion + jobVersion,
     base?.capabilities.limits?.maxPageSize,
   );
 
@@ -298,45 +319,48 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   }, [description?.serviceId]);
   useEffect(() => () => searchController.current?.abort(), [client]);
 
+  const reportJob = useCallback(
+    (job: KnowledgeJob, target: KnowledgeBase | undefined) => {
+      const running = activeStates.has(job.state);
+      setActiveJob(running ? { job, target } : undefined);
+      refreshBases();
+      if (job.knowledgeBaseId === baseId)
+        setContentVersion((value) => value + 1);
+      if (
+        job.kind === "delete-base" &&
+        job.state === "succeeded" &&
+        baseId === job.knowledgeBaseId
+      ) {
+        setBaseId("");
+        setDocumentId("");
+      }
+      const name = target ? `「${target.name}」` : "";
+      setNotice({
+        text: running
+          ? `${name}${kindLabels[job.kind]}任务已提交`
+          : `${name}${kindLabels[job.kind]}${jobLabels[job.state]}`,
+        tone: ["failed", "partially_succeeded"].includes(job.state)
+          ? "warning"
+          : "success",
+      });
+    },
+    [refreshBases, baseId],
+  );
+
   useEffect(() => {
-    if (
-      !activeJob ||
-      !activeStates.has(activeJob.state) ||
-      !can(
-        "jobs.get",
-        bases.items.find((item) => item.id === activeJob.knowledgeBaseId) ??
-          base,
-      )
-    )
-      return;
+    if (!activeJob || !can("jobs.get", activeJob.target)) return;
+    const { job: pending, target } = activeJob;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     const poll = async () => {
       try {
         const job = await client.jobs.get(
-          { knowledgeBaseId: activeJob.knowledgeBaseId, jobId: activeJob.id },
+          { knowledgeBaseId: pending.knowledgeBaseId, jobId: pending.id },
           { signal: controller.signal },
         );
         if (controller.signal.aborted) return;
         if (activeStates.has(job.state)) timer = setTimeout(poll, 650);
-        else {
-          setActiveJob(job);
-          refresh();
-          if (
-            job.kind === "delete-base" &&
-            job.state === "succeeded" &&
-            baseId === job.knowledgeBaseId
-          ) {
-            setBaseId("");
-            setDocumentId("");
-          }
-          setNotice({
-            tone: ["failed", "partially_succeeded"].includes(job.state)
-              ? "warning"
-              : "success",
-            text: `${kindLabels[job.kind]}：${jobLabels[job.state]}。${can("jobs.list") ? "可在任务中查看详情。" : ""}`,
-          });
-        }
+        else reportJob(job, target);
       } catch (error) {
         if (!controller.signal.aborted) {
           setActiveJob(undefined);
@@ -349,18 +373,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [
-    activeJob?.id,
-    activeJob?.state,
-    client,
-    refresh,
-    fail,
-    baseId,
-    description,
-    can,
-    bases.items,
-    base,
-  ]);
+  }, [activeJob, client, reportJob, fail, can]);
   useEffect(() => {
     if (view === "tasks") refreshJobs();
   }, [view, refreshJobs]);
@@ -378,6 +391,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const selectBase = useCallback(
     (id: string) => {
       setBaseId(id);
+      setManaging(false);
       setView("workspace");
       try {
         localStorage.setItem(`knowledge:${description?.serviceId}:base`, id);
@@ -410,19 +424,13 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   );
   const accepted = useCallback(
     (job: KnowledgeJob) => {
-      setActiveJob(job);
-      refresh();
+      const target =
+        bases.items.find((item) => item.id === job.knowledgeBaseId) ??
+        (base?.id === job.knowledgeBaseId ? base : undefined);
+      reportJob(job, target);
       setDialog(undefined);
-      setNotice({
-        text: activeStates.has(job.state)
-          ? `${kindLabels[job.kind]}任务已提交。`
-          : `${kindLabels[job.kind]}：${jobLabels[job.state]}。`,
-        tone: ["failed", "partially_succeeded"].includes(job.state)
-          ? "warning"
-          : "success",
-      });
     },
-    [refresh],
+    [reportJob, bases.items, base],
   );
   const run = useCallback(
     async (action: () => Promise<void>) => {
@@ -431,13 +439,18 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       try {
         await action();
       } catch (error) {
-        fail(error);
+        // The open dialog displays its own validation and submission errors.
+        if (
+          !dialog ||
+          (error instanceof KnowledgeError && error.code === "UNAUTHENTICATED")
+        )
+          fail(error);
         throw error;
       } finally {
         setBusy(false);
       }
     },
-    [busy, fail],
+    [busy, dialog, fail],
   );
   useEffect(() => {
     if (notice?.tone !== "success") return;
@@ -479,23 +492,6 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     },
     [can],
   );
-  const importDocuments = useCallback(
-    async (
-      input: KnowledgeInput<"documents.import">,
-      options?: KnowledgeMutationOptions,
-    ) => {
-      await run(async () => {
-        const job = await client.documents.import(
-          input,
-          options ?? mutationOptions(),
-        );
-        selectBase(input.knowledgeBaseId);
-        accepted(job);
-      });
-    },
-    [run, accepted, client, mutationOptions, selectBase],
-  );
-
   return {
     client,
     original,
@@ -508,6 +504,15 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     },
     view,
     setView,
+    managing,
+    manageBases() {
+      setManagerFilter("");
+      setManaging(true);
+    },
+    closeManager: () => setManaging(false),
+    managerFilter,
+    setManagerFilter,
+    matchingBases,
     baseId,
     selectBase,
     base,
@@ -528,8 +533,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     chunks,
     jobs,
     refreshJobs,
-    version,
-    refresh,
+    refreshBases,
     can,
     showReader: Boolean(
       (can("documents.list") || documentId) && can("documents.get"),
@@ -554,7 +558,13 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     search,
     evidence,
     locate,
-    importDocuments,
+    importDocuments: (
+      input: KnowledgeInput<"documents.import">,
+      options?: KnowledgeMutationOptions,
+    ) =>
+      run(async () => {
+        accepted(await client.documents.import(input, options));
+      }),
     canImport: (target = base, replacement?: KnowledgeDocument) =>
       importModes(target?.capabilities, replacement).available,
     importFiles: (
@@ -562,9 +572,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       options?: KnowledgeMutationOptions,
     ) =>
       run(async () => {
-        const job = await client.documents.importFiles(input, options);
-        selectBase(input.knowledgeBaseId);
-        accepted(job);
+        accepted(await client.documents.importFiles(input, options));
       }),
     globalCan: (method: string) =>
       Boolean(description?.capabilities.methods.includes(method)),
