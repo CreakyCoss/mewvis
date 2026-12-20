@@ -2,11 +2,15 @@ import "./styles/surface.css";
 import "./styles/workspace.css";
 import "./styles/components.css";
 import "./styles/manager.css";
+import "./styles/welcome.css";
+import "./styles/search.css";
 import { Button } from "design-system/components/ui/button";
 import { KnowledgeSurface } from "./components/layers.js";
 import { App } from "./App.js";
 import { useProviderConnections } from "./hooks/use-provider-connections.js";
 import type { KnowledgeWorkspace } from "@mewvis/knowledge-sdk";
+export { KnowledgeSample } from "./components/sample.js";
+export { KnowledgeWelcome } from "./components/welcome.js";
 export type { ConnectionProfile } from "@mewvis/knowledge-sdk";
 
 export interface KnowledgeAppProps {
@@ -25,20 +29,18 @@ export function KnowledgeApp({ knowledge }: KnowledgeAppProps) {
         app
       ) : (
         <section className="knowledge-ui knowledge-setup">
-          <div className="knowledge-setup-body">
-            {settings ? (
-              app
-            ) : error ? (
-              <div className="knowledge-setup-message">
-                <p role="alert">{error}</p>
-                <Button variant="outline" onClick={retry}>
-                  重试
-                </Button>
-              </div>
-            ) : (
-              <p role="status">正在连接知识库…</p>
-            )}
-          </div>
+          {settings ? (
+            app
+          ) : error ? (
+            <div className="knowledge-setup-message">
+              <p role="alert">{error}</p>
+              <Button variant="outline" onClick={retry}>
+                重试
+              </Button>
+            </div>
+          ) : (
+            <p role="status">正在连接知识库…</p>
+          )}
         </section>
       )}
     </KnowledgeSurface>

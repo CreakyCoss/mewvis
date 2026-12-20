@@ -40,6 +40,7 @@ export function KnowledgeSurface({ children }: { children: ReactNode }) {
 export function KnowledgeSelect({
   id,
   label,
+  placeholder = "请选择",
   value,
   options,
   onChange,
@@ -48,6 +49,7 @@ export function KnowledgeSelect({
 }: {
   id?: string;
   label?: string;
+  placeholder?: string;
   value: string;
   options: readonly { value: string; label: string }[];
   onChange: (value: string) => void;
@@ -63,7 +65,7 @@ export function KnowledgeSelect({
       required={!!required}
     >
       <SelectTrigger id={id} aria-label={label}>
-        <SelectValue placeholder="请选择" />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       {root && (
         <SelectContent
@@ -166,20 +168,40 @@ export function KnowledgeDialog({
     const previous = triggerId
       ? root.ownerDocument.getElementById(triggerId)
       : active;
-    stage.inert = true;
+    // Each surface owns its stack. A child covers its parent without unmounting it.
+    const backdrop = dialog.parentElement!;
+    const syncLayers = () => {
+      const layers = Array.from(
+        root.querySelectorAll<HTMLElement>(":scope > .knowledge-backdrop"),
+      );
+      const top = layers
+        .filter((layer) => !layer.hasAttribute("data-closing"))
+        .at(-1);
+      stage.inert = !!top;
+      for (const layer of layers) layer.inert = layer !== top;
+      return top ?? stage;
+    };
+    backdrop.removeAttribute("data-closing");
+    syncLayers();
     const input = dialog.querySelector<HTMLElement>(
       "input:not([type=hidden], [type=file], :disabled)",
     );
     (input ?? dialog).focus({ preventScroll: true });
     return () => {
-      stage.inert = false;
+      backdrop.setAttribute("data-closing", "");
+      const uncovered = syncLayers();
       if (
-        previous instanceof HTMLElement &&
-        stage.contains(previous) &&
-        (dialog.contains(root.ownerDocument.activeElement) ||
-          root.ownerDocument.activeElement === root.ownerDocument.body)
+        dialog.contains(root.ownerDocument.activeElement) ||
+        root.ownerDocument.activeElement === root.ownerDocument.body
       ) {
-        previous.focus({ preventScroll: true });
+        // Creating the first base or deleting a row can remove the trigger.
+        const target =
+          previous instanceof HTMLElement && uncovered.contains(previous)
+            ? previous
+            : uncovered.querySelector<HTMLElement>(
+                '[role="dialog"], .knowledge-picker',
+              );
+        target?.focus({ preventScroll: true });
       }
     };
   }, [root]);
@@ -192,7 +214,12 @@ export function KnowledgeDialog({
           onClose();
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape") return;
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          event.currentTarget.inert
+        )
+          return;
         event.stopPropagation();
         if (!busy) onClose();
       }}

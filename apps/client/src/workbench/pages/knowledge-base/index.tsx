@@ -1,44 +1,60 @@
 import { KnowledgeApp } from "@mewvis/knowledge-app";
-import { Sheet, SheetTrigger } from "design-system/components/ui/sheet";
+import { Dialog, DialogTrigger } from "design-system/components/ui/dialog";
 import { Button } from "design-system/components/ui/button";
 import { SlidersHorizontal } from "lucide-react";
 import { useKnowledgeConnection } from "@/knowledge";
-import { KnowledgeBaseHeader } from "./header";
+import { KnowledgeBaseStatus } from "./status";
 import { ConnectionScreen } from "./connection/screen";
-import { ConnectionSettingsSheet } from "./connection/settings-sheet";
+import { ConnectionSettingsDialog } from "./connection/settings-dialog";
 import { useConnectionSettings } from "./connection/use-connection-settings";
 
 export function KnowledgeBasePage() {
   const connection = useKnowledgeConnection();
   const { client, service } = connection;
   const settings = useConnectionSettings(connection);
-
   const settingsButton = (
-    <SheetTrigger asChild>
-      <Button variant={client ? "ghost" : "outline"} size={client ? "sm" : "default"} disabled={!!settings.busy}>
+    <DialogTrigger asChild>
+      <Button
+        variant={client ? "ghost" : "outline"}
+        size={client ? "sm" : "default"}
+        disabled={!!settings.busy}
+        className={client ? "text-xs" : undefined}
+      >
         <SlidersHorizontal />
-        <span className={client ? "max-[365px]:sr-only" : undefined}>服务设置</span>
+        服务设置
       </Button>
-    </SheetTrigger>
+    </DialogTrigger>
   );
 
   return (
-    <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      <Sheet open={settings.open} onOpenChange={settings.onOpenChange}>
+    <section
+      className="knowledge-service flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background"
+      style={{ containerType: "size" }}
+    >
+      <Dialog open={settings.open} onOpenChange={settings.onOpenChange}>
         {client ? (
-          <KnowledgeBaseHeader managed={settings.managed} address={settings.address}>
-            {settingsButton}
-          </KnowledgeBaseHeader>
+          <>
+            <KnowledgeApp knowledge={client} />
+            {!settings.open && settings.failure && (
+              <p role="alert" className="text-sm text-destructive">
+                {settings.failure}
+              </p>
+            )}
+            <KnowledgeBaseStatus
+              managed={settings.managed}
+              address={settings.address}
+              openExternal={settings.openExternal}
+            >
+              {settingsButton}
+            </KnowledgeBaseStatus>
+          </>
         ) : (
           <ConnectionScreen connection={connection} settings={settings}>
             {settingsButton}
           </ConnectionScreen>
         )}
-        {service && service.settings.mode !== "disabled" && (
-          <ConnectionSettingsSheet service={service} settings={settings} />
-        )}
-      </Sheet>
-      {client && <KnowledgeApp knowledge={client} />}
+        {service && <ConnectionSettingsDialog service={service} settings={settings} />}
+      </Dialog>
     </section>
   );
 }

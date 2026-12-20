@@ -1,28 +1,17 @@
-import { lazy, Suspense, useState } from "react";
-import { Plus, X, CircleCheck, AlertCircle } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
+import { KnowledgeWelcome } from "./components/welcome.js";
+import { KnowledgeBaseDialog } from "./components/dialogs.js";
+import { WorkspaceDialogs, Notice } from "./components/actions.js";
 import { KnowledgeManagerPage } from "./pages/manager.js";
-import { WorkspaceToolbar } from "./components/toolbar.js";
+
 import { Button } from "design-system/components/ui/button";
-import { KnowledgeDialog } from "./components/layers.js";
+
 import { Connections } from "./components/connections.js";
 import type { useProviderConnections } from "./hooks/use-provider-connections.js";
 import type { WorkspaceProps } from "./pages/types.js";
-import {
-  KnowledgeBaseDialog,
-  KnowledgeImportDialog,
-} from "./components/dialogs.js";
 import { KnowledgeWorkbench, KnowledgeEmpty } from "./pages/pages.js";
-import {
-  useKnowledgeWorkspace,
-  type KnowledgeWorkspace,
-} from "./pages/workspace.js";
-import { errorText } from "./components/helpers.js";
-
-const OriginalViewer = lazy(() =>
-  import("./components/original-viewer.js").then((m) => ({
-    default: m.OriginalViewer,
-  })),
-);
+import { useKnowledgeWorkspace } from "./pages/workspace.js";
+import { errorText, profileDirectory } from "./components/helpers.js";
 
 /** 连接切换时只重建工作台，清空上一个服务的文档、任务和检索状态。 */
 export function App({
@@ -38,7 +27,13 @@ export function App({
           key={active.revision}
           connections={connections}
           client={active.client}
-          serviceLabel={active.name}
+          initialBaseId={active.initialBaseId}
+          discover={active.discover}
+          connectionId={active.id}
+          serviceLabel={
+            connections.profiles.find((p) => p.id === active.id)?.name ??
+            active.name
+          }
           {...(manageConnections ? { onConnectionSettings: showSettings } : {})}
         />
       )}
@@ -58,47 +53,6 @@ export function App({
   );
 }
 
-function Confirmation({ workspace: w }: { workspace: KnowledgeWorkspace }) {
-  const [error, setError] = useState("");
-  const dialog = w.dialog;
-  if (dialog?.kind !== "confirm") return null;
-  return (
-    <KnowledgeDialog
-      className="knowledge-confirm-dialog"
-      title={dialog.title}
-      description={dialog.description}
-      busy={w.busy}
-      onClose={() => w.setDialog(undefined)}
-    >
-      {error && (
-        <p className="knowledge-error" role="alert">
-          {error}
-        </p>
-      )}
-      <div className="knowledge-dialog-actions">
-        <Button
-          variant="outline"
-          onClick={() => w.setDialog(undefined)}
-          disabled={w.busy}
-        >
-          取消
-        </Button>
-        <Button
-          variant={dialog.destructive ? "destructive" : "default"}
-          disabled={w.busy}
-          onClick={() => {
-            void w
-              .run(dialog.action)
-              .catch((reason) => setError(errorText(reason)));
-          }}
-        >
-          {w.busy ? "提交中…" : dialog.title}
-        </Button>
-      </div>
-    </KnowledgeDialog>
-  );
-}
-
 function Workspace(
   props: WorkspaceProps & {
     connections: ReturnType<typeof useProviderConnections>;
@@ -106,36 +60,22 @@ function Workspace(
 ) {
   const w = useKnowledgeWorkspace(props);
   const { managing } = w;
-  const probe = w.connection.data?.probe;
-  const status =
-    probe?.status === "ready"
-      ? "服务可用"
-      : probe?.status === "degraded"
-        ? "部分能力可用"
-        : "服务不可用";
+  const current = props.connections.profiles.find(
+    (p) => p.id === props.connectionId,
+  );
+  const provider = props.connections.providers.find(
+    (d) => d.id === current?.provider,
+  );
+  const location = profileDirectory(current, provider);
+  const subtitle = Array.from(
+    new Set(
+      [props.serviceLabel, provider?.name ?? current?.provider].filter(Boolean),
+    ),
+  ).join(" · ");
   return (
     <div className="knowledge-ui knowledge-app">
       <main className="knowledge-main">
-        <WorkspaceToolbar workspace={w} connections={props.connections} />
-        {w.notice && (
-          <div
-            className={`knowledge-notice is-${w.notice.tone}`}
-            role={w.notice.tone === "error" ? "alert" : "status"}
-          >
-            {w.notice.tone === "success" && (
-              <CircleCheck size={16} className="knowledge-success" />
-            )}
-            <span>{w.notice.text}</span>
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="关闭提示"
-              onClick={() => w.setNotice(undefined)}
-            >
-              <X size={16} />
-            </Button>
-          </div>
-        )}
+        {!managing && <Notice workspace={w} />}
         {w.connection.pending ? (
           <KnowledgeEmpty title="正在连接知识库…" />
         ) : w.connection.error ? (
@@ -162,130 +102,64 @@ function Workspace(
             {errorText(w.connection.error)}
           </KnowledgeEmpty>
         ) : w.base ? (
-          <KnowledgeWorkbench key={w.baseId} workspace={w} />
-        ) : managing ? null : (
+          <KnowledgeWorkbench
+            key={w.baseId}
+            workspace={w}
+            subtitle={subtitle}
+          />
+        ) : w.bases.pending ||
+          w.basePending ||
+          (w.bases.items.length > 0 && !w.baseError) ? (
+          <KnowledgeEmpty title="正在读取知识库…" />
+        ) : !w.bases.error && !w.baseError && w.globalCan("bases.create") ? (
+          <KnowledgeWelcome
+            stage="book"
+            title="创建第一个知识库"
+            subtitle="连接已就绪，给知识库起个名字就可以导入文档。"
+          >
+            <div className="knowledge-base-dialog box">
+              <div className="knowledge-connected">
+                <CheckCircle2 size={17} />
+                <strong>{subtitle}</strong>
+                {typeof location === "string" && (
+                  <span title={location}>{location}</span>
+                )}
+              </div>
+              <KnowledgeBaseDialog
+                inline
+                connectionName={props.serviceLabel}
+                pending={w.busy}
+                onClose={w.manageBases}
+                onSubmit={(input) =>
+                  w.run(async () => {
+                    const base = await w.client.bases.create(
+                      input,
+                      w.mutationOptions(),
+                    );
+                    w.selectBase(base.id);
+                    w.refreshBases();
+                  })
+                }
+              />
+            </div>
+          </KnowledgeWelcome>
+        ) : (
           <KnowledgeEmpty
-            title={
-              w.bases.pending || w.basePending
-                ? "正在读取知识库…"
-                : w.globalCan("bases.create")
-                  ? "从一个知识库开始"
-                  : "暂无可访问的知识库"
-            }
+            title="暂无可访问的知识库"
             action={
-              !w.bases.pending &&
-              !w.basePending &&
-              w.globalCan("bases.create") ? (
-                <Button onClick={() => w.setDialog({ kind: "create-base" })}>
-                  <Plus />
-                  新建知识库
-                </Button>
-              ) : undefined
+              <Button variant="outline" onClick={w.manageBases}>
+                管理连接
+              </Button>
             }
           >
-            {w.globalCan("bases.create")
-              ? "创建知识库，导入资料，再用一个问题验证检索。"
-              : "请检查当前连接和知识库访问权限。"}
+            请检查当前连接和知识库访问权限。
           </KnowledgeEmpty>
         )}
-        {managing && w.connection.data && (
-          <KnowledgeManagerPage workspace={w} />
+        {managing && (
+          <KnowledgeManagerPage workspace={w} connections={props.connections} />
         )}
       </main>
-      {(w.dialog?.kind === "create-base" || w.dialog?.kind === "edit-base") && (
-        <KnowledgeBaseDialog
-          key={w.dialog.kind === "edit-base" ? w.dialog.base.id : "create"}
-          {...(w.dialog.kind === "edit-base" ? { base: w.dialog.base } : {})}
-          pending={w.busy}
-          onClose={() => w.setDialog(undefined)}
-          onSubmit={async (input) =>
-            w.run(async () => {
-              if (w.dialog?.kind === "edit-base") {
-                await w.client.bases.update(
-                  { knowledgeBaseId: w.dialog.base.id, patch: input },
-                  w.mutationOptions(w.dialog.base),
-                );
-                w.setNotice({
-                  tone: "success",
-                  text: `已保存「${input.name}」的修改`,
-                });
-              } else {
-                const base = await w.client.bases.create(
-                  input,
-                  w.mutationOptions(),
-                );
-                if (managing)
-                  w.setNotice({
-                    tone: "success",
-                    text: `已创建「${base.name}」`,
-                  });
-                else w.selectBase(base.id);
-              }
-              w.refreshBases();
-              w.setDialog(undefined);
-            })
-          }
-        />
-      )}
-      {w.dialog?.kind === "import" && (
-        <KnowledgeImportDialog
-          base={w.dialog.base}
-          client={w.client}
-          onSubmitFiles={w.importFiles}
-          {...(w.dialog.replace ? { replacement: w.dialog.replace } : {})}
-          pending={w.busy}
-          idempotency={w.description?.capabilities.idempotency ?? false}
-          onClose={() => w.setDialog(undefined)}
-          onSubmit={w.importDocuments}
-        />
-      )}
-      {w.dialog?.kind === "confirm" && <Confirmation workspace={w} />}
-      {w.dialog?.kind === "status" && (
-        <KnowledgeDialog
-          className="knowledge-status-dialog"
-          title="连接状态"
-          description={
-            <>
-              {props.serviceLabel ?? "知识库服务"} · {status}
-            </>
-          }
-          onClose={() => w.setDialog(undefined)}
-        >
-          <div className="knowledge-checks">
-            {probe?.checks.map((check, index) => (
-              <div key={index}>
-                {check.status === "ok" ? (
-                  <CircleCheck className="knowledge-success" size={18} />
-                ) : (
-                  <AlertCircle className="knowledge-warning" size={18} />
-                )}
-                <span>{check.message ?? check.name}</span>
-              </div>
-            ))}
-          </div>
-          <div className="knowledge-dialog-actions">
-            {props.onConnectionSettings && (
-              <Button
-                variant="outline"
-                onClick={() => {
-                  w.setDialog(undefined);
-                  props.onConnectionSettings?.();
-                }}
-              >
-                连接设置
-              </Button>
-            )}
-            <Button onClick={w.recheck} disabled={w.connection.pending}>
-              重新检查
-            </Button>
-          </div>
-        </KnowledgeDialog>
-      )}
-      {w.original && (
-        <Suspense fallback={null}>
-          <OriginalViewer file={w.original} onClose={w.closeOriginal} />
-        </Suspense>
-      )}
+      <WorkspaceDialogs workspace={w} />
     </div>
   );
 }

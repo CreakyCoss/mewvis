@@ -1,9 +1,19 @@
 import { KnowledgeMenu } from "../components/layers.js";
-import { useCallback, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useState,
+  useRef,
+  useEffect,
+  type ReactNode,
+} from "react";
 import {
   FileText,
-  MoreVertical,
-  Search,
+  MoreHorizontal,
+  PanelLeft,
+  Settings2,
+  Clipboard,
+  FilePlus2,
+  ScanLine,
   Upload,
   RefreshCw,
   Trash2,
@@ -13,7 +23,9 @@ import {
   X,
   Download,
 } from "lucide-react";
-import { Input } from "design-system/components/ui/input";
+import { BasePicker, WorkspaceActions } from "../components/toolbar.js";
+import { SearchBox, SearchPage, SearchResults } from "../components/search.js";
+import { importModes } from "../components/capabilities.js";
 import { Button } from "design-system/components/ui/button";
 import {
   DropdownMenu,
@@ -28,10 +40,7 @@ import {
 } from "design-system/components/ui/tabs";
 import type { KnowledgeJob } from "@mewvis/knowledge-sdk";
 import type { KnowledgeWorkspace } from "./workspace.js";
-import {
-  KnowledgeDocumentView,
-  KnowledgeSearchPanel,
-} from "../components/reader.js";
+import { KnowledgeDocumentView } from "../components/reader.js";
 import {
   activeStates,
   formatTime,
@@ -60,14 +69,110 @@ export function KnowledgeEmpty({
   );
 }
 
+function FirstImport({ workspace: w }: { workspace: KnowledgeWorkspace }) {
+  const base = w.base!;
+  const { allowFiles, allowText } = importModes(base.capabilities);
+  const [dragging, setDragging] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  function add(files: readonly File[]) {
+    if (files.length && allowFiles)
+      w.setDialog({ kind: "import", base, files });
+  }
+  return (
+    <div className="knowledge-first-import">
+      <FilePlus2 size={40} />
+      <h2>导入第一份文档</h2>
+      <p>
+        将资料添加到「{base.name}」
+        {w.can("search") ? "，完成后即可检索正文。" : "。"}
+      </p>
+      {allowFiles && (
+        <>
+          <input
+            ref={picker}
+            hidden
+            type="file"
+            multiple
+            onChange={(event) => {
+              add(Array.from(event.target.files ?? []));
+              event.target.value = "";
+            }}
+          />
+          <button
+            className={
+              "knowledge-first-drop" + (dragging ? " is-dragging" : "")
+            }
+            onClick={() => picker.current?.click()}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              add(Array.from(event.dataTransfer.files));
+            }}
+          >
+            <Upload size={23} />
+            <strong>拖放文件到这里，或选择文件</strong>
+            <small>
+              {base.capabilities.fileExtensions?.join(" · ") ??
+                "可一次选择多份文档"}
+            </small>
+          </button>
+        </>
+      )}
+      <div className="knowledge-dialog-actions">
+        <Button onClick={() => w.setDialog({ kind: "import", base })}>
+          <Upload />
+          导入文档
+        </Button>
+        {allowText && (
+          <>
+            {allowFiles && (
+              <Button
+                variant="outline"
+                onClick={() => w.setDialog({ kind: "import", base, text: "" })}
+              >
+                <Clipboard />
+                粘贴文本
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() =>
+                w.setDialog({
+                  kind: "import",
+                  base,
+                  text: "## 如何检索资料\n输入关键词并按回车，查找文档中的相关片段。选择片段即可定位到原文。\n\n## 如何更新资料\n在文档右上角的操作菜单里选择替换文档，确认内容后提交。",
+                })
+              }
+            >
+              使用示例文档
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function KnowledgeWorkbench({
   workspace: w,
+  subtitle,
 }: {
   workspace: KnowledgeWorkspace;
+  subtitle: string;
 }) {
-  const [filter, setFilter] = useState("");
   const [tab, setTab] = useState("text");
   const document = w.document;
+  const documentStates = {
+    ready: w.can("search") ? "可检索" : "已就绪",
+    pending: "等待处理",
+    indexing: "正在索引",
+    failed: "处理失败",
+  };
   const canReplace = document && w.canImport(w.base, document);
   const showReader = w.showReader;
   const canDownload =
@@ -75,355 +180,429 @@ export function KnowledgeWorkbench({
     w.can("attachments.get") &&
     w.can("attachments.createDownload");
   const canReparse = document?.canReparse && w.can("documents.reparse");
-  const showSearch = w.can("search") && (!showReader || w.view === "search");
-  const sidebar = w.sidebar && w.can("documents.list") && showReader;
+  const frame = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const empty =
+    w.can("documents.list") &&
+    !w.documents.pending &&
+    !w.documents.error &&
+    !w.documents.items.length &&
+    !w.documents.hasMore &&
+    !document &&
+    w.canImport();
+  const browsing = showReader && w.can("documents.list") && !empty;
+  const sidebar = browsing && (narrow ? drawer : w.sidebar);
+  const toggle = narrow ? () => setDrawer(!drawer) : w.toggleSidebar;
+  const picker = <BasePicker workspace={w} subtitle={subtitle} />;
+  const actions = (
+    <WorkspaceActions workspace={w} manage={false} upload={!empty} />
+  );
+  const items = w.documents.items.filter((item) =>
+    item.title.toLowerCase().includes(w.query.trim().toLowerCase()),
+  );
+  const locate = (hit: Parameters<typeof w.locate>[0]) => {
+    setTab("text");
+    w.locate(hit);
+    setDrawer(false);
+  };
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setNarrow(entry.contentRect.width <= 700);
+    });
+    observer.observe(frame.current!);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const root = frame.current;
+    if (!root) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== "k" ||
+        event.defaultPrevented ||
+        w.managing ||
+        w.dialog ||
+        w.original ||
+        !root.offsetWidth ||
+        root.closest('[inert], [aria-hidden="true"]') ||
+        (!browsing && !w.can("search")) ||
+        empty
+      )
+        return;
+      event.preventDefault();
+      if (browsing && !sidebar) toggle();
+      else if (!browsing && w.documentId) w.setDocumentId("");
+      requestAnimationFrame(() =>
+        root.querySelector<HTMLInputElement>("[data-knowledge-query]")?.focus(),
+      );
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [w, browsing, sidebar, toggle, empty]);
   const invoke = (action: () => Promise<void>) => {
     void w.run(action).catch(() => {});
   };
   return (
     <div
-      hidden={w.managing}
-      className={`knowledge-workbench ${showReader ? "" : "search-only"}`}
+      ref={frame}
+      className="knowledge-workbench"
       onKeyDown={(event) => {
-        if (
-          event.key === "Escape" &&
-          !event.defaultPrevented &&
-          w.view !== "workspace"
-        )
-          w.setView("workspace");
+        if (event.key !== "Escape" || event.defaultPrevented) return;
+        if (w.view === "tasks") w.setView("workspace");
+        else if (drawer) setDrawer(false);
       }}
     >
       {sidebar && (
-        <aside className="knowledge-documents" aria-label="文档导航">
-          <h2>
-            文档 <span>{w.base?.documentCount ?? "—"}</span>
-          </h2>
-          <div className="knowledge-filter">
-            <Search size={16} />
-            <Input
-              aria-label="搜索已加载文档"
-              placeholder="筛选已加载的文档"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
+        <>
+          {narrow && (
+            <button
+              aria-label="收起导航"
+              className="knowledge-drawer-backdrop"
+              onClick={() => setDrawer(false)}
             />
-          </div>
-          <div className="knowledge-document-list">
-            {w.documents.items
-              .filter((item) =>
-                item.title.toLowerCase().includes(filter.toLowerCase()),
-              )
-              .map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={item.id === w.documentId ? "is-selected" : ""}
-                  onClick={() => {
-                    setTab("text");
-                    w.locate({
-                      id: "selection",
-                      knowledgeBaseId: item.knowledgeBaseId,
-                      documentId: item.id,
-                      title: item.title,
-                      text: "",
-                    });
-                  }}
+          )}
+          <aside className="knowledge-documents" aria-label="文档导航">
+            {picker}
+            <SearchBox workspace={w} compact />
+            <div className="knowledge-document-actions">
+              <h2>
+                文档{" "}
+                <span>{w.base?.documentCount ?? w.documents.items.length}</span>
+              </h2>
+              {w.canImport() && (
+                <Button
+                  size="sm"
+                  onClick={() => w.setDialog({ kind: "import", base: w.base! })}
                 >
-                  <FileText size={18} />
-                  <span title={item.title}>{item.title}</span>
-                </button>
-              ))}
-            {filter &&
-              !w.documents.items.some((item) =>
-                item.title.toLowerCase().includes(filter.toLowerCase()),
-              ) && <p className="knowledge-muted">未找到匹配的文档</p>}
-            {w.documents.hasMore && (
-              <Button
-                variant="ghost"
-                disabled={w.documents.pending}
-                onClick={() => void w.documents.more()}
-              >
-                加载更多文档
-              </Button>
-            )}
-          </div>
-        </aside>
+                  <Upload />
+                  导入文档
+                </Button>
+              )}
+            </div>
+            <div className="knowledge-document-scroll">
+              <div className="knowledge-document-list">
+                {items.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={item.id === w.documentId ? "is-selected" : ""}
+                    onClick={() =>
+                      locate({
+                        id: "selection",
+                        knowledgeBaseId: item.knowledgeBaseId,
+                        documentId: item.id,
+                        title: item.title,
+                        text: "",
+                      })
+                    }
+                  >
+                    <FileText size={17} />
+                    <span title={item.title}>{item.title}</span>
+                    <small>
+                      {item.title
+                        .match(/\.(md|txt|pdf|docx?|html?|csv)$/i)?.[1]
+                        ?.toUpperCase()}
+                    </small>
+                  </button>
+                ))}
+                {w.query && !items.length && (
+                  <p className="knowledge-muted">未找到匹配的文档名</p>
+                )}
+                {w.documents.hasMore && (
+                  <Button
+                    variant="ghost"
+                    disabled={w.documents.pending}
+                    onClick={() => void w.documents.more()}
+                  >
+                    加载更多文档
+                  </Button>
+                )}
+              </div>
+              <SearchResults workspace={w} compact locate={locate} />
+            </div>
+            <footer>
+              <WorkspaceActions workspace={w} />
+            </footer>
+          </aside>
+        </>
       )}
-      {showReader && (
+      {empty || (!showReader && !w.can("search")) ? (
+        <div className="knowledge-blank">
+          <div className="knowledge-topline">
+            {picker}
+            <Button size="sm" variant="ghost" onClick={w.manageBases}>
+              <Settings2 />
+              管理知识库
+            </Button>
+            {actions}
+          </div>
+          {w.canImport() ? (
+            <FirstImport workspace={w} />
+          ) : (
+            <KnowledgeEmpty title="当前没有阅读或检索权限">
+              请联系管理员或切换其他知识库。
+            </KnowledgeEmpty>
+          )}
+        </div>
+      ) : !showReader ? (
+        <SearchPage
+          workspace={w}
+          picker={picker}
+          actions={actions}
+          locate={locate}
+        />
+      ) : (
         <section className="knowledge-reader-pane" aria-label="文档阅读">
-          {document && (
+          <Tabs value={tab} onValueChange={setTab}>
             <div className="knowledge-reader-toolbar">
-              <FileText size={16} />
-              <span title={document.title}>{document.title}</span>
-              {canDownload && (
+              {browsing ? (
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={sidebar ? "收起文档列表" : "展开文档列表"}
+                  onClick={toggle}
+                >
+                  <PanelLeft />
+                </Button>
+              ) : (
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() =>
-                    invoke(async () =>
-                      w.openAttachment({
-                        knowledgeBaseId: document.knowledgeBaseId,
-                        attachmentId: document.source!.attachmentId!,
-                      }),
-                    )
-                  }
+                  onClick={() => w.setDocumentId("")}
                 >
-                  查看原件
+                  <ArrowLeft />
+                  返回检索
                 </Button>
               )}
-              {(w.can("documents.delete") ||
-                w.can("documents.reindex") ||
-                canReplace ||
-                canDownload ||
-                canReparse) && (
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" aria-label="文档操作">
-                      <MoreVertical />
+              {!sidebar && !narrow && picker}
+              {document && w.can("chunks.list") && (
+                <TabsList variant="line">
+                  <TabsTrigger value="text">正文</TabsTrigger>
+                  <TabsTrigger value="chunks">片段</TabsTrigger>
+                </TabsList>
+              )}
+              <span />
+              {document && (
+                <>
+                  {canDownload && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        invoke(async () =>
+                          w.openAttachment({
+                            knowledgeBaseId: document.knowledgeBaseId,
+                            attachmentId: document.source!.attachmentId!,
+                          }),
+                        )
+                      }
+                    >
+                      <ScanLine />
+                      查看原件
                     </Button>
-                  </DropdownMenuTrigger>
-                  <KnowledgeMenu>
-                    {canDownload && (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          invoke(async () =>
-                            w.downloadAttachment({
-                              knowledgeBaseId: document.knowledgeBaseId,
-                              attachmentId: document.source!.attachmentId!,
-                            }),
-                          )
-                        }
-                      >
-                        <Download />
-                        下载原件
-                      </DropdownMenuItem>
-                    )}
-                    {canReparse && (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          w.setDialog({
-                            kind: "confirm",
-                            title: "重新解析原件",
-                            description: "使用保存的原件重新生成正文与索引。",
-                            action: async () =>
-                              w.accepted(
-                                await w.client.documents.reparse(
-                                  {
-                                    knowledgeBaseId: document.knowledgeBaseId,
-                                    documentId: document.id,
-                                  },
-                                  w.mutationOptions(),
-                                ),
-                              ),
-                          })
-                        }
-                      >
-                        <RefreshCw />
-                        重新解析
-                      </DropdownMenuItem>
-                    )}
-                    {canReplace && (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          w.setDialog({
-                            kind: "import",
-                            base: w.base!,
-                            replace: document,
-                          })
-                        }
-                      >
-                        <Upload />
-                        替换文档
-                      </DropdownMenuItem>
-                    )}
-                    {w.can("documents.reindex") && (
-                      <DropdownMenuItem
-                        onSelect={() =>
-                          w.setDialog({
-                            kind: "confirm",
-                            title: "重建文档索引",
-                            description: `重新生成「${document.title}」的片段和索引，完成前保留现有内容。`,
-                            action: async () =>
-                              w.accepted(
-                                await w.client.documents.reindex(
-                                  {
-                                    knowledgeBaseId: document.knowledgeBaseId,
-                                    documentIds: [document.id],
-                                  },
-                                  w.mutationOptions(),
-                                ),
-                              ),
-                          })
-                        }
-                      >
-                        <RefreshCw />
-                        重建索引
-                      </DropdownMenuItem>
-                    )}
-                    {w.can("documents.delete") && (
-                      <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() =>
-                          w.setDialog({
-                            kind: "confirm",
-                            title: "删除文档",
-                            description: `将删除「${document.title}」的正文、片段和索引，此操作无法撤销。`,
-                            destructive: true,
-                            action: async () => {
-                              w.accepted(
-                                await w.client.documents.delete(
-                                  {
-                                    knowledgeBaseId: document.knowledgeBaseId,
-                                    documentIds: [document.id],
-                                  },
-                                  w.mutationOptions(),
-                                ),
-                              );
-                              w.setDocumentId("");
-                            },
-                          })
-                        }
-                      >
-                        <Trash2 />
-                        删除文档
-                      </DropdownMenuItem>
-                    )}
-                  </KnowledgeMenu>
-                </DropdownMenu>
+                  )}
+                  {(w.can("documents.delete") ||
+                    w.can("documents.reindex") ||
+                    canReplace ||
+                    canDownload ||
+                    canReparse) && (
+                    <DropdownMenu modal={false}>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label="文档操作"
+                        >
+                          <MoreHorizontal />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <KnowledgeMenu>
+                        {canDownload && (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              invoke(async () =>
+                                w.downloadAttachment({
+                                  knowledgeBaseId: document.knowledgeBaseId,
+                                  attachmentId: document.source!.attachmentId!,
+                                }),
+                              )
+                            }
+                          >
+                            <Download />
+                            下载原件
+                          </DropdownMenuItem>
+                        )}
+                        {canReparse && (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              w.setDialog({
+                                kind: "confirm",
+                                title: "重新解析原件",
+                                description:
+                                  "使用保存的原件重新生成正文与索引。",
+                                action: async () =>
+                                  w.accepted(
+                                    await w.client.documents.reparse(
+                                      {
+                                        knowledgeBaseId:
+                                          document.knowledgeBaseId,
+                                        documentId: document.id,
+                                      },
+                                      w.mutationOptions(),
+                                    ),
+                                  ),
+                              })
+                            }
+                          >
+                            <RefreshCw />
+                            重新解析
+                          </DropdownMenuItem>
+                        )}
+                        {canReplace && (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              w.setDialog({
+                                kind: "import",
+                                base: w.base!,
+                                replace: document,
+                              })
+                            }
+                          >
+                            <Upload />
+                            替换文档
+                          </DropdownMenuItem>
+                        )}
+                        {w.can("documents.reindex") && (
+                          <DropdownMenuItem
+                            onSelect={() =>
+                              w.setDialog({
+                                kind: "confirm",
+                                title: "重建文档索引",
+                                description: `重新生成「${document.title}」的片段和索引，完成前保留现有内容。`,
+                                action: async () =>
+                                  w.accepted(
+                                    await w.client.documents.reindex(
+                                      {
+                                        knowledgeBaseId:
+                                          document.knowledgeBaseId,
+                                        documentIds: [document.id],
+                                      },
+                                      w.mutationOptions(),
+                                    ),
+                                  ),
+                              })
+                            }
+                          >
+                            <RefreshCw />
+                            重建索引
+                          </DropdownMenuItem>
+                        )}
+                        {w.can("documents.delete") && (
+                          <DropdownMenuItem
+                            variant="destructive"
+                            onSelect={() =>
+                              w.setDialog({
+                                kind: "confirm",
+                                title: "删除文档",
+                                description: `将删除「${document.title}」的正文、片段和索引，此操作无法撤销。`,
+                                destructive: true,
+                                action: async () => {
+                                  w.accepted(
+                                    await w.client.documents.delete(
+                                      {
+                                        knowledgeBaseId:
+                                          document.knowledgeBaseId,
+                                        documentIds: [document.id],
+                                      },
+                                      w.mutationOptions(),
+                                    ),
+                                  );
+                                  w.setDocumentId("");
+                                },
+                              })
+                            }
+                          >
+                            <Trash2 />
+                            删除文档
+                          </DropdownMenuItem>
+                        )}
+                      </KnowledgeMenu>
+                    </DropdownMenu>
+                  )}
+                </>
               )}
             </div>
-          )}
-          {document ? (
-            <div className="knowledge-reader-content">
-              <div className="knowledge-document-heading">
-                <h1>{document.title.replace(/\.(md|markdown|txt)$/i, "")}</h1>
-                <p>
-                  {document.state === "ready" ? "已就绪" : "处理中"} ·{" "}
-                  {document.chunkCount === undefined
-                    ? ""
-                    : document.chunkCount + " 个片段 · "}
-                  {formatTime(document.updatedAt)} 更新
-                </p>
-              </div>
-              <Tabs
-                value={
-                  w.evidence?.documentId === document.id &&
-                  w.evidence.id !== "selection"
-                    ? "text"
-                    : tab
-                }
-                onValueChange={(value) => {
-                  setTab(value);
-                  if (w.evidence)
-                    w.locate({
-                      id: "selection",
-                      knowledgeBaseId: document.knowledgeBaseId,
-                      documentId: document.id,
-                      title: document.title,
-                      text: "",
-                    });
-                }}
-              >
-                {w.can("chunks.list") && (
-                  <TabsList variant="line">
-                    <TabsTrigger value="text">原文</TabsTrigger>
-                    <TabsTrigger value="chunks">片段</TabsTrigger>
-                  </TabsList>
-                )}
-                <TabsContent value="text">
-                  <KnowledgeDocumentView
-                    document={document}
-                    {...(w.evidence ? { evidence: w.evidence } : {})}
-                  />
-                </TabsContent>
-                <TabsContent value="chunks">
-                  <div className="knowledge-chunks">
-                    {w.chunks.items.map((chunk) => (
-                      <article key={chunk.id}>
-                        <div>
-                          <strong>片段 {chunk.ordinal + 1}</strong>
-                          <span>{locationText(chunk)}</span>
-                        </div>
-                        <p>{chunk.text}</p>
-                        <Button
-                          variant="link"
-                          onClick={() => {
-                            setTab("text");
-                            w.locate({ ...chunk, chunkId: chunk.id });
-                          }}
-                        >
-                          定位到原文 <ArrowLeft size={14} />
-                        </Button>
-                      </article>
-                    ))}
-                    {w.chunks.hasMore && (
-                      <Button
-                        variant="outline"
-                        disabled={w.chunks.pending}
-                        onClick={() => void w.chunks.more()}
-                      >
-                        加载更多片段
-                      </Button>
-                    )}
+            {document ? (
+              <div className="knowledge-reader-scroll" key={document.id}>
+                <div className="knowledge-reader-content">
+                  <div className="knowledge-document-heading">
+                    <h1>
+                      {document.title.replace(/\.(md|markdown|txt)$/i, "")}
+                    </h1>
+                    <p>
+                      {documentStates[document.state]} ·{" "}
+                      {document.chunkCount === undefined
+                        ? ""
+                        : document.chunkCount + " 个片段 · "}
+                      {formatTime(document.updatedAt)} 更新
+                    </p>
                   </div>
-                </TabsContent>
-              </Tabs>
-            </div>
-          ) : (
-            <KnowledgeEmpty
-              title={
-                w.documentPending || w.documents.pending
-                  ? "正在加载资料…"
-                  : w.documents.items.length
-                    ? "请选择一份文档"
-                    : w.canImport()
-                      ? "导入第一份文档"
+                  <TabsContent value="text">
+                    <KnowledgeDocumentView
+                      document={document}
+                      {...(w.evidence ? { evidence: w.evidence } : {})}
+                    />
+                  </TabsContent>
+                  <TabsContent value="chunks">
+                    <div className="knowledge-chunks">
+                      {w.chunks.items.map((chunk) => (
+                        <article key={chunk.id}>
+                          <div>
+                            <strong>片段 {chunk.ordinal + 1}</strong>
+                            <span>{locationText(chunk)}</span>
+                          </div>
+                          <p>{chunk.text}</p>
+                          <Button
+                            variant="link"
+                            onClick={() => {
+                              setTab("text");
+                              w.locate({ ...chunk, chunkId: chunk.id });
+                            }}
+                          >
+                            定位到原文 <ArrowLeft size={14} />
+                          </Button>
+                        </article>
+                      ))}
+                      {w.chunks.hasMore && (
+                        <Button
+                          variant="outline"
+                          disabled={w.chunks.pending}
+                          onClick={() => void w.chunks.more()}
+                        >
+                          加载更多片段
+                        </Button>
+                      )}
+                    </div>
+                  </TabsContent>
+                </div>
+              </div>
+            ) : (
+              <KnowledgeEmpty
+                title={
+                  w.documentPending || w.documents.pending
+                    ? "正在加载资料…"
+                    : w.documents.items.length
+                      ? "请选择一份文档"
                       : "当前知识库还没有资料"
-              }
-            >
-              {!w.documentPending &&
-                !w.documents.pending &&
-                !w.documents.items.length &&
-                (w.canImport()
-                  ? "点击工具栏的「导入文档」添加资料。"
-                  : "可以切换其他知识库，或联系资料管理员。")}
-            </KnowledgeEmpty>
-          )}
+                }
+              />
+            )}
+          </Tabs>
         </section>
       )}
-      {!showReader && !w.can("search") && w.view !== "tasks" && (
-        <KnowledgeEmpty
-          title={w.canImport() ? "可提交资料" : "当前没有阅读或检索权限"}
-        >
-          此服务不提供文档列表。
-        </KnowledgeEmpty>
-      )}
-      {w.view === "tasks" && w.can("jobs.list") ? (
+      {w.view === "tasks" && w.can("jobs.list") && (
         <KnowledgeTasksPage workspace={w} />
-      ) : (
-        w.base &&
-        showSearch && (
-          <KnowledgeSearchPanel
-            {...(showReader ? { onClose: () => w.setView("workspace") } : {})}
-            {...(!showReader && w.base.description
-              ? { description: w.base.description }
-              : {})}
-            knowledgeBaseName={w.base.name}
-            capabilities={w.base.capabilities}
-            query={w.query}
-            onQueryChange={w.setQuery}
-            mode={w.mode}
-            onModeChange={w.setMode}
-            onSearch={() => void w.search()}
-            onLocate={(hit) => {
-              setTab("text");
-              w.locate(hit);
-              if (!showReader) w.setView("workspace");
-            }}
-            pending={w.searching}
-            {...(w.result ? { result: w.result } : {})}
-            {...(w.evidence ? { selectedHitId: w.evidence.id } : {})}
-          />
-        )
       )}
     </div>
   );

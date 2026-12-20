@@ -14,19 +14,23 @@ const modes = [
 
 export function ConnectionForm({
   service,
+  preset,
   busy,
   onEdit,
   onSave,
   children,
 }: {
   service: KnowledgeServiceStatus;
+  preset: "managed" | "external" | undefined;
   busy: string;
   onEdit: () => void;
   onSave: (input: KnowledgeSettings, start?: boolean) => void;
   children?: ReactNode;
 }) {
   const saved = service.settings;
-  const [mode, setMode] = useState<"managed" | "external">(saved.mode === "disabled" ? "managed" : saved.mode);
+  const [mode, setMode] = useState<"managed" | "external">(
+    preset ?? (saved.mode === "disabled" ? "managed" : saved.mode),
+  );
   const [endpoint, setEndpoint] = useState(saved.mode === "external" ? saved.endpoint : "");
   const [token, setToken] = useState("");
   const [clearToken, setClearToken] = useState(false);
@@ -86,31 +90,35 @@ export function ConnectionForm({
     >
       <fieldset disabled={!!busy || testing} className="min-w-0 space-y-5">
         <legend className="sr-only">连接方式</legend>
-        <div className="grid grid-cols-1 gap-3 min-[440px]:grid-cols-2">
-          {modes.map(({ value, title, description, icon: Icon }) => (
-            <label
-              key={value}
-              className={cn(
-                "flex cursor-pointer flex-col gap-2 rounded-xl border p-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring sm:p-4",
-                mode === value ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted/50",
-              )}
-            >
-              <span className="flex items-center gap-2 font-medium">
-                <Icon className={cn("size-4 shrink-0", mode === value ? "text-primary" : "text-muted-foreground")} />
-                <span>{title}</span>
-                <input
-                  type="radio"
-                  name="mode"
-                  className="ml-auto size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-input checked:border-[5px] checked:border-primary checked:bg-card forced-colors:appearance-auto"
-                  value={value}
-                  checked={mode === value}
-                  onChange={() => setMode(value)}
-                />
-              </span>
-              <span className="text-xs leading-5 text-muted-foreground">{description}</span>
-            </label>
-          ))}
-        </div>
+        {!preset && (
+          <div className="grid grid-cols-1 gap-3 min-[440px]:grid-cols-2">
+            {modes.map(({ value, title, description, icon: Icon }) => (
+              <label
+                key={value}
+                className={cn(
+                  "flex cursor-pointer flex-col gap-2 rounded-xl border p-3 transition-colors has-focus-visible:ring-2 has-focus-visible:ring-ring sm:p-4",
+                  mode === value
+                    ? "border-primary bg-primary/5 ring-1 ring-primary"
+                    : "border-border hover:bg-muted/50",
+                )}
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <Icon className={cn("size-4 shrink-0", mode === value ? "text-primary" : "text-muted-foreground")} />
+                  <span>{title}</span>
+                  <input
+                    type="radio"
+                    name="mode"
+                    className="ml-auto size-4 shrink-0 cursor-pointer appearance-none rounded-full border border-input checked:border-[5px] checked:border-primary checked:bg-card forced-colors:appearance-auto"
+                    value={value}
+                    checked={mode === value}
+                    onChange={() => setMode(value)}
+                  />
+                </span>
+                <span className="text-xs leading-5 text-muted-foreground">{description}</span>
+              </label>
+            ))}
+          </div>
+        )}
         {mode === "managed" ? (
           <>
             <div className="space-y-2">

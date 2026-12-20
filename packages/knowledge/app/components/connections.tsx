@@ -5,8 +5,10 @@ import type {
   KnowledgeMetadata,
 } from "@mewvis/knowledge-sdk";
 import { Button } from "design-system/components/ui/button";
-import { Database, Plus } from "lucide-react";
+import { Plus, ArrowRight, HardDrive, Cloud } from "lucide-react";
 import { Input } from "design-system/components/ui/input";
+import { KnowledgeWelcome } from "./welcome.js";
+import { directoryKey } from "./helpers.js";
 import { Field } from "./field.js";
 import { KnowledgeDialog, KnowledgeSelect } from "./layers.js";
 import type { ConnectionProfile } from "../index.js";
@@ -21,7 +23,9 @@ export function Connections({
   onSelect,
   onRemove,
   onClose,
+  target,
 }: {
+  target?: ConnectionProfile | "new";
   initialError: string;
   knowledge: KnowledgeWorkspace;
   providers: readonly KnowledgeProviderDescriptor[];
@@ -32,24 +36,48 @@ export function Connections({
   onClose: () => void;
 }) {
   const id = useId();
+  const primary = providers.length > 4 ? providers.slice(0, 2) : providers;
+  const more = providers.slice(primary.length);
+  function initialName(d?: KnowledgeProviderDescriptor) {
+    const value = directoryKey(d) ? "本机" : (d?.name ?? "");
+    return profiles.some((p) => p.name === value) ? "" : value;
+  }
   const picker = useRef<AbortController | undefined>(undefined);
   useEffect(() => () => picker.current?.abort(), []);
-  const [adding, setAdding] = useState(!profiles.length);
-  const [editing, setEditing] = useState<ConnectionProfile>();
-  const [name, setName] = useState(providers[0]?.name ?? "");
-  const [provider, setProvider] = useState(providers[0]?.id ?? "");
-  const [config, setConfig] = useState<KnowledgeMetadata>({});
+  const [adding, setAdding] = useState(target === "new" || !profiles.length);
+  const [editing, setEditing] = useState<ConnectionProfile | undefined>(
+    target === "new" ? undefined : target,
+  );
+  const [name, setName] = useState(editing?.name ?? initialName(providers[0]));
+  const [provider, setProvider] = useState(
+    editing?.provider ?? providers[0]?.id ?? "",
+  );
+  const [config, setConfig] = useState<KnowledgeMetadata>(
+    editing?.config ?? {},
+  );
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(initialError);
   useEffect(() => setError(initialError), [initialError]);
   const [test, setTest] = useState("");
   const descriptor = providers.find((d) => d.id === provider);
+  const missing = descriptor?.configSchema.required?.some((key) => {
+    if (editing?.configuredSecrets?.includes(key)) return false;
+    const field = descriptor.configSchema.properties[key];
+    const value = config[key] ?? field?.default;
+    return (
+      value === undefined ||
+      (field?.type === "string" &&
+        !!field.minLength &&
+        typeof value === "string" &&
+        !value.trim())
+    );
+  });
   function edit(profile?: ConnectionProfile) {
     setConfirmRemove(false);
     setEditing(profile);
     setAdding(!profile);
-    setName(profile?.name ?? providers[0]?.name ?? "");
+    setName(profile?.name ?? initialName(providers[0]));
     setProvider(profile?.provider ?? providers[0]?.id ?? "");
     setConfig(profile?.config ?? {});
     setError("");
@@ -84,7 +112,14 @@ export function Connections({
       }
     });
   }
-  const active = profiles.find((p) => p.id === activeId);
+  function changeProvider(value: string) {
+    if (!name.trim() || name === initialName(descriptor))
+      setName(initialName(providers.find((d) => d.id === value)));
+    setProvider(value);
+    setConfig({});
+    setError("");
+    setTest("");
+  }
   const content = (
     <>
       {profiles.length > 0 && !editing && !adding && (
@@ -164,7 +199,7 @@ export function Connections({
           }}
         >
           <fieldset disabled={pending}>
-            {profiles.length > 0 && (
+            {!target && profiles.length > 0 && (
               <div className="knowledge-profile-heading">
                 <h3>{editing ? "编辑连接" : "新增连接"}</h3>
                 <Button
@@ -180,27 +215,63 @@ export function Connections({
               </div>
             )}
             <div>
-              <label htmlFor={id + "-provider"}>供应商</label>
-              <KnowledgeSelect
-                id={id + "-provider"}
-                value={provider}
-                options={providers.map((d) => ({ value: d.id, label: d.name }))}
-                disabled={!!editing || pending}
-                onChange={(value) => {
-                  if (!name.trim() || name === descriptor?.name)
-                    setName(providers.find((d) => d.id === value)?.name ?? "");
-                  setProvider(value);
-                  setConfig({});
-                  setError("");
-                  setTest("");
-                }}
-              />
+              <label id={id + "-provider-label"}>供应商</label>
+              {!editing ? (
+                <div
+                  className="knowledge-providers"
+                  role="group"
+                  aria-labelledby={id + "-provider-label"}
+                >
+                  {primary.map((d) => {
+                    const Icon = directoryKey(d) ? HardDrive : Cloud;
+                    return (
+                      <button
+                        type="button"
+                        key={d.id}
+                        aria-pressed={d.id === provider}
+                        onClick={() => {
+                          if (d.id !== provider) changeProvider(d.id);
+                        }}
+                      >
+                        <Icon size={15} />
+                        {d.name}
+                      </button>
+                    );
+                  })}
+                  {!!more.length && (
+                    <KnowledgeSelect
+                      label="更多供应商"
+                      placeholder="更多供应商"
+                      value={
+                        more.some((d) => d.id === provider) ? provider : ""
+                      }
+                      options={more.map((d) => ({
+                        value: d.id,
+                        label: d.name,
+                      }))}
+                      onChange={changeProvider}
+                    />
+                  )}
+                </div>
+              ) : (
+                <KnowledgeSelect
+                  label="供应商"
+                  value={provider}
+                  options={providers.map((d) => ({
+                    value: d.id,
+                    label: d.name,
+                  }))}
+                  disabled={!!editing || pending}
+                  onChange={changeProvider}
+                />
+              )}
             </div>
             <div>
-              <label htmlFor={id + "-name"}>显示名称</label>
+              <label htmlFor={id + "-name"}>连接名称</label>
               <Input
                 id={id + "-name"}
                 value={name}
+                placeholder="为此连接起个名字"
                 required
                 maxLength={120}
                 onChange={(e) => setName(e.target.value)}
@@ -277,7 +348,7 @@ export function Connections({
                 )}
                 <Button
                   type="button"
-                  disabled={!descriptor}
+                  disabled={!descriptor || missing}
                   variant="outline"
                   onClick={() =>
                     void run(async () => {
@@ -300,8 +371,20 @@ export function Connections({
                 >
                   测试连接
                 </Button>
-                <Button type="submit" disabled={!descriptor || !name.trim()}>
-                  {pending ? "处理中…" : activeId ? "保存并切换" : "保存并继续"}
+                <Button
+                  type="submit"
+                  disabled={!descriptor || missing || !name.trim()}
+                >
+                  {pending ? (
+                    "处理中…"
+                  ) : editing ? (
+                    "保存修改"
+                  ) : (
+                    <>
+                      保存并连接
+                      <ArrowRight />
+                    </>
+                  )}
                 </Button>
               </div>
             )}
@@ -311,35 +394,27 @@ export function Connections({
     </>
   );
 
-  // With no active provider, keep the host navigation and service settings accessible.
   if (!activeId)
     return (
-      <section className="knowledge-connections knowledge-setup-panel">
-        <span className="knowledge-icon-tile">
-          <Database />
-        </span>
-        <h2>{profiles.length ? "供应商连接" : "添加知识库供应商"}</h2>
-        <p className="knowledge-muted">
-          {profiles.length
+      <KnowledgeWelcome
+        stage="link"
+        title={profiles.length ? "供应商连接" : "添加供应商连接"}
+        subtitle={
+          profiles.length
             ? "请选择已有连接或添加供应商。"
-            : "服务已连接。选择供应商，配置知识库的数据来源。"}
-        </p>
-        {content}
-      </section>
+            : "选择本机目录，或接入已有的知识库。"
+        }
+      >
+        <div className="knowledge-connections box">{content}</div>
+      </KnowledgeWelcome>
     );
   return (
     <KnowledgeDialog
       className="knowledge-connections"
-      title="供应商连接"
+      title={target ? (editing ? "连接设置" : "添加供应商连接") : "供应商连接"}
       busy={pending}
       onClose={onClose}
-      description={
-        active
-          ? "当前使用「" +
-            active.name +
-            "」。切换连接会同时切换知识库、文档与任务。"
-          : "请选择已有连接或添加供应商。"
-      }
+      dismissOnBackdrop={false}
     >
       {content}
     </KnowledgeDialog>

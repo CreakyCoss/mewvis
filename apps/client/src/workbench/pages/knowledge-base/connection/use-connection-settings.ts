@@ -4,6 +4,7 @@ import { platform } from "@/platform";
 
 export function useConnectionSettings(connection: KnowledgeServiceConnection) {
   const [open, setOpen] = useState(false);
+  const [preset, setPreset] = useState<"managed" | "external">();
   const [busy, setBusy] = useState("");
   const [failure, setFailure] = useState("");
   const { service, client } = connection;
@@ -27,9 +28,17 @@ export function useConnectionSettings(connection: KnowledgeServiceConnection) {
 
   return {
     open,
+    preset,
+    configure(mode: "managed" | "external") {
+      if (busy) return;
+      setFailure("");
+      setPreset(mode);
+      setOpen(true);
+    },
     onOpenChange(value: boolean) {
       if (busy) return;
       setFailure("");
+      if (value) setPreset(undefined);
       setOpen(value);
     },
     managed,

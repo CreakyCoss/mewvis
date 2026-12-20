@@ -1,36 +1,45 @@
 import { ExternalLink, RotateCw, Square, X } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
-import { SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "design-system/components/ui/sheet";
+import {
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "design-system/components/ui/dialog";
 import type { KnowledgeServiceStatus } from "@/knowledge";
 import { ConnectionForm } from "./form";
 import type { ConnectionSettings } from "./use-connection-settings";
 
-interface ConnectionSettingsSheetProps {
+interface ConnectionSettingsDialogProps {
   service: KnowledgeServiceStatus;
   settings: ConnectionSettings;
 }
 
-export function ConnectionSettingsSheet({ service, settings }: ConnectionSettingsSheetProps) {
+export function ConnectionSettingsDialog({ service, settings }: ConnectionSettingsDialogProps) {
   return (
-    <SheetContent
-      showCloseButton={false}
-      className="gap-6 overflow-y-auto p-6 data-[side=right]:w-full data-[side=right]:sm:max-w-[480px]"
-    >
-      <SheetHeader className="gap-2 border-b p-0 pb-5">
+    <DialogContent showCloseButton={false} className="max-h-[90dvh] gap-5 overflow-y-auto p-6 sm:max-w-[510px]">
+      <DialogHeader className="gap-2 border-b p-0 pb-5">
         <div className="flex items-center justify-between">
-          <SheetTitle className="text-lg font-semibold">服务设置</SheetTitle>
-          <SheetClose asChild>
+          <DialogTitle className="text-lg font-semibold">
+            {settings.preset === "managed" ? "启动选项" : settings.preset === "external" ? "连接已有服务" : "服务设置"}
+          </DialogTitle>
+          <DialogClose asChild>
             <Button size="icon" variant="ghost" aria-label="关闭服务设置" disabled={!!settings.busy}>
               <X />
             </Button>
-          </SheetClose>
+          </DialogClose>
         </div>
-        <SheetDescription className="break-all text-xs select-text">
-          {settings.managed ? "本地托管" : "已有服务"} · {settings.address}
-        </SheetDescription>
-      </SheetHeader>
+        <DialogDescription className="break-all text-xs select-text">
+          {settings.preset === "managed"
+            ? "设置本机端口和启动方式。"
+            : settings.preset === "external"
+              ? "使用已部署的知识库服务地址。"
+              : (settings.managed ? "本地托管" : "已有服务") + " · " + settings.address}
+        </DialogDescription>
+      </DialogHeader>
       <ConnectionForm
-        key={service.settings.mode}
+        preset={settings.preset}
         service={service}
         busy={settings.busy}
         onEdit={settings.clearFailure}
@@ -57,6 +66,6 @@ export function ConnectionSettingsSheet({ service, settings }: ConnectionSetting
           {settings.failure}
         </p>
       )}
-    </SheetContent>
+    </DialogContent>
   );
 }

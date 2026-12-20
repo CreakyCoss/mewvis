@@ -55,15 +55,27 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
   const [providers, setProviders] = useState<
     readonly KnowledgeProviderDescriptor[]
   >([]);
-  const [active, setActive] = useState<Active & { revision: number }>();
+  const [active, setActive] = useState<
+    Active & { revision: number; discover: boolean; initialBaseId?: string }
+  >();
   const [profiles, setProfiles] = useState<readonly ConnectionProfile[]>([]);
   const [settings, setSettings] = useState(false);
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
   const current = useRef<Active | undefined>(undefined);
   const revision = useRef(0);
+  const listing = useRef(0);
+  const refreshProfiles = useCallback(async () => {
+    const request = ++listing.current;
+    const list = await knowledge.connections.list();
+    if (request === listing.current) setProfiles(list);
+  }, [knowledge]);
   const select = useCallback(
-    async (profile: ConnectionProfile, saved = false) => {
+    async (
+      profile: ConnectionProfile,
+      saved = false,
+      initialBaseId?: string,
+    ) => {
       const request = ++revision.current;
       if (saved) {
         if (current.current?.id === profile.id) {
@@ -87,7 +99,12 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
         if (request !== revision.current) return;
         const previous = current.current;
         current.current = next;
-        setActive({ ...next, revision: request });
+        setActive({
+          ...next,
+          revision: request,
+          discover: saved,
+          ...(initialBaseId ? { initialBaseId } : {}),
+        });
         setError("");
         setSettings(false);
         void previous?.release().catch(() => {});
@@ -132,6 +149,7 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
     });
     return () => {
       disposed = true;
+      listing.current++;
       revision.current++;
       void current.current?.release().catch(() => {});
       current.current = undefined;
@@ -170,6 +188,7 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
     error,
     select,
     showSettings,
+    refreshProfiles,
     retry: () => setRetry((n) => n + 1),
     closeSettings: () => setSettings(false),
     async remove(id: string) {
@@ -179,8 +198,11 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
         await current.current.release();
         current.current = undefined;
         setActive(undefined);
+        setSettings(true);
       }
-      setProfiles(await knowledge.connections.list());
+      await refreshProfiles();
     },
   };
 }
+
+export type ProviderConnections = ReturnType<typeof useProviderConnections>;

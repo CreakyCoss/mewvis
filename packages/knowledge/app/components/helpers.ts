@@ -1,5 +1,7 @@
 import {
   KnowledgeError,
+  type KnowledgeProviderDescriptor,
+  type ConnectionProfile,
   type KnowledgeDocument,
   type KnowledgeSearchHit,
   type KnowledgePage,
@@ -126,3 +128,20 @@ export type PageLoader<T> = (
   input: KnowledgePageInput,
   signal: AbortSignal,
 ) => Promise<KnowledgePage<T>>;
+
+export function directoryKey(provider?: KnowledgeProviderDescriptor) {
+  return Object.entries(provider?.configSchema.properties ?? {}).find(
+    ([, field]) =>
+      field.type === "string" &&
+      field.format === "directory" &&
+      !field.writeOnly,
+  )?.[0];
+}
+export function profileDirectory(
+  profile?: ConnectionProfile,
+  provider?: KnowledgeProviderDescriptor,
+) {
+  const key = directoryKey(provider);
+  const value = key && profile?.config[key];
+  return typeof value === "string" ? value : undefined;
+}

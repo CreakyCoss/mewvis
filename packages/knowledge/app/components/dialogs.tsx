@@ -35,6 +35,8 @@ import { digestText, errorText } from "./helpers.js";
 
 export interface KnowledgeBaseDialogProps {
   readonly base?: KnowledgeBase;
+  readonly connectionName: string;
+  readonly inline?: boolean;
   readonly pending?: boolean;
   readonly onClose: () => void;
   readonly onSubmit: (input: KnowledgeBaseCreateInput) => Promise<void>;
@@ -48,67 +50,72 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
     description.trim() !== (props.base?.description ?? "");
   const invalid = !name.trim() || !changed || props.pending;
   const [error, setError] = useState("");
+  const form = (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (invalid) return;
+        setError("");
+        void props
+          .onSubmit({ name: name.trim(), description: description.trim() })
+          .catch((reason) => setError(errorText(reason)));
+      }}
+    >
+      <label htmlFor={id + "-base-name"}>知识库名称</label>
+      <Input
+        id={id + "-base-name"}
+        placeholder="例如，员工手册"
+        value={name}
+        onChange={(event) => setName(event.target.value)}
+        maxLength={200}
+        required
+        disabled={props.pending}
+      />
+      <label htmlFor={id + "-base-description"}>
+        描述 <span className="knowledge-muted">（选填）</span>
+      </label>
+      <Textarea
+        id={id + "-base-description"}
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        rows={3}
+        maxLength={2000}
+        disabled={props.pending}
+        placeholder="简要说明收录的内容和用途"
+      />
+      {error && (
+        <p role="alert" className="knowledge-error">
+          {error}
+        </p>
+      )}
+      <div className="knowledge-dialog-actions">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={props.onClose}
+          disabled={props.pending}
+        >
+          {props.inline ? "管理连接" : "取消"}
+        </Button>
+        <Button type="submit" disabled={invalid}>
+          {props.pending && <LoaderCircle className="knowledge-spin" />}
+          {props.base ? "保存修改" : props.inline ? "创建并进入" : "创建知识库"}
+        </Button>
+      </div>
+    </form>
+  );
+  if (props.inline) return form;
   return (
     <KnowledgeDialog
       className="knowledge-base-dialog"
       title={props.base ? "编辑知识库" : "新建知识库"}
+      description={`供应商连接 · ${props.connectionName}`}
       icon={<Database />}
       dismissOnBackdrop={!changed}
       busy={props.pending}
       onClose={props.onClose}
     >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (invalid) return;
-          setError("");
-          void props
-            .onSubmit({ name: name.trim(), description: description.trim() })
-            .catch((reason) => setError(errorText(reason)));
-        }}
-      >
-        <label htmlFor={id + "-base-name"}>知识库名称</label>
-        <Input
-          id={id + "-base-name"}
-          placeholder="例如，员工手册"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          maxLength={200}
-          required
-          disabled={props.pending}
-        />
-        <label htmlFor={id + "-base-description"}>
-          描述 <span className="knowledge-muted">（选填）</span>
-        </label>
-        <Textarea
-          id={id + "-base-description"}
-          value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          rows={3}
-          maxLength={2000}
-          disabled={props.pending}
-          placeholder="简要说明收录的内容和用途"
-        />
-        {error && (
-          <p role="alert" className="knowledge-error">
-            {error}
-          </p>
-        )}
-        <div className="knowledge-dialog-actions">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={props.onClose}
-            disabled={props.pending}
-          >
-            取消
-          </Button>
-          <Button type="submit" disabled={invalid}>
-            {props.pending && <LoaderCircle className="knowledge-spin" />}
-            {props.base ? "保存修改" : "创建知识库"}
-          </Button>
-        </div>
-      </form>
+      {form}
     </KnowledgeDialog>
   );
 }
@@ -116,6 +123,8 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
 export interface KnowledgeImportDialogProps {
   readonly base: KnowledgeBase;
   readonly replacement?: KnowledgeDocument;
+  readonly files?: readonly File[] | undefined;
+  readonly text?: string | undefined;
   readonly pending?: boolean;
   readonly idempotency?: boolean;
   readonly client: KnowledgeConnection;
@@ -140,12 +149,15 @@ interface Entry {
 export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
   const id = useId();
   const { id: target, capabilities: caps } = props.base;
-  const [preferredTab, setTab] = useState("files");
+  const [preferredTab, setTab] = useState(
+    props.text !== undefined ? "text" : "files",
+  );
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selected, setSelected] = useState("");
-  const initialTitle = props.replacement?.title ?? "未命名文本";
+  const initialTitle =
+    props.replacement?.title ?? (props.text ? "知识库使用示例" : "未命名文本");
   const [title, setTitle] = useState(initialTitle);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(props.text ?? "");
   const [policy, setPolicy] = useState<"skip" | "reject" | "replace">("skip");
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -161,6 +173,12 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
   useEffect(() => {
     const operation = new AbortController();
     controller.current = operation;
+    // Defer until mounted so a StrictMode remount cannot enqueue files twice.
+    const files = props.files;
+    if (files?.length)
+      queueMicrotask(() => {
+        if (!operation.signal.aborted) void addFiles(files);
+      });
     return () => {
       operation.abort();
       for (const [id, discard] of prepared.current)

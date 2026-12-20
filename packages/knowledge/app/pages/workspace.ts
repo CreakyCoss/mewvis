@@ -26,7 +26,13 @@ import {
 export type KnowledgeDialog =
   | { kind: "create-base" }
   | { kind: "edit-base"; base: KnowledgeBase }
-  | { kind: "import"; base: KnowledgeBase; replace?: KnowledgeDocument }
+  | {
+      kind: "import";
+      base: KnowledgeBase;
+      replace?: KnowledgeDocument;
+      files?: readonly File[];
+      text?: string;
+    }
   | { kind: "status" }
   | {
       kind: "confirm";
@@ -37,13 +43,14 @@ export type KnowledgeDialog =
     };
 
 export function useKnowledgeWorkspace(props: WorkspaceProps) {
-  const { client } = props;
+  const { client, connectionId, initialBaseId, catalogOnly } = props;
   const [original, setOriginal] = useState<OriginalFile>();
   const [view, setView] = useState<KnowledgeView>("workspace");
   // Management overlays the current reader. Only opening a base changes that selection.
   const [managing, setManaging] = useState(false);
-  const [managerFilter, setManagerFilter] = useState("");
-  const [baseId, setBaseId] = useState("");
+
+  const discover = useRef(props.discover);
+  const [baseId, setBaseId] = useState(initialBaseId ?? "");
   const [documentId, setDocumentId] = useState("");
   const [basesVersion, setBasesVersion] = useState(0);
   const [contentVersion, setContentVersion] = useState(0);
@@ -60,6 +67,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   }>();
   const [busy, setBusy] = useState(false);
   const [query, setQuery] = useState("");
+  const [submitted, setSubmitted] = useState("");
   const [mode, setMode] = useState<KnowledgeSearchMode>("auto");
   const [result, setResult] = useState<KnowledgeSearchResult>();
   const [searching, setSearching] = useState(false);
@@ -119,16 +127,6 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       [description, pages.items],
     ),
   };
-  const matchingBases = useMemo(() => {
-    const query = managerFilter.trim().toLowerCase();
-    return query
-      ? bases.items.filter((item) =>
-          [item.name, item.description].some((value) =>
-            value?.toLowerCase().includes(query),
-          ),
-        )
-      : bases.items;
-  }, [bases.items, managerFilter]);
   const listedBase = bases.items.find((item) => item.id === baseId);
   const baseIsListed = Boolean(listedBase);
   const selectedBase = useLoad(
@@ -213,13 +211,13 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   );
 
   useEffect(() => {
-    setBaseId("");
+    setBaseId(initialBaseId ?? "");
     setQuery("");
     setDocumentId("");
     setActiveJob(undefined);
     setNotice(undefined);
     setDialog(undefined);
-  }, [client]);
+  }, [client, initialBaseId]);
 
   useEffect(() => {
     if (connection.error) fail(connection.error);
@@ -255,6 +253,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   useEffect(() => {
     searchController.current?.abort();
     setResult(undefined);
+    setSubmitted("");
     setEvidence(undefined);
     setDocumentId("");
     setMode("auto");
@@ -262,26 +261,60 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     setSearching(false);
   }, [client, baseId]);
   useEffect(() => {
-    if (!bases.items.length || bases.pending) return;
+    if (catalogOnly || !bases.items.length || bases.pending) return;
     if (!baseId) {
+      if (discover.current && (bases.hasMore || bases.items.length > 1))
+        setManaging(true);
+      discover.current = false;
       let saved: string | null = null;
       try {
         saved = localStorage.getItem(
-          `knowledge:${description?.serviceId}:base`,
+          `knowledge:${description?.serviceId}:${connectionId}:base`,
         );
       } catch {
         /* preferences are optional */
       }
       setBaseId(
         saved &&
-          ((bases.hasMore &&
-            description?.capabilities.methods.includes("bases.get")) ||
-            bases.items.some((item) => item.id === saved))
+          (bases.hasMore || bases.items.some((item) => item.id === saved))
           ? saved
           : bases.items[0]!.id,
       );
     }
-  }, [bases.items, bases.hasMore, bases.pending, baseId, description]);
+  }, [
+    bases.items,
+    bases.hasMore,
+    bases.pending,
+    baseId,
+    description,
+    catalogOnly,
+    connectionId,
+  ]);
+  // Some providers expose only paginated listing. An explicit cross-connection
+  // selection can refer to a later page even if bases.get is unavailable.
+  useEffect(() => {
+    if (
+      !baseId ||
+      baseIsListed ||
+      !description ||
+      description.capabilities.methods.includes("bases.get") ||
+      bases.pending ||
+      bases.error ||
+      !bases.items.length
+    )
+      return;
+    if (bases.hasMore) void bases.more();
+    else setBaseId(bases.items[0]!.id);
+  }, [
+    description,
+    baseIsListed,
+    baseId,
+    bases.pending,
+    bases.error,
+    bases.items,
+    bases.hasMore,
+    bases.more,
+  ]);
   useEffect(() => {
     if (!can("documents.list") || !canReadDocument) return;
     if (
@@ -388,19 +421,22 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     return () => clearTimeout(timer);
   }, [jobs.items, jobs.pending, jobs.error, refreshJobs]);
 
-  const selectBase = useCallback(
-    (id: string) => {
-      setBaseId(id);
-      setManaging(false);
-      setView("workspace");
-      try {
-        localStorage.setItem(`knowledge:${description?.serviceId}:base`, id);
-      } catch {
-        /* optional */
-      }
-    },
-    [description?.serviceId],
-  );
+  const selectBase = useCallback((id: string) => {
+    setBaseId(id);
+    setManaging(false);
+    setView("workspace");
+  }, []);
+  useEffect(() => {
+    if (!description || !base) return;
+    try {
+      localStorage.setItem(
+        `knowledge:${description.serviceId}:${connectionId}:base`,
+        base.id,
+      );
+    } catch {
+      /* optional */
+    }
+  }, [description, connectionId, base]);
   const toggleSidebar = useCallback(() => {
     setSidebar((old) => {
       try {
@@ -458,33 +494,49 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const search = useCallback(async () => {
-    if (!base || !query.trim() || !can("search")) return;
+  const resetSearch = useCallback(() => {
     searchController.current?.abort();
-    const controller = new AbortController();
-    searchController.current = controller;
-    setSearching(true);
+    setQuery("");
     setResult(undefined);
+    setSubmitted("");
+    setSearching(false);
     setEvidence(undefined);
-    try {
-      const value = await client.search(
-        {
-          knowledgeBaseIds: [base.id],
-          query: query.trim(),
-          ...(mode !== "auto" && base.capabilities.searchModes.includes(mode)
-            ? { mode }
-            : {}),
-          limit: Math.min(20, base.capabilities.limits?.maxSearchResults ?? 20),
-        },
-        { signal: controller.signal },
-      );
-      if (!controller.signal.aborted) setResult(value);
-    } catch (error) {
-      if (!controller.signal.aborted) fail(error);
-    } finally {
-      if (!controller.signal.aborted) setSearching(false);
-    }
-  }, [base, query, mode, can, client, fail]);
+  }, []);
+  const search = useCallback(
+    async (term = query) => {
+      if (!base || !term.trim() || !can("search")) return;
+      searchController.current?.abort();
+      const controller = new AbortController();
+      searchController.current = controller;
+      setQuery(term);
+      setSubmitted(term.trim());
+      setSearching(true);
+      setResult(undefined);
+      setEvidence(undefined);
+      try {
+        const value = await client.search(
+          {
+            knowledgeBaseIds: [base.id],
+            query: term.trim(),
+            ...(mode !== "auto" && base.capabilities.searchModes.includes(mode)
+              ? { mode }
+              : {}),
+            limit: Math.min(
+              20,
+              base.capabilities.limits?.maxSearchResults ?? 20,
+            ),
+          },
+          { signal: controller.signal },
+        );
+        if (!controller.signal.aborted) setResult(value);
+      } catch (error) {
+        if (!controller.signal.aborted) fail(error);
+      } finally {
+        if (!controller.signal.aborted) setSearching(false);
+      }
+    },
+    [base, query, mode, can, client, fail],
+  );
   const locate = useCallback(
     (hit: KnowledgeSearchHit) => {
       setEvidence(hit);
@@ -494,6 +546,8 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   );
   return {
     client,
+    serviceLabel: props.serviceLabel,
+    catalogOnly,
     original,
     closeOriginal: () => setOriginal(undefined),
     async openAttachment(ref: KnowledgeAttachmentReference) {
@@ -506,17 +560,16 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     setView,
     managing,
     manageBases() {
-      setManagerFilter("");
+      if (notice?.tone === "success") setNotice(undefined);
       setManaging(true);
     },
     closeManager: () => setManaging(false),
-    managerFilter,
-    setManagerFilter,
-    matchingBases,
+
     baseId,
     selectBase,
     base,
     basePending: !base && selectedBase.pending,
+    baseError: selectedBase.error,
     bases,
     description,
     connection,
@@ -555,6 +608,8 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     setMode,
     result,
     searching,
+    submitted,
+    resetSearch,
     search,
     evidence,
     locate,
@@ -576,6 +631,18 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       }),
     globalCan: (method: string) =>
       Boolean(description?.capabilities.methods.includes(method)),
+    // A saved profile can point at a new data directory or remote service
+    // while retaining the same connection ID. Never show the old hits there.
+    reloadProfile() {
+      resetSearch();
+      setMode("auto");
+      setActiveJob(undefined);
+      setDocumentId("");
+      setView("workspace");
+      setNotice(undefined);
+      setProbeVersion((value) => value + 1);
+      refreshBases();
+    },
     recheck: () => setProbeVersion((value) => value + 1),
   };
 }
