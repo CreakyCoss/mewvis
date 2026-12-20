@@ -23,7 +23,7 @@ export function ConnectionForm({
   busy: string;
   onEdit: () => void;
   onSave: (input: KnowledgeSettings, start?: boolean) => void;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const saved = service.settings;
   const [mode, setMode] = useState<"managed" | "external">(saved.mode === "disabled" ? "managed" : saved.mode);
