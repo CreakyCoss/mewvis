@@ -3,9 +3,11 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../../dist/server.js";
 import { token } from "../support/helpers.mjs";
+import { testPort } from "../support/port.mjs";
 import { Knowledge } from "@mewvis/knowledge-sdk";
 import { fork } from "node:child_process";
 import { once } from "node:events";
@@ -81,20 +83,43 @@ const managed = (port, autoStart = false) => ({
   autoStart,
 });
 
-test("manual controls, auto-start and SDK sessions are independent even at a fixed port", async (t) => {
+test("new and previously automatic managed connections default to a fixed port", async (t) => {
   const s = await setup(t);
   assert.deepEqual(await s.status(), {
+    defaultManagedPort: 4318,
     settings: { mode: "disabled" },
     running: false,
   });
   await s.control("start", 409);
   await s.save({ enabled: true, port: 0 }, 400);
+  await s.save(managed(-1), 400);
   await s.save(managed(65536), 400);
-  await s.save(managed(0, true));
+  assert.deepEqual((await s.save(managed())).settings, managed(4318));
+  assert.deepEqual((await s.save(managed(0))).settings, managed(4318));
+
+  await s.server.close();
+  const db = new DatabaseSync(join(s.root, "config.db"));
+  try {
+    db.prepare(
+      "UPDATE knowledge_settings SET value_json=? WHERE key='knowledgeClient'",
+    ).run(JSON.stringify(managed(0)));
+  } finally {
+    db.close();
+  }
+  await s.restart();
+  assert.deepEqual((await s.status()).settings, managed(4318));
+});
+
+test("manual controls, auto-start and SDK sessions are independent even at a fixed port", async (t) => {
+  const s = await setup(t);
+  const port = await testPort();
+  await s.save(managed(port, true));
   assert.equal((await s.status()).running, false);
   await assert.rejects(stat(join(s.root, "knowledge")), { code: "ENOENT" });
   const started = await s.control("start");
   assert.equal(started.running, true, JSON.stringify(started));
+  assert.equal(Number(new URL(started.url).port), port);
+  assert.equal((await s.control("start")).sessionId, started.sessionId);
   const page = await fetch(started.url);
   assert.equal(page.status, 200);
   assert.ok(
@@ -122,10 +147,8 @@ test("manual controls, auto-start and SDK sessions are independent even at a fix
   assert.equal((await client.bases.list()).items[0].connectionId, profile.id);
   await client.close();
   await s.invoke("list_knowledge_service_bases", {}, 404);
-  const manual = await s.save(managed(0));
-  assert.equal(manual.sessionId, started.sessionId);
-  const port = Number(new URL(started.url).port);
   const fixed = await s.save(managed(port));
+  assert.equal(fixed.sessionId, started.sessionId);
   assert.equal(fixed.url, started.url);
   const restarted = await s.control("restart");
   assert.equal(restarted.url, fixed.url);
@@ -184,10 +207,12 @@ test("an existing service is never owned and a saved credential cannot follow a 
   await s.save(managed(port));
   const busy = await s.control("start");
   assert.equal(busy.running, false);
-  assert.match(busy.error, /占用/);
+  assert.ok(busy.error.includes(`端口 ${port} 已被占用`));
+  assert.equal(busy.url, undefined);
   assert.equal((await fetch(url)).status, 200);
-  await s.save(managed(0));
+  await s.save(managed(await testPort()));
   const local = await s.control("start");
+  assert.equal(local.running, true);
   assert.notEqual(local.url, url);
   const external = { mode: "external", endpoint: url };
   for (const endpoint of [

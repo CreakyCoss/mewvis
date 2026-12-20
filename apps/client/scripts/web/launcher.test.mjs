@@ -5,7 +5,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { createServer } from "node:net";
+import { testPort } from "../../../server/test/support/port.mjs";
 import { once } from "node:events";
 
 for (const mode of ["dev", "web"])
@@ -14,11 +14,7 @@ for (const mode of ["dev", "web"])
     { timeout: 20000 },
     async (t) => {
       const dataDir = await mkdtemp(join(tmpdir(), "mewvis-web-launcher-"));
-      const reservation = createServer();
-      reservation.listen(0, "127.0.0.1");
-      await once(reservation, "listening");
-      const webPort = reservation.address().port;
-      await new Promise((resolve) => reservation.close(resolve));
+      const webPort = await testPort();
       const child = spawn(
         process.execPath,
         mode === "web"
@@ -69,7 +65,9 @@ for (const mode of ["dev", "web"])
         return response.json();
       };
       assert.equal((await command("get_config_database_status")).setupError, null);
-      await command("save_knowledge_service_settings", { input: { mode: "managed", port: 0, autoStart: false } });
+      await command("save_knowledge_service_settings", {
+        input: { mode: "managed", port: await testPort(), autoStart: false },
+      });
       const knowledge = await command("start_knowledge_service");
       assert.equal(knowledge.running, true);
       const preflight = await fetch(knowledge.url + "/api/knowledge/connections", {

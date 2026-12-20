@@ -2,6 +2,7 @@ import { fork, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
 import {
+  DEFAULT_MANAGED_KNOWLEDGE_PORT,
   KnowledgeClientSettings,
   type ClientSettings,
 } from "./client-settings.js";
@@ -10,7 +11,7 @@ import { ServiceError, type JsonObject } from "../../shared/validation.js";
 import type { ConfigDatabase } from "../../storage/config/database.js";
 
 class PortInUse extends Error {}
-function ready(child: ChildProcess) {
+function ready(child: ChildProcess, port: number) {
   return new Promise<string>((resolve, reject) => {
     const timer = setTimeout(() => finish(), 10000);
     let occupied = false;
@@ -23,7 +24,7 @@ function ready(child: ChildProcess) {
       else
         reject(
           occupied
-            ? new PortInUse("该端口已被占用，请更换端口或使用 0。")
+            ? new PortInUse(`端口 ${port} 已被占用，请在服务设置中更换端口。`)
             : new Error("启动失败"),
         );
     }
@@ -104,6 +105,7 @@ export class ManagedKnowledge {
   status() {
     const config = this.config;
     return {
+      defaultManagedPort: DEFAULT_MANAGED_KNOWLEDGE_PORT,
       settings:
         config.mode === "external"
           ? {
@@ -190,7 +192,7 @@ export class ManagedKnowledge {
           stdio: ["ignore", "ignore", "ignore", "ipc"],
         },
       );
-      const url = await ready(child);
+      const url = await ready(child, port);
       if (!child.connected) throw new Error("知识库服务已退出。");
       this.running = { child, url, token };
       this.sessionId = randomUUID();

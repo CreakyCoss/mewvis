@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Knowledge } from "@mewvis/knowledge-sdk";
 import { startServer } from "../../../server/dist/server.js";
+import { testPort } from "../../../server/test/support/port.mjs";
 
 const { chromium } = await import(process.env.MEWVIS_PLAYWRIGHT_MODULE ?? "playwright");
 const root = await mkdtemp(join(tmpdir(), "knowledge-browser-"));
@@ -91,7 +92,8 @@ try {
     await openPage();
     await wait("连接知识库");
     assert.equal(await page.getByRole("radio", { name: /本地托管/ }).isChecked(), true);
-    assert.equal(await page.getByLabel("本机端口").inputValue(), "0");
+    const portInput = page.getByLabel("本机端口");
+    assert.equal(await portInput.inputValue(), "4318");
     assert.equal(await page.getByRole("switch").isChecked(), false);
     assert.equal(await page.locator(".knowledge-ui").count(), 0);
     await capture("new");
@@ -102,6 +104,10 @@ try {
     assert.equal(await page.getByLabel("服务地址").inputValue(), url + "/invalid-path");
     assert.equal((await status()).settings.mode, "disabled");
     await page.getByRole("radio", { name: /本地托管/ }).check();
+    await portInput.fill("0");
+    assert.equal(await portInput.evaluate((el) => el.validity.rangeUnderflow), true);
+    const port = await testPort();
+    await portInput.fill(String(port));
     await click("保存并启动");
     await expectWorkspace();
     await wait("添加知识库供应商");
@@ -128,6 +134,7 @@ try {
     await capture("provider");
     const managed = await status();
     assert.equal(managed.settings.autoStart, false);
+    assert.equal(new URL(managed.url).port, String(port));
     const directory = join(root, "docs");
     await mkdir(directory);
     const provider = page.getByRole("combobox", { name: "供应商" });
@@ -167,9 +174,9 @@ try {
     assert.equal(await page.getByLabel("检索问题").inputValue(), "海鸥计划归档联系人");
     assert.ok(await page.locator(".knowledge-hit").count());
     assert.equal(connectionReads(), before);
-    assert.equal((await status()).settings.port, 0);
+    assert.equal((await status()).settings.port, port);
     await openSettings();
-    assert.equal(await settings.getByLabel("本机端口").inputValue(), "0");
+    assert.equal(await settings.getByLabel("本机端口").inputValue(), String(port));
     await settings.getByRole("switch").click();
     await click("保存");
     await settings.waitFor({ state: "detached" });
@@ -227,6 +234,7 @@ try {
       click("重启"),
     ]);
     assert.notEqual((await status()).sessionId, previous);
+    assert.equal((await status()).url, managed.url);
     await expectWorkspace();
     await wait("查看原件");
     await openSettings();
@@ -284,14 +292,14 @@ try {
     await page.getByRole("switch").click();
     await click("仅保存");
     await wait("本地服务已停止");
-    assert.deepEqual((await status()).settings, { mode: "managed", autoStart: true, port: 0 });
+    assert.deepEqual((await status()).settings, { mode: "managed", autoStart: true, port: 4318 });
     await openSettings();
     await settings.getByLabel("本机端口").fill(new URL(url).port);
     await click("保存并启动");
-    await wait("该端口已被占用，请更换端口或使用 0。");
+    await wait(`端口 ${new URL(url).port} 已被占用，请在服务设置中更换端口。`);
     assert.equal((await status()).running, false);
     await openSettings();
-    await settings.getByLabel("本机端口").fill("0");
+    await settings.getByLabel("本机端口").fill(String(port));
     await click("保存并启动");
     await expectWorkspace();
     await openSettings();

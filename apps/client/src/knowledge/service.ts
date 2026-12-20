@@ -5,6 +5,7 @@ export type ExternalSettings = { mode: "external"; endpoint: string; token?: str
 export type KnowledgeSettings = { mode: "disabled" } | ManagedSettings | ExternalSettings;
 
 export interface KnowledgeServiceStatus {
+  defaultManagedPort: number;
   settings: { mode: "disabled" } | ManagedSettings | { mode: "external"; endpoint: string; hasToken: boolean };
   running: boolean;
   url?: string;

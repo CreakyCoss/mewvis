@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { createServer } from "vite";
 import { startServer } from "../../../server/dist/server.js";
+import { testPort } from "../../../server/test/support/port.mjs";
 import { webBackendConfig } from "./backend-proxy.mjs";
 const desktop = fileURLToPath(new URL("../../", import.meta.url));
 const fixture = fileURLToPath(new URL("../../../server/test/support/fixtures/runtime.mjs", import.meta.url));
@@ -313,7 +314,7 @@ test("knowledge consumers share lazy SDK sessions across routes and service chan
     'export { getKnowledgeClient } from "./src/knowledge"; export { knowledgeConnection } from "./src/knowledge/connection";',
   );
   t.after(connection.dispose);
-  const settings = { mode: "managed", autoStart: false, port: 0 };
+  const settings = { mode: "managed", autoStart: false, port: await testPort() };
   const command = (name, args = {}) => fetch("/api/commands/" + name, { method: "POST", body: JSON.stringify(args) });
   assert.equal(calls.length, 0, "importing the module must not connect");
   await command("save_knowledge_service_settings", { input: settings });

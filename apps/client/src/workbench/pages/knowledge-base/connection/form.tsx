@@ -30,7 +30,7 @@ export function ConnectionForm({
   const [endpoint, setEndpoint] = useState(saved.mode === "external" ? saved.endpoint : "");
   const [token, setToken] = useState("");
   const [clearToken, setClearToken] = useState(false);
-  const [port, setPort] = useState(saved.mode === "managed" ? String(saved.port) : "0");
+  const [port, setPort] = useState(String(saved.mode === "managed" ? saved.port : service.defaultManagedPort));
   const [autoStart, setAutoStart] = useState(saved.mode === "managed" && saved.autoStart);
   const [testing, setTesting] = useState(false);
   const [tested, setTested] = useState(false);
@@ -64,8 +64,8 @@ export function ConnectionForm({
 
   function save(launch: boolean) {
     if (mode === "external") return onSave(external);
-    if (!port || !Number.isInteger(Number(port)) || Number(port) < 0 || Number(port) > 65535) {
-      setError("请填写 0 至 65535 的整数端口。");
+    if (!port || !Number.isInteger(Number(port)) || Number(port) < 1 || Number(port) > 65535) {
+      setError("请填写 1 至 65535 的整数端口。");
       return;
     }
     onSave({ mode, port: Number(port), autoStart }, launch);
@@ -120,7 +120,7 @@ export function ConnectionForm({
                   className="h-10 font-normal"
                   type="number"
                   required
-                  min="0"
+                  min="1"
                   max="65535"
                   step="1"
                   value={port}
@@ -128,7 +128,7 @@ export function ConnectionForm({
                 />
               </label>
               <p className="text-xs leading-5 text-muted-foreground">
-                填 0 可自动分配可用端口。{restart && "更改端口后将立即重启服务。"}
+                默认使用 {service.defaultManagedPort}。{restart ? "保存后将重启服务。" : "端口被占用时不会自动切换。"}
                 {saved.mode === "external" && "切换后会清除原服务的地址和令牌。"}
               </p>
             </div>

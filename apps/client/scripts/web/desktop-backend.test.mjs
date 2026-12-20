@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { createInterface } from "node:readline";
 import { desktopPlatformFixture } from "../platform/desktop-fixture.mjs";
+import { testPort } from "../../../server/test/support/port.mjs";
 
 const resources =
   process.env.MEWVIS_TEST_DESKTOP_RESOURCES ?? fileURLToPath(new URL("../../../agent-runtime/dist/", import.meta.url));
@@ -167,12 +168,14 @@ test("packaged desktop backend runs outside the repository, authenticates HTTP/S
   const connection = api.knowledgeConnection;
   t.after(connection.dispose);
   await assert.rejects(api.getKnowledgeClient(), { code: "UNAVAILABLE" });
-  await connection.save({ mode: "managed", port: 0, autoStart: false });
+  const port = await testPort();
+  await connection.save({ mode: "managed", port, autoStart: false });
   await connection.control("start");
   const knowledge = await api.getKnowledgeClient();
   assert.equal(knowledge, connection.getSnapshot().client);
   assert.equal(knowledge.web, "standalone");
   const knowledgeUrl = connection.getSnapshot().service.url;
+  assert.equal(Number(new URL(knowledgeUrl).port), port);
   await knowledge.connections.create({ provider: "mock", name: "Packaged", config: {} });
   assert.equal((await knowledge.bases.list()).items[0].connectionName, "Packaged");
   assert.deepEqual(shellCalls, ["get_backend_connection"]);

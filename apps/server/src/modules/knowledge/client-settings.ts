@@ -13,6 +13,9 @@ import {
   type ConfigDatabase,
 } from "../../storage/config/database.js";
 
+// The standalone knowledge service listens on 4317 by default.
+export const DEFAULT_MANAGED_KNOWLEDGE_PORT = 4318;
+
 export type ClientSettings =
   | { mode: "disabled" }
   | { mode: "managed"; port: number; autoStart: boolean }
@@ -94,21 +97,26 @@ export class KnowledgeClientSettings {
   }
 
   private parse(input: JsonObject, previous?: ClientSettings): ClientSettings {
-    const { mode, port, autoStart } = input;
+    const { mode, autoStart } = input;
     if (mode === "disabled") {
       onlyKeys(input, ["mode"]);
       return { mode };
     }
     if (mode === "managed") {
       onlyKeys(input, ["mode", "port", "autoStart"]);
+      // Previously saved settings used 0 for automatic allocation.
+      const port =
+        input.port === undefined || input.port === 0
+          ? DEFAULT_MANAGED_KNOWLEDGE_PORT
+          : input.port;
       if (
         typeof autoStart !== "boolean" ||
         typeof port !== "number" ||
         !Number.isInteger(port) ||
-        port < 0 ||
+        port < 1 ||
         port > 65535
       )
-        invalid("请指定是否随应用启动，并填写 0 至 65535 的整数端口。");
+        invalid("请指定是否随应用启动，并填写 1 至 65535 的整数端口。");
       return { mode, port, autoStart };
     }
     if (mode !== "external") invalid("请选择知识库服务的连接方式。");

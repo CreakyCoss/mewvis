@@ -10,7 +10,7 @@ export function useConnectionSettings(connection: KnowledgeServiceConnection) {
   const settings = service?.settings;
   const managed = settings?.mode === "managed";
   const endpoint = settings?.mode === "external" ? settings.endpoint : service?.url;
-  const address = endpoint ?? (managed ? (settings.port ? "本机端口 " + settings.port : "自动分配端口") : "");
+  const address = endpoint ?? (managed ? "本机端口 " + settings.port : "");
 
   async function run(label: string, action: () => Promise<void>) {
     setBusy(label);
