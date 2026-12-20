@@ -49,7 +49,9 @@
     overscroll-behavior: contain;
   }
   .knowledge-menu {
-    min-width: 170px;
+    min-width: min(180px, 90cqw);
+    max-width: min(340px, 90cqw);
+    overflow-wrap: anywhere;
     max-height: var(--radix-dropdown-menu-content-available-height);
     padding: 6px;
   }

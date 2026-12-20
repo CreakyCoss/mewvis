@@ -78,6 +78,8 @@ packages/knowledge/service/
 
 连接 ID 和名称用于目录展示。配置内容使用 AES-256-GCM 加密，密钥首次保存时生成在同目录的 `credentials.key`，备份需同时保留两者。此方式无法防止同时读取数据库和密钥的本机用户访问配置。SDK 读取时只返回可见字段和已配置密钥的字段名。服务端不接受用户通过管理接口指定环境变量凭据引用。
 
+只有允许管理连接的本机服务才能打开系统目录选择器。macOS 使用系统脚本，Windows 使用 PowerShell 和 Windows Forms，Linux 图形桌面需要 Zenity 或 KDialog。通过 `--headless` 或 `startKnowledgeServer({ directoryPicker: false })` 可禁用弹窗。目录操作沿用连接管理的认证和来源检查，同一实例只允许同时打开一个窗口。内置供应商在测试、保存和打开连接时仍会校验目录。
+
 每个连接按需打开。多个服务端口可以共享配置，SQLite 业务目录继续执行单实例写入限制。修改或删除配置后，其他进程会检测版本并释放旧实例。移除记录不会删除业务数据。
 
 内置 SQLite 默认使用 `<directory>/originals` 保存原件并加载内置解析器。设置 `config.files: false` 可只启用文本能力。可信启动配置可通过 `config.attachmentStorage` 自定义[原件存储](knowledge-attachments.md)。当前支持本地原件，OSS/S3 和自定义存储会返回 `NOT_SUPPORTED`。

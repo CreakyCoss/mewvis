@@ -9,8 +9,20 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { DropdownMenu } from "radix-ui";
-import { X } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "design-system/components/ui/select";
+import {
+  Collapsible,
+  CollapsibleTrigger,
+  CollapsibleContent,
+} from "design-system/components/ui/collapsible";
 
 const Surface = createContext<HTMLDivElement | null>(null);
 
@@ -25,14 +37,88 @@ export function KnowledgeSurface({ children }: { children: ReactNode }) {
   );
 }
 
-export function KnowledgeMenu({ children }: { children: ReactNode }) {
+export function KnowledgeSelect({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  disabled,
+  required,
+}: {
+  id?: string;
+  label?: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+  required?: boolean;
+}) {
+  const root = useContext(Surface);
+  return (
+    <Select
+      value={value}
+      onValueChange={onChange}
+      disabled={!!disabled}
+      required={!!required}
+    >
+      <SelectTrigger id={id} aria-label={label}>
+        <SelectValue placeholder="请选择" />
+      </SelectTrigger>
+      {root && (
+        <SelectContent
+          container={root}
+          position="popper"
+          align="start"
+          collisionBoundary={root}
+          collisionPadding={8}
+          onEscapeKeyDown={(event) => event.stopPropagation()}
+        >
+          {options.map((item) => (
+            <SelectItem value={item.value} key={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      )}
+    </Select>
+  );
+}
+
+export function OptionsGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <Collapsible className="knowledge-options">
+      <CollapsibleTrigger asChild>
+        <Button type="button" variant="ghost" size="sm">
+          <ChevronRight />
+          {title}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>{children}</CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+export function KnowledgeMenu({
+  children,
+  align = "end",
+}: {
+  children: ReactNode;
+  align?: "start" | "end";
+}) {
   const root = useContext(Surface);
   if (!root) return null;
   return (
     <DropdownMenu.Portal container={root}>
       <DropdownMenu.Content
         className="knowledge-menu"
-        align="end"
+        align={align}
         sideOffset={4}
         collisionBoundary={root}
         collisionPadding={8}

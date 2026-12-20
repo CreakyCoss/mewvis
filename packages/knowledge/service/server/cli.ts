@@ -37,7 +37,7 @@ const usage = [
   "  --port <端口>      默认 4317，0 自动分配",
   "  --client-origin <源> 允许指定来源通过 SDK 跨域访问 API，可重复指定",
   "  --frame-origin <源> 允许指定来源内嵌网页，可重复指定",
-  "  --headless         只启动 API，不提供网页",
+  "  --headless         只启动 API，不提供网页或系统目录弹窗",
   ...(supportsDemo
     ? ["  --demo             空知识库中创建示例资料，便于测试"]
     : []),
@@ -123,6 +123,7 @@ export async function runKnowledgeCLI(staticDirectory?: string) {
         ...(values["frame-origin"]
           ? { frameOrigins: values["frame-origin"] }
           : {}),
+        ...(values.headless ? { directoryPicker: false } : {}),
         ...(!values.headless && staticDirectory ? { staticDirectory } : {}),
         ...(token ? { token } : {}),
         serviceOptions: {

@@ -5,6 +5,7 @@ import {
   KnowledgeError,
   type KnowledgeWorkspace,
 } from "@mewvis/knowledge-sdk";
+import { Input } from "design-system/components/ui/input";
 import { Button } from "design-system/components/ui/button";
 import { KnowledgeApp } from "@mewvis/knowledge-app";
 import "./styles.css";
@@ -68,9 +69,8 @@ function Standalone() {
             }}
           >
             <label htmlFor="knowledge-token">访问令牌</label>
-            <input
+            <Input
               id="knowledge-token"
-              className="knowledge-input"
               type="password"
               autoComplete="off"
               value={draft}

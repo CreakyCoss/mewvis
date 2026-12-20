@@ -104,41 +104,42 @@ try {
     await page.getByRole("radio", { name: /本地托管/ }).check();
     await click("保存并启动");
     await expectWorkspace();
-    await wait("供应商连接");
+    await wait("添加知识库供应商");
     assert.equal(await page.getByRole("dialog").count(), 0);
     assert.equal(connectionReads(), 1);
     await page.goBack();
     await page.getByPlaceholder("搜索知识库").waitFor();
     await page.goForward();
     await expectWorkspace();
-    await wait("供应商连接");
+    await wait("添加知识库供应商");
     await nav.getByTitle("知识库", { exact: true }).click();
     await page.getByPlaceholder("搜索知识库").waitFor();
     await openPage();
     await expectWorkspace();
-    await wait("供应商连接");
+    await wait("添加知识库供应商");
     assert.equal(connectionReads(), 1, "route changes reuse the host workspace");
     // A cached document releases the SDK session on pagehide and reconnects on restore.
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
     await page.locator(".knowledge-ui").first().waitFor({ state: "detached" });
     await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
     await expectWorkspace();
-    await wait("供应商连接");
+    await wait("添加知识库供应商");
     assert.equal(connectionReads(), 2);
     await capture("provider");
     const managed = await status();
     assert.equal(managed.settings.autoStart, false);
     const directory = join(root, "docs");
     await mkdir(directory);
-    await page.getByLabel("连接名称").fill("本地资料");
-    await page.getByRole("combobox", { name: "服务商" }).selectOption("builtin");
-    await page.getByLabel(/已有数据目录/).fill(directory);
-    await click("保存并切换");
+    const provider = page.getByRole("combobox", { name: "供应商" });
+    assert.equal(await provider.innerText(), "内置知识库");
+    await page.getByLabel("显示名称").fill("本地资料");
+    await page.getByLabel(/数据目录/).fill(directory);
+    await click("保存并继续");
     await wait("从一个知识库开始");
     await click("新建知识库");
     await page.getByLabel("知识库名称").fill("产品手册");
     await click("创建知识库");
-    await wait("让资料成为可检索的知识");
+    await wait("导入第一份文档");
     await page.getByRole("button", { name: "导入文档", exact: true }).first().click();
     const pdf = fileURLToPath(
       new URL("../../../../packages/knowledge/service/test/fixtures/local-knowledge.pdf", import.meta.url),
@@ -149,7 +150,11 @@ try {
     assert.ok(requests.includes(managed.url + "/api/knowledge"));
     assert.equal(await page.locator(".knowledge-app").count(), 1);
     assert.equal(await page.locator('iframe[title="知识库管理页面"]').count(), 0);
-    await click("关闭提示");
+    assert.equal(await page.getByLabel("检索问题").count(), 0);
+    assert.equal(await page.locator(".knowledge-rail").count(), 0);
+    await click("任务");
+    await wait("最近任务");
+    await click("检索");
     await page.getByLabel("检索问题").fill("海鸥计划归档联系人");
     await click("运行检索");
     await page.locator(".knowledge-hit").first().waitFor();
@@ -187,13 +192,16 @@ try {
       assert.ok((await response.arrayBuffer()).byteLength > 1024);
     }
     await click("切换供应商连接");
+    await page.getByRole("menuitem", { name: "管理供应商" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("连接名称").fill("只读资料");
-    await dialog.getByRole("combobox", { name: "服务商" }).selectOption("mock");
+    await click("新增连接");
+    await provider.click();
+    await page.locator(".knowledge-root").getByRole("option", { name: "只读示例" }).click();
+    await dialog.getByLabel("显示名称").fill("只读资料");
     await click("保存并切换");
     await wait("只读资料");
     await click("切换供应商连接");
-    await click("切换");
+    await page.getByRole("menuitemradio", { name: "本地资料" }).click();
     await wait("查看原件");
     await openSettings();
     await wait("在浏览器打开");
@@ -249,7 +257,7 @@ try {
     await click("关闭服务设置");
     await settings.waitFor({ state: "detached" });
     assert.ok(requests.includes(url + "/api/knowledge"));
-    await wait("检索测试");
+    await wait("检索知识库");
     await capture("headless");
     await page.reload();
     await wait("远程示例");
@@ -259,6 +267,7 @@ try {
       route.continue({ headers: { ...route.request().headers(), authorization: "Bearer expired" } }),
     );
     await click("切换供应商连接");
+    await page.getByRole("menuitem", { name: "管理供应商" }).click();
     await wait("服务认证已失效，请检查访问令牌。");
     assert.equal(new URL(page.url()).hash, "#/knowledge-base");
     await page.unroute(managementUrl);

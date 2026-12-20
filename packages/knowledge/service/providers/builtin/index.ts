@@ -13,9 +13,10 @@ const configSchema: ConfigurationSchema = {
   properties: {
     directory: {
       type: "string",
-      title: "已有数据目录（本机绝对路径）",
+      title: "数据目录",
+      format: "directory",
       description:
-        "首次打开时在此目录创建 SQLite 数据库，启用文件解析后原件也保存在这里。",
+        "选择服务所在电脑上可读写的专用目录。此处保存数据库和原件，不会自动导入已有文件。",
       minLength: 1,
     },
     chunkSize: {

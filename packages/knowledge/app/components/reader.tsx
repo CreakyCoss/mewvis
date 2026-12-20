@@ -6,7 +6,10 @@ import {
   LoaderCircle,
   Search,
   AlertCircle,
+  X,
 } from "lucide-react";
+import { Textarea } from "design-system/components/ui/textarea";
+import { KnowledgeSelect } from "./layers.js";
 import { Button } from "design-system/components/ui/button";
 import type {
   KnowledgeDocument,
@@ -117,6 +120,7 @@ export interface KnowledgeSearchPanelProps {
   readonly onQueryChange: (query: string) => void;
   readonly mode: KnowledgeSearchMode;
   readonly onModeChange: (mode: KnowledgeSearchMode) => void;
+  readonly onClose?: () => void;
   readonly onSearch: () => void;
   readonly onLocate: (hit: KnowledgeSearchHit) => void;
   readonly result?: KnowledgeSearchResult;
@@ -125,15 +129,30 @@ export interface KnowledgeSearchPanelProps {
 }
 export function KnowledgeSearchPanel(props: KnowledgeSearchPanelProps) {
   const id = useId();
+  const panel = useRef<HTMLElement>(null);
   const allowed = props.capabilities.methods.includes("search");
   return (
-    <aside className="knowledge-search-pane" aria-label="检索测试">
+    <aside
+      ref={panel}
+      className="knowledge-search-pane"
+      aria-label="检索知识库"
+    >
       <div className="knowledge-pane-heading">
         <Search size={24} />
         <div>
-          <h2>检索测试</h2>
+          <h2>检索知识库</h2>
           <p>{props.description ?? props.knowledgeBaseName}</p>
         </div>
+        {props.onClose && (
+          <Button
+            aria-label="关闭检索"
+            size="icon-sm"
+            variant="ghost"
+            onClick={props.onClose}
+          >
+            <X />
+          </Button>
+        )}
       </div>
       <form
         onSubmit={(event) => {
@@ -142,32 +161,39 @@ export function KnowledgeSearchPanel(props: KnowledgeSearchPanelProps) {
         }}
       >
         <label htmlFor={id + "-query"}>检索问题</label>
-        <textarea
+        <Textarea
           id={id + "-query"}
           value={props.query}
           onChange={(event) => props.onQueryChange(event.target.value)}
           placeholder="输入问题，查找相关资料…"
           rows={3}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              !event.nativeEvent.isComposing
+            ) {
+              event.preventDefault();
+              if (!props.pending) event.currentTarget.form?.requestSubmit();
+            }
+          }}
           maxLength={8192}
           disabled={!allowed}
         />
         <div className="knowledge-search-controls">
           {props.capabilities.searchModes.length > 0 && (
-            <select
-              aria-label="检索方式"
+            <KnowledgeSelect
+              label="检索方式"
               value={props.mode}
-              onChange={(event) =>
-                props.onModeChange(event.target.value as KnowledgeSearchMode)
-              }
               disabled={!allowed}
-            >
-              <option value="auto">自动选择</option>
-              {props.capabilities.searchModes.map((mode) => (
-                <option key={mode} value={mode}>
-                  {modeLabels[mode]}
-                </option>
-              ))}
-            </select>
+              onChange={(value) =>
+                props.onModeChange(value as KnowledgeSearchMode)
+              }
+              options={Array.from(
+                new Set(["auto", ...props.capabilities.searchModes]),
+                (value) => ({ value, label: modeLabels[value] ?? value }),
+              )}
+            />
           )}
           <Button
             variant="outline"
@@ -234,7 +260,16 @@ export function KnowledgeSearchPanel(props: KnowledgeSearchPanelProps) {
                     </p>
                     <Button
                       variant="link"
-                      onClick={() => props.onLocate(hit)}
+                      onClick={() => {
+                        props.onLocate(hit);
+                        // Only dismiss the panel when it overlays the document.
+                        if (
+                          panel.current &&
+                          getComputedStyle(panel.current).position ===
+                            "absolute"
+                        )
+                          props.onClose?.();
+                      }}
                       className="knowledge-locate"
                     >
                       {hit.location?.characters ? "定位到原文" : "打开文档"}{" "}
@@ -249,8 +284,8 @@ export function KnowledgeSearchPanel(props: KnowledgeSearchPanelProps) {
       ) : (
         <div className="knowledge-search-empty">
           <Search size={28} />
-          <h3>用一个问题验证资料</h3>
-          <p>查看命中的正文片段，并核对每一条出处。</p>
+          <h3>查找相关资料</h3>
+          <p>输入问题后按回车检索，Shift + 回车换行。</p>
         </div>
       )}
     </aside>

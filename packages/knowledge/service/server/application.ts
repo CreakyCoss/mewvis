@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, isAbsolute } from "node:path";
 import type { IncomingMessage } from "node:http";
 import {
   validateProviderConfig,
@@ -21,6 +21,10 @@ import {
 import { fail } from "../util.js";
 import type { StoredConnection } from "../storage/connections.js";
 import { openProvider } from "../providers/runtime.js";
+import {
+  nativeDirectoryPicker,
+  type DirectoryPicker,
+} from "./directory-picker.js";
 import { checkBrowserAddresses } from "./connections.js";
 import { loadKnowledgeConfiguration } from "./configuration.js";
 import {
@@ -31,6 +35,8 @@ import {
 export interface KnowledgeServerOptions {
   /** 固定连接默认只读。传入此目录可额外管理已保存的连接。 */
   readonly configDirectory?: string;
+  /** 仅限本机可管理部署，false 可禁用原生目录弹窗。 */
+  readonly directoryPicker?: DirectoryPicker | false;
   readonly configurationFile?: string;
   readonly access?: KnowledgeAccess;
   readonly allowedHosts?: readonly string[];
@@ -126,6 +132,9 @@ export async function startKnowledgeServer(
   const store = managed
     ? new (await import("../storage/connections.js")).ConnectionStore(directory)
     : undefined;
+  const picker =
+    managed && (options.directoryPicker ?? nativeDirectoryPicker());
+  let picking = false;
   const primary: ConnectionProfile | undefined = configuration
     ? {
         id: "primary",
@@ -217,7 +226,12 @@ export async function startKnowledgeServer(
         : origin && options.frameOrigins?.includes(origin)
           ? "embeddable"
           : "standalone";
-      return { enabled: !!store, providers: descriptors, web };
+      return {
+        enabled: !!store,
+        providers: descriptors,
+        web,
+        canSelectDirectory: !!picker,
+      };
     }
     if (action === "list")
       return [
@@ -228,6 +242,30 @@ export async function startKnowledgeServer(
     if (id === "primary" && primary)
       return fail("PERMISSION_DENIED", "启动连接不可修改。");
     if (!store) return fail("PERMISSION_DENIED", "仅允许本机管理连接。");
+    if (action === "selectDirectory") {
+      if (Object.keys(raw).length !== 1)
+        return fail("INVALID_ARGUMENT", "无效的目录选择请求。");
+      if (!picker) return fail("NOT_SUPPORTED", "请手动输入服务端目录。");
+      if (picking) return fail("CONFLICT", "已有目录选择窗口打开。");
+      picking = true;
+      try {
+        const directory = await picker(signal);
+        if (
+          directory !== null &&
+          (!isAbsolute(directory) || directory.includes("\0"))
+        )
+          throw Error();
+        return { directory };
+      } catch {
+        if (signal.aborted) return fail("ABORTED", "已取消选择目录。");
+        return fail(
+          "UNAVAILABLE",
+          "无法打开系统目录选择器，请手动输入服务端路径。",
+        );
+      } finally {
+        picking = false;
+      }
+    }
     if (action === "get" && typeof id === "string")
       return describe(store.get(id));
     if (action === "remove" && typeof id === "string") {

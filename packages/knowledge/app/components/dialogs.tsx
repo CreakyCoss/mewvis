@@ -9,7 +9,9 @@ import {
   Database,
 } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
-import { KnowledgeDialog } from "./layers.js";
+import { Input } from "design-system/components/ui/input";
+import { Textarea } from "design-system/components/ui/textarea";
+import { OptionsGroup, KnowledgeSelect, KnowledgeDialog } from "./layers.js";
 import {
   Tabs,
   TabsList,
@@ -65,7 +67,7 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
         }}
       >
         <label htmlFor={id + "-base-name"}>知识库名称</label>
-        <input
+        <Input
           id={id + "-base-name"}
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -76,7 +78,7 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
         <label htmlFor={id + "-base-description"}>
           描述 <span className="knowledge-muted">（选填）</span>
         </label>
-        <textarea
+        <Textarea
           id={id + "-base-description"}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
@@ -110,8 +112,7 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
 }
 
 export interface KnowledgeImportDialogProps {
-  readonly bases: readonly KnowledgeBase[];
-  readonly knowledgeBaseId: string;
+  readonly base: KnowledgeBase;
   readonly replacement?: KnowledgeDocument;
   readonly pending?: boolean;
   readonly idempotency?: boolean;
@@ -136,7 +137,7 @@ interface Entry {
 }
 export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
   const id = useId();
-  const [target, setTarget] = useState(props.knowledgeBaseId);
+  const { id: target, capabilities: caps } = props.base;
   const [preferredTab, setTab] = useState("files");
   const [entries, setEntries] = useState<Entry[]>([]);
   const [selected, setSelected] = useState("");
@@ -164,19 +165,13 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
       prepared.current.clear();
     };
   }, []);
-  const chosenBase = props.bases.find((base) => base.id === target);
-  const caps = chosenBase?.capabilities;
-  const { allowFiles, allowText } = importModes(
-    caps,
-
-    props.replacement,
-  );
+  const { allowFiles, allowText } = importModes(caps, props.replacement);
   const tab =
     allowFiles && (preferredTab === "files" || !allowText) ? "files" : "text";
-  const maximum = caps?.limits?.maxImportDocuments;
-  const extensions = allowFiles ? caps?.fileExtensions : undefined;
-  const limitBytes = caps?.limits?.maxAttachmentBytes;
-  const batchBytes = caps?.limits?.maxBatchBytes;
+  const maximum = caps.limits?.maxImportDocuments;
+  const extensions = allowFiles ? caps.fileExtensions : undefined;
+  const limitBytes = caps.limits?.maxAttachmentBytes;
+  const batchBytes = caps.limits?.maxBatchBytes;
   const describeBytes = (value: number) =>
     value < 1024
       ? value.toLocaleString() + " 字节"
@@ -198,13 +193,16 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
   const selectedEntry =
     entries.find((entry) => entry.id === selected) ?? entries[0];
   const preview = tab === "text" ? text : (selectedEntry?.preview?.text ?? "");
+  const showPreview =
+    !!preview ||
+    (tab === "files" && !!selectedEntry?.preview?.warnings?.length);
   const previewTitle =
     tab === "text"
       ? title
       : (selectedEntry?.preview?.title ?? selectedEntry?.name ?? "");
   const previewChars = Array.from(preview);
   const addFiles = async (files: readonly File[]) => {
-    if (busy || !allowFiles || !chosenBase) return;
+    if (busy || !allowFiles) return;
     setError("");
     if (props.replacement && files.length + entries.length > 1) {
       setError("替换文档时请只选择一个文件，或移除当前文件后重新选择。");
@@ -250,19 +248,19 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
         if (limitBytes !== undefined && file.size > limitBytes)
           throw new Error("单个文件最多 " + describeBytes(limitBytes) + "。");
         const attachment = await props.client.attachments.upload(
-          { knowledgeBaseId: chosenBase.id, file },
+          { knowledgeBaseId: target, file },
           { signal },
         );
         const ref = { knowledgeBaseId: target, attachmentId: attachment.id };
         prepared.current.set(id, async () => {
-          if (caps?.methods.includes("attachments.delete"))
+          if (caps.methods.includes("attachments.delete"))
             await props.client.attachments.delete(ref);
         });
         const result: Pick<Entry, "attachment" | "preview"> = { attachment };
         if (
           !signal.aborted &&
           !removed.current.has(id) &&
-          caps?.methods.includes("documents.preview")
+          caps.methods.includes("documents.preview")
         )
           result.preview = await props.client.documents.preview(ref, {
             signal,
@@ -319,7 +317,7 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
         submitted.current = new Set(
           tab === "files" ? ready.map((entry) => entry.id) : [],
         );
-        return props.idempotency && caps?.idempotency
+        return props.idempotency && caps.idempotency
           ? { idempotencyKey: receipt.current.key }
           : {};
       };
@@ -340,7 +338,7 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
       }
       if (!allowText || !title.trim() || !text.trim())
         throw new Error("请提供有效的标题与正文。");
-      const maxCharacters = caps?.limits?.maxDocumentCharacters;
+      const maxCharacters = caps.limits?.maxDocumentCharacters;
       if (
         maxCharacters !== undefined &&
         Array.from(text).length > maxCharacters
@@ -370,40 +368,15 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
   };
   return (
     <KnowledgeDialog
-      className="knowledge-import-dialog"
+      className={`knowledge-import-dialog ${showPreview ? "with-preview" : ""}`}
       icon={<Upload />}
       title={props.replacement ? "替换文档" : "导入文档"}
-      description="选择资料，确认内容后加入知识库。"
+      description={`导入到「${props.base.name}」`}
       busy={busy}
       onClose={props.onClose}
     >
-      <div className="knowledge-import-target">
-        <label htmlFor={id + "-import-base"}>导入到</label>
-        <select
-          id={id + "-import-base"}
-          value={target}
-          disabled={busy || Boolean(props.replacement) || entries.length > 0}
-          onChange={(event) => setTarget(event.target.value)}
-        >
-          {props.bases
-            .filter(
-              (base) =>
-                importModes(
-                  base.capabilities,
-
-                  props.replacement,
-                ).available,
-            )
-            .map((base) => (
-              <option key={base.id} value={base.id}>
-                {base.name}
-              </option>
-            ))}
-        </select>
-      </div>
       <div className="knowledge-import-body">
         <div className="knowledge-import-input">
-          <h3>添加资料</h3>
           <Tabs value={tab} onValueChange={setTab}>
             <TabsList variant="line">
               {allowFiles && (
@@ -452,9 +425,11 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
                   选择文件
                 </Button>
               </div>
-              <p className="knowledge-file-count">
-                已选文件 · {entries.length}
-              </p>
+              {entries.length > 0 && (
+                <p className="knowledge-file-count">
+                  已选文件 · {entries.length}
+                </p>
+              )}
               <div className="knowledge-file-list">
                 {entries.map((entry) => (
                   <div
@@ -514,7 +489,7 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
             </TabsContent>
             <TabsContent value="text">
               <label htmlFor={id + "-paste-title"}>文档标题</label>
-              <input
+              <Input
                 id={id + "-paste-title"}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -522,7 +497,7 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
                 disabled={busy}
               />
               <label htmlFor={id + "-paste-text"}>正文</label>
-              <textarea
+              <Textarea
                 id={id + "-paste-text"}
                 value={text}
                 onChange={(event) => setText(event.target.value)}
@@ -538,67 +513,72 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
             </p>
           ) : (
             <div className="knowledge-import-policy">
-              <label htmlFor={id + "-duplicate"}>遇到重复资料</label>
-              <select
-                id={id + "-duplicate"}
-                value={policy}
-                onChange={(event) =>
-                  setPolicy(event.target.value as typeof policy)
-                }
-                disabled={busy}
-              >
-                <option value="skip">跳过已有资料</option>
-                <option value="reject">报告重复错误</option>
-                <option value="replace">更新重复资料</option>
-              </select>
-              <p>由知识库服务识别重复资料。替换指定文档请从文档操作进入。</p>
+              <OptionsGroup title="更多选项">
+                <label htmlFor={id + "-duplicate"}>遇到重复资料</label>
+                <KnowledgeSelect
+                  id={id + "-duplicate"}
+                  value={policy}
+                  onChange={(v) => setPolicy(v as typeof policy)}
+                  disabled={busy}
+                  options={[
+                    { value: "skip", label: "跳过已有资料" },
+                    { value: "reject", label: "报告重复错误" },
+                    { value: "replace", label: "更新重复资料" },
+                  ]}
+                />
+                <p>由知识库服务识别重复资料。替换指定文档请从文档操作进入。</p>
+              </OptionsGroup>
             </div>
           )}
         </div>
-        <div className="knowledge-import-preview">
-          <div className="knowledge-preview-heading">
-            <h3>内容预览</h3>
-            <p>
-              {previewTitle || "尚未选择资料"}
-              <span>
-                {preview ? `约 ${previewChars.length.toLocaleString()} 字` : ""}
-              </span>
-            </p>
-          </div>
-          <div className="knowledge-preview-paper">
-            {preview ? (
-              <KnowledgeDocumentView
-                showTitle
-                document={{
-                  id: "preview",
-                  knowledgeBaseId: target,
-                  title: previewTitle || "正文",
-                  text: previewChars.slice(0, 20_000).join(""),
-                  state: "ready",
-                }}
-              />
-            ) : (
-              <div className="knowledge-preview-empty">
-                <FileText size={32} />
-                <p>
-                  {selectedEntry?.attachment && tab === "files"
-                    ? "文件已上传。此服务将在提交后处理文件，不提供正文预览。"
-                    : "添加资料后，在这里核对正文内容。"}
-                </p>
-              </div>
-            )}
-          </div>
-          {(previewChars.length > 20_000 ||
-            (tab === "files" && selectedEntry?.preview?.truncated)) && (
-            <p className="knowledge-muted">当前仅显示部分预览内容。</p>
-          )}
-          {tab === "files" &&
-            selectedEntry?.preview?.warnings?.map((warning, index) => (
-              <p className="knowledge-warning" key={index}>
-                {warning}
+        {showPreview ? (
+          <div className="knowledge-import-preview">
+            <div className="knowledge-preview-heading">
+              <h3>内容预览</h3>
+              <p>
+                {previewTitle || "尚未选择资料"}
+                <span>
+                  {preview
+                    ? `约 ${previewChars.length.toLocaleString()} 字`
+                    : ""}
+                </span>
               </p>
-            ))}
-        </div>
+            </div>
+            <div className="knowledge-preview-paper">
+              {preview ? (
+                <KnowledgeDocumentView
+                  showTitle
+                  document={{
+                    id: "preview",
+                    knowledgeBaseId: target,
+                    title: previewTitle || "正文",
+                    text: previewChars.slice(0, 20_000).join(""),
+                    state: "ready",
+                  }}
+                />
+              ) : (
+                <div className="knowledge-preview-empty">
+                  <FileText size={32} />
+                  <p>
+                    {selectedEntry?.attachment && tab === "files"
+                      ? "文件已上传。此服务将在提交后处理文件，不提供正文预览。"
+                      : "添加资料后，在这里核对正文内容。"}
+                  </p>
+                </div>
+              )}
+            </div>
+            {(previewChars.length > 20_000 ||
+              (tab === "files" && selectedEntry?.preview?.truncated)) && (
+              <p className="knowledge-muted">当前仅显示部分预览内容。</p>
+            )}
+            {tab === "files" &&
+              selectedEntry?.preview?.warnings?.map((warning, index) => (
+                <p className="knowledge-warning" key={index}>
+                  {warning}
+                </p>
+              ))}
+          </div>
+        ) : null}
       </div>
       <div className="knowledge-import-footer">
         <div>
@@ -607,7 +587,7 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
               ? "正在准备资料…"
               : `已准备 ${tab === "text" ? (text.trim() ? 1 : 0) : ready.length} 份文档`}
           </p>
-          {caps?.methods.includes("jobs.list") && (
+          {caps.methods.includes("jobs.list") && (
             <small>导入进度可在任务中查看。</small>
           )}
         </div>

@@ -1,8 +1,6 @@
 import "./styles/surface.css";
 import "./styles/workspace.css";
 import "./styles/components.css";
-import { Database } from "lucide-react";
-import { PageHeader } from "design-system/components/page-header";
 import { Button } from "design-system/components/ui/button";
 import { KnowledgeSurface } from "./components/layers.js";
 import { App } from "./App.js";
@@ -26,11 +24,6 @@ export function KnowledgeApp({ knowledge }: KnowledgeAppProps) {
         app
       ) : (
         <section className="knowledge-ui knowledge-setup">
-          <PageHeader
-            className="knowledge-header"
-            title="知识库"
-            icon={<Database />}
-          />
           <div className="knowledge-setup-body">
             {settings ? (
               app

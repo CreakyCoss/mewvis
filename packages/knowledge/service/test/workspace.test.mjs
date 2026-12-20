@@ -231,3 +231,92 @@ test("search on a selected connection sends a single v2 RPC and never sends prov
   await Promise.all([kb.close(), kb.close()]);
   await assert.rejects(kb.search(params), { code: "UNAVAILABLE" });
 });
+
+test("directory selection is explicit, cancellable and independent from saving a profile", async (t) => {
+  let calls = 0;
+  const { knowledge, root } = await setup(t, {
+    directoryPicker: async (signal) => {
+      signal.throwIfAborted();
+      return ++calls === 1 ? root : null;
+    },
+  });
+  assert.equal(knowledge.system.canSelectDirectory, true);
+  assert.equal(
+    (await knowledge.providers.get("builtin")).configSchema.properties.directory
+      .format,
+    "directory",
+  );
+  assert.equal(calls, 0);
+  assert.equal(await knowledge.system.selectDirectory(), root);
+  assert.equal(await knowledge.system.selectDirectory(), null);
+  assert.deepEqual(await knowledge.connections.list(), []);
+  assert.deepEqual(await readdir(root), ["config"]);
+});
+
+test("disabled and restricted deployments cannot invoke directory selection", async (t) => {
+  for (const options of [
+    { directoryPicker: false },
+    {
+      access: { subjectId: "reader" },
+      configuration: { provider: "mock", config: {} },
+      directoryPicker: () => assert.fail("unexpected picker"),
+    },
+  ]) {
+    const { knowledge, endpoint } = await setup(t, options);
+    assert.equal(knowledge.system.canSelectDirectory, false);
+    await assert.rejects(knowledge.system.selectDirectory(), {
+      code: "NOT_SUPPORTED",
+    });
+    const response = await fetch(endpoint + "/api/knowledge/connections", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ action: "selectDirectory" }),
+    });
+    assert.equal(
+      (await response.json()).error.code,
+      options.access ? "PERMISSION_DENIED" : "NOT_SUPPORTED",
+    );
+  }
+});
+
+test("one local picker at a time, no client-supplied arguments, and no picker error details", async (t) => {
+  const entered = Promise.withResolvers();
+  const picked = Promise.withResolvers();
+  let calls = 0;
+  const { knowledge, endpoint, root } = await setup(t, {
+    directoryPicker: async () => {
+      if (++calls === 1) {
+        entered.resolve();
+        return picked.promise;
+      }
+      if (calls === 2) throw new Error("private OS diagnostic");
+      return null;
+    },
+  });
+  const badRequest = await fetch(endpoint + "/api/knowledge/connections", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      action: "selectDirectory",
+      config: { directory: root },
+    }),
+  });
+  assert.equal((await badRequest.json()).error.code, "INVALID_ARGUMENT");
+  assert.equal(calls, 0);
+  const first = knowledge.system.selectDirectory();
+  await entered.promise;
+  try {
+    await assert.rejects(knowledge.system.selectDirectory(), {
+      code: "CONFLICT",
+    });
+  } finally {
+    picked.resolve(root);
+  }
+  assert.equal(await first, root);
+  await assert.rejects(
+    knowledge.system.selectDirectory(),
+    (e) =>
+      e.code === "UNAVAILABLE" && !e.message.includes("private OS diagnostic"),
+  );
+  assert.equal(await knowledge.system.selectDirectory(), null);
+});

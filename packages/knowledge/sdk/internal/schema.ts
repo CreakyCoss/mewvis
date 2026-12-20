@@ -149,7 +149,11 @@ function checkSchema(field: ConfigurationField): void {
       (!Number.isSafeInteger(field.minLength) || field.minLength < 0)
     )
       invalid("schema.minLength");
-    if (field.format !== undefined && field.format !== "uri")
+    if (
+      field.format !== undefined &&
+      field.format !== "uri" &&
+      field.format !== "directory"
+    )
       invalid("schema.format");
   } else if (field.type === "integer" || field.type === "number") {
     fields("minimum", "maximum");

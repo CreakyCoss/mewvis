@@ -1,165 +1,16 @@
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type {
-  ConfigurationField,
   KnowledgeWorkspace,
   KnowledgeProviderDescriptor,
-  KnowledgeJsonValue,
   KnowledgeMetadata,
 } from "@mewvis/knowledge-sdk";
 import { Button } from "design-system/components/ui/button";
-import { KnowledgeDialog } from "./layers.js";
+import { Database, Plus } from "lucide-react";
+import { Input } from "design-system/components/ui/input";
+import { Field } from "./field.js";
+import { KnowledgeDialog, KnowledgeSelect } from "./layers.js";
 import type { ConnectionProfile } from "../index.js";
 import { connectionError } from "../hooks/use-provider-connections.js";
-
-function Field({
-  name,
-  rule,
-  required,
-  value = rule.default,
-  change,
-}: {
-  name: string;
-  rule: ConfigurationField;
-  required: boolean;
-  value: KnowledgeJsonValue | undefined;
-  change: (value: KnowledgeJsonValue | undefined) => void;
-}) {
-  const label = rule.title ?? name;
-  if (rule.type === "object") {
-    const fields = (value ?? {}) as KnowledgeMetadata;
-    const children = (
-      <fieldset>
-        {name && required && <legend>{label}</legend>}
-        {Object.entries(rule.properties).map(([key, field]) => (
-          <Field
-            key={key}
-            name={key}
-            rule={field}
-            required={!!rule.required?.includes(key) && (required || !!value)}
-            value={fields[key]}
-            change={(v) => {
-              const next = { ...fields };
-              if (v === undefined) delete next[key];
-              else next[key] = v;
-              change(Object.keys(next).length || required ? next : undefined);
-            }}
-          />
-        ))}
-      </fieldset>
-    );
-    return name && !required ? (
-      <details>
-        <summary>{label}</summary>
-        {children}
-      </details>
-    ) : (
-      children
-    );
-  }
-  if (rule.type === "array") {
-    const entries = (value ?? []) as readonly KnowledgeJsonValue[];
-    return (
-      <fieldset>
-        <legend>{label}</legend>
-        {entries.map((item, i) => (
-          <div key={i}>
-            <Field
-              name={label + " " + (i + 1)}
-              rule={rule.items}
-              required
-              value={item}
-              change={(v) =>
-                change(
-                  entries.map((entry, j) => (i === j ? (v ?? null) : entry)),
-                )
-              }
-            />
-            <Button
-              variant="ghost"
-              type="button"
-              onClick={() => change(entries.filter((_, j) => i !== j))}
-            >
-              移除
-            </Button>
-          </div>
-        ))}
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => change([...entries, rule.items.default ?? null])}
-        >
-          添加{label}
-        </Button>
-      </fieldset>
-    );
-  }
-  return (
-    <label>
-      {rule.type === "boolean" ? (
-        <>
-          <input
-            type="checkbox"
-            checked={value === true}
-            onChange={(e) => change(e.target.checked)}
-          />{" "}
-          {label}
-        </>
-      ) : (
-        <>
-          {label}
-          {required ? " *" : ""}
-          {rule.type === "string" && rule.enum ? (
-            <select
-              className="knowledge-input"
-              required={required}
-              value={String(value ?? "")}
-              onChange={(e) => change(e.target.value || undefined)}
-            >
-              <option value="">请选择</option>
-              {rule.enum.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              className="knowledge-input"
-              autoComplete="off"
-              required={required}
-              {...(rule.type === "string"
-                ? {
-                    type: rule.writeOnly
-                      ? "password"
-                      : rule.format === "uri"
-                        ? "url"
-                        : "text",
-                    minLength: rule.minLength,
-                  }
-                : {
-                    type: "number",
-                    min: rule.minimum,
-                    max: rule.maximum,
-                    step: rule.type === "integer" ? 1 : "any",
-                  })}
-              value={String(value ?? "")}
-              onChange={(e) =>
-                change(
-                  !e.target.value
-                    ? undefined
-                    : rule.type === "string"
-                      ? e.target.value
-                      : e.target.valueAsNumber,
-                )
-              }
-            />
-          )}
-        </>
-      )}
-      {rule.description && <small>{rule.description}</small>}
-    </label>
-  );
-}
 
 export function Connections({
   knowledge,
@@ -180,19 +31,25 @@ export function Connections({
   onRemove: (id: string) => Promise<void>;
   onClose: () => void;
 }) {
+  const id = useId();
+  const picker = useRef<AbortController | undefined>(undefined);
+  useEffect(() => () => picker.current?.abort(), []);
+  const [adding, setAdding] = useState(!profiles.length);
   const [editing, setEditing] = useState<ConnectionProfile>();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(providers[0]?.name ?? "");
   const [provider, setProvider] = useState(providers[0]?.id ?? "");
   const [config, setConfig] = useState<KnowledgeMetadata>({});
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(initialError);
+  useEffect(() => setError(initialError), [initialError]);
   const [test, setTest] = useState("");
   const descriptor = providers.find((d) => d.id === provider);
   function edit(profile?: ConnectionProfile) {
     setConfirmRemove(false);
     setEditing(profile);
-    setName(profile?.name ?? "");
+    setAdding(!profile);
+    setName(profile?.name ?? providers[0]?.name ?? "");
     setProvider(profile?.provider ?? providers[0]?.id ?? "");
     setConfig(profile?.config ?? {});
     setError("");
@@ -210,10 +67,27 @@ export function Connections({
       setPending(false);
     }
   }
+  function selectDirectory(change: (directory: string) => void) {
+    void run(async () => {
+      const controller = new AbortController();
+      picker.current = controller;
+      try {
+        const directory = await knowledge.system.selectDirectory({
+          signal: controller.signal,
+        });
+        if (directory !== null && !controller.signal.aborted) change(directory);
+      } catch {
+        if (!controller.signal.aborted)
+          setError("目录选择未完成，请重试或手动输入服务端路径。");
+      } finally {
+        picker.current = undefined;
+      }
+    });
+  }
   const active = profiles.find((p) => p.id === activeId);
   const content = (
     <>
-      {profiles.length > 0 && (
+      {profiles.length > 0 && !editing && !adding && (
         <div className="knowledge-profile-list">
           {profiles.map((p) => (
             <div key={p.id}>
@@ -253,6 +127,12 @@ export function Connections({
           ))}
         </div>
       )}
+      {providers.length > 0 && !editing && !adding && profiles.length > 0 && (
+        <Button type="button" variant="outline" onClick={() => edit()}>
+          <Plus />
+          新增连接
+        </Button>
+      )}
       {error && (
         <p role="alert" className="knowledge-error">
           {error}
@@ -263,7 +143,7 @@ export function Connections({
           {test}
         </p>
       )}
-      {providers.length > 0 && (
+      {providers.length > 0 && (editing || adding || !profiles.length) && (
         <form
           onChange={() => {
             setConfirmRemove(false);
@@ -284,48 +164,48 @@ export function Connections({
           }}
         >
           <fieldset disabled={pending}>
-            {(profiles.length > 0 || editing) && (
+            {profiles.length > 0 && (
               <div className="knowledge-profile-heading">
                 <h3>{editing ? "编辑连接" : "新增连接"}</h3>
-                {editing && (
-                  <Button type="button" variant="ghost" onClick={() => edit()}>
-                    新增连接
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => {
+                    edit();
+                    setAdding(false);
+                  }}
+                >
+                  返回列表
+                </Button>
               </div>
             )}
-            <label>
-              连接名称
-              <input
-                className="knowledge-input"
+            <div>
+              <label htmlFor={id + "-provider"}>供应商</label>
+              <KnowledgeSelect
+                id={id + "-provider"}
+                value={provider}
+                options={providers.map((d) => ({ value: d.id, label: d.name }))}
+                disabled={!!editing || pending}
+                onChange={(value) => {
+                  if (!name.trim() || name === descriptor?.name)
+                    setName(providers.find((d) => d.id === value)?.name ?? "");
+                  setProvider(value);
+                  setConfig({});
+                  setError("");
+                  setTest("");
+                }}
+              />
+            </div>
+            <div>
+              <label htmlFor={id + "-name"}>显示名称</label>
+              <Input
+                id={id + "-name"}
                 value={name}
                 required
+                maxLength={120}
                 onChange={(e) => setName(e.target.value)}
               />
-            </label>
-            <label>
-              服务商
-              <select
-                className="knowledge-input"
-                value={provider}
-                disabled={!!editing}
-                onChange={(e) => {
-                  setProvider(e.target.value);
-                  setConfig({});
-                }}
-              >
-                {!descriptor && (
-                  <option value={provider} disabled>
-                    该服务商不可用
-                  </option>
-                )}
-                {providers.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            </div>
             {!!editing?.configuredSecrets?.length && (
               <small>
                 密钥留空会沿用已保存的值，更换服务地址时请重新填写。
@@ -343,7 +223,17 @@ export function Connections({
                 }}
                 value={config}
                 required
-                change={(v) => setConfig(v as KnowledgeMetadata)}
+                change={(v) => {
+                  setTest("");
+                  setConfirmRemove(false);
+                  setError("");
+                  setConfig(v as KnowledgeMetadata);
+                }}
+                pick={
+                  knowledge.system.canSelectDirectory
+                    ? selectDirectory
+                    : undefined
+                }
               />
             )}
             {editing && confirmRemove ? (
@@ -366,6 +256,7 @@ export function Connections({
                       void run(async () => {
                         await onRemove(editing.id);
                         edit();
+                        setAdding(false);
                       })
                     }
                   >
@@ -410,7 +301,7 @@ export function Connections({
                   测试连接
                 </Button>
                 <Button type="submit" disabled={!descriptor || !name.trim()}>
-                  {pending ? "处理中…" : "保存并切换"}
+                  {pending ? "处理中…" : activeId ? "保存并切换" : "保存并继续"}
                 </Button>
               </div>
             )}
@@ -424,11 +315,14 @@ export function Connections({
   if (!activeId)
     return (
       <section className="knowledge-connections knowledge-setup-panel">
-        <h2>供应商连接</h2>
+        <span className="knowledge-icon-tile">
+          <Database />
+        </span>
+        <h2>{profiles.length ? "供应商连接" : "添加知识库供应商"}</h2>
         <p className="knowledge-muted">
           {profiles.length
             ? "请选择已有连接或添加供应商。"
-            : "选择供应商并填写连接信息，开始使用知识库。"}
+            : "服务已连接。选择供应商，配置知识库的数据来源。"}
         </p>
         {content}
       </section>

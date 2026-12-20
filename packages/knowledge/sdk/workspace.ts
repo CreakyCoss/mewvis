@@ -49,6 +49,11 @@ export interface KnowledgeWorkspace {
   readonly canManage: boolean;
   /** Whether a web page is served and can be embedded by this caller. */
   readonly web: "none" | "standalone" | "embeddable";
+  readonly system: {
+    readonly canSelectDirectory: boolean;
+    /** 在服务的本机桌面上选择已有目录，用户取消时返回 null。 */
+    selectDirectory(options?: { signal?: AbortSignal }): Promise<string | null>;
+  };
   readonly providers: {
     list(): Promise<readonly KnowledgeProviderDescriptor[]>;
     get(id: string): Promise<KnowledgeProviderDescriptor>;
@@ -255,6 +260,8 @@ export async function connectKnowledgeService(
   if (
     !isRecord(info) ||
     !Array.isArray(info.providers) ||
+    (info.canSelectDirectory !== undefined &&
+      typeof info.canSelectDirectory !== "boolean") ||
     (info.web !== undefined &&
       info.web !== "none" &&
       info.web !== "standalone" &&
@@ -273,6 +280,7 @@ export async function connectKnowledgeService(
   );
   if (new Set(descriptors.map((entry) => entry.id)).size !== descriptors.length)
     invalid();
+  const canSelectDirectory = info.enabled && info.canSelectDirectory === true;
   const connections: KnowledgeWorkspace["connections"] = {
     async list() {
       const list = await manage("list");
@@ -336,6 +344,26 @@ export async function connectKnowledgeService(
   return {
     canManage: info.enabled,
     web: info.web ?? "none",
+    system: {
+      canSelectDirectory,
+      async selectDirectory({ signal } = {}) {
+        check();
+        if (!canSelectDirectory)
+          throw new KnowledgeError({
+            code: "NOT_SUPPORTED",
+            message: "当前服务不支持选择目录，请手动输入服务端路径。",
+          });
+        const response = await manage("selectDirectory", {}, signal);
+        if (!isRecord(response)) return invalid();
+        const path = response.directory;
+        if (
+          path !== null &&
+          (typeof path !== "string" || !path || path.includes("\0"))
+        )
+          return invalid();
+        return path;
+      },
+    },
     providers: {
       async list() {
         check();

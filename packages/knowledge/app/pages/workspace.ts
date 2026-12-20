@@ -44,7 +44,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const [documentId, setDocumentId] = useState("");
   const [version, setVersion] = useState(0);
   const [probeVersion, setProbeVersion] = useState(0);
-  const [sidebar, setSidebar] = useState(false);
+  const [sidebar, setSidebar] = useState(true);
   const [dialog, setDialog] = useState<KnowledgeDialog>();
   const [notice, setNotice] = useState<{
     text: string;
@@ -148,17 +148,19 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     version,
     base?.capabilities.limits?.maxPageSize,
   );
+  const canReadDocument = !!base && can("documents.get");
   const documentState = useLoad(
     useCallback(
       async (signal: AbortSignal) => {
-        if (!baseId || !documentId || !can("documents.get")) return undefined;
+        if (!baseId || !documentId || !canReadDocument) return undefined;
         return client.documents.get(
           { knowledgeBaseId: baseId, documentId },
           { signal },
         );
       },
-      [client, baseId, documentId, version, can],
+      [client, baseId, documentId, canReadDocument],
     ),
+    version,
   );
   const chunkLoader = useCallback(
     (input: { cursor?: string; limit?: number }, signal: AbortSignal) =>
@@ -173,14 +175,19 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     version,
     base?.capabilities.limits?.maxPageSize,
   );
+  const [jobVersion, setJobVersion] = useState(0);
+  const refreshJobs = useCallback(
+    () => setJobVersion((version) => version + 1),
+    [],
+  );
   const jobLoader = useCallback(
     (input: { cursor?: string; limit?: number }, signal: AbortSignal) =>
       client.jobs.list({ ...input, knowledgeBaseId: baseId }, { signal }),
     [client, baseId],
   );
   const jobs = usePages(
-    baseId && can("jobs.list") && view === "tasks" ? jobLoader : undefined,
-    version,
+    base && can("jobs.list") ? jobLoader : undefined,
+    version + jobVersion,
     base?.capabilities.limits?.maxPageSize,
   );
 
@@ -199,14 +206,14 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   useEffect(() => {
     if (
       selectedBase.error &&
-      !(
-        view === "tasks" &&
-        selectedBase.error instanceof KnowledgeError &&
-        selectedBase.error.code === "NOT_FOUND"
-      )
-    )
-      fail(selectedBase.error);
-  }, [selectedBase.error, view, fail]);
+      selectedBase.error instanceof KnowledgeError &&
+      ["NOT_FOUND", "PERMISSION_DENIED"].includes(selectedBase.error.code)
+    ) {
+      setBaseId(bases.items[0]?.id ?? "");
+      return;
+    }
+    if (selectedBase.error) fail(selectedBase.error);
+  }, [selectedBase.error, bases.items, fail]);
   useEffect(() => {
     for (const error of [
       bases.error,
@@ -230,10 +237,11 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     setEvidence(undefined);
     setDocumentId("");
     setMode("auto");
+    setQuery("");
     setSearching(false);
   }, [client, baseId]);
   useEffect(() => {
-    if (!bases.items.length) return;
+    if (!bases.items.length || bases.pending) return;
     if (!baseId) {
       let saved: string | null = null;
       try {
@@ -252,9 +260,9 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
           : bases.items[0]!.id,
       );
     }
-  }, [bases.items, bases.hasMore, baseId, description?.serviceId, view]);
+  }, [bases.items, bases.hasMore, bases.pending, baseId, description]);
   useEffect(() => {
-    if (!can("documents.list")) return;
+    if (!can("documents.list") || !canReadDocument) return;
     if (
       documents.items.length &&
       (!documentId ||
@@ -269,13 +277,20 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       !documents.items.length
     )
       setDocumentId("");
-  }, [documents.items, documents.pending, documents.hasMore, documentId, can]);
+  }, [
+    documents.items,
+    documents.pending,
+    documents.hasMore,
+    documentId,
+    can,
+    canReadDocument,
+  ]);
   useEffect(() => {
     if (!description) return;
     try {
       setSidebar(
-        localStorage.getItem(`knowledge:${description.serviceId}:sidebar`) ===
-          "true",
+        localStorage.getItem(`knowledge:${description.serviceId}:sidebar`) !==
+          "false",
       );
     } catch {
       /* optional */
@@ -347,18 +362,23 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     base,
   ]);
   useEffect(() => {
+    if (view === "tasks") refreshJobs();
+  }, [view, refreshJobs]);
+  useEffect(() => {
     if (
-      view !== "tasks" ||
+      jobs.pending ||
+      jobs.error ||
       !jobs.items.some((job) => activeStates.has(job.state))
     )
       return;
-    const timer = setTimeout(refresh, 1500);
+    const timer = setTimeout(refreshJobs, 1500);
     return () => clearTimeout(timer);
-  }, [jobs.items, view, refresh]);
+  }, [jobs.items, jobs.pending, jobs.error, refreshJobs]);
 
   const selectBase = useCallback(
     (id: string) => {
       setBaseId(id);
+      setView("workspace");
       try {
         localStorage.setItem(`knowledge:${description?.serviceId}:base`, id);
       } catch {
@@ -419,6 +439,12 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     },
     [busy, fail],
   );
+  useEffect(() => {
+    if (notice?.tone !== "success") return;
+    const timer = setTimeout(() => setNotice(undefined), 4500);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
   const search = useCallback(async () => {
     if (!base || !query.trim() || !can("search")) return;
     searchController.current?.abort();
@@ -492,20 +518,28 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     documents,
     documentId,
     setDocumentId,
-    document: documentState.data,
+    document:
+      canReadDocument &&
+      documentState.data?.knowledgeBaseId === baseId &&
+      documentState.data.id === documentId
+        ? documentState.data
+        : undefined,
     documentPending: documentState.pending,
     chunks,
     jobs,
+    refreshJobs,
     version,
     refresh,
     can,
+    showReader: Boolean(
+      (can("documents.list") || documentId) && can("documents.get"),
+    ),
     sidebar,
     toggleSidebar,
     dialog,
     setDialog,
     notice,
     setNotice,
-    activeJob,
     busy,
     run,
     fail,

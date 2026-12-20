@@ -168,7 +168,7 @@ export type ConfigurationField = {
       readonly type: "string";
       readonly enum?: readonly string[];
       readonly minLength?: number;
-      readonly format?: "uri";
+      readonly format?: "uri" | "directory";
     }
 );
 export interface KnowledgeProviderDescriptor {

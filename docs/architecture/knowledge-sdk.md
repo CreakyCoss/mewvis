@@ -32,6 +32,7 @@ try {
 
 | 接口 | 行为 |
 | --- | --- |
+| `system.canSelectDirectory`、`system.selectDirectory({ signal }?)` | 查询服务是否支持本机目录弹窗。用户确认后返回绝对路径，取消返回 `null` |
 | `providers.list()`、`providers.get(id)` | 返回服务端允许添加的服务商及其配置字段和默认值 |
 | `connections.list()`、`connections.get(id)` | 获取连接 ID、名称、服务商、可见配置和已设置的密钥字段名 |
 | `connections.test({ provider, config }, id?)` | 仅检查连接，编辑已有配置时可传入原连接 ID |
@@ -43,6 +44,8 @@ try {
 | `search({ targets, query })` | 按连接分组检索，结果保留连接 ID |
 
 同一服务商可保存多个连接，不同连接可能返回相同知识库 ID。宿主应保存 `connectionId` 和 `knowledgeBaseId` 这一对标识，并按返回的能力决定哪些操作可用。
+
+供应商可将字符串字段标记为 `format: "directory"`。页面在服务支持时显示目录选择按钮，仅在用户点击后调用 `knowledge.system.selectDirectory()`。返回值用于填充字段，保存仍需调用连接管理接口。手动填写时使用服务所在电脑的路径。
 
 ## 选择供应商和连接
 

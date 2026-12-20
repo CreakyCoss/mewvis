@@ -3,7 +3,9 @@ import type { PageLoader } from "./helpers.js";
 
 export function useLoad<T>(
   loader: ((signal: AbortSignal) => Promise<T>) | undefined,
+  version = 0,
 ) {
+  const previousLoader = useRef(loader);
   const [state, setState] = useState<{
     data?: T;
     pending: boolean;
@@ -11,7 +13,14 @@ export function useLoad<T>(
   }>({ pending: Boolean(loader) });
   useEffect(() => {
     const controller = new AbortController();
-    setState({ pending: Boolean(loader) });
+    // Keep the open document visible during background refreshes of the same resource.
+    const refreshing = loader && previousLoader.current === loader;
+    previousLoader.current = loader;
+    setState((old) =>
+      refreshing && old.data !== undefined
+        ? { data: old.data, pending: true }
+        : { pending: Boolean(loader) },
+    );
     if (loader)
       void loader(controller.signal).then(
         (data) => {
@@ -22,7 +31,7 @@ export function useLoad<T>(
         },
       );
     return () => controller.abort();
-  }, [loader]);
+  }, [loader, version]);
   return state;
 }
 
