@@ -10,19 +10,19 @@
 
 ## 在宿主中连接
 
-打开「新知识库」进入 `#/knowledge-service`。首次使用时默认未配置。原设置页的试用开关已移除，原启动设置不迁移。
+打开「新知识库」进入 `#/knowledge-base`。首次使用时显示「连接知识库」，默认选中「本地托管」，端口为 `0`，随应用启动默认关闭。连接成功后直接进入工作台。
 
 | 连接方式 | 保存后 | 宿主退出时 |
 | --- | --- | --- |
-| 已有服务 | 前端 SDK 连接本地或远程服务，后续启动应用时自动连接 | 释放客户端，服务继续运行 |
+| 已有服务 | 前端 SDK 连接本地或远程服务，下次打开「新知识库」时自动连接 | 释放客户端，服务继续运行 |
 | 本地托管 | 「仅保存」写入配置，「保存并启动」同时启动本地进程 | 释放客户端并关闭由当前宿主启动的子进程 |
 
 ### 已有服务
 
-在服务端允许新页面显示的宿主来源。以宿主 Web 地址 `http://127.0.0.1:1420` 为例，下面的命令同时允许 API 直连和整页嵌入。
+在服务端允许新页面显示的宿主来源。以宿主 Web 地址 `http://127.0.0.1:1420` 为例，下面的命令允许宿主通过 SDK 直连。
 
 ```bash
-pnpm start:knowledge --port 4317 --client-origin http://127.0.0.1:1420 --frame-origin http://127.0.0.1:1420
+pnpm start:knowledge --port 4317 --client-origin http://127.0.0.1:1420
 ```
 
 在「已有服务」填写 `http://127.0.0.1:4317` 及可选访问令牌。「测试连接」使用临时 SDK 客户端，不改动当前连接。远程部署填写浏览器可访问的服务根地址，优先使用 HTTPS。非回环监听需配置令牌和固定供应商连接，管理权限由服务决定。
@@ -35,44 +35,61 @@ pnpm start:knowledge --port 4317 --client-origin http://127.0.0.1:1420 --frame-o
 
 宿主后端负责连接设置、凭证和进程控制。每个托管进程为宿主前端使用独立的临时令牌。服务在宿主数据根目录下的 `knowledge/` 中自行维护供应商配置。默认数据根目录是 `~/.mewvis`。停用连接会保留供应商配置和知识库数据。
 
-### 业务调用
+### 宿主页面
 
-`apps/client/src/knowledge-client/` 在工作台初始化时建立连接。页面和业务模块通过同一 SDK 直接请求知识库服务，宿主后端不转发目录、上传或检索请求。服务切换或重启时模块会释放旧客户端。同一端口重新启动也会建立新会话。
+宿主只注册一条 `knowledge-base` 路由，对应 `apps/client/src/workbench/pages/knowledge-base/index.tsx`。页面订阅宿主的共享连接，根据连接状态切换内容，地址保持不变。
+
+- 已连接时，顶栏显示连接方式、状态和服务地址。点击「服务设置」打开右侧抽屉，可以修改连接、管理托管进程或停用连接。打开和关闭抽屉时保留工作台内容。
+- 本地托管服务已停止时，页面提供「启动服务」和「服务设置」。连接失败或认证失效时，可以重试或修改设置。
+- 确认停用后回到首次配置页面。知识库数据和供应商配置会保留。
+
+当前工作台使用下方的共享组件。宿主也可以在页面入口换成自行实现的工作台，继续使用同一个 SDK 实例调用目录、上传和检索等接口。宿主后端只管理服务连接配置和进程。
+
+即使服务用 `--headless` 启动，宿主也能显示完整工作台。提供独立网页的服务还可从「服务设置」选择「在浏览器打开」。网页自行认证，地址中不携带令牌。
+
+### 宿主共享连接
+
+`apps/client/src/knowledge` 管理当前窗口的 SDK 服务连接。首次订阅或主动获取客户端时，模块会读取已保存的服务状态并连接可用的服务。并发调用共用同一次连接，切换宿主路由只取消对应页面的订阅。打开页面或读取客户端都不会自动启动已停止的托管进程。
+
+React 页面使用 `useKnowledgeConnection()` 订阅状态。普通 TypeScript 代码可以直接调用 `getKnowledgeClient()`，无需先进入「新知识库」。
 
 ```ts
-import { getKnowledgeClient } from "@/knowledge-client";
+import { getKnowledgeClient } from "@/knowledge";
 
-const knowledge = await getKnowledgeClient();
-const { items, unavailable } = await knowledge.bases.list();
+async function listAvailableBases() {
+  const client = await getKnowledgeClient();
+  return client.bases.list();
+}
 ```
 
-列表会标出暂时不可用的连接。服务提供整页并允许嵌入时，「管理知识库」打开内嵌页面。仅提供独立网页时可以「在浏览器打开」。纯 API 服务隐藏这两个入口。网页单独认证，宿主不会在页面地址中传递令牌。
+服务未配置、已停止或连接失败时，`getKnowledgeClient()` 会拒绝请求。业务模块在每次操作前获取当前客户端，避免长期持有旧实例。共享客户端由宿主统一关闭。通过 `client.open(id)` 单独打开的供应商连接由调用方关闭。
+
+宿主持续监听服务变化。切换或重启服务时，即使端口不变，也会根据新的会话 ID 重连。仅修改「随应用启动」会保留当前连接。停止、停用、认证失效或窗口退出时，宿主会释放共享客户端。「随应用启动」由宿主后端独立执行。
 
 ## 嵌入页面
 
-管理页面和自定义页面都可使用 [SDK](knowledge-sdk.md)。宿主也可以直接挂载整页组件。
+宿主工作台与独立网页都直接引用 `@mewvis/knowledge-app`。组件唯一的属性 `knowledge` 接收 [SDK](knowledge-sdk.md) 的 `Knowledge.connect` 返回值。可以在整页或有明确高度的容器内使用。
 
 ```tsx
-import { Knowledge } from "@mewvis/knowledge-sdk";
 import { KnowledgeApp } from "@mewvis/knowledge-app";
+import type { KnowledgeWorkspace } from "@mewvis/knowledge-sdk";
 
-const knowledge = await Knowledge.connect({ endpoint: location.origin });
-const page = <KnowledgeApp knowledge={knowledge} />;
+function Workspace({ client }: { client: KnowledgeWorkspace }) {
+  return <KnowledgeApp knowledge={client} />;
+}
 ```
 
-| 属性 | 约定 |
-| --- | --- |
-| `knowledge` | 必传。调用方创建并最终关闭的服务客户端 |
-| `initialConnectionId` | 默认打开列表首项，无记录时进入连接管理 |
-| `manageConnections` | 可设为 false 隐藏管理入口，服务端授权仍独立生效 |
-| `preferences` | 可选的页面偏好读写对象，仅需 `getItem` 和 `setItem` |
-| `onUnauthenticated` | 可选的重新认证回调 |
+- 宿主页面通过 `@/knowledge` 的 `useKnowledgeConnection()` 取得已连接的实例。其他应用可以自行管理实例。
+- 独立网页由 `app/standalone/main.tsx` 启动，调用 `Knowledge.connect` 连接当前网页来源 `location.origin`。需要认证时由网页收集令牌。
+- 调用方管理服务连接的创建、重新认证和关闭。组件内部的 `useProviderConnections()` 打开列表中的首个供应商连接，并在切换或卸载时释放自己打开的业务客户端。是否允许管理供应商由服务返回的 `canManage` 决定。没有连接且允许管理时，页面直接显示供应商配置表单。
 
-`app/index.tsx` 提供入口和初始化界面，`app/connections.ts` 使用 SDK 加载和切换连接。`app/App.tsx` 组织工作台、管理页和任务中心。页面只释放自己打开的业务客户端。配置不再经过浏览器存储或宿主的读写回调。
+页面在浏览器中记录所选知识库和文档导航状态。禁用本地存储时仍可使用。服务端保存供应商配置。
 
-不同端口属于不同来源。`--client-origin` 允许指定来源的浏览器通过 SDK 访问 API，`--frame-origin` 控制网页嵌入，两者独立授权。默认都关闭。每个参数可以重复指定，必须填写含协议和端口的完整来源，不接受通配符、路径或查询参数。
+不同端口属于不同来源。`--client-origin` 允许指定来源的浏览器通过 SDK 访问 API，`--frame-origin` 仅控制 iframe 网页嵌入。宿主挂载 React 组件只需 API 授权。默认都关闭。每个参数可以重复指定，必须填写含协议和端口的完整来源，不接受通配符、路径或查询参数。
 
-嵌入构建需支持 React、CSS 和 Vite 的 `?url` 资源导入。示例见 `app/standalone`。独立构建会将 PDF.js 字符映射和字体复制到 `/assets/pdf-cmaps/` 和 `/assets/pdf-fonts/`，嵌入页面也需要提供这些资源。页面样式由包入口引入，主题与 Tailwind 扫描配置参考 `standalone/styles.css`。
+`KnowledgeApp` 入口会引入页面样式。宿主加载 `design-system/theme.css` 后，设计系统会声明自身的 Tailwind 扫描范围。宿主无需通过 `@source` 扫描知识库包的内部目录。
+
+组件通过 Vite 的资源导入加载 PDF.js Worker、字符映射和字体，宿主无需注册知识库插件或配置静态资源路径。
 
 ## 启动
 
@@ -101,9 +118,9 @@ pnpm start:knowledge --config /absolute/path/to/knowledge.json --port 4318
 
 完整应用和纯服务模式共用相同数据与生命周期。SIGINT/SIGTERM 会停止 HTTP 请求并关闭服务；未发布任务遵循[恢复机制](knowledge-service.md)。
 
-## 服务连接
+## 供应商连接
 
-在本机启动独立网页，点击工具栏的「默认服务」或左侧齿轮打开「服务连接」。一次只使用一个连接。切换连接会清空问题、命中、打开的文档和任务视图，已提交的任务继续在原服务执行。
+首次使用时在页面内配置供应商。已有连接时，点击工具栏的连接名称或左侧齿轮打开「供应商连接」。一次只使用一个连接。切换连接会清空问题、命中、打开的文档和任务视图，已提交的任务继续在原服务执行。
 
 - 选择「只读示例」，试搜「出差怎么报销」。该服务仅有目录与检索，返回证据和页码，不提供文档列表、附件或任务。输入没有匹配的词可检查空结果。
 - 要验证转发，在另一个终端用独立空目录启动第二个实例。执行 `pnpm start:knowledge --data /absolute/path/to/second --port 4318 --headless --demo`，将完整地址 `http://127.0.0.1:4318/api/knowledge` 填入服务地址。先测试，再保存并切换。测试依次检查服务描述、探测状态和读取一条目录记录，检索结果另在工作台验证。

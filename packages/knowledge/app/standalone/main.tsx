@@ -1,32 +1,39 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { KnowledgeError } from "@mewvis/knowledge-sdk";
+import {
+  Knowledge,
+  KnowledgeError,
+  type KnowledgeWorkspace,
+} from "@mewvis/knowledge-sdk";
 import { Button } from "design-system/components/ui/button";
-import { KnowledgeApp, type KnowledgeAppProps } from "../index.js";
-import { standalone } from "./environment.js";
+import { KnowledgeApp } from "@mewvis/knowledge-app";
 import "./styles.css";
 
 function Standalone() {
-  const [props, setProps] = useState<KnowledgeAppProps>();
+  const [client, setClient] = useState<KnowledgeWorkspace>();
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   useEffect(
     () => () => {
-      void props?.knowledge.close();
+      void client?.close();
     },
-    [props],
+    [client],
   );
-  const login = useCallback(() => setProps(undefined), []);
   async function connect(token: string, signal?: AbortSignal) {
     setError("");
     setBusy(true);
     try {
-      const options = await standalone(token, signal);
+      const workspace = await Knowledge.connect({
+        endpoint: location.origin,
+        token,
+        ...(signal ? { signal } : {}),
+        onUnauthenticated: () => setClient(undefined),
+      });
       if (!signal?.aborted) {
         setDraft("");
-        setProps(options);
-      } else await options.knowledge.close();
+        setClient(workspace);
+      } else await workspace.close();
     } catch (e) {
       if (
         !signal?.aborted &&
@@ -43,33 +50,48 @@ function Standalone() {
     void connect("", controller.signal);
     return () => controller.abort();
   }, []);
-  if (props) return <KnowledgeApp {...props} onUnauthenticated={login} />;
+  if (client) return <KnowledgeApp knowledge={client} />;
   return (
-    <main className="knowledge-connect knowledge-ui">
-      <h1>连接知识库</h1>
-      <p>输入此服务的访问令牌，继续使用知识库。</p>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void connect(draft.trim());
-        }}
-      >
-        <label htmlFor="knowledge-token">访问令牌</label>
-        <input
-          id="knowledge-token"
-          className="knowledge-input"
-          type="password"
-          autoComplete="off"
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          required
-        />
-        {error && <p role="alert">{error}</p>}
-        <Button type="submit" disabled={busy || !draft.trim()}>
-          {busy ? "连接中…" : "连接"}
-        </Button>
-      </form>
-    </main>
+    <div className="knowledge-root">
+      {busy && !draft ? (
+        <main className="knowledge-connect knowledge-ui" role="status">
+          正在连接知识库…
+        </main>
+      ) : (
+        <main className="knowledge-connect knowledge-ui">
+          <h1>连接知识库</h1>
+          <p>输入此服务的访问令牌，继续使用知识库。</p>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              void connect(draft.trim());
+            }}
+          >
+            <label htmlFor="knowledge-token">访问令牌</label>
+            <input
+              id="knowledge-token"
+              className="knowledge-input"
+              type="password"
+              autoComplete="off"
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              required
+            />
+            {error && <p role="alert">{error}</p>}
+            <Button type="submit" disabled={busy || !draft.trim()}>
+              {busy ? "连接中…" : "连接"}
+            </Button>
+          </form>
+        </main>
+      )}
+    </div>
   );
 }
+// The embedded app inherits its theme. Only the standalone document owns this preference.
+const preference = window.matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  document.documentElement.classList.toggle("dark", preference.matches);
+}
+applyTheme();
+preference.addEventListener("change", applyTheme);
 createRoot(document.getElementById("root")!).render(<Standalone />);

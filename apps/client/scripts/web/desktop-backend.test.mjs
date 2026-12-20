@@ -148,7 +148,7 @@ test("packaged desktop backend runs outside the repository, authenticates HTTP/S
   const compiled = await build({
     stdin: {
       contents:
-        'export * from "./src/knowledge-client/index.ts"; export { getLlmSettings } from "./src/api/llm.ts"; export { initializeConfigDatabase } from "./src/api/recovery.ts"; export { readEvents } from "./src/transport/sse.ts";',
+        'export { knowledgeConnection } from "./src/knowledge/connection"; export { getKnowledgeClient } from "./src/knowledge"; export { getLlmSettings } from "./src/api/llm.ts"; export { initializeConfigDatabase } from "./src/api/recovery.ts"; export { readEvents } from "./src/transport/sse.ts";',
       resolveDir: desktop,
     },
     bundle: true,
@@ -164,14 +164,19 @@ test("packaged desktop backend runs outside the repository, authenticates HTTP/S
   const [settings, status] = await Promise.all([api.getLlmSettings(), api.initializeConfigDatabase()]);
   assert.ok(Array.isArray(settings.providers));
   assert.equal(status.setupError, null);
-  await api.saveKnowledgeSettings({ mode: "managed", port: 0, autoStart: false });
-  await api.controlKnowledgeService("start");
+  const connection = api.knowledgeConnection;
+  t.after(connection.dispose);
+  await assert.rejects(api.getKnowledgeClient(), { code: "UNAVAILABLE" });
+  await connection.save({ mode: "managed", port: 0, autoStart: false });
+  await connection.control("start");
   const knowledge = await api.getKnowledgeClient();
-  assert.equal(knowledge.web, "embeddable");
-  const knowledgeUrl = api.useKnowledgeClient.getState().service.url;
+  assert.equal(knowledge, connection.getSnapshot().client);
+  assert.equal(knowledge.web, "standalone");
+  const knowledgeUrl = connection.getSnapshot().service.url;
   await knowledge.connections.create({ provider: "mock", name: "Packaged", config: {} });
   assert.equal((await knowledge.bases.list()).items[0].connectionName, "Packaged");
   assert.deepEqual(shellCalls, ["get_backend_connection"]);
+  connection.dispose();
   globalThis.fetch = nativeFetch;
 
   let response = await fetch(`${url}/api/commands/get_llm_settings`, {

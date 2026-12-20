@@ -61,11 +61,15 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const refresh = useCallback(() => setVersion((value) => value + 1), []);
   const fail = useCallback(
     (error: unknown) => {
-      if (error instanceof KnowledgeError && error.code === "UNAUTHENTICATED")
-        props.onUnauthenticated?.();
+      if (
+        error instanceof KnowledgeError &&
+        error.code === "UNAUTHENTICATED" &&
+        props.onConnectionSettings
+      )
+        props.onConnectionSettings();
       else setNotice({ text: errorText(error), tone: "error" });
     },
-    [props.onUnauthenticated],
+    [props.onConnectionSettings],
   );
   const connection = useLoad(
     useCallback(
@@ -233,10 +237,9 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     if (!baseId) {
       let saved: string | null = null;
       try {
-        saved =
-          props.preferences?.getItem(
-            `knowledge:${description?.serviceId}:base`,
-          ) ?? null;
+        saved = localStorage.getItem(
+          `knowledge:${description?.serviceId}:base`,
+        );
       } catch {
         /* preferences are optional */
       }
@@ -249,14 +252,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
           : bases.items[0]!.id,
       );
     }
-  }, [
-    bases.items,
-    bases.hasMore,
-    baseId,
-    description?.serviceId,
-    props.preferences,
-    view,
-  ]);
+  }, [bases.items, bases.hasMore, baseId, description?.serviceId, view]);
   useEffect(() => {
     if (!can("documents.list")) return;
     if (
@@ -278,14 +274,13 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     if (!description) return;
     try {
       setSidebar(
-        props.preferences?.getItem(
-          `knowledge:${description.serviceId}:sidebar`,
-        ) === "true",
+        localStorage.getItem(`knowledge:${description.serviceId}:sidebar`) ===
+          "true",
       );
     } catch {
       /* optional */
     }
-  }, [description?.serviceId, props.preferences]);
+  }, [description?.serviceId]);
   useEffect(() => () => searchController.current?.abort(), [client]);
 
   useEffect(() => {
@@ -365,20 +360,17 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     (id: string) => {
       setBaseId(id);
       try {
-        props.preferences?.setItem(
-          `knowledge:${description?.serviceId}:base`,
-          id,
-        );
+        localStorage.setItem(`knowledge:${description?.serviceId}:base`, id);
       } catch {
         /* optional */
       }
     },
-    [description?.serviceId, props.preferences],
+    [description?.serviceId],
   );
   const toggleSidebar = useCallback(() => {
     setSidebar((old) => {
       try {
-        props.preferences?.setItem(
+        localStorage.setItem(
           `knowledge:${description?.serviceId}:sidebar`,
           String(!old),
         );
@@ -387,7 +379,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       }
       return !old;
     });
-  }, [description?.serviceId, props.preferences]);
+  }, [description?.serviceId]);
   const mutationOptions = useCallback(
     (target = base): KnowledgeMutationOptions =>
       (target?.capabilities.idempotency ??

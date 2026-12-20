@@ -95,6 +95,7 @@
     "@mewvis/chat-contracts": "workspace:*",
     "@mewvis/client-platform": "workspace:*",
     "@mewvis/extension-host": "workspace:*",
+    "@mewvis/knowledge-app": "workspace:*",
     "@mewvis/knowledge-sdk": "workspace:*",
     "@mewvis/product-config": "workspace:*",
     "ajv": "^8.20.0",

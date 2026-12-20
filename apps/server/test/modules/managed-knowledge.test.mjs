@@ -100,7 +100,7 @@ test("manual controls, auto-start and SDK sessions are independent even at a fix
   assert.ok(
     page.headers
       .get("content-security-policy")
-      .includes("frame-ancestors " + s.server.url),
+      .includes("frame-ancestors 'none'"),
   );
   const connection = await s.connection(started);
   assert.ok(connection.token);
@@ -113,7 +113,7 @@ test("manual controls, auto-start and SDK sessions are independent even at a fix
     code: "PERMISSION_DENIED",
   });
   const client = await browserClient(connection, s.server.url);
-  assert.equal(client.web, "embeddable");
+  assert.equal(client.web, "standalone");
   const profile = await client.connections.create({
     provider: "mock",
     name: "Example",

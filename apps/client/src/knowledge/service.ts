@@ -13,6 +13,8 @@ export interface KnowledgeServiceStatus {
 }
 
 export const readService = () => invoke<KnowledgeServiceStatus>("get_knowledge_service_status");
+export const controlService = (action: "start" | "stop" | "restart") =>
+  invoke<KnowledgeServiceStatus>(action + "_knowledge_service");
 export const saveService = (input: KnowledgeSettings) =>
   invoke<KnowledgeServiceStatus>("save_knowledge_service_settings", { input });
 

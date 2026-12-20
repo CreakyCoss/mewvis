@@ -22,7 +22,7 @@ type MenuItem = {
 const primaryNavItems: MenuItem[] = [
   { to: "/apps", label: "应用", icon: Blocks },
   { to: "/knowledge", label: "知识库", icon: Database },
-  { to: "/knowledge-service", label: "新知识库", icon: DatabaseZap },
+  { to: "/knowledge-base", label: "新知识库", icon: DatabaseZap },
   { to: "/agents", label: "智能体", icon: Bot },
   { to: "/skills", label: "技能", icon: Wrench },
   { to: "/extensions", label: "插件", icon: Puzzle },

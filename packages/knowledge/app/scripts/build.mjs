@@ -17,15 +17,10 @@ if (compiler.status !== 0) process.exit(compiler.status ?? 1);
 await cp(new URL("styles/", root), new URL("dist/styles/", root), {
   recursive: true,
 });
-await build({ configFile: new URL("vite.config.ts", root).pathname });
 const pdfRoot = new URL("../", import.meta.resolve("pdfjs-dist/build/pdf.mjs"));
-await cp(
-  new URL("cmaps/", pdfRoot),
-  new URL("dist/client/assets/pdf-cmaps/", root),
-  { recursive: true },
-);
-await cp(
-  new URL("standard_fonts/", pdfRoot),
-  new URL("dist/client/assets/pdf-fonts/", root),
-  { recursive: true },
-);
+for (const dir of ["cmaps", "standard_fonts"]) {
+  await cp(new URL(dir, pdfRoot), new URL("dist/pdf-assets/" + dir, root), {
+    recursive: true,
+  });
+}
+await build({ configFile: new URL("vite.config.ts", root).pathname });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openProfile } from "../dist/connections.js";
+import { openProfile } from "../dist/hooks/use-provider-connections.js";
 import { Knowledge } from "@mewvis/knowledge-sdk";
 import { startKnowledgeServer } from "@mewvis/knowledge-service/server";
 import { mkdtemp, rm } from "node:fs/promises";

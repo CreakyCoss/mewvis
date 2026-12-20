@@ -41,6 +41,7 @@ test("only the service endpoint can be used to connect, and provider discovery i
     { endpoint, provider: "sample" },
     { endpoint, config: {} },
     { endpoint, apiKey: "sensitive" },
+    { endpoint, onUnauthenticated: true },
   ]) {
     await assert.rejects(Knowledge.connect({ ...options, fetch }), {
       code: "INVALID_ARGUMENT",
@@ -73,6 +74,51 @@ test("only the service endpoint can be used to connect, and provider discovery i
   await service.close();
   await assert.rejects(service.providers.list(), { code: "UNAVAILABLE" });
 });
+test("only an established service session losing authentication requests login", async () => {
+  let expired = true;
+  let notifications = 0;
+  const actions = [];
+  const options = {
+    endpoint: "http://localhost:4317",
+    onUnauthenticated: () => notifications++,
+    async fetch(_url, init) {
+      const { action } = JSON.parse(init.body);
+      actions.push(action);
+      if (!expired && action === "info")
+        return Response.json({ enabled: true, providers: [] });
+      return new Response("denied", { status: 401 });
+    },
+  };
+  const denied = { code: "UNAUTHENTICATED" };
+  await assert.rejects(Knowledge.connect(options), denied);
+  assert.equal(notifications, 0);
+  expired = false;
+  const workspace = await Knowledge.connect(options);
+  await assert.rejects(
+    workspace.connections.test({ provider: "mock", config: {} }),
+    denied,
+  );
+  await new Promise(setImmediate);
+  assert.equal(notifications, 0);
+  expired = true;
+  await Promise.all([
+    assert.rejects(workspace.connections.list(), denied),
+    assert.rejects(workspace.connections.list(), denied),
+  ]);
+  await new Promise(setImmediate);
+  assert.equal(notifications, 1);
+  assert.deepEqual(actions, [
+    "info",
+    "info",
+    "test",
+    "info",
+    "list",
+    "list",
+    "info",
+  ]);
+  await workspace.close();
+});
+
 test("registration rejects invalid schemas and never includes default credentials", () => {
   const register = (rule) =>
     parseProviderDescriptor({

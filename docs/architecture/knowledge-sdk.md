@@ -26,6 +26,8 @@ try {
 
 `endpoint` 可以指向服务根地址或完整 RPC 地址。启用认证时传入 `token`。`Knowledge.connect` 只接收知识库服务的地址、可选访问令牌和请求选项。服务端返回的 `canManage` 表示能否修改连接配置。供应商地址和 API Key 在连接建立后通过配置接口提交。
 
+可在 `Knowledge.connect` 中传入 `onUnauthenticated` 回调。初次连接认证失败时，调用直接抛出错误。连接成功后若请求返回 401，SDK 会向服务确认凭据是否失效。只有服务本身拒绝凭据才通知调用方重新认证，供应商密钥失效由供应商配置页面处理。
+
 跨域使用 SDK 时，服务端需将页面来源加入 `clientOrigins`。`knowledge.web` 描述当前调用方可以使用的页面入口。`none` 表示纯 API 服务，`standalone` 表示可在浏览器打开，`embeddable` 表示还可在当前来源内嵌。详见[宿主连接方式](knowledge-app.md#在宿主中连接)。
 
 | 接口 | 行为 |

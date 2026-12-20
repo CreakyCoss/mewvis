@@ -13,14 +13,9 @@ import {
 } from "lucide-react";
 import { PageHeader } from "design-system/components/page-header";
 import { Button } from "design-system/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "design-system/components/ui/dialog";
+import { KnowledgeDialog } from "./components/layers.js";
 import { Connections } from "./components/connections.js";
-import type { useConnections } from "./connections.js";
+import type { useProviderConnections } from "./hooks/use-provider-connections.js";
 import type { WorkspaceProps } from "./pages/types.js";
 import {
   KnowledgeBaseDialog,
@@ -48,9 +43,9 @@ const OriginalViewer = lazy(() =>
 export function App({
   connections,
 }: {
-  connections: ReturnType<typeof useConnections>;
+  connections: ReturnType<typeof useProviderConnections>;
 }) {
-  const { active, manageConnections, showSettings, preferences } = connections;
+  const { active, manageConnections, showSettings } = connections;
   return (
     <>
       {active && (
@@ -58,9 +53,7 @@ export function App({
           key={active.revision}
           client={active.client}
           serviceLabel={active.name}
-          {...(preferences ? { preferences } : {})}
           {...(manageConnections ? { onConnectionSettings: showSettings } : {})}
-          onUnauthenticated={connections.onUnauthenticated}
         />
       )}
       {connections.settings && manageConnections && (
@@ -84,51 +77,39 @@ function Confirmation({ workspace: w }: { workspace: KnowledgeWorkspace }) {
   const dialog = w.dialog;
   if (dialog?.kind !== "confirm") return null;
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !w.busy) w.setDialog(undefined);
-      }}
+    <KnowledgeDialog
+      className="knowledge-confirm-dialog"
+      title={dialog.title}
+      description={dialog.description}
+      busy={w.busy}
+      onClose={() => w.setDialog(undefined)}
     >
-      <DialogContent
-        className="knowledge-ui knowledge-confirm-dialog"
-        showCloseButton={!w.busy}
-        onEscapeKeyDown={(event) => {
-          if (w.busy) event.preventDefault();
-        }}
-        onInteractOutside={(event) => {
-          if (w.busy) event.preventDefault();
-        }}
-      >
-        <DialogTitle>{dialog.title}</DialogTitle>
-        <DialogDescription>{dialog.description}</DialogDescription>
-        {error && (
-          <p className="knowledge-error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="knowledge-dialog-actions">
-          <Button
-            variant="outline"
-            onClick={() => w.setDialog(undefined)}
-            disabled={w.busy}
-          >
-            取消
-          </Button>
-          <Button
-            variant={dialog.destructive ? "destructive" : "default"}
-            disabled={w.busy}
-            onClick={() => {
-              void w
-                .run(dialog.action)
-                .catch((reason) => setError(errorText(reason)));
-            }}
-          >
-            {w.busy ? "提交中…" : "确认"}
-          </Button>
-        </div>
-      </DialogContent>
-    </Dialog>
+      {error && (
+        <p className="knowledge-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="knowledge-dialog-actions">
+        <Button
+          variant="outline"
+          onClick={() => w.setDialog(undefined)}
+          disabled={w.busy}
+        >
+          取消
+        </Button>
+        <Button
+          variant={dialog.destructive ? "destructive" : "default"}
+          disabled={w.busy}
+          onClick={() => {
+            void w
+              .run(dialog.action)
+              .catch((reason) => setError(errorText(reason)));
+          }}
+        >
+          {w.busy ? "提交中…" : "确认"}
+        </Button>
+      </div>
+    </KnowledgeDialog>
   );
 }
 
@@ -153,7 +134,7 @@ function Workspace(props: WorkspaceProps) {
         ? "部分能力可用"
         : "服务不可用";
   return (
-    <div className="knowledge-ui knowledge-app has-navigation">
+    <div className="knowledge-ui knowledge-app">
       <nav className="knowledge-rail" aria-label="知识库导航">
         <Button
           variant="ghost"
@@ -189,8 +170,8 @@ function Workspace(props: WorkspaceProps) {
         <Button
           variant="ghost"
           size="icon"
-          aria-label={props.onConnectionSettings ? "服务连接" : "连接状态"}
-          title={props.onConnectionSettings ? "服务连接" : "连接状态"}
+          aria-label={props.onConnectionSettings ? "供应商连接" : "连接状态"}
+          title={props.onConnectionSettings ? "供应商连接" : "连接状态"}
           onClick={
             props.onConnectionSettings ??
             (() => w.setDialog({ kind: "status" }))
@@ -218,29 +199,31 @@ function Workspace(props: WorkspaceProps) {
             ? { onBack: () => w.setView("workspace"), backLabel: "返回工作台" }
             : {})}
           actions={
-            managing ? (
-              w.globalCan("bases.create") && (
-                <Button onClick={() => w.setDialog({ kind: "create-base" })}>
-                  <Plus />
-                  新建知识库
-                </Button>
-              )
-            ) : (
-              <>
-                {w.base && w.canImport() && (
-                  <Button onClick={() => w.setDialog({ kind: "import" })}>
+            <>
+              {managing ? (
+                w.globalCan("bases.create") && (
+                  <Button onClick={() => w.setDialog({ kind: "create-base" })}>
                     <Plus />
-                    导入文档
+                    新建知识库
                   </Button>
-                )}
-                {!tasks && hasTasks && (
-                  <Button variant="ghost" onClick={() => w.setView("tasks")}>
-                    <ListTodo />
-                    任务
-                  </Button>
-                )}
-              </>
-            )
+                )
+              ) : (
+                <>
+                  {w.base && w.canImport() && (
+                    <Button onClick={() => w.setDialog({ kind: "import" })}>
+                      <Plus />
+                      导入文档
+                    </Button>
+                  )}
+                  {!tasks && hasTasks && (
+                    <Button variant="ghost" onClick={() => w.setView("tasks")}>
+                      <ListTodo />
+                      任务
+                    </Button>
+                  )}
+                </>
+              )}
+            </>
           }
         />
         <div className="knowledge-context-toolbar">
@@ -310,10 +293,10 @@ function Workspace(props: WorkspaceProps) {
                 variant="ghost"
                 className="knowledge-switch-service"
                 onClick={props.onConnectionSettings}
-                aria-label="切换服务"
+                aria-label="切换供应商连接"
               >
                 <Database size={16} />
-                {props.serviceLabel ?? "服务连接"}
+                {props.serviceLabel ?? "供应商连接"}
               </Button>
             )}
             <Button
@@ -468,47 +451,45 @@ function Workspace(props: WorkspaceProps) {
       )}
       {w.dialog?.kind === "confirm" && <Confirmation workspace={w} />}
       {w.dialog?.kind === "status" && (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) w.setDialog(undefined);
-          }}
-        >
-          <DialogContent className="knowledge-ui knowledge-status-dialog">
-            <DialogTitle>连接状态</DialogTitle>
-            <DialogDescription>
+        <KnowledgeDialog
+          className="knowledge-status-dialog"
+          title="连接状态"
+          description={
+            <>
               {props.serviceLabel ?? "知识库服务"} · {status}
-            </DialogDescription>
-            <div className="knowledge-checks">
-              {probe?.checks.map((check, index) => (
-                <div key={index}>
-                  {check.status === "ok" ? (
-                    <CircleCheck className="knowledge-success" size={18} />
-                  ) : (
-                    <AlertCircle className="knowledge-warning" size={18} />
-                  )}
-                  <span>{check.message ?? check.name}</span>
-                </div>
-              ))}
-            </div>
-            <div className="knowledge-dialog-actions">
-              {props.onConnectionSettings && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    w.setDialog(undefined);
-                    props.onConnectionSettings?.();
-                  }}
-                >
-                  连接设置
-                </Button>
-              )}
-              <Button onClick={w.recheck} disabled={w.connection.pending}>
-                重新检查
+            </>
+          }
+          onClose={() => w.setDialog(undefined)}
+        >
+          <div className="knowledge-checks">
+            {probe?.checks.map((check, index) => (
+              <div key={index}>
+                {check.status === "ok" ? (
+                  <CircleCheck className="knowledge-success" size={18} />
+                ) : (
+                  <AlertCircle className="knowledge-warning" size={18} />
+                )}
+                <span>{check.message ?? check.name}</span>
+              </div>
+            ))}
+          </div>
+          <div className="knowledge-dialog-actions">
+            {props.onConnectionSettings && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  w.setDialog(undefined);
+                  props.onConnectionSettings?.();
+                }}
+              >
+                连接设置
               </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+            )}
+            <Button onClick={w.recheck} disabled={w.connection.pending}>
+              重新检查
+            </Button>
+          </div>
+        </KnowledgeDialog>
       )}
       {w.original && (
         <Suspense fallback={null}>

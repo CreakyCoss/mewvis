@@ -42,6 +42,8 @@ export interface KnowledgeServiceEndpoint {
   readonly token?: string;
   readonly fetch?: typeof globalThis.fetch;
   readonly signal?: AbortSignal;
+  /** 已连接的服务拒绝当前凭据时通知调用方。供应商认证失败不会触发。 */
+  readonly onUnauthenticated?: () => void;
 }
 export interface KnowledgeWorkspace {
   readonly canManage: boolean;
@@ -116,10 +118,15 @@ export async function connectKnowledgeService(
     !isRecord(options) ||
     typeof options.endpoint !== "string" ||
     Object.keys(options).some(
-      (k) => !["endpoint", "token", "signal", "fetch"].includes(k),
+      (k) =>
+        !["endpoint", "token", "signal", "fetch", "onUnauthenticated"].includes(
+          k,
+        ),
     ) ||
     (options.token !== undefined && typeof options.token !== "string") ||
-    (options.fetch !== undefined && typeof options.fetch !== "function")
+    (options.fetch !== undefined && typeof options.fetch !== "function") ||
+    (options.onUnauthenticated !== undefined &&
+      typeof options.onUnauthenticated !== "function")
   )
     throw new KnowledgeError({
       code: "INVALID_ARGUMENT",
@@ -152,6 +159,33 @@ export async function connectKnowledgeService(
     : {};
   const fetcher = options.fetch ?? globalThis.fetch;
   const controller = new AbortController();
+  let checkingAuth = false;
+  // 业务请求和测试供应商都可能返回 401。只用服务自身的 info 确认登录状态。
+  const request: typeof fetch = async (url, init) => {
+    const response = await fetcher(url, init);
+    const notify = options.onUnauthenticated;
+    if (
+      response.status === 401 &&
+      notify &&
+      !checkingAuth &&
+      !controller.signal.aborted
+    ) {
+      checkingAuth = true;
+      void manage("info")
+        .catch((error) => {
+          if (
+            !controller.signal.aborted &&
+            error instanceof KnowledgeError &&
+            error.code === "UNAUTHENTICATED"
+          )
+            notify();
+        })
+        .finally(() => {
+          checkingAuth = false;
+        });
+    }
+    return response;
+  };
   const clients = new Set<KnowledgeConnection>();
   const check = () => {
     if (controller.signal.aborted)
@@ -174,7 +208,8 @@ export async function connectKnowledgeService(
     let response: Response;
     let value: unknown;
     try {
-      response = await fetcher(endpoint + "/connections", {
+      const send = action === "info" ? fetcher : request;
+      response = await send(endpoint + "/connections", {
         method: "POST",
         headers: { ...headers, "content-type": "application/json" },
         credentials: "omit",
@@ -279,7 +314,7 @@ export async function connectKnowledgeService(
     const client = openHttpConnection(
       {
         endpoint,
-        fetch: fetcher,
+        fetch: request,
         headers: { ...headers, "x-knowledge-connection": saved.id },
       },
       () => clients.delete(client),

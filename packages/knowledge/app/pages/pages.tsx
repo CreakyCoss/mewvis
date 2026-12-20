@@ -1,3 +1,4 @@
+import { KnowledgeMenu } from "../components/layers.js";
 import { useCallback, useState, type ReactNode } from "react";
 import {
   Database,
@@ -17,7 +18,6 @@ import { Button } from "design-system/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
-  DropdownMenuContent,
   DropdownMenuItem,
 } from "design-system/components/ui/dropdown-menu";
 import {
@@ -75,7 +75,7 @@ function BaseActions({
   )
     return null;
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -85,7 +85,7 @@ function BaseActions({
           <MoreVertical size={18} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="knowledge-menu">
+      <KnowledgeMenu>
         {allowed("bases.update") && (
           <DropdownMenuItem
             onSelect={() => w.setDialog({ kind: "edit-base", base })}
@@ -149,7 +149,7 @@ function BaseActions({
             删除知识库
           </DropdownMenuItem>
         )}
-      </DropdownMenuContent>
+      </KnowledgeMenu>
     </DropdownMenu>
   );
 }
@@ -399,13 +399,13 @@ export function KnowledgeWorkbench({
               (w.can("documents.delete") ||
                 w.can("documents.reindex") ||
                 canReplace) && (
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="icon" aria-label="文档操作">
                       <MoreVertical />
                     </Button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="knowledge-menu">
+                  <KnowledgeMenu>
                     {canReplace && (
                       <DropdownMenuItem
                         onSelect={() =>
@@ -468,7 +468,7 @@ export function KnowledgeWorkbench({
                         删除文档
                       </DropdownMenuItem>
                     )}
-                  </DropdownMenuContent>
+                  </KnowledgeMenu>
                 </DropdownMenu>
               )}
           </div>

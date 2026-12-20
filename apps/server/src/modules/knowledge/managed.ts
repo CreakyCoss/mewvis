@@ -182,12 +182,7 @@ export class ManagedKnowledge {
           String(port),
           "--config-dir",
           join(this.dataDir, "knowledge"),
-          ...this.origins.flatMap((origin) => [
-            "--frame-origin",
-            origin,
-            "--client-origin",
-            origin,
-          ]),
+          ...this.origins.flatMap((origin) => ["--client-origin", origin]),
         ],
         {
           env: { ...process.env, KNOWLEDGE_CLIENT_TOKEN: token },

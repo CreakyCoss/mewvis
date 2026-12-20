@@ -5,16 +5,30 @@ import {
   type PDFDocumentProxy,
 } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "design-system/components/ui/dialog";
+import { KnowledgeDialog } from "./layers.js";
 import { Button } from "design-system/components/ui/button";
 import { downloadOriginal } from "./original-file.js";
 import type { OriginalFile } from "@mewvis/knowledge-sdk";
 GlobalWorkerOptions.workerSrc = workerUrl;
+
+// PDF.js requests resources by their original filenames, even after bundling.
+const pdfUrls = import.meta.glob<string>("../pdf-assets/*/*", {
+  eager: true,
+  exhaustive: true,
+  query: "?url&no-inline",
+  import: "default",
+});
+class PdfBinaryDataFactory {
+  async fetch({ kind, filename }: { kind: string; filename: string }) {
+    const dir = kind === "cMapUrl" ? "cmaps" : "standard_fonts";
+    const url = pdfUrls[`../pdf-assets/${dir}/${filename}`];
+    if (!url) throw new Error("Unknown PDF resource");
+    const response = await fetch(url);
+    if (!response.ok) throw new Error("Failed to load PDF resource");
+    return new Uint8Array(await response.arrayBuffer());
+  }
+}
+
 export function OriginalViewer({
   file,
   onClose,
@@ -34,9 +48,9 @@ export function OriginalViewer({
     if (!isPdf) return;
     const task = getDocument({
       data: Uint8Array.from(file.bytes),
-      cMapUrl: "/assets/pdf-cmaps/",
+      BinaryDataFactory: PdfBinaryDataFactory,
+      useWorkerFetch: false,
       cMapPacked: true,
-      standardFontDataUrl: "/assets/pdf-fonts/",
       useWasm: false,
       maxImageSize: 16_000_000,
     });
@@ -98,51 +112,45 @@ export function OriginalViewer({
     };
   }, [pdf, page, width]);
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    <KnowledgeDialog
+      className="knowledge-original-dialog"
+      title={file.fileName}
+      description="保存的原始文件"
+      onClose={onClose}
     >
-      <DialogContent className="knowledge-ui knowledge-original-dialog">
-        <DialogTitle>{file.fileName}</DialogTitle>
-        <DialogDescription>保存的原始文件</DialogDescription>
-        <div className="knowledge-original-toolbar">
-          {isPdf && (
-            <>
-              <Button
-                variant="outline"
-                disabled={!pdf || page === 1}
-                onClick={() => setPage(page - 1)}
-              >
-                上一页
-              </Button>
-              <span>
-                {pdf ? `第 ${page} / ${pdf.numPages} 页` : "正在加载…"}
-              </span>
-              <Button
-                variant="outline"
-                disabled={!pdf || page === pdf.numPages}
-                onClick={() => setPage(page + 1)}
-              >
-                下一页
-              </Button>
-            </>
-          )}
-          <Button variant="outline" onClick={() => downloadOriginal(file)}>
-            下载原件
-          </Button>
-        </div>
-        <div className="knowledge-original-body" ref={container}>
-          {error ? (
-            <p role="alert">{error}</p>
-          ) : isPdf ? (
-            <canvas ref={canvas} role="img" aria-label={`PDF 第 ${page} 页`} />
-          ) : (
-            <pre>{new TextDecoder().decode(file.bytes)}</pre>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+      <div className="knowledge-original-toolbar">
+        {isPdf && (
+          <>
+            <Button
+              variant="outline"
+              disabled={!pdf || page === 1}
+              onClick={() => setPage(page - 1)}
+            >
+              上一页
+            </Button>
+            <span>{pdf ? `第 ${page} / ${pdf.numPages} 页` : "正在加载…"}</span>
+            <Button
+              variant="outline"
+              disabled={!pdf || page === pdf.numPages}
+              onClick={() => setPage(page + 1)}
+            >
+              下一页
+            </Button>
+          </>
+        )}
+        <Button variant="outline" onClick={() => downloadOriginal(file)}>
+          下载原件
+        </Button>
+      </div>
+      <div className="knowledge-original-body" ref={container}>
+        {error ? (
+          <p role="alert">{error}</p>
+        ) : isPdf ? (
+          <canvas ref={canvas} role="img" aria-label={`PDF 第 ${page} 页`} />
+        ) : (
+          <pre>{new TextDecoder().decode(file.bytes)}</pre>
+        )}
+      </div>
+    </KnowledgeDialog>
   );
 }

@@ -7,14 +7,9 @@ import type {
   KnowledgeMetadata,
 } from "@mewvis/knowledge-sdk";
 import { Button } from "design-system/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "design-system/components/ui/dialog";
+import { KnowledgeDialog } from "./layers.js";
 import type { ConnectionProfile } from "../index.js";
-import { connectionError } from "../connections.js";
+import { connectionError } from "../hooks/use-provider-connections.js";
 
 function Field({
   name,
@@ -189,11 +184,13 @@ export function Connections({
   const [name, setName] = useState("");
   const [provider, setProvider] = useState(providers[0]?.id ?? "");
   const [config, setConfig] = useState<KnowledgeMetadata>({});
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(initialError);
   const [test, setTest] = useState("");
   const descriptor = providers.find((d) => d.id === provider);
   function edit(profile?: ConnectionProfile) {
+    setConfirmRemove(false);
     setEditing(profile);
     setName(profile?.name ?? "");
     setProvider(profile?.provider ?? providers[0]?.id ?? "");
@@ -214,94 +211,80 @@ export function Connections({
     }
   }
   const active = profiles.find((p) => p.id === activeId);
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && activeId && !pending) onClose();
-      }}
-    >
-      <DialogContent
-        className="knowledge-ui knowledge-connections"
-        showCloseButton={!!activeId && !pending}
-      >
-        <DialogTitle>服务连接</DialogTitle>
-        <DialogDescription>
-          {active
-            ? "当前使用「" +
-              active.name +
-              "」。切换服务会同时切换知识库、文档与任务。"
-            : "请选择已有连接或添加服务。"}
-        </DialogDescription>
-        {profiles.length > 0 && (
-          <div className="knowledge-profile-list">
-            {profiles.map((p) => (
-              <div key={p.id}>
-                <div>
-                  <strong>{p.name}</strong>
-                  <small>
-                    {providers.find((d) => d.id === p.provider)?.name ??
-                      (p.readOnly ? "由启动配置提供" : p.provider)}
-                  </small>
-                </div>
-                <div className="knowledge-profile-actions">
-                  {!p.readOnly && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      disabled={pending}
-                      onClick={() => edit(p)}
-                    >
-                      编辑
-                    </Button>
-                  )}
+  const content = (
+    <>
+      {profiles.length > 0 && (
+        <div className="knowledge-profile-list">
+          {profiles.map((p) => (
+            <div key={p.id}>
+              <div>
+                <strong>{p.name}</strong>
+                <small>
+                  {providers.find((d) => d.id === p.provider)?.name ??
+                    (p.readOnly ? "由启动配置提供" : p.provider)}
+                </small>
+              </div>
+              <div className="knowledge-profile-actions">
+                {!p.readOnly && (
                   <Button
                     type="button"
-                    variant="outline"
-                    disabled={pending || activeId === p.id}
-                    onClick={() =>
-                      void run(async () => {
-                        if (!p.readOnly) edit(p);
-                        await onSelect(p);
-                      })
-                    }
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() => edit(p)}
                   >
-                    {activeId === p.id ? "使用中" : "切换"}
+                    编辑
                   </Button>
-                </div>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending || activeId === p.id}
+                  onClick={() =>
+                    void run(async () => {
+                      if (!p.readOnly) edit(p);
+                      await onSelect(p);
+                    })
+                  }
+                >
+                  {activeId === p.id ? "使用中" : "切换"}
+                </Button>
               </div>
-            ))}
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="knowledge-error">
-            {error}
-          </p>
-        )}
-        {test && (
-          <p role="status" className="knowledge-success">
-            {test}
-          </p>
-        )}
-        {providers.length > 0 && (
-          <form
-            onChange={() => {
-              setError("");
-              setTest("");
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void run(async () => {
-                const input = { name: name.trim(), provider, config };
-                const saved = editing
-                  ? await knowledge.connections.update(editing.id, input)
-                  : await knowledge.connections.create(input);
-                edit(saved);
-                await onSelect(saved, true);
-              });
-            }}
-          >
-            <fieldset disabled={pending}>
+            </div>
+          ))}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="knowledge-error">
+          {error}
+        </p>
+      )}
+      {test && (
+        <p role="status" className="knowledge-success">
+          {test}
+        </p>
+      )}
+      {providers.length > 0 && (
+        <form
+          onChange={() => {
+            setConfirmRemove(false);
+            setError("");
+            setTest("");
+          }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (confirmRemove || pending) return;
+            void run(async () => {
+              const input = { name: name.trim(), provider, config };
+              const saved = editing
+                ? await knowledge.connections.update(editing.id, input)
+                : await knowledge.connections.create(input);
+              edit(saved);
+              await onSelect(saved, true);
+            });
+          }}
+        >
+          <fieldset disabled={pending}>
+            {(profiles.length > 0 || editing) && (
               <div className="knowledge-profile-heading">
                 <h3>{editing ? "编辑连接" : "新增连接"}</h3>
                 {editing && (
@@ -310,75 +293,93 @@ export function Connections({
                   </Button>
                 )}
               </div>
-              <label>
-                连接名称
-                <input
-                  className="knowledge-input"
-                  value={name}
-                  required
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <label>
-                服务商
-                <select
-                  className="knowledge-input"
-                  value={provider}
-                  disabled={!!editing}
-                  onChange={(e) => {
-                    setProvider(e.target.value);
-                    setConfig({});
-                  }}
-                >
-                  {!descriptor && (
-                    <option value={provider} disabled>
-                      该服务商不可用
-                    </option>
-                  )}
-                  {providers.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {!!editing?.configuredSecrets?.length && (
-                <small>
-                  密钥留空会沿用已保存的值，更换服务地址时请重新填写。
-                </small>
-              )}
-              {descriptor && (
-                <Field
-                  key={provider}
-                  name=""
-                  rule={{
-                    ...descriptor.configSchema,
-                    required: (descriptor.configSchema.required ?? []).filter(
-                      (key) => !editing?.configuredSecrets?.includes(key),
-                    ),
-                  }}
-                  value={config}
-                  required
-                  change={(v) => setConfig(v as KnowledgeMetadata)}
-                />
-              )}
+            )}
+            <label>
+              连接名称
+              <input
+                className="knowledge-input"
+                value={name}
+                required
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+            <label>
+              服务商
+              <select
+                className="knowledge-input"
+                value={provider}
+                disabled={!!editing}
+                onChange={(e) => {
+                  setProvider(e.target.value);
+                  setConfig({});
+                }}
+              >
+                {!descriptor && (
+                  <option value={provider} disabled>
+                    该服务商不可用
+                  </option>
+                )}
+                {providers.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {!!editing?.configuredSecrets?.length && (
+              <small>
+                密钥留空会沿用已保存的值，更换服务地址时请重新填写。
+              </small>
+            )}
+            {descriptor && (
+              <Field
+                key={provider}
+                name=""
+                rule={{
+                  ...descriptor.configSchema,
+                  required: (descriptor.configSchema.required ?? []).filter(
+                    (key) => !editing?.configuredSecrets?.includes(key),
+                  ),
+                }}
+                value={config}
+                required
+                change={(v) => setConfig(v as KnowledgeMetadata)}
+              />
+            )}
+            {editing && confirmRemove ? (
+              <div role="alert">
+                <p>
+                  确认移除「{editing.name}」的连接记录？知识库和文件将保留。
+                </p>
+                <div className="knowledge-profile-actions">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setConfirmRemove(false)}
+                  >
+                    取消
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={() =>
+                      void run(async () => {
+                        await onRemove(editing.id);
+                        edit();
+                      })
+                    }
+                  >
+                    确认移除
+                  </Button>
+                </div>
+              </div>
+            ) : (
               <div className="knowledge-profile-actions">
                 {editing && (
                   <Button
                     type="button"
                     variant="ghost"
-                    onClick={() =>
-                      void run(async () => {
-                        if (
-                          !window.confirm(
-                            "仅移除连接记录，保留知识库和文件。确认移除？",
-                          )
-                        )
-                          return;
-                        await onRemove(editing.id);
-                        edit();
-                      })
-                    }
+                    onClick={() => setConfirmRemove(true)}
                   >
                     移除记录
                   </Button>
@@ -412,10 +413,41 @@ export function Connections({
                   {pending ? "处理中…" : "保存并切换"}
                 </Button>
               </div>
-            </fieldset>
-          </form>
-        )}
-      </DialogContent>
-    </Dialog>
+            )}
+          </fieldset>
+        </form>
+      )}
+    </>
+  );
+
+  // With no active provider, keep the host navigation and service settings accessible.
+  if (!activeId)
+    return (
+      <section className="knowledge-connections knowledge-setup-panel">
+        <h2>供应商连接</h2>
+        <p className="knowledge-muted">
+          {profiles.length
+            ? "请选择已有连接或添加供应商。"
+            : "选择供应商并填写连接信息，开始使用知识库。"}
+        </p>
+        {content}
+      </section>
+    );
+  return (
+    <KnowledgeDialog
+      className="knowledge-connections"
+      title="供应商连接"
+      busy={pending}
+      onClose={onClose}
+      description={
+        active
+          ? "当前使用「" +
+            active.name +
+            "」。切换连接会同时切换知识库、文档与任务。"
+          : "请选择已有连接或添加供应商。"
+      }
+    >
+      {content}
+    </KnowledgeDialog>
   );
 }

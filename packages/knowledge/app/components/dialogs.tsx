@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useId, useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   CheckCircle2,
   FileText,
@@ -9,18 +9,7 @@ import {
   Database,
 } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "design-system/components/ui/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetDescription,
-} from "design-system/components/ui/sheet";
+import { KnowledgeDialog } from "./layers.js";
 import {
   Tabs,
   TabsList,
@@ -49,92 +38,74 @@ export interface KnowledgeBaseDialogProps {
   readonly onSubmit: (input: KnowledgeBaseCreateInput) => Promise<void>;
 }
 export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
+  const id = useId();
   const [name, setName] = useState(props.base?.name ?? "");
   const [description, setDescription] = useState(props.base?.description ?? "");
   const [error, setError] = useState("");
-  const Surface = props.base ? Sheet : Dialog;
-  const Content = props.base ? SheetContent : DialogContent;
-  const Title = props.base ? SheetTitle : DialogTitle;
-  const Description = props.base ? SheetDescription : DialogDescription;
   return (
-    <Surface
-      open
-      onOpenChange={(open) => {
-        if (!open && !props.pending) props.onClose();
-      }}
+    <KnowledgeDialog
+      className={
+        props.base
+          ? "knowledge-base-dialog knowledge-edit-drawer"
+          : "knowledge-base-dialog"
+      }
+      title={props.base ? "编辑知识库" : "新建知识库"}
+      icon={<Database />}
+      description="为资料起一个容易识别的名称。"
+      busy={props.pending}
+      onClose={props.onClose}
     >
-      <Content
-        className={`knowledge-ui knowledge-base-dialog ${props.base ? "knowledge-edit-drawer" : ""}`}
-        showCloseButton={!props.pending}
-        onEscapeKeyDown={(event) => {
-          if (props.pending) event.preventDefault();
-        }}
-        onInteractOutside={(event) => {
-          if (props.pending) event.preventDefault();
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          setError("");
+          void props
+            .onSubmit({ name: name.trim(), description: description.trim() })
+            .catch((reason) => setError(errorText(reason)));
         }}
       >
-        <div className="knowledge-dialog-heading">
-          <span className="knowledge-icon-tile">
-            <Database />
-          </span>
-          <div>
-            <Title>{props.base ? "编辑知识库" : "新建知识库"}</Title>
-            <Description>为资料起一个容易识别的名称。</Description>
-          </div>
+        <label htmlFor={id + "-base-name"}>知识库名称</label>
+        <input
+          id={id + "-base-name"}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          maxLength={200}
+          required
+          disabled={props.pending}
+        />
+        <label htmlFor={id + "-base-description"}>
+          描述 <span className="knowledge-muted">（选填）</span>
+        </label>
+        <textarea
+          id={id + "-base-description"}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+          rows={3}
+          maxLength={2000}
+          disabled={props.pending}
+          placeholder="这里保存哪些资料？"
+        />
+        {error && (
+          <p role="alert" className="knowledge-error">
+            {error}
+          </p>
+        )}
+        <div className="knowledge-dialog-actions">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={props.onClose}
+            disabled={props.pending}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={!name.trim() || props.pending}>
+            {props.pending && <LoaderCircle className="knowledge-spin" />}
+            {props.base ? "保存修改" : "创建知识库"}
+          </Button>
         </div>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            setError("");
-            void props
-              .onSubmit({ name: name.trim(), description: description.trim() })
-              .catch((reason) => setError(errorText(reason)));
-          }}
-        >
-          <label htmlFor="knowledge-base-name">知识库名称</label>
-          <input
-            id="knowledge-base-name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={200}
-            autoFocus
-            required
-            disabled={props.pending}
-          />
-          <label htmlFor="knowledge-base-description">
-            描述 <span className="knowledge-muted">（选填）</span>
-          </label>
-          <textarea
-            id="knowledge-base-description"
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            rows={3}
-            maxLength={2000}
-            disabled={props.pending}
-            placeholder="这里保存哪些资料？"
-          />
-          {error && (
-            <p role="alert" className="knowledge-error">
-              {error}
-            </p>
-          )}
-          <div className="knowledge-dialog-actions">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={props.onClose}
-              disabled={props.pending}
-            >
-              取消
-            </Button>
-            <Button type="submit" disabled={!name.trim() || props.pending}>
-              {props.pending && <LoaderCircle className="knowledge-spin" />}
-              {props.base ? "保存修改" : "创建知识库"}
-            </Button>
-          </div>
-        </form>
-      </Content>
-    </Surface>
+      </form>
+    </KnowledgeDialog>
   );
 }
 
@@ -164,6 +135,7 @@ interface Entry {
   error?: string;
 }
 export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
+  const id = useId();
   const [target, setTarget] = useState(props.knowledgeBaseId);
   const [preferredTab, setTab] = useState("files");
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -397,301 +369,275 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
     }
   };
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) props.onClose();
-      }}
+    <KnowledgeDialog
+      className="knowledge-import-dialog"
+      icon={<Upload />}
+      title={props.replacement ? "替换文档" : "导入文档"}
+      description="选择资料，确认内容后加入知识库。"
+      busy={busy}
+      onClose={props.onClose}
     >
-      <DialogContent
-        className="knowledge-ui knowledge-import-dialog"
-        showCloseButton={!busy}
-        onEscapeKeyDown={(event) => {
-          if (busy) event.preventDefault();
-        }}
-        onInteractOutside={(event) => {
-          if (busy) event.preventDefault();
-        }}
-      >
-        <div className="knowledge-dialog-heading">
-          <span className="knowledge-icon-tile">
-            <Upload />
-          </span>
-          <div>
-            <DialogTitle>
-              {props.replacement ? "替换文档" : "导入文档"}
-            </DialogTitle>
-            <DialogDescription>
-              选择资料，确认内容后加入知识库。
-            </DialogDescription>
-          </div>
-        </div>
-        <div className="knowledge-import-target">
-          <label htmlFor="knowledge-import-base">导入到</label>
-          <select
-            id="knowledge-import-base"
-            value={target}
-            disabled={busy || Boolean(props.replacement) || entries.length > 0}
-            onChange={(event) => setTarget(event.target.value)}
-          >
-            {props.bases
-              .filter(
-                (base) =>
-                  importModes(
-                    base.capabilities,
+      <div className="knowledge-import-target">
+        <label htmlFor={id + "-import-base"}>导入到</label>
+        <select
+          id={id + "-import-base"}
+          value={target}
+          disabled={busy || Boolean(props.replacement) || entries.length > 0}
+          onChange={(event) => setTarget(event.target.value)}
+        >
+          {props.bases
+            .filter(
+              (base) =>
+                importModes(
+                  base.capabilities,
 
-                    props.replacement,
-                  ).available,
-              )
-              .map((base) => (
-                <option key={base.id} value={base.id}>
-                  {base.name}
-                </option>
-              ))}
-          </select>
-        </div>
-        <div className="knowledge-import-body">
-          <div className="knowledge-import-input">
-            <h3>添加资料</h3>
-            <Tabs value={tab} onValueChange={setTab}>
-              <TabsList variant="line">
-                {allowFiles && (
-                  <TabsTrigger value="files" disabled={busy}>
-                    上传文件
-                  </TabsTrigger>
-                )}
-                {allowText && (
-                  <TabsTrigger value="text" disabled={busy}>
-                    粘贴文本
-                  </TabsTrigger>
-                )}
-              </TabsList>
-              <TabsContent value="files">
-                <div
-                  className={`knowledge-dropzone ${dragging ? "is-dragging" : ""}`}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    if (!busy) setDragging(true);
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDragging(false);
-                    void addFiles(Array.from(event.dataTransfer.files));
-                  }}
-                >
-                  <Upload size={30} />
-                  <p>拖入文件，或选择文件</p>
-                  <span className="knowledge-muted">{fileHint}</span>
-                  <input
-                    ref={input}
-                    type="file"
-                    multiple={!props.replacement}
-                    accept={extensions?.join(",")}
-                    hidden
-                    onChange={fileChange}
-                    disabled={busy}
-                  />
-                  <Button
-                    variant="outline"
-                    type="button"
-                    onClick={() => input.current?.click()}
-                    disabled={busy}
-                  >
-                    选择文件
-                  </Button>
-                </div>
-                <p className="knowledge-file-count">
-                  已选文件 · {entries.length}
-                </p>
-                <div className="knowledge-file-list">
-                  {entries.map((entry) => (
-                    <div
-                      className={`knowledge-file-entry ${selectedEntry?.id === entry.id ? "is-selected" : ""}`}
-                      key={entry.id}
-                    >
-                      <button
-                        type="button"
-                        className="knowledge-file-select"
-                        onClick={() => setSelected(entry.id)}
-                      >
-                        <FileText size={22} />
-                        <span>
-                          <strong>{entry.name}</strong>
-                          <small>
-                            {describeBytes(entry.bytes)} ·{" "}
-                            {entry.error
-                              ? entry.error
-                              : entry.attachment && !entry.preview
-                                ? "已上传"
-                                : entry.preview
-                                  ? "已预览"
-                                  : "上传处理中…"}
-                          </small>
-                        </span>
-                      </button>
-                      {entry.error ? (
-                        <AlertCircle className="knowledge-error" size={18} />
-                      ) : entry.attachment ? (
-                        <CheckCircle2 className="knowledge-success" size={18} />
-                      ) : (
-                        <LoaderCircle size={18} className="knowledge-spin" />
-                      )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`移除 ${entry.name}`}
-                        disabled={busy}
-                        onClick={() => {
-                          removed.current.add(entry.id);
-                          const abandoned = prepared.current.get(entry.id);
-                          if (abandoned) {
-                            prepared.current.delete(entry.id);
-                            void abandoned().catch(() => {});
-                          }
-                          setEntries((old) =>
-                            old.filter((item) => item.id !== entry.id),
-                          );
-                        }}
-                      >
-                        <X size={16} />
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </TabsContent>
-              <TabsContent value="text">
-                <label htmlFor="knowledge-paste-title">文档标题</label>
+                  props.replacement,
+                ).available,
+            )
+            .map((base) => (
+              <option key={base.id} value={base.id}>
+                {base.name}
+              </option>
+            ))}
+        </select>
+      </div>
+      <div className="knowledge-import-body">
+        <div className="knowledge-import-input">
+          <h3>添加资料</h3>
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList variant="line">
+              {allowFiles && (
+                <TabsTrigger value="files" disabled={busy}>
+                  上传文件
+                </TabsTrigger>
+              )}
+              {allowText && (
+                <TabsTrigger value="text" disabled={busy}>
+                  粘贴文本
+                </TabsTrigger>
+              )}
+            </TabsList>
+            <TabsContent value="files">
+              <div
+                className={`knowledge-dropzone ${dragging ? "is-dragging" : ""}`}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  if (!busy) setDragging(true);
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                  void addFiles(Array.from(event.dataTransfer.files));
+                }}
+              >
+                <Upload size={30} />
+                <p>拖入文件，或选择文件</p>
+                <span className="knowledge-muted">{fileHint}</span>
                 <input
-                  id="knowledge-paste-title"
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  maxLength={200}
+                  ref={input}
+                  type="file"
+                  multiple={!props.replacement}
+                  accept={extensions?.join(",")}
+                  hidden
+                  onChange={fileChange}
                   disabled={busy}
                 />
-                <label htmlFor="knowledge-paste-text">正文</label>
-                <textarea
-                  id="knowledge-paste-text"
-                  value={text}
-                  onChange={(event) => setText(event.target.value)}
-                  rows={11}
-                  disabled={busy}
-                  placeholder="粘贴需要入库的资料…"
-                />
-              </TabsContent>
-            </Tabs>
-            {props.replacement ? (
-              <p className="knowledge-import-help">
-                将替换《{props.replacement.title}》。新版本完成前保留现有内容。
-              </p>
-            ) : (
-              <div className="knowledge-import-policy">
-                <label htmlFor="knowledge-duplicate">遇到重复资料</label>
-                <select
-                  id="knowledge-duplicate"
-                  value={policy}
-                  onChange={(event) =>
-                    setPolicy(event.target.value as typeof policy)
-                  }
+                <Button
+                  variant="outline"
+                  type="button"
+                  onClick={() => input.current?.click()}
                   disabled={busy}
                 >
-                  <option value="skip">跳过已有资料</option>
-                  <option value="reject">报告重复错误</option>
-                  <option value="replace">更新重复资料</option>
-                </select>
-                <p>由知识库服务识别重复资料。替换指定文档请从文档操作进入。</p>
+                  选择文件
+                </Button>
+              </div>
+              <p className="knowledge-file-count">
+                已选文件 · {entries.length}
+              </p>
+              <div className="knowledge-file-list">
+                {entries.map((entry) => (
+                  <div
+                    className={`knowledge-file-entry ${selectedEntry?.id === entry.id ? "is-selected" : ""}`}
+                    key={entry.id}
+                  >
+                    <button
+                      type="button"
+                      className="knowledge-file-select"
+                      onClick={() => setSelected(entry.id)}
+                    >
+                      <FileText size={22} />
+                      <span>
+                        <strong>{entry.name}</strong>
+                        <small>
+                          {describeBytes(entry.bytes)} ·{" "}
+                          {entry.error
+                            ? entry.error
+                            : entry.attachment && !entry.preview
+                              ? "已上传"
+                              : entry.preview
+                                ? "已预览"
+                                : "上传处理中…"}
+                        </small>
+                      </span>
+                    </button>
+                    {entry.error ? (
+                      <AlertCircle className="knowledge-error" size={18} />
+                    ) : entry.attachment ? (
+                      <CheckCircle2 className="knowledge-success" size={18} />
+                    ) : (
+                      <LoaderCircle size={18} className="knowledge-spin" />
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`移除 ${entry.name}`}
+                      disabled={busy}
+                      onClick={() => {
+                        removed.current.add(entry.id);
+                        const abandoned = prepared.current.get(entry.id);
+                        if (abandoned) {
+                          prepared.current.delete(entry.id);
+                          void abandoned().catch(() => {});
+                        }
+                        setEntries((old) =>
+                          old.filter((item) => item.id !== entry.id),
+                        );
+                      }}
+                    >
+                      <X size={16} />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </TabsContent>
+            <TabsContent value="text">
+              <label htmlFor={id + "-paste-title"}>文档标题</label>
+              <input
+                id={id + "-paste-title"}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                maxLength={200}
+                disabled={busy}
+              />
+              <label htmlFor={id + "-paste-text"}>正文</label>
+              <textarea
+                id={id + "-paste-text"}
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                rows={11}
+                disabled={busy}
+                placeholder="粘贴需要入库的资料…"
+              />
+            </TabsContent>
+          </Tabs>
+          {props.replacement ? (
+            <p className="knowledge-import-help">
+              将替换《{props.replacement.title}》。新版本完成前保留现有内容。
+            </p>
+          ) : (
+            <div className="knowledge-import-policy">
+              <label htmlFor={id + "-duplicate"}>遇到重复资料</label>
+              <select
+                id={id + "-duplicate"}
+                value={policy}
+                onChange={(event) =>
+                  setPolicy(event.target.value as typeof policy)
+                }
+                disabled={busy}
+              >
+                <option value="skip">跳过已有资料</option>
+                <option value="reject">报告重复错误</option>
+                <option value="replace">更新重复资料</option>
+              </select>
+              <p>由知识库服务识别重复资料。替换指定文档请从文档操作进入。</p>
+            </div>
+          )}
+        </div>
+        <div className="knowledge-import-preview">
+          <div className="knowledge-preview-heading">
+            <h3>内容预览</h3>
+            <p>
+              {previewTitle || "尚未选择资料"}
+              <span>
+                {preview ? `约 ${previewChars.length.toLocaleString()} 字` : ""}
+              </span>
+            </p>
+          </div>
+          <div className="knowledge-preview-paper">
+            {preview ? (
+              <KnowledgeDocumentView
+                showTitle
+                document={{
+                  id: "preview",
+                  knowledgeBaseId: target,
+                  title: previewTitle || "正文",
+                  text: previewChars.slice(0, 20_000).join(""),
+                  state: "ready",
+                }}
+              />
+            ) : (
+              <div className="knowledge-preview-empty">
+                <FileText size={32} />
+                <p>
+                  {selectedEntry?.attachment && tab === "files"
+                    ? "文件已上传。此服务将在提交后处理文件，不提供正文预览。"
+                    : "添加资料后，在这里核对正文内容。"}
+                </p>
               </div>
             )}
           </div>
-          <div className="knowledge-import-preview">
-            <div className="knowledge-preview-heading">
-              <h3>内容预览</h3>
-              <p>
-                {previewTitle || "尚未选择资料"}
-                <span>
-                  {preview
-                    ? `约 ${previewChars.length.toLocaleString()} 字`
-                    : ""}
-                </span>
+          {(previewChars.length > 20_000 ||
+            (tab === "files" && selectedEntry?.preview?.truncated)) && (
+            <p className="knowledge-muted">当前仅显示部分预览内容。</p>
+          )}
+          {tab === "files" &&
+            selectedEntry?.preview?.warnings?.map((warning, index) => (
+              <p className="knowledge-warning" key={index}>
+                {warning}
               </p>
-            </div>
-            <div className="knowledge-preview-paper">
-              {preview ? (
-                <KnowledgeDocumentView
-                  showTitle
-                  document={{
-                    id: "preview",
-                    knowledgeBaseId: target,
-                    title: previewTitle || "正文",
-                    text: previewChars.slice(0, 20_000).join(""),
-                    state: "ready",
-                  }}
-                />
-              ) : (
-                <div className="knowledge-preview-empty">
-                  <FileText size={32} />
-                  <p>
-                    {selectedEntry?.attachment && tab === "files"
-                      ? "文件已上传。此服务将在提交后处理文件，不提供正文预览。"
-                      : "添加资料后，在这里核对正文内容。"}
-                  </p>
-                </div>
-              )}
-            </div>
-            {(previewChars.length > 20_000 ||
-              (tab === "files" && selectedEntry?.preview?.truncated)) && (
-              <p className="knowledge-muted">当前仅显示部分预览内容。</p>
-            )}
-            {tab === "files" &&
-              selectedEntry?.preview?.warnings?.map((warning, index) => (
-                <p className="knowledge-warning" key={index}>
-                  {warning}
-                </p>
-              ))}
-          </div>
+            ))}
         </div>
-        <div className="knowledge-import-footer">
-          <div>
-            <p>
-              {preparing
-                ? "正在准备资料…"
-                : `已准备 ${tab === "text" ? (text.trim() ? 1 : 0) : ready.length} 份文档`}
+      </div>
+      <div className="knowledge-import-footer">
+        <div>
+          <p>
+            {preparing
+              ? "正在准备资料…"
+              : `已准备 ${tab === "text" ? (text.trim() ? 1 : 0) : ready.length} 份文档`}
+          </p>
+          {caps?.methods.includes("jobs.list") && (
+            <small>导入进度可在任务中查看。</small>
+          )}
+        </div>
+        <div>
+          {error && (
+            <p className="knowledge-error" role="alert">
+              {error}
             </p>
-            {caps?.methods.includes("jobs.list") && (
-              <small>导入进度可在任务中查看。</small>
-            )}
-          </div>
-          <div>
-            {error && (
-              <p className="knowledge-error" role="alert">
-                {error}
-              </p>
-            )}
-            <div className="knowledge-dialog-actions">
-              <Button variant="outline" onClick={props.onClose} disabled={busy}>
-                取消
-              </Button>
-              <Button
-                onClick={() => {
-                  void submit();
-                }}
-                disabled={
-                  busy ||
-                  preparing ||
-                  !target ||
-                  (tab === "text"
-                    ? !text.trim() || !title.trim()
-                    : !ready.length)
-                }
-              >
-                {busy && <LoaderCircle className="knowledge-spin" />}
-                {busy ? "提交中…" : props.replacement ? "确认替换" : "开始导入"}
-              </Button>
-            </div>
+          )}
+          <div className="knowledge-dialog-actions">
+            <Button variant="outline" onClick={props.onClose} disabled={busy}>
+              取消
+            </Button>
+            <Button
+              onClick={() => {
+                void submit();
+              }}
+              disabled={
+                busy ||
+                preparing ||
+                !target ||
+                (tab === "text" ? !text.trim() || !title.trim() : !ready.length)
+              }
+            >
+              {busy && <LoaderCircle className="knowledge-spin" />}
+              {busy ? "提交中…" : props.replacement ? "确认替换" : "开始导入"}
+            </Button>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </KnowledgeDialog>
   );
 }

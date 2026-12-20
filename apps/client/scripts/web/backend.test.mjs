@@ -290,9 +290,9 @@ test("SSE parser handles every UTF-8 and CRLF split, multiline data and unsubscr
   }
 });
 
-test("concurrent knowledge consumers share one direct SDK connection until a new service session", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "mewvis-knowledge-client-"));
-  const token = "knowledge-client-host-test-token";
+test("knowledge consumers share lazy SDK sessions across routes and service changes", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "mewvis-knowledge-base-"));
+  const token = "knowledge-base-host-test-token";
   const host = await startServer({ token, port: 0, runtime: { cliPath: fixture, dataDir: root } });
   t.after(async () => {
     globalThis.fetch = nativeFetch;
@@ -309,26 +309,87 @@ test("concurrent knowledge consumers share one direct SDK connection until a new
     calls.push(url);
     return nativeFetch(url, { ...init, headers });
   };
-  const api = await bundle('export * from "./src/knowledge-client/index.ts";');
+  const { getKnowledgeClient, knowledgeConnection: connection } = await bundle(
+    'export { getKnowledgeClient } from "./src/knowledge"; export { knowledgeConnection } from "./src/knowledge/connection";',
+  );
+  t.after(connection.dispose);
   const settings = { mode: "managed", autoStart: false, port: 0 };
   const command = (name, args = {}) => fetch("/api/commands/" + name, { method: "POST", body: JSON.stringify(args) });
+  assert.equal(calls.length, 0, "importing the module must not connect");
   await command("save_knowledge_service_settings", { input: settings });
   await command("start_knowledge_service");
-  const [first, second] = await Promise.all([api.getKnowledgeClient(), api.getKnowledgeClient()]);
+
+  const snapshot = connection.getSnapshot;
+  const firstRequest = getKnowledgeClient();
+  const updates = [];
+  const unsubscribe = connection.subscribe(() => updates.push(snapshot().phase));
+  const [first, second] = await Promise.all([firstRequest, getKnowledgeClient()]);
   assert.equal(first, second);
+  assert.equal(first, snapshot().client);
+  assert.deepEqual(updates, ["connecting", "connected"]);
+  assert.equal(calls.filter((url) => url.pathname.endsWith("/get_knowledge_service_status")).length, 1);
+  assert.equal(calls.filter((url) => url.pathname.endsWith("/get_knowledge_service_connection")).length, 1);
   assert.equal(calls.filter((url) => url.pathname === "/api/knowledge/connections").length, 1);
-  await api.saveKnowledgeSettings({ ...settings, autoStart: true });
-  assert.equal(await api.getKnowledgeClient(), first);
+  unsubscribe();
   calls.length = 0;
+  const unmount = connection.subscribe(() => {});
+  unmount();
+  assert.equal(await getKnowledgeClient(), first);
+  assert.equal(calls.length, 0);
   await first.connections.create({ name: "Sample", provider: "mock", config: {} });
   assert.ok((await first.bases.list()).items.length);
   assert.ok(calls.every((url) => url.origin !== host.url));
-  await api.controlKnowledgeService("restart");
-  await assert.rejects(first.connections.list(), { code: "UNAVAILABLE" });
-  const next = await api.getKnowledgeClient();
+  await connection.save({ ...settings, autoStart: true });
+  assert.equal(await getKnowledgeClient(), first);
+  assert.equal(snapshot().service.settings.autoStart, true);
+
+  // A different view or host window may change the service while no hook is mounted.
+  const sessionId = snapshot().service.sessionId;
+  await command("restart_knowledge_service");
+  await until(
+    () => snapshot().service.sessionId && snapshot().service.sessionId !== sessionId,
+    "knowledge service changed",
+  );
+  const next = await getKnowledgeClient();
   assert.notEqual(next, first);
+  await assert.rejects(first.connections.list(), { code: "UNAVAILABLE" });
   assert.equal((await next.connections.list())[0].name, "Sample");
-  await api.controlKnowledgeService("stop");
+  assert.deepEqual(updates, ["connecting", "connected"]);
+
+  const pending = connection.refresh();
+  connection.dispose();
+  await pending;
+  assert.equal(snapshot().client, undefined);
   await assert.rejects(next.connections.list(), { code: "UNAVAILABLE" });
-  await assert.rejects(api.getKnowledgeClient(), /未连接/);
+
+  const reopened = await getKnowledgeClient();
+  assert.notEqual(reopened, next);
+  await connection.control("stop");
+  await assert.rejects(getKnowledgeClient(), { code: "UNAVAILABLE", message: "知识库服务尚未启动。" });
+  await assert.rejects(reopened.connections.list(), { code: "UNAVAILABLE" });
+  assert.equal(snapshot().phase, "disconnected");
+  // A late credential response must not reopen a session that has been stopped.
+  const transportFetch = globalThis.fetch;
+  const reading = Promise.withResolvers();
+  const resume = Promise.withResolvers();
+  globalThis.fetch = async (path, init) => {
+    const response = await transportFetch(path, init);
+    if (String(path).endsWith("/get_knowledge_service_connection")) {
+      reading.resolve();
+      await resume.promise;
+    }
+    return response;
+  };
+  const starting = connection.control("start");
+  await reading.promise;
+  assert.equal(snapshot().phase, "connecting");
+  await connection.control("stop");
+  resume.resolve();
+  await starting;
+  assert.equal(snapshot().phase, "disconnected");
+  assert.equal(snapshot().client, undefined);
+  globalThis.fetch = transportFetch;
+  await connection.save({ mode: "disabled" });
+  await assert.rejects(getKnowledgeClient(), { code: "UNAVAILABLE", message: "尚未配置知识库服务。" });
+  connection.dispose();
 });

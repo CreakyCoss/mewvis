@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useId, useEffect, useRef, type ReactNode } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -124,6 +124,7 @@ export interface KnowledgeSearchPanelProps {
   readonly pending?: boolean;
 }
 export function KnowledgeSearchPanel(props: KnowledgeSearchPanelProps) {
+  const id = useId();
   const allowed = props.capabilities.methods.includes("search");
   return (
     <aside className="knowledge-search-pane" aria-label="检索测试">
@@ -140,9 +141,9 @@ export function KnowledgeSearchPanel(props: KnowledgeSearchPanelProps) {
           props.onSearch();
         }}
       >
-        <label htmlFor="knowledge-query">检索问题</label>
+        <label htmlFor={id + "-query"}>检索问题</label>
         <textarea
-          id="knowledge-query"
+          id={id + "-query"}
           value={props.query}
           onChange={(event) => props.onQueryChange(event.target.value)}
           placeholder="输入问题，查找相关资料…"
