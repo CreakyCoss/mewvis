@@ -22,7 +22,6 @@ console.log(app.server.url);
 | --- | --- | --- |
 | `builtin` | `directory`，可选 `chunkSize`、`chunkOverlap`、`files`、`limits` 和 `attachments` | SQLite、原件、解析、检索及持久化任务 |
 | `mewvis` | `endpoint`，可选 `token` | 标准协议 RPC 及文件转发 |
-| `mock` | 空对象 | 只读示例 |
 | `http-search` | `endpoint`、`serviceId`、`baseId`、`baseName` 等 | 可映射请求和结果字段的只读接口 |
 | `weknora` | `endpoint`、`apiKey`、`baseId`，可选 `allowImport` | 访问一个已有知识库，按需开放文件导入 |
 
@@ -60,7 +59,6 @@ packages/knowledge/service/
     runtime.ts           连接级凭据与实例生命周期
     builtin/             SQLite、原件、解析器、分块、向量化与排序
     mewvis/              标准协议转发
-    mock/                只读示例
     http-search/         HTTP JSON 检索适配器
     weknora/             WeKnora 适配器
     adapter.ts           外部实现的请求范围、响应与附件授权校验
@@ -261,7 +259,7 @@ const implementation = defineKnowledgeProvider({
 
 运行 `pnpm test:knowledge`。其中 `packages/knowledge/app/test/contract.mjs` 通过公开 HTTP 端点和客户端调用服务，按声明的能力验证目录、文件、任务、检索、文档读写及不支持操作的错误。测试记录成功调用的方法，并与声明逐项核对。内置全功能实例需覆盖全部 29 个方法。
 
-`contract.test.mjs` 提供内置、转发、只读示例、HTTP 检索、进程内导入、已注册直传和转发直传七组样例。新增实现时使用独立的临时测试数据，测试会导入资料并执行已授权的删除操作。`no-builtin.test.mjs` 在禁止加载 SQLite、内置解析器、Embedding 和检索模块的进程中验证外部实现。
+`contract.test.mjs` 提供内置、转发、HTTP 检索、进程内导入、已注册直传和转发直传六组样例。新增实现时使用独立的临时测试数据，测试会导入资料并执行已授权的删除操作。`no-builtin.test.mjs` 在禁止加载 SQLite、内置解析器、Embedding 和检索模块的进程中验证外部实现。
 
 ## 创建和使用
 
@@ -420,7 +418,7 @@ const app = await startKnowledgeServer({
 
 服务在执行和召回前校验方法及知识库范围；知识库列表也受同一范围限制。文档、片段与任务查找同时约束所属知识库。幂等键按可信 `subjectId` 隔离，同一键同内容重放原始回执，不同内容返回 `CONFLICT`；重放的任务回执可能仍显示接受时状态，应使用 `jobs.get` 查询最新进度。
 
-该示例展示可信侧如何限制 Transport。当前宿主工作台与聊天继续使用[目录知识库](rag.md)。
+该示例展示可信侧如何限制 Transport。宿主工作台与聊天通过同一个 SDK 消费服务，详见[知识库与检索](rag.md)。
 
 ## 开源设计参考
 

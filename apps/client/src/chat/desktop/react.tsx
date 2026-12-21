@@ -1,7 +1,10 @@
+import { DocumentRenderer } from "../react/messages/knowledge";
+import { CitationDocument } from "@/knowledge/citation-document";
 import { StatusSlot } from "@mewvis/extension-host/ui/slots/status";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
+import { useOptionalChatSession } from "../react/provider";
 import { ChatEnvironment } from "../react";
-import { sessionKey, type ChatSession } from "../core";
+import { sessionKey, type ChatSession, type KnowledgeCitation } from "../core";
 import type { ChatInputFile } from "../react";
 import type { DesktopChatService, DesktopSessionInput, DesktopRecordView, ReadOnlyChatHistory } from "./service";
 import { useDesktopApprovals } from "./approvals";
@@ -10,6 +13,11 @@ import { createBackendApplicationFileTransport } from "@/api/applications/files"
 import { platform } from "@/platform";
 
 const Context = createContext<DesktopChatService | null>(null);
+function OriginalDocument({ citation }: { citation: KnowledgeCitation }) {
+  const session = useOptionalChatSession();
+  const service = useDesktopChatService();
+  return <CitationDocument citation={citation} directory={session && service.getKnowledgeDirectory(session)} />;
+}
 export function DesktopChatEnvironment({
   service,
   children,
@@ -43,23 +51,25 @@ export function DesktopChatEnvironment({
   );
   return (
     <Context.Provider value={service}>
-      <ChatEnvironment
-        persistence={persistence}
-        files={files}
-        filePreview={filePreview}
-        renderBeforeComposer={(session) => {
-          const target = service.getLocation(session);
-          return (
-            <>
-              {approvals.renderBeforeComposer(session)}
-              {target ? <StatusSlot context={target} /> : null}
-            </>
-          );
-        }}
-      >
-        {children}
-        {approvals.background}
-      </ChatEnvironment>
+      <DocumentRenderer.Provider value={(citation) => <OriginalDocument citation={citation} />}>
+        <ChatEnvironment
+          persistence={persistence}
+          files={files}
+          filePreview={filePreview}
+          renderBeforeComposer={(session) => {
+            const target = service.getLocation(session);
+            return (
+              <>
+                {approvals.renderBeforeComposer(session)}
+                {target ? <StatusSlot context={target} /> : null}
+              </>
+            );
+          }}
+        >
+          {children}
+          {approvals.background}
+        </ChatEnvironment>
+      </DocumentRenderer.Provider>
     </Context.Provider>
   );
 }

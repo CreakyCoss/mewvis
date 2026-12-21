@@ -55,6 +55,22 @@ export function migrateConfig(db: DatabaseSync) {
   try {
     db.exec(configSchema);
     db.exec("DROP TABLE IF EXISTS ai_agents");
+    // Includes unversioned databases. Only the independent service connection survives.
+    if (!fresh && version < 31) {
+      if (has("knowledge_settings", "value_json")) {
+        db.exec(`INSERT INTO knowledge_service_settings(key,value_json,updated_at)
+          SELECT key,value_json,updated_at FROM knowledge_settings WHERE key='knowledgeClient'
+          ON CONFLICT(key) DO NOTHING`);
+      }
+      db.exec(`DROP TABLE IF EXISTS knowledge_collection_sources;
+        DROP TABLE IF EXISTS knowledge_sources;
+        DROP TABLE IF EXISTS knowledge_collections;
+        DROP TABLE IF EXISTS embedding_profiles;
+        DROP TABLE IF EXISTS knowledge_settings;
+        UPDATE agent_definitions
+          SET definition_json=json_set(definition_json, '$.knowledgeCollectionIds', json('[]'))
+          WHERE json_valid(definition_json) AND json_type(definition_json, '$.knowledgeCollectionIds') IS NOT NULL;`);
+    }
     if (!fresh && version === 0) {
       if (has("provider_models", "is_enabled"))
         db.exec("ALTER TABLE provider_models DROP COLUMN is_enabled");
@@ -79,9 +95,6 @@ export function migrateConfig(db: DatabaseSync) {
           case 12:
           case 19:
           case 20:
-            break;
-          case 5:
-            add("embedding_profiles", "base_url", "TEXT");
             break;
           case 7:
             add("collaboration_workflows", "steps_json", "TEXT");
@@ -118,13 +131,6 @@ export function migrateConfig(db: DatabaseSync) {
               "INTEGER DEFAULT 0",
             );
             break;
-          case 10:
-            add("embedding_profiles", "api_key", "TEXT");
-            break;
-          case 11:
-            if (has("embedding_profiles", "provider_id"))
-              rebuild("embedding_profiles");
-            break;
           case 13:
             db.exec("DROP TABLE IF EXISTS workspace_enabled_skills");
             break;
@@ -151,19 +157,6 @@ export function migrateConfig(db: DatabaseSync) {
               "DELETE FROM skill_settings WHERE key='readonly_skill_group_members'",
             );
             break;
-          case 23:
-            add("knowledge_collections", "embedding_profile_id", "TEXT");
-            db.exec(`UPDATE knowledge_collections SET embedding_profile_id=COALESCE(
-              (SELECT id FROM embedding_profiles WHERE is_default=1 ORDER BY created_at ASC LIMIT 1),
-              (SELECT id FROM embedding_profiles ORDER BY created_at ASC LIMIT 1)) WHERE embedding_profile_id IS NULL`);
-            break;
-          case 24:
-            add("knowledge_collections", "source_directory", "TEXT");
-            db.exec(`UPDATE knowledge_collections SET source_directory=COALESCE(
-              (SELECT sources.uri FROM knowledge_collection_sources AS links JOIN knowledge_sources AS sources ON sources.id=links.source_id
-                WHERE links.collection_id=knowledge_collections.id AND sources.kind='directory' ORDER BY links.created_at ASC LIMIT 1),
-              (SELECT json_extract(value_json, '$') FROM knowledge_settings WHERE key='storageDirectory' LIMIT 1)) WHERE source_directory IS NULL`);
-            break;
           case 25:
             add("provider_models", "thinking_json", "TEXT");
             break;
@@ -188,6 +181,9 @@ export function migrateConfig(db: DatabaseSync) {
     if (db.prepare("PRAGMA foreign_key_check").all().length)
       throw new Error("配置库外键校验失败");
     db.exec(`PRAGMA user_version=${CONFIG_SCHEMA_VERSION}; COMMIT`);
+    return (
+      version < 31 && tables.some((t) => t.name === "knowledge_collections")
+    );
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;

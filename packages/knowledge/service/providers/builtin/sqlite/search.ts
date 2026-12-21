@@ -50,6 +50,19 @@ export class KnowledgeRetriever {
     const predicate = metadataWhere(input.filter),
       terms = matchQuery(input.query),
       candidates = Math.min(500, Math.max(40, limit * 5));
+    // Apply scope before keyword ranking, vector limits and fusion, including large selections.
+    if (input.documentIds) {
+      if (input.knowledgeBaseIds.length !== 1 || !input.documentIds.length)
+        fail(
+          "INVALID_ARGUMENT",
+          "Document search requires one base and at least one document",
+        );
+      predicate.sql =
+        "(" +
+        predicate.sql +
+        ") AND c.document_id IN (SELECT value FROM json_each(?))";
+      predicate.params.push(JSON.stringify(input.documentIds));
+    }
     const targets: KnowledgeSearchTarget[] = [],
       bases: BaseRow[] = [];
     const warnings: KnowledgeSearchResult["diagnostics"]["warnings"][number][] =

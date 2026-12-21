@@ -1,27 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, readFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  rm,
+  readFile,
+  mkdir,
+  writeFile,
+  access,
+} from "node:fs/promises";
 import { tmpdir, homedir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { KnowledgeClientSettings } from "../../dist/modules/knowledge/client-settings.js";
 import { ConfigDatabase } from "../../dist/storage/config/database.js";
 import {
   configSchema,
   configTables,
   CONFIG_SCHEMA_VERSION,
 } from "../../dist/storage/config/schema.js";
-import {
-  ragSchema,
-  vectorSchema,
-} from "../../dist/modules/knowledge/storage/schema.js";
-import { KnowledgeRepository } from "../../dist/modules/knowledge/repository.js";
 import { LlmRepository } from "../../dist/modules/settings/llm-repository.js";
 import {
   runtimeConfig,
   runtimeEnvironment,
   desktopRuntimeDirectory,
 } from "../../dist/config/runtime.js";
-import { chunkDocument } from "../../dist/modules/knowledge/documents.js";
 const rust = (path) =>
   readFile(new URL(`../support/legacy-rust/${path}`, import.meta.url), "utf8");
 const norm = (s) => s.replace(/\s+/g, " ").trim();
@@ -53,16 +55,21 @@ test("Node uses original product and Tauri runtime paths without creating files"
     );
 });
 
-test("retained config, RAG and vector SQL definitions match the legacy Rust snapshot", async () => {
+test("retained config SQL definitions match the legacy Rust snapshot", async () => {
   const source = await rust("db/schema.rs");
   const definitions = [
     ...source.matchAll(
       /name: "(\w+)",\s*columns: &\[([\s\S]*?)\],\s*create_sql: r#"([\s\S]*?)"#/g,
     ),
   ];
-  assert.equal(definitions.length, configTables.length);
+  assert.equal(definitions.length - 5, configTables.length - 1);
   for (const [_, name, cols, sql] of definitions) {
-    if (name === "ai_agents") continue;
+    if (
+      name === "ai_agents" ||
+      name.startsWith("knowledge_") ||
+      name === "embedding_profiles"
+    )
+      continue;
     const table = configTables.find((t) => t.name === name);
     assert.deepEqual(
       table.columns.filter(
@@ -95,23 +102,25 @@ test("retained config, RAG and vector SQL definitions match the legacy Rust snap
     await rust("db/migrations/version.rs"),
     /CONFIG_SCHEMA_VERSION: i64 = 25;/,
   );
-  const index = await rust("rag-index.sql");
-  assert.equal(norm(ragSchema), norm(index));
-  const vec = (await rust("services/vector_store.rs")).split(
-    "pub fn initialize_vector_metadata_schema",
-  )[1];
-  assert.equal(
-    norm(vectorSchema),
-    norm(
-      [...vec.matchAll(/r#"([\s\S]*?)"#/g)].find((m) =>
-        m[1].includes("CREATE TABLE IF NOT EXISTS rag_vector_entries"),
-      )[1],
-    ),
-  );
 });
+
+// Keep retired table layouts in the historical fixture only.
+const historicalKnowledge = [
+  ...(await rust("db/schema.rs")).matchAll(
+    /name: "(\w+)",\s*columns: &\[[\s\S]*?\],\s*create_sql: r#"([\s\S]*?)"#/g,
+  ),
+]
+  .filter(
+    ([, name]) =>
+      name.startsWith("knowledge_") || name === "embedding_profiles",
+  )
+  .map(([, , sql]) => sql)
+  .join(";\n");
 
 export function legacyFixture(db, version) {
   db.exec(configSchema);
+  db.exec("DROP TABLE knowledge_service_settings");
+  db.exec(historicalKnowledge);
   db.exec(
     "ALTER TABLE provider_models ADD COLUMN is_enabled INTEGER DEFAULT 1",
   );
@@ -204,22 +213,14 @@ test("every Rust schema version v3–v25 upgrades without losing skill membershi
         db.prepare("SELECT COUNT(*) AS n FROM stories").get().n,
         version < 21 ? 0 : 1,
       );
-      const c = db
-        .prepare(
-          "SELECT source_directory,embedding_profile_id FROM knowledge_collections",
-        )
-        .get();
-      if (version < 24) assert.equal(c.source_directory, "/knowledge");
-      if (version < 23) assert.equal(c.embedding_profile_id, "profile");
-      const repo = new KnowledgeRepository(config);
-      const saved = repo.saveCollection(
-        { name: "new", enabled: true },
-        "/another",
+      assert.deepEqual(
+        db
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE name IN ('knowledge_sources','knowledge_collections','knowledge_collection_sources','embedding_profiles','knowledge_settings')",
+          )
+          .all(),
+        [],
       );
-      const created = saved.collections.find((c) => c.name === "new");
-      assert.equal(created.sourceDirectory, "/another");
-      assert.equal(created.enabled, true);
-      assert.equal(created.color, null);
       assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
     } finally {
       config.close();
@@ -402,14 +403,80 @@ test("failed historical upgrade rolls back all changes and leaves version/data i
   }
 });
 
-test("chunks keep Rust semantic boundaries, Unicode offsets and CRLF normalization", () => {
-  const content = "  " + "月".repeat(795) + "。" + "风".repeat(900) + "  ";
-  const chunks = chunkDocument(content);
-  assert.equal(chunks[0].charStart, 2);
-  assert.equal(chunks[0].charEnd, 798);
-  assert.equal(chunks[1].charStart, 638);
-  assert.equal(
-    chunkDocument("第一行\r\n第二行\r第三行")[0].content,
-    "第一行\n第二行\n第三行",
-  );
+test("v30 keeps the independent client, removes old bindings and only discards an identified host cache", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "retire-knowledge-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const owned of [true, false]) {
+    const dir = join(root, String(owned)),
+      rag = join(dir, "rag"),
+      file = join(rag, "index.sqlite");
+    await mkdir(rag, { recursive: true });
+    const fresh = new ConfigDatabase(dir);
+    const raw = fresh.connection;
+    const settings = new KnowledgeClientSettings(fresh, dir);
+    const config = JSON.stringify(
+      settings.save(
+        {
+          mode: "external",
+          endpoint: "https://example.test",
+          token: "keep-this-token",
+        },
+        settings.load(),
+      ),
+    );
+    assert.ok(!config.includes("keep-this-token"));
+    raw.exec(historicalKnowledge);
+    raw.exec(
+      "INSERT INTO knowledge_settings SELECT * FROM knowledge_service_settings; DROP TABLE knowledge_service_settings",
+    );
+    raw.exec(`INSERT INTO knowledge_settings VALUES ('storageDirectory','"/source"',1);
+      INSERT INTO agent_definitions VALUES ('a','{"name":"A","knowledgeCollectionIds":["old"]}',1,1);
+      PRAGMA user_version=30;`);
+    fresh.close();
+    await writeFile(join(rag, "original.txt"), "user file");
+    const index = new DatabaseSync(file);
+    index.exec(
+      owned
+        ? "CREATE TABLE rag_chunks(document_id,chunk_index,content_hash); CREATE TABLE rag_documents(source_id,content_hash); CREATE TABLE rag_index_state(source_fingerprint,chunk_count)"
+        : "CREATE TABLE unrelated(id)",
+    );
+    index.close();
+    const upgraded = new ConfigDatabase(dir);
+    try {
+      assert.deepEqual(
+        upgraded.connection
+          .prepare("SELECT key,value_json FROM knowledge_service_settings")
+          .all()
+          .map((r) => [r.key, r.value_json]),
+        [["knowledgeClient", config]],
+      );
+      assert.deepEqual(
+        JSON.parse(
+          upgraded.connection
+            .prepare("SELECT definition_json FROM agent_definitions")
+            .get().definition_json,
+        ),
+        { name: "A", knowledgeCollectionIds: [] },
+      );
+      const client = new KnowledgeClientSettings(upgraded, dir);
+      assert.equal(client.token(client.load()), "keep-this-token");
+      assert.deepEqual(
+        upgraded.connection
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type='table' AND (name LIKE 'knowledge_%' OR name='embedding_profiles')",
+          )
+          .all()
+          .map((t) => t.name),
+        ["knowledge_service_settings"],
+      );
+      if (owned) await assert.rejects(access(file), { code: "ENOENT" });
+      else await access(file);
+      assert.equal(
+        await readFile(join(rag, "original.txt"), "utf8"),
+        "user file",
+      );
+    } finally {
+      upgraded.close();
+    }
+  }
 });

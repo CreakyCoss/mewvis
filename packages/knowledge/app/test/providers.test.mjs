@@ -3,6 +3,10 @@ import {
   createKnowledgeHttpTransport,
 } from "@mewvis/knowledge-sdk/protocol";
 import test from "node:test";
+import {
+  searchFetch,
+  searchProvider,
+} from "../../service/test/http-search.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -176,7 +180,7 @@ test("local management tests and switches stored connections without exposing up
     (
       await manage(
         host,
-        { action: "create", name: "test", provider: "mock", config: {} },
+        { action: "create", name: "test", ...searchProvider },
         via,
       )
     ).status,
@@ -185,9 +189,10 @@ test("local management tests and switches stored connections without exposing up
   await manage(host, { action: "remove", id: linked.body.id }, headers);
   await assert.rejects(http(host, via).bases.list(), { code: "NOT_FOUND" });
 });
-test("read-only mock has no document dependencies and limited deployments cannot open other connections", async (t) => {
+test("read-only search has no document dependencies and limited deployments cannot open other connections", async (t) => {
   const app = await fixture(t, {
-    configuration: { provider: "mock", config: {} },
+    configuration: searchProvider,
+    serviceOptions: { fetch: searchFetch },
     access: { subjectId: "limited" },
   });
   const client = http(app);
@@ -196,8 +201,7 @@ test("read-only mock has no document dependencies and limited deployments cannot
       await manage(app, {
         action: "create",
         name: "test",
-        provider: "mock",
-        config: {},
+        ...searchProvider,
       })
     ).status,
     403,
@@ -704,7 +708,7 @@ test("startup file chooses pre-registered code for headless and standalone servi
   await assert.rejects(
     startTestServer({
       ...options,
-      configuration: { provider: "mock", config: {} },
+      configuration: searchProvider,
     }),
     { code: "INVALID_ARGUMENT" },
   );

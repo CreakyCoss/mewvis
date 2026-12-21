@@ -17,8 +17,6 @@ import { Skills } from "../modules/skills/service.js";
 import { VersionControl } from "../modules/version-control/service.js";
 import { Databases } from "../modules/database-admin/service.js";
 import { ManagedKnowledge } from "../modules/knowledge/managed.js";
-import { Knowledge } from "../modules/knowledge/service.js";
-import { KnowledgeRepository } from "../modules/knowledge/repository.js";
 import { WorkspaceService } from "../modules/workspaces/service.js";
 import { WorkspaceRepository } from "../modules/workspaces/repository.js";
 import { LlmSettingsService } from "../modules/settings/llm-service.js";
@@ -38,7 +36,6 @@ export class ServerServices {
   private readonly files: WorkspaceFiles;
   private readonly applications: Applications;
   private database?: ConfigDatabase;
-  private knowledge?: Knowledge;
   private managedKnowledge?: ManagedKnowledge;
   private releaseLease?: () => void;
 
@@ -91,10 +88,6 @@ export class ServerServices {
         this.supervisor.events.publish("knowledge_service_changed", {});
       },
     );
-    this.knowledge = new Knowledge(
-      new KnowledgeRepository(database),
-      config.dataDir,
-    );
     const agent = new AgentRuntimeHost(
       this.supervisor,
       (id, cwd) => this.applications.session(id, cwd),
@@ -137,7 +130,6 @@ export class ServerServices {
       skills: new Skills(database, config.dataDir, config.bundledSkillsPath),
       sandbox: new Sandbox(config),
       databases: new Databases(database),
-      knowledge: this.knowledge,
       managedKnowledge: this.managedKnowledge,
       applications: this.applications,
     };
@@ -145,7 +137,6 @@ export class ServerServices {
 
   async shutdown() {
     this.files.close();
-    this.knowledge?.index.cancel();
     const results = await Promise.allSettled([
       this.dialogs.close(),
       this.managedKnowledge?.close(),
@@ -157,7 +148,6 @@ export class ServerServices {
   }
 
   dispose() {
-    this.knowledge?.index.close();
     this.database?.close();
     this.releaseLease?.();
   }

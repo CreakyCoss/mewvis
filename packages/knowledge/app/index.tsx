@@ -9,6 +9,8 @@ import { KnowledgeSurface } from "./components/layers.js";
 import { App } from "./App.js";
 import { useProviderConnections } from "./hooks/use-provider-connections.js";
 import type { KnowledgeWorkspace } from "@mewvis/knowledge-sdk";
+export { KnowledgeDocumentView } from "./components/reader.js";
+export { evidenceRange } from "./components/helpers.js";
 export { KnowledgeSample } from "./components/sample.js";
 export { KnowledgeWelcome } from "./components/welcome.js";
 export type { ConnectionProfile } from "@mewvis/knowledge-sdk";

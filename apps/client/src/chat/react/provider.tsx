@@ -46,6 +46,9 @@ function useBinding() {
   if (!binding) throw new Error("Chat 组件需要 Chat.Provider");
   return binding;
 }
+export function useOptionalChatSession() {
+  return useContext(SessionContext)?.session;
+}
 export function useChatSession() {
   return useBinding().session;
 }
@@ -109,6 +112,7 @@ export function useChatControls() {
   const viewError = useBinding().view.setError;
   return {
     resources: snapshot.resources,
+    refreshResources: session.refreshResources,
     options: { ...snapshot.config, ...view.preferences },
     updateOptions(patch: Partial<ChatRunConfig & ChatDisplayOptions>) {
       const { showThinkingProcess, showToolCallProcess, ...config } = patch;

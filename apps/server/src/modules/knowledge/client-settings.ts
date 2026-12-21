@@ -149,7 +149,7 @@ export class KnowledgeClientSettings {
   load(): ClientSettings {
     const raw = this.database.connection
       .prepare(
-        "SELECT value_json FROM knowledge_settings WHERE key='knowledgeClient'",
+        "SELECT value_json FROM knowledge_service_settings WHERE key='knowledgeClient'",
       )
       .get()?.value_json;
     return raw
@@ -162,7 +162,7 @@ export class KnowledgeClientSettings {
       const settings = this.parse(input, previous);
       this.database.connection
         .prepare(
-          "INSERT INTO knowledge_settings (key,value_json,updated_at) VALUES('knowledgeClient',?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at",
+          "INSERT INTO knowledge_service_settings (key,value_json,updated_at) VALUES('knowledgeClient',?,?) ON CONFLICT(key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at",
         )
         .run(JSON.stringify(settings), Date.now());
       return settings;

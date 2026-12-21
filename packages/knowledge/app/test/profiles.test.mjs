@@ -9,16 +9,19 @@ import { tmpdir } from "node:os";
 
 test("the page owns individual clients, the caller owns the workspace", async (t) => {
   const configDirectory = await mkdtemp(join(tmpdir(), "app-workspace-"));
-  const app = await startKnowledgeServer({ configDirectory, port: 0 });
+  const app = await startKnowledgeServer({
+    configDirectory: join(configDirectory, "settings"),
+    port: 0,
+  });
   t.after(async () => {
     await app.close();
     await rm(configDirectory, { recursive: true, force: true });
   });
   const knowledge = await Knowledge.connect({ endpoint: app.server.url });
   const profile = await knowledge.connections.create({
-    provider: "mock",
-    name: "Example",
-    config: {},
+    provider: "builtin",
+    name: "Local",
+    config: { directory: configDirectory },
   });
   const tab = await openProfile(knowledge, profile);
   await tab.release();

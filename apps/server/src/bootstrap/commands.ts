@@ -5,7 +5,6 @@ import { registerModule } from "../transport/commands/register.js";
 import { commandNames } from "../modules/agent/host.js";
 import { registerSettingsCommands } from "../modules/settings/commands.js";
 import { registerWorkspaceCommands } from "../modules/workspaces/commands.js";
-import { knowledgeBare } from "../modules/knowledge/service.js";
 import { applicationsBare } from "../modules/applications/service.js";
 
 /** One explicit command catalog; registration never opens databases or starts workers. */
@@ -34,7 +33,6 @@ export function registerCommands(services: Services) {
     "initialize_config_database",
     "rebuild_config_database",
   ]);
-  registerModule(commands, services.knowledge.commands(), knowledgeBare);
   registerModule(commands, services.applications.commands(), applicationsBare);
   commands.register("get_knowledge_service_status", (args) => {
     onlyKeys(args, []);

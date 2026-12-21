@@ -176,7 +176,13 @@ test("packaged desktop backend runs outside the repository, authenticates HTTP/S
   assert.equal(knowledge.web, "standalone");
   const knowledgeUrl = connection.getSnapshot().service.url;
   assert.equal(Number(new URL(knowledgeUrl).port), port);
-  await knowledge.connections.create({ provider: "mock", name: "Packaged", config: {} });
+  assert.ok((await knowledge.providers.list()).every((provider) => provider.id !== "mock"));
+  const directory = join(root, "library");
+  await mkdir(directory);
+  const profile = await knowledge.connections.create({ provider: "builtin", name: "Packaged", config: { directory } });
+  const library = await knowledge.open(profile.id);
+  await library.bases.create({ name: "Files" });
+  await library.close();
   assert.equal((await knowledge.bases.list()).items[0].connectionName, "Packaged");
   assert.deepEqual(shellCalls, ["get_backend_connection"]);
   connection.dispose();

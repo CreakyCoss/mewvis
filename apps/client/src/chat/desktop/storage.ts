@@ -15,6 +15,7 @@ const configKeys = [
   "selectedAgentId",
   "selectedSkillKeys",
   "selectedKnowledgeCollectionIds",
+  "knowledgeDocumentIds",
   "permissionMode",
 ] as const;
 export const readRunConfig = (options: Record<string, unknown>): Partial<ChatRunConfig> => {
@@ -24,9 +25,23 @@ export const readRunConfig = (options: Record<string, unknown>): Partial<ChatRun
     if (key === "permissionMode" || key === "thinkingLevel") {
       // The session normalizes saved selections against the returned catalog.
       if (value === null || typeof value === "string") config[key] = value;
+    } else if (key === "knowledgeDocumentIds") {
+      if (value && typeof value === "object" && !Array.isArray(value)) {
+        config[key] = Object.fromEntries(
+          Object.entries(value)
+            .filter(([id]) => /^kb1:[a-f0-9]{64}$/.test(id))
+            .map(([id, docs]) => [
+              id,
+              Array.isArray(docs) ? docs.filter((doc) => typeof doc === "string" && doc.trim()) : [],
+            ]),
+        );
+      }
     } else if (key === "selectedModelId" || key === "selectedAgentId") {
       if (typeof value === "string") config[key] = value;
-    } else if (Array.isArray(value) && value.every((item) => typeof item === "string")) config[key] = value;
+    } else if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+      config[key] =
+        key === "selectedKnowledgeCollectionIds" ? value.filter((id) => /^kb1:[a-f0-9]{64}$/.test(id)) : value;
+    }
   }
   return config;
 };

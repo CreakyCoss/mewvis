@@ -156,9 +156,24 @@ export type ChatUserMessage = ChatMessageBase & {
   blocks: ChatUserMessageBlock[];
 };
 
+/** Evidence captured for this turn. No provider configuration or source URLs. */
+export type KnowledgeCitation = {
+  target: string;
+  library: string;
+  title: string;
+  text: string;
+  location?: string;
+  document?: { id: string; revision: string; start: number; end: number };
+};
+export type ChatKnowledge = {
+  citations: KnowledgeCitation[];
+  notice?: string;
+};
+
 export type ChatAssistantMessage = ChatMessageBase & {
   role: "assistant";
   blocks: ChatAssistantMessageBlock[];
+  knowledge?: ChatKnowledge;
   /** Built-in avatar ID or a plugin-owned image URL/data URI. */
   agentAvatar?: string;
   /** Message whose execution produced this subtask output. */
@@ -189,12 +204,19 @@ export type ChatPendingApproval = {
   reason: string;
   expiresAt: number;
 };
+export type ChatKnowledgeDocument = {
+  id: string;
+  title: string;
+  state: "pending" | "indexing" | "ready" | "failed";
+};
 export type ChatRunConfig = {
   selectedModelId: string;
   thinkingLevel?: string | null;
   selectedAgentId: string;
   selectedSkillKeys: string[];
   selectedKnowledgeCollectionIds: string[];
+  /** Only partial selections are recorded. An absent entry means the entire selected collection. */
+  knowledgeDocumentIds?: Record<string, string[]>;
   permissionMode: ChatPermissionMode | null;
 };
 export type ResourceOption = {
@@ -229,8 +251,14 @@ export type ChatResources = {
   skillGroups?: (ResourceOption & { skills: SkillOption[] })[];
   tools?: ResourceOption[];
   knowledgeCollections?: (ResourceOption & {
-    sourceDirectory?: string | null;
+    connectionKey?: string;
+    connectionName?: string;
+    providerId?: string;
+    providerName?: string;
+    documentCount?: number;
+    documentSelection?: boolean;
   })[];
+  knowledgeNotice?: string;
   errors?: Partial<
     Record<
       | "models"
@@ -324,7 +352,10 @@ export interface ChatSession {
     answer: string | null;
   }): Promise<OperationResult>;
   updateConfig(patch: Partial<ChatRunConfig>): Promise<OperationResult>;
-  refreshResources(): Promise<void>;
+  listKnowledgeDocuments?(
+    collectionId: string,
+  ): Promise<ChatKnowledgeDocument[]>;
+  refreshResources(options?: { background?: boolean }): Promise<void>;
   retryInitialization(): Promise<void>;
   flush(): Promise<OperationResult>;
   retrySave(): Promise<OperationResult>;

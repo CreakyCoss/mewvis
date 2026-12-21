@@ -1,9 +1,6 @@
 import { useImperativeHandle, useState, type Ref } from "react";
-import { Loader2, RotateCcw, Save, Trash2 } from "lucide-react";
-import { deleteAgent, resetAgent, saveAgent } from "@/api/agents";
-import { getSkills } from "@/api/skills";
-import { listKnowledgeLibrary } from "@/api/knowledge";
-import { listAgentRuntimeTools } from "@/api/agent-runtime";
+import { Ellipsis, Loader2, X } from "lucide-react";
+import { deleteAgent, saveAgent } from "@/api/agents";
 import { normalizeAgentAvatarId } from "@/assets/avatars";
 import {
   AlertDialog,
@@ -16,358 +13,288 @@ import {
   AlertDialogTitle,
 } from "design-system/components/ui/alert-dialog";
 import { Button } from "design-system/components/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "design-system/components/ui/dialog";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "design-system/components/ui/dialog";
-import { Input } from "design-system/components/ui/input";
-import { Label } from "design-system/components/ui/label";
-import { Textarea } from "design-system/components/ui/textarea";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "design-system/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "design-system/components/ui/tabs";
+import { AgentBasicFields } from "./basic-fields";
+import { AgentCapabilityBinding } from "./capability-binding";
+import { KnowledgeOptions } from "@/chat/react/knowledge-options";
+import { useAgentKnowledgeDirectory } from "./knowledge-binding";
 import { createAgentDraft } from "./draft";
-import { AgentAvatarPicker } from "./avatar-picker";
-import { AgentCategorySelector } from "./category-selector";
-import type { AgentDefinition, SaveAgentInput } from "./types";
+import type { AgentDefinition, AgentTemplate, SaveAgentInput } from "./types";
+import "./editor.css";
 
 type OpenOptions = { mode: "create" } | { mode: "edit"; agent: AgentDefinition };
 export type AgentEditDialogHandle = { open(options?: OpenOptions): void };
-type BindingOption = { value: string; label: string };
-const lines = (value: string) => [
-  ...new Set(
-    value
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean),
-  ),
-];
+const lines = (value: string[]) => [...new Set(value.map((line) => line.trim()).filter(Boolean))];
+
 export function AgentEditDialog({
   bind,
   categories,
+  templates,
   onSaved,
 }: {
   bind: Ref<AgentEditDialogHandle>;
   categories: string[];
+  templates: AgentTemplate[];
   onSaved?: () => void | Promise<void>;
 }) {
   const [draft, setDraft] = useState<SaveAgentInput | null>(null);
-  const [caseText, setCaseText] = useState("");
-  const [starterText, setStarterText] = useState("");
+  const [tab, setTab] = useState("basic");
+  const [query, setQuery] = useState("");
+  const knowledge = useAgentKnowledgeDirectory(!!draft);
+  const [expanded, setExpanded] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirm, setConfirm] = useState<"reset" | "delete" | null>(null);
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [bindingError, setBindingError] = useState("");
-  const [bindings, setBindings] = useState<{
-    skills: BindingOption[];
-    tools: BindingOption[];
-    knowledge: BindingOption[];
-  }>({ skills: [], tools: [], knowledge: [] });
-  const loadBindings = async () => {
-    setBindingError("");
-    const results = await Promise.allSettled([getSkills(), listAgentRuntimeTools(), listKnowledgeLibrary()]);
-    const [skills, tools, knowledge] = results;
-    setBindings({
-      skills:
-        skills.status === "fulfilled" ? skills.value.skills.map((item) => ({ value: item.key, label: item.name })) : [],
-      tools:
-        tools.status === "fulfilled" ? tools.value.tools.map((item) => ({ value: item.name, label: item.label })) : [],
-      knowledge:
-        knowledge.status === "fulfilled"
-          ? knowledge.value.collections
-              .filter((item) => item.enabled)
-              .map((item) => ({ value: item.id, label: item.name }))
-          : [],
-    });
-    if (results.some((result) => result.status === "rejected"))
-      setBindingError("部分能力列表加载失败，已有绑定会保留。");
+  const [notice, setNotice] = useState("");
+  const template = templates.find((item) => item.id === templateId);
+
+  const changeTab = (value: string) => {
+    setTab(value);
+    setExpanded(false);
+    setNotice("");
+  };
+  const loadDraft = (configuration?: AgentDefinition | AgentTemplate, id?: string) => {
+    const next = createAgentDraft(configuration);
+    setDraft({ ...next, avatar: normalizeAgentAvatarId(next.avatar), id: id ?? null });
+    setError("");
+    setQuery("");
+    setConfirm(null);
+    changeTab("basic");
   };
   useImperativeHandle(bind, () => ({
     open(options = { mode: "create" }) {
-      setError("");
-      setConfirmDelete(false);
-      setConfirmReset(false);
-      setTemplateId(options.mode === "edit" ? options.agent.templateId : null);
-      const configuration = options.mode === "create" ? undefined : options.agent;
-      const nextDraft = createAgentDraft(configuration);
-      setCaseText(nextDraft.useCases.join("\n"));
-      setStarterText(nextDraft.starterPrompts.join("\n"));
-      setDraft({
-        ...nextDraft,
-        avatar: normalizeAgentAvatarId(nextDraft.avatar),
-        id: options.mode === "edit" ? options.agent.id : null,
-      });
-      void loadBindings();
+      const agent = options.mode === "edit" ? options.agent : undefined;
+      setTemplateId(agent?.templateId ?? null);
+      loadDraft(agent, agent?.id);
     },
   }));
-  const patch = (value: Partial<SaveAgentInput>) => setDraft((current) => (current ? { ...current, ...value } : null));
-  const submit = async () => {
-    if (!draft) return;
-    if (!draft.name.trim() || !draft.category.trim() || !draft.instructions.trim()) {
-      setError("请填写名称、分类和工作指令。");
-      return;
-    }
+  const patch = (value: Partial<SaveAgentInput>) => {
+    setError("");
+    setNotice("");
+    setDraft((current) => (current ? { ...current, ...value } : null));
+  };
+  const finish = async (operation: () => Promise<unknown>) => {
     setSaving(true);
     setError("");
     try {
-      await saveAgent({
+      await operation();
+      setDraft(null);
+      await onSaved?.();
+    } catch (caught) {
+      setError(String(caught));
+    } finally {
+      setSaving(false);
+      setConfirm(null);
+    }
+  };
+  const submit = () => {
+    if (!draft || saving || confirm) return;
+    const missing = (["name", "category", "instructions"] as const).find((key) => !draft[key].trim());
+    if (missing) {
+      changeTab("basic");
+      setError({ name: "请填写名称", category: "请选择分类", instructions: "请填写工作指令" }[missing]);
+      requestAnimationFrame(() => document.getElementById("agent-" + missing)?.focus());
+      return;
+    }
+    void finish(() =>
+      saveAgent({
         ...draft,
-        useCases: lines(caseText),
-        starterPrompts: lines(starterText),
+        useCases: lines(draft.useCases),
+        starterPrompts: lines(draft.starterPrompts),
         name: draft.name.trim(),
         instructions: draft.instructions.trim(),
         summary: draft.summary.trim(),
-      });
-      setDraft(null);
-      await onSaved?.();
-    } catch (caught) {
-      setError(String(caught));
-    } finally {
-      setSaving(false);
-    }
-  };
-  const remove = async () => {
-    if (!draft?.id) return;
-    setSaving(true);
-    setError("");
-    try {
-      await deleteAgent(draft.id);
-      setConfirmDelete(false);
-      setDraft(null);
-      await onSaved?.();
-    } catch (caught) {
-      setError(String(caught));
-      setConfirmDelete(false);
-    } finally {
-      setSaving(false);
-    }
-  };
-  const reset = async () => {
-    if (!draft?.id) return;
-    setSaving(true);
-    setError("");
-    try {
-      const { agents } = await resetAgent(draft.id);
-      const restored = agents.find((agent) => agent.id === draft.id);
-      if (!restored) throw new Error("智能体已删除");
-      setDraft({ ...createAgentDraft(restored), id: restored.id });
-      setCaseText(restored.useCases.join("\n"));
-      setStarterText(restored.starterPrompts.join("\n"));
-      await onSaved?.();
-    } catch (caught) {
-      setError(String(caught));
-    } finally {
-      setConfirmReset(false);
-      setSaving(false);
-    }
-  };
-  const bindingList = (
-    field: "skillKeys" | "toolNames" | "knowledgeCollectionIds",
-    title: string,
-    options: BindingOption[],
-    help: string,
-  ) => {
-    if (!draft) return null;
-    const all = [
-      ...options,
-      ...draft[field]
-        .filter((id) => !options.some((option) => option.value === id))
-        .map((id) => ({ value: id, label: `${id}（当前不可用）` })),
-    ];
-    return (
-      <div className="space-y-2">
-        <h4 className="text-sm font-medium">{title}</h4>
-        <p className="text-xs leading-5 text-muted-foreground">{help}</p>
-        {all.length ? (
-          <div className="grid gap-2 sm:grid-cols-2">
-            {all.map((option) => (
-              <label key={option.value} className="flex min-w-0 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={draft[field].includes(option.value)}
-                  onChange={(event) =>
-                    patch({
-                      [field]: event.target.checked
-                        ? [...draft[field], option.value]
-                        : draft[field].filter((id) => id !== option.value),
-                    })
-                  }
-                />
-                <span className="truncate" title={option.label}>
-                  {option.label}
-                </span>
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p className="text-xs text-muted-foreground">暂无可绑定的{title}</p>
-        )}
-      </div>
+      }),
     );
   };
+
+  const status =
+    tab === "basic" ? (
+      <>
+        <span className="text-destructive">*</span> 必填项
+      </>
+    ) : tab === "knowledge" ? (
+      knowledge &&
+      "已选 " +
+        knowledge.options.filter(({ value }) => draft?.knowledgeCollectionIds.includes(value)).length +
+        " 个知识库"
+    ) : (
+      draft?.skillKeys.length +
+      " 项技能 · " +
+      (draft?.toolNames.length ? draft.toolNames.length + " 个工具" : "沿用聊天工具")
+    );
+
   return (
     <>
       <Dialog
-        open={Boolean(draft)}
+        open={!!draft}
         onOpenChange={(open) => {
           if (!open && !saving) setDraft(null);
         }}
       >
-        <DialogContent className="!flex max-h-[calc(100vh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[720px]">
-          <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-5">
-            <DialogTitle>{draft?.id ? "编辑智能体" : "新建智能体"}</DialogTitle>
-            <DialogDescription>设置工作指令，可选绑定技能、工具和知识库。</DialogDescription>
-          </DialogHeader>
+        <DialogContent
+          showCloseButton={false}
+          className="agent-editor !flex max-h-[calc(100dvh-24px)] max-w-[calc(100%-24px)] flex-col gap-0 overflow-hidden rounded-[19px] p-0 sm:top-[max(12px,50dvh-361px)] sm:max-h-[min(100dvh-24px,50dvh+349px)] sm:max-w-[672px] sm:translate-y-0"
+          onOpenAutoFocus={(event) => {
+            event.preventDefault();
+            document.getElementById("agent-name")?.focus();
+          }}
+          onEscapeKeyDown={(event) => {
+            if (expanded) {
+              event.preventDefault();
+              setExpanded(false);
+            } else if (tab === "knowledge" && query) {
+              event.preventDefault();
+              setQuery("");
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              submit();
+            }
+          }}
+        >
+          <header className="flex shrink-0 items-center gap-1 pt-[15px] pr-[calc(var(--editor-gutter)-8px)] pl-[var(--editor-gutter)]">
+            <DialogTitle className="shrink-0 text-[18px] font-semibold">
+              {draft?.id ? "编辑智能体" : "新建智能体"}
+            </DialogTitle>
+            <DialogDescription className="mx-2.5 flex-1 truncate border-l border-input pl-[13px] text-[12.5px]/4">
+              {draft?.name || "未命名智能体"}
+            </DialogDescription>
+            {draft?.id && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="更多操作"
+                    disabled={saving}
+                    className="text-muted-foreground"
+                  >
+                    <Ellipsis className="size-[18px]" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-36">
+                  {template && <DropdownMenuItem onSelect={() => setConfirm("reset")}>重置为模板</DropdownMenuItem>}
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirm("delete")}>
+                    删除智能体
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            <DialogClose asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={saving}
+                aria-label="关闭"
+                className="text-muted-foreground"
+              >
+                <X className="size-[19px]" />
+              </Button>
+            </DialogClose>
+          </header>
           {draft && (
             <form
               className="flex min-h-0 flex-col"
               onSubmit={(event) => {
                 event.preventDefault();
-                void submit();
+                submit();
               }}
             >
-              <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-                <fieldset disabled={saving} className="min-w-0 space-y-5">
-                  {error && (
-                    <p role="alert" className="text-sm text-destructive">
-                      {error}
+              <Tabs value={tab} onValueChange={changeTab} className="min-h-0 gap-0" inert={saving}>
+                <TabsList variant="line" className="w-full shrink-0 justify-start" aria-label="智能体设置">
+                  <TabsTrigger value="basic">基本信息</TabsTrigger>
+                  <TabsTrigger value="knowledge">知识库</TabsTrigger>
+                  <TabsTrigger value="abilities">技能与工具</TabsTrigger>
+                </TabsList>
+                <TabsContent value="basic" className="h-[584px]">
+                  <AgentBasicFields
+                    draft={draft}
+                    patch={patch}
+                    categories={categories}
+                    expanded={expanded}
+                    setExpanded={setExpanded}
+                    invalid={Boolean(error)}
+                  />
+                </TabsContent>
+                <TabsContent
+                  value="knowledge"
+                  className="agent-knowledge-panel h-[596px] data-active:flex data-active:flex-col sm:h-[384px]"
+                >
+                  {knowledge ? (
+                    <KnowledgeOptions
+                      {...knowledge}
+                      values={draft.knowledgeCollectionIds}
+                      onChange={(knowledgeCollectionIds) => patch({ knowledgeCollectionIds })}
+                      query={query}
+                      onQueryChange={setQuery}
+                    />
+                  ) : (
+                    <p role="status" className="text-xs text-muted-foreground">
+                      正在加载知识库…
                     </p>
                   )}
-                  <div className="flex items-start gap-4">
-                    <AgentAvatarPicker value={draft.avatar} onChange={(avatar) => patch({ avatar })} />
-                    <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[1fr_140px]">
-                      <div className="space-y-2">
-                        <Label htmlFor="agent-name">名称</Label>
-                        <Input
-                          id="agent-name"
-                          autoFocus
-                          value={draft.name}
-                          onChange={(event) => patch({ name: event.target.value })}
-                          placeholder="例如：我的办公助手"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <Label htmlFor="agent-category">分类</Label>
-                        <AgentCategorySelector
-                          id="agent-category"
-                          value={draft.category}
-                          options={categories}
-                          onChange={(category) => patch({ category })}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="agent-summary">简介</Label>
-                    <Input
-                      id="agent-summary"
-                      value={draft.summary}
-                      onChange={(event) => patch({ summary: event.target.value })}
-                      placeholder="擅长的任务或用途"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="agent-instructions">工作指令</Label>
-                    <Textarea
-                      id="agent-instructions"
-                      value={draft.instructions}
-                      onChange={(event) => patch({ instructions: event.target.value })}
-                      className="min-h-44 text-sm leading-6"
-                      placeholder="写明职责、工作步骤、输出格式和质量要求。"
-                    />
-                    <p className="text-xs text-muted-foreground">选择或引用智能体时生效。</p>
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="agent-cases">适用场景</Label>
-                      <Textarea
-                        id="agent-cases"
-                        value={caseText}
-                        onChange={(event) => setCaseText(event.target.value)}
-                        placeholder="撰写邮件&#10;整理待办"
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="agent-starters">示例任务</Label>
-                      <Textarea
-                        id="agent-starters"
-                        value={starterText}
-                        onChange={(event) => setStarterText(event.target.value)}
-                        placeholder="把下面的内容整理成工作周报"
-                      />
-                    </div>
-                    <p className="text-xs text-muted-foreground sm:col-span-2">适用场景与示例任务每行填写一项。</p>
-                  </div>
-                  <details className="rounded-xl border border-border/70 p-4">
-                    <summary className="cursor-pointer text-sm font-medium">
-                      能力绑定 <span className="ml-1 font-normal text-muted-foreground">可选</span>
-                    </summary>
-                    <div className="mt-4 space-y-5">
-                      {bindingError && (
-                        <p role="status" className="text-xs text-muted-foreground">
-                          {bindingError}
-                          <Button type="button" variant="ghost" size="sm" onClick={() => void loadBindings()}>
-                            重试
-                          </Button>
-                        </p>
-                      )}
-                      {bindingList("skillKeys", "技能", bindings.skills, "自动加载所选技能的指令。")}
-                      {bindingList(
-                        "toolNames",
-                        "工具",
-                        bindings.tools,
-                        "不选时沿用聊天工具；选择后只允许所选工具，仍受工作区权限限制。",
-                      )}
-                      {bindingList(
-                        "knowledgeCollectionIds",
-                        "知识库",
-                        bindings.knowledge,
-                        "额外检索已绑定且启用的知识库。",
-                      )}
-                    </div>
-                  </details>
-                </fieldset>
-              </div>
-              <DialogFooter className="shrink-0 border-t border-border/70 px-6 py-4">
-                {draft.id && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="mr-auto text-destructive"
-                    disabled={saving}
-                    onClick={() => setConfirmDelete(true)}
-                  >
-                    <Trash2 className="size-4" />
-                    删除
-                  </Button>
-                )}
-                {draft.id && templateId && (
-                  <Button type="button" variant="outline" disabled={saving} onClick={() => setConfirmReset(true)}>
-                    <RotateCcw className="size-4" />
-                    重置
-                  </Button>
-                )}
-                <Button type="button" variant="outline" disabled={saving} onClick={() => setDraft(null)}>
+                </TabsContent>
+                <TabsContent
+                  value="abilities"
+                  forceMount
+                  hidden={tab !== "abilities"}
+                  className="max-h-[584px] sm:max-h-[522px]"
+                >
+                  <AgentCapabilityBinding draft={draft} patch={patch} />
+                </TabsContent>
+              </Tabs>
+              <footer className="flex shrink-0 items-center gap-2.5 border-t px-[var(--editor-gutter)] py-[13px]">
+                <div
+                  role={error ? "alert" : "status"}
+                  className={
+                    "mr-auto max-h-16 overflow-y-auto text-[12.5px] break-all " +
+                    (error ? "text-destructive" : "text-muted-foreground")
+                  }
+                >
+                  {error || notice || status}
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-[70px] rounded-[9px]"
+                  disabled={saving}
+                  onClick={() => setDraft(null)}
+                >
                   取消
                 </Button>
-                <Button type="submit" aria-label="保存智能体" disabled={saving}>
-                  {saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
-                  {saving ? "保存中" : "保存"}
+                <Button type="submit" className="w-[68px] rounded-[9px]" disabled={saving} aria-label="保存智能体">
+                  {saving ? <Loader2 className="size-4 animate-spin" /> : "保存"}
                 </Button>
-              </DialogFooter>
+              </footer>
             </form>
           )}
         </DialogContent>
       </Dialog>
-      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+      <AlertDialog
+        open={!!confirm}
+        onOpenChange={(open) => {
+          if (!open && !saving) setConfirm(null);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>删除 {draft?.name}？</AlertDialogTitle>
-            <AlertDialogDescription>删除后将无法在聊天中选择或引用。</AlertDialogDescription>
+            <AlertDialogTitle>{confirm === "reset" ? "重置为模板？" : "删除 " + draft?.name + "？"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {confirm === "reset" ? "将用模板替换当前设置。保存后生效。" : "删除后将无法在聊天中选择或引用。"}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={saving}>取消</AlertDialogCancel>
@@ -375,30 +302,16 @@ export function AgentEditDialog({
               disabled={saving}
               onClick={(event) => {
                 event.preventDefault();
-                void remove();
+                const id = draft?.id;
+                if (!id) return;
+                if (confirm === "delete") void finish(() => deleteAgent(id));
+                else if (template) {
+                  loadDraft(template, id);
+                  setNotice("已恢复模板，保存后生效");
+                }
               }}
             >
-              删除
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>重置 {draft?.name}？</AlertDialogTitle>
-            <AlertDialogDescription>恢复为当前系统配置，覆盖已保存和未保存的修改。</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={saving}>取消</AlertDialogCancel>
-            <AlertDialogAction
-              disabled={saving}
-              onClick={(event) => {
-                event.preventDefault();
-                void reset();
-              }}
-            >
-              确认重置
+              {confirm === "reset" ? "重置" : "删除"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

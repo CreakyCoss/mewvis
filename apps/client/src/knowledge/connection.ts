@@ -1,3 +1,4 @@
+import { waitForShared } from "./wait";
 import { Knowledge, KnowledgeError, type KnowledgeWorkspace } from "@mewvis/knowledge-sdk";
 import { listen } from "@/transport";
 import {
@@ -172,9 +173,10 @@ function dispose() {
 if (import.meta.hot) import.meta.hot.dispose(dispose);
 
 /** 共享客户端由宿主释放。业务调用方使用完毕后无需调用 close()。 */
-export async function getKnowledgeClient(): Promise<KnowledgeWorkspace> {
+export async function getKnowledgeClient(signal?: AbortSignal): Promise<KnowledgeWorkspace> {
+  signal?.throwIfAborted();
   const owner = initialize();
-  await waitForConnection(owner);
+  await waitForShared(waitForConnection(owner), signal);
   if (host !== owner) throw new KnowledgeError({ code: "ABORTED", message: "宿主已释放知识库连接。" });
   if (state.client) return state.client;
   throw new KnowledgeError({

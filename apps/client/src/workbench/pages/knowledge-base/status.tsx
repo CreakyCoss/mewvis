@@ -1,3 +1,4 @@
+import { KnowledgeSampleDialog } from "./sample-dialog";
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
@@ -19,10 +20,11 @@ export function KnowledgeBaseStatus({ managed, address, children, openExternal }
         <span className="size-1.5 shrink-0 rounded-full bg-success" />
         <span className="truncate">{managed ? "本地服务已连接" : "已有服务已连接"}</span>
       </span>
+      <KnowledgeSampleDialog compact />
       {openExternal && (
         <Button variant="ghost" size="sm" className="text-xs" onClick={openExternal}>
           <ExternalLink />
-          独立打开
+          <span className="@max-[440px]:sr-only">独立打开</span>
         </Button>
       )}
       {children}

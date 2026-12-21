@@ -527,6 +527,26 @@
       font-size: 23px;
     }
   }
+  @container (max-height: 640px) {
+    &:not(.step) {
+      padding-block: 14px;
+      .cover {
+        height: clamp(96px, 22cqh, 138px);
+      }
+      .paperMark {
+        scale: 0.65;
+      }
+      .kArc {
+        width: min(740px, 100cqw);
+      }
+      .mast {
+        margin: 6px 0 18px;
+      }
+      .mast p {
+        margin-top: 6px;
+      }
+    }
+  }
 }
 .knowledge-root .knowledge-no-bases .knowledge-mini-book {
   height: 82px;

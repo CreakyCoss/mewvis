@@ -22,7 +22,7 @@ const bundled = await build({
         build.onResolve(
           {
             filter:
-              /^@\/(transport|workbench\/shell\/chat-service|api\/(agents|skills|knowledge|chat|conversation-ledger)|agent-client\/runtime)$/,
+              /^@\/(transport|knowledge\/retrieval|workbench\/shell\/chat-service|api\/(agents|skills|chat|conversation-ledger)|agent-client\/runtime)$/,
           },
           () => ({
             path: resolve("scripts/chat/fixtures/api.ts"),
@@ -52,7 +52,11 @@ ajv.addSchema(JSON.parse(readFileSync(`${dir}/access.schema.json`, "utf8")));
 ajv.addSchema(request);
 const validate = ajv.compile({ $ref: `${request.$id}#/definitions/AgentRuntimeApplication` });
 assert.equal(
-  validate({ id: "fixture", tools: [{ name: "echo", description: "echo", parameters: { type: "object" } }], skills: [] }),
+  validate({
+    id: "fixture",
+    tools: [{ name: "echo", description: "echo", parameters: { type: "object" } }],
+    skills: [],
+  }),
   true,
 );
 assert.equal(validate({ kind: "dsh", id: "fixture", entry: "", packageRoot: "/fixture" }), false);

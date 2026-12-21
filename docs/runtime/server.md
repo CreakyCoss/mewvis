@@ -54,7 +54,7 @@ apps/server/
 └── scripts/                   构建、依赖边界检查和测试入口
 ```
 
-小模块先使用一个 `service.ts`。复杂模块再按职责增加文件，例如 `settings/` 就近放置 `llm-service.ts`、`llm-repository.ts` 和 `types.ts`；`knowledge/` 则将文档处理、Embedding 调用、索引编排和 `storage/` 分开。只有多个模块共用的存储才进入顶层 `storage/`；RAG 数据库属于知识库模块。
+小模块先使用一个 `service.ts`。复杂模块再按职责增加文件，例如 `settings/` 就近放置 `llm-service.ts`、`llm-repository.ts` 和 `types.ts`。`knowledge/` 管理宿主连接设置与托管子进程。知识索引由独立服务维护。
 
 `bootstrap/services.ts` 负责创建依赖和持有资源，即使初始化中途失败也能关闭已创建的对象。`bootstrap/commands.ts` 只注册命令，不打开数据库或启动 worker。`server.ts` 连接这两部分与 HTTP 生命周期，保留现有 `startServer()` 调用方式。
 
@@ -69,7 +69,7 @@ apps/server/
 
 ## 启动
 
-需要 Node 22.13.0 或更高版本，版本控制接口另需系统 `git`；配置库存储使用内置 `node:sqlite`，知识索引加载与 Rust 一致的 sqlite-vec 0.1.9。macOS/Windows 文件锁使用预编译扩展；Linux 使用 `fs-ext` 的 `flock`，安装时需要 Python、C/C++ 编译工具和 make。缺少锁模块时启动会明确失败，不降级为无锁运行。版本要求对应 [Node SQLite 文档](https://nodejs.org/download/release/v22.13.1/docs/api/sqlite.html)。
+需要 Node 22.13.0 或更高版本，版本控制接口另需系统 `git`；配置库存储使用内置 `node:sqlite`。macOS/Windows 文件锁使用预编译扩展；Linux 使用 `fs-ext` 的 `flock`，安装时需要 Python、C/C++ 编译工具和 make。缺少锁模块时启动会明确失败，不降级为无锁运行。版本要求对应 [Node SQLite 文档](https://nodejs.org/download/release/v22.13.1/docs/api/sqlite.html)。
 
 在仓库根目录执行：
 
@@ -133,7 +133,7 @@ Node 新增 `open_system_dialog`，接收 `{ input: { directory, multiple, title
 | `MEWVIS_SERVER_RUNTIME_CLI`      | Runtime CLI 构建产物的绝对路径                    |
 | `AGENT_RUNTIME_PROFILE_ID`       | Runtime profile；`mock` 用于离线验证              |
 
-开发时 Server 从 `apps/agent-runtime` 读取协议，通过 `@mewvis/product-config` 读取由 `apps/product.config.json` 生成的产品配置。桌面构建会将 Server、原生依赖、协议、产品配置及技能打包进 Runtime 资源目录；通过 `MEWVIS_SERVER_RESOURCES` 定位，不依赖源码仓库或系统 Node。Node 可执行文件继续随桌面分发。Windows ARM64 使用原生 ARM64 Node；打包时从固定版本且经 SHA-256 校验的 sqlite-vec 0.1.9 源码编译 `server/native/vec0.dll`，同时复制上游许可证。其他平台继续使用 npm 的目标原生依赖。
+开发时 Server 从 `apps/agent-runtime` 读取协议，通过 `@mewvis/product-config` 读取由 `apps/product.config.json` 生成的产品配置。桌面构建会将 Server、原生依赖、协议、产品配置及技能打包进 Runtime 资源目录；通过 `MEWVIS_SERVER_RESOURCES` 定位，不依赖源码仓库或系统 Node。Node 可执行文件继续随桌面分发。Windows ARM64 使用原生 ARM64 Node。
 
 Windows ARM64 的本机构建需在 Visual Studio 的 ARM64 Native Tools 开发命令行中运行；macOS/Linux 交叉编译复用 LLVM 与 `cargo-xwin` 提供的 ARM64 CRT/SDK。源码及工具链缓存可供后续构建复用。Windows ARM64 开发时先运行 `pnpm --filter client build:node-server` 生成 DLL，再启动 Server；运行分发包无需编译器或 Rust。
 
@@ -145,12 +145,12 @@ Windows ARM64 的本机构建需在 Visual Studio 的 ARM64 Native Tools 开发�
 
 | 数据                                        | 默认位置                                                    |
 | ------------------------------------------- | ----------------------------------------------------------- |
-| 模型、Agent、工作区、故事、技能、知识库配置 | `~/.mewvis/config.db`，schema v27                           |
+| 模型、Agent、工作区、故事、技能、知识库连接 | `~/.mewvis/config.db`，schema v31                           |
 | 默认工作区                                  | `~/.mewvis/default-workspace`                               |
 | 宿主技能                                    | `~/.mewvis/skills`                                          |
 | 应用包、配置、SDK 数据、应用工作区          | `~/.mewvis/apps/<应用命名空间>/`                            |
 | 应用目录锁                                  | `~/.mewvis/apps/.layout.lock`                               |
-| 知识索引                                    | `~/.mewvis/rag/index.sqlite`                                |
+| 托管知识库服务配置                          | `~/.mewvis/knowledge/`                                |
 | 工作区聊天、酒馆、Runtime 会话              | 原工作区内的 `.mewvis/`                                     |
 | Agent runtime 持久目录、诊断日志            | Tauri 系统应用数据目录下的 `pi-agent/`、`agent-runtime.log` |
 
@@ -315,4 +315,4 @@ pnpm test:server:interop
 
 `test:server` 核对保留的历史命令与退役接口，使用真实 Git 临时仓库、真实 Node ApplicationHost、临时文件/数据库及本地 Embedding HTTP fixture 验证业务行为。沙箱安装使用控制程序 fixture，不在测试中安装用户沙箱；技能 ZIP 安装使用离线包，公开市场下载不作为离线测试依赖。基础进程测试使用真实子进程 fixture 验证排队、取消、追问、审批、崩溃、错误输出、心跳、空闲回收、关闭清理、HTTP 与 SSE，并使用临时 SQLite 验证配置接口、持久化、回滚、锁冲突和 schema 边界。`test:server:runtime` 使用现有 Runtime 构建和 mock profile，通过 HTTP 验证 Agent、协作、聊天、会话读取、摘要、释放与删除；不消耗模型额度。缺少 Runtime 构建时测试失败并提示构建，不静默跳过。
 
-`test:server:interop` 需要 Rust 工具链，会编译 `test/support/legacy-rust` 中冻结的旧版 schema、迁移和 vector store 快照到测试辅助程序。测试在临时目录中验证 Rust → Node HTTP → Rust 的配置读写、同一 sqlite-vec 索引的双向搜索、原文件锁互斥及崩溃释放，以及原应用目录和旧版目录升级。辅助程序仅用于测试，启动 Node Server 不需要 Rust 服务或 Rust 编译器。常规测试核对保留配置/RAG 表定义、v3–v25 历史库升级和回滚，以及 v26 废弃旧角色而不迁移、v27 移除模型启用字段并保留所有已添加模型。冻结的 Rust 程序仍按 v25 初始化历史库，升级后用 SQL 核验保留配置。
+`test:server:interop` 需要 Rust 工具链，会编译 `test/support/legacy-rust` 中冻结的旧版 schema 和迁移快照到测试辅助程序。测试在临时目录中验证 Rust → Node HTTP → Rust 的配置读写、原文件锁互斥及崩溃释放，以及原应用目录和旧版目录升级。辅助程序仅用于测试，启动 Node Server 不需要 Rust 服务或 Rust 编译器。常规测试核对保留配置表定义、v3–v25 历史库升级和回滚，以及 v26 废弃旧角色而不迁移、v27 移除模型启用字段并保留所有已添加模型、v31 移除旧知识库并保留服务连接设置。冻结的 Rust 程序仍按 v25 初始化历史库，升级后用 SQL 核验保留配置。

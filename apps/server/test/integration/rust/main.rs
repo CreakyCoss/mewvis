@@ -1,5 +1,5 @@
 #![allow(dead_code)]
-// Frozen pre-migration Rust schema/migrations/vector store, used only for storage compatibility tests.
+// Frozen pre-migration Rust schema/migrations, used only for storage compatibility tests.
 mod db {
     pub mod sqlite { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../support/legacy-rust/db/sqlite.rs")); }
     pub mod schema { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../support/legacy-rust/db/schema.rs")); }
@@ -8,9 +8,7 @@ mod db {
         pub mod config { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../support/legacy-rust/db/migrations/config.rs")); }
     }
 }
-mod vector_store { include!(concat!(env!("CARGO_MANIFEST_DIR"), "/../../support/legacy-rust/services/vector_store.rs")); }
 use rusqlite::{Connection,types::ValueRef};
-use vector_store::{KnowledgeVectorStore,SqliteVecStore,VectorEmbedding};
 use std::io::{self,Read,Write};
 fn main() {
     let args: Vec<_> = std::env::args().collect();
@@ -21,7 +19,6 @@ fn main() {
         io::stdin().read_to_end(&mut Vec::new()).unwrap();
         return;
     }
-    SqliteVecStore.register();
     let conn = Connection::open(&args[2]).unwrap();
     match args[1].as_str() {
         "config" => {
@@ -48,18 +45,6 @@ fn main() {
                 Ok(serde_json::Value::Object(object))
             }).unwrap().collect::<Result<Vec<_>,_>>().unwrap();
             println!("{}",serde_json::to_string(&result).unwrap());
-        }
-        "vector-write" => {
-            vector_store::initialize_vector_metadata_schema(&conn).unwrap();
-            SqliteVecStore.ensure_schema(&conn,&args[3],"fixture",3).unwrap();
-            SqliteVecStore.insert_embeddings(&conn,&[VectorEmbedding {
-                chunk_id:args[4].clone(),source_id:args[5].clone(),model_id:"fixture".into(),
-                embedding_profile_id:args[3].clone(),dimensions:3,vector:vec![1.0,0.0,0.0],
-            }]).unwrap();
-        }
-        "vector-search" => {
-            let hits = SqliteVecStore.search(&conn,&args[3],"fixture",&[1.0,0.0,0.0],&[args[4].clone()],8).unwrap();
-            println!("{}",serde_json::json!(hits.iter().map(|h|serde_json::json!({"chunkId":h.chunk_id,"score":h.score})).collect::<Vec<_>>()));
         }
         _ => panic!("unknown command")
     }

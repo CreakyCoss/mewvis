@@ -113,6 +113,8 @@ export function defineKnowledgeProvider(
         const { mode, filter, limit } = input.params;
         if (mode && mode !== "auto" && !capabilities.searchModes.includes(mode))
           fail("NOT_SUPPORTED", "Unsupported search mode");
+        if (input.params.documentIds && !capabilities.documentSearch)
+          fail("NOT_SUPPORTED", "Document-scoped search is unavailable");
         if (filter) checkFilter(filter);
         if (
           limit &&

@@ -14,7 +14,7 @@ Node Server 提供桌面与 Web 共用的业务接口，使用 `POST /api/comman
 | Git 版本控制     | 状态、初始化、差异、提交、分支、历史、文件读取、撤销与恢复      |
 | 聊天记录         | 列表、读取、保存、未读标记、删除                                |
 | 技能             | 列表与分组、保存、市场搜索、GitHub/ZIP 安装、移除               |
-| 知识库           | 来源、集合、目录导入、Embedding 配置、索引、文件列表、检索      |
+| 知识库           | 连接配置、会话凭据、本地托管服务的启动、停止与重启      |
 | 应用             | 本地/市场安装、检查、启停、移除、UI、工具、授权、数据和聊天连接 |
 | 插件             | 安装、检查、启停、配置、移除、UI 与宿主服务                     |
 | 系统交互         | 本机文件与目录选择、应用工作区交互回复                          |
@@ -23,10 +23,10 @@ Node Server 提供桌面与 Web 共用的业务接口，使用 `POST /api/comman
 
 | 命令                                                             | 顶层参数                                                                         |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| `delete_embedding_profile`                                       | `{ "profileId": "..." }`                                                         |
-| `get_knowledge_index_status`                                     | `{ "collectionId": "..." }`，可省略集合 ID                                       |
-| `list_knowledge_collection_files`、`delete_knowledge_collection` | `{ "collectionId": "..." }`                                                      |
-| `delete_knowledge_source`                                        | `{ "sourceId": "..." }`                                                          |
+| `get_knowledge_service_status` | `{}` |
+| `save_knowledge_service_settings` | `{ "input": { "mode": "managed", "port": 4318, "autoStart": false } }` |
+| `get_knowledge_service_connection` | `{ "sessionId": "..." }` |
+| `start_knowledge_service`、`stop_knowledge_service`、`restart_knowledge_service` | `{}` |
 | `get_application_tool_policy`、`connect_application_data`        | `{ "applicationId": "..." }`                                                     |
 | `set_application_tool_policy`                                    | `{ "applicationId": "...", "policy": { "allowedToolNames": [] } }`               |
 | `request_application_data`                                       | `{ "connection": "...", "request": { "version": 1, "method": "storage.keys" } }` |
@@ -42,17 +42,9 @@ Git 使用系统命令行，以独立参数传递路径并禁用 hooks、外部 
 
 ## 知识库
 
-知识库列表右上角的“管理”按钮进入 `/knowledge/embedding`，集中管理可供各知识库选择的 Embedding 服务、模型与凭据；新建知识库时缺少向量模型也可从提示跳转到这里。页面、编辑弹窗与草稿逻辑位于 `apps/client/src/workbench/pages/knowledge/embedding/`，应用设置不再提供 Embedding 入口。返回按钮回到知识库列表，配置存储和知识库模型绑定沿用原格式。
+宿主只管理服务连接和托管进程。保存设置的 `mode` 可选 `disabled`、`managed` 或 `external`。已有服务使用 `endpoint` 和可选的 `token`。状态接口不返回令牌，宿主前端使用当前会话 ID 单独取得连接信息。切换服务会使旧会话失效。
 
-知识库主页 `knowledge/index.tsx` 组织页头、搜索、列表与新建弹窗；`detail.tsx`、`embedding/index.tsx` 是由路由直接加载的独立页面，主页不按 URL 参数切换页面，也不转导出其他页面。`create-dialog.tsx` 负责新建知识库，`components.tsx` 收纳知识库共用组件，目前包含索引状态展示。
-
-配置复用原 `config.db`，索引复用 `<dataDir>/rag/index.sqlite`。沿用原 `rag_*` 表、FTS5、sqlite-vec 0.1.9 和 profile 向量表命名，向量为 little-endian float32 BLOB，已有索引无需因切换后端而重建。支持原有文本扩展名，跳过隐藏目录、构建产物、依赖目录与符号链接。单文件上限 50 MiB，一次重建扫描文本上限 256 MiB、分块上限 50,000；向量累计存储计算另设 256 MiB 上限。
-
-重建前须给集合绑定 Embedding profile。OpenAI-compatible 使用 `/embeddings`，Ollama 使用 `/api/embed`；校验响应数量、维度、有限数值及非零向量，支持 embeddinggemma 的文档/查询前缀。网络请求异步执行，关闭 Server 会取消索引中的网络请求。
-
-索引结合 SQLite FTS5 与 sqlite-vec 向量余弦检索，向量服务不可用时保留文本检索。模型、来源或集合配置变化会标记索引过期，重建期间配置发生变化会拒绝发布旧结果。结果保持原有 `matches` 和 `enabledSourceIds` 结构。检索排序实现不承诺与 Rust 原向量库逐项同序；当前适合本机知识库，大规模语料仍需进一步优化索引存储与查询性能。
-
-`manual` 知识源可以登记，重建时会明确报告暂不支持手写来源索引。
+[知识库应用](../architecture/knowledge-app.md)通过 [SDK](../architecture/knowledge-sdk.md) 访问供应商连接、文档、任务和索引。[聊天检索](../architecture/rag.md)使用相同的服务连接。
 
 ## 应用与技能
 
@@ -66,7 +58,7 @@ Git 使用系统命令行，以独立参数传递路径并禁用 hooks、外部 
 
 ## 数据库维护
 
-配置库当前为 schema v27，并保留历史升级规则，详见[配置接口](server-settings.md#存储与错误处理)。桌面和 Web 的 Node 后端共用数据目录，同一时刻仅启动一个后端；使用 `<dataDir>/apps/.layout.lock` 的操作系统文件锁互斥，进程崩溃后锁自动释放。切换启动入口前先正常退出当前进程。
+配置库当前为 schema v31，并保留历史升级规则，详见[配置接口](server-settings.md#存储与错误处理)。桌面和 Web 的 Node 后端共用数据目录，同一时刻仅启动一个后端；使用 `<dataDir>/apps/.layout.lock` 的操作系统文件锁互斥，进程崩溃后锁自动释放。切换启动入口前先正常退出当前进程。
 
 配置库初始化失败时，Server 仍提供认证后的状态与重建接口。重建先准备新库、恢复可匹配表、校验完整性和外键，再替换旧库。旧文件保留为 `*.backup-<uuid>`，路径通过原 `DatabaseRestoreReport.warnings` 返回。锁冲突返回可重试错误，不把锁冲突当作数据损坏。无法读取的损坏库允许重建空库，但原文件始终保留备份。
 

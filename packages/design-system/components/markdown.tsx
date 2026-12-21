@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { Children, memo, type ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -6,9 +6,12 @@ type MarkdownProps = {
   content: string;
   className?: string;
   inverted?: boolean;
+  renderText?: (text: string) => ReactNode;
 };
 
-const MarkdownComponent = ({ content, className, inverted = false }: MarkdownProps) => {
+const MarkdownComponent = ({ content, className, inverted = false, renderText }: MarkdownProps) => {
+  const prose = (children: ReactNode) =>
+    renderText ? Children.map(children, (child) => (typeof child === "string" ? renderText(child) : child)) : children;
   return (
     <div
       className={`min-w-0 overflow-hidden break-words text-sm leading-6 [overflow-wrap:anywhere] ${className ?? ""}`}
@@ -16,7 +19,8 @@ const MarkdownComponent = ({ content, className, inverted = false }: MarkdownPro
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+          strong: ({ children }) => <strong>{prose(children)}</strong>,
+          p: ({ children }) => <p className="mb-2 last:mb-0">{prose(children)}</p>,
           a: ({ children, href }) => (
             <a
               href={href}
@@ -33,7 +37,7 @@ const MarkdownComponent = ({ content, className, inverted = false }: MarkdownPro
           ),
           ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
           ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
-          li: ({ children }) => <li className="pl-1">{children}</li>,
+          li: ({ children }) => <li className="pl-1">{prose(children)}</li>,
           blockquote: ({ children }) => (
             <blockquote
               className={`mb-2 border-l-2 pl-3 last:mb-0 ${
@@ -76,8 +80,10 @@ const MarkdownComponent = ({ content, className, inverted = false }: MarkdownPro
               <table className="w-full border-collapse text-left text-xs">{children}</table>
             </div>
           ),
-          th: ({ children }) => <th className="border border-border bg-muted/60 px-2 py-1 font-medium">{children}</th>,
-          td: ({ children }) => <td className="border border-border px-2 py-1 align-top">{children}</td>,
+          th: ({ children }) => (
+            <th className="border border-border bg-muted/60 px-2 py-1 font-medium">{prose(children)}</th>
+          ),
+          td: ({ children }) => <td className="border border-border px-2 py-1 align-top">{prose(children)}</td>,
           h1: ({ children }) => <h1 className="mb-2 text-lg font-semibold last:mb-0">{children}</h1>,
           h2: ({ children }) => <h2 className="mb-2 text-base font-semibold last:mb-0">{children}</h2>,
           h3: ({ children }) => <h3 className="mb-2 text-sm font-semibold last:mb-0">{children}</h3>,

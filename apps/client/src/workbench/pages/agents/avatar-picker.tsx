@@ -22,13 +22,16 @@ export function AgentAvatarPicker({ value, onChange }: { value: string; onChange
             title="更换头像"
             className="group relative rounded-xl transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
           >
-            <img alt="智能体头像" className="size-14 rounded-xl object-cover" src={resolveAvatar(value).src} />
+            <img
+              alt="智能体头像"
+              className="size-12 rounded-xl object-cover sm:size-14"
+              src={resolveAvatar(value).src}
+            />
             <span className="absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm group-hover:text-foreground">
               <Pencil className="size-2.5" />
             </span>
           </button>
         </DialogTrigger>
-        <span className="text-[11px] text-muted-foreground">更换头像</span>
       </div>
       <DialogContent className="!flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-[560px]">
         <DialogHeader className="shrink-0 border-b border-border/70 px-6 py-5">

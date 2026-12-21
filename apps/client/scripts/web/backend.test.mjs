@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { createServer } from "vite";
 import { startServer } from "../../../server/dist/server.js";
+import { importText } from "../../../../packages/knowledge/service/test/helpers.mjs";
 import { testPort } from "../../../server/test/support/port.mjs";
 import { webBackendConfig } from "./backend-proxy.mjs";
 const desktop = fileURLToPath(new URL("../../", import.meta.url));
@@ -126,7 +127,7 @@ test("browser APIs use authenticated proxy, real persistence and replayable even
     export * from "./src/api/llm.ts";
     export * from "./src/api/workspace.ts";
     export * from "./src/api/workspace-files.ts";
-    export * from "./src/api/embedding.ts";
+    export {readService} from "./src/knowledge/service.ts";
     export * from "./src/api/applications/data.ts";
     export * from "./src/api/native.ts";
     export { connectWorkspaceInteractions } from "./src/workbench/shell/chat-integration.tsx";
@@ -160,7 +161,7 @@ test("browser APIs use authenticated proxy, real persistence and replayable even
     assert.equal((await fresh.readWorkspaceFile(workspace.path, "chapter.md")).content, "真实文件\n");
     await assert.rejects(api.readWorkspaceFile(workspace.path, "../outside"));
     await assert.rejects(api.invoke("nonexistent_command"), (error) => error.status === 404);
-    assert.deepEqual(await api.listEmbeddingProfiles(), []);
+    assert.equal((await api.readService()).settings.mode, "disabled");
   });
   await t.test("file watcher and Agent subscriptions are established before dispatch", async () => {
     const workspace = (await api.listWorkspaces()).find((w) => w.name === "Web workspace");
@@ -310,8 +311,13 @@ test("knowledge consumers share lazy SDK sessions across routes and service chan
     calls.push(url);
     return nativeFetch(url, { ...init, headers });
   };
-  const { getKnowledgeClient, knowledgeConnection: connection } = await bundle(
-    'export { getKnowledgeClient } from "./src/knowledge"; export { knowledgeConnection } from "./src/knowledge/connection";',
+  const {
+    getKnowledgeClient,
+    knowledgeConnection: connection,
+    knowledgeDirectory,
+    retrieveKnowledge,
+  } = await bundle(
+    'export { getKnowledgeClient } from "./src/knowledge"; export { knowledgeConnection } from "./src/knowledge/connection"; export * from "./src/knowledge/retrieval";',
   );
   t.after(connection.dispose);
   const settings = { mode: "managed", autoStart: false, port: await testPort() };
@@ -337,8 +343,19 @@ test("knowledge consumers share lazy SDK sessions across routes and service chan
   unmount();
   assert.equal(await getKnowledgeClient(), first);
   assert.equal(calls.length, 0);
-  await first.connections.create({ name: "Sample", provider: "mock", config: {} });
-  assert.ok((await first.bases.list()).items.length);
+  assert.deepEqual((await knowledgeDirectory()).targets, []);
+  const directory = join(root, "documents");
+  await mkdir(directory);
+  const { id } = await first.connections.create({ name: "Local", provider: "builtin", config: { directory } });
+  const local = await first.open(id);
+  const base = await local.bases.create({ name: "费用制度" });
+  await importText(local, base, [{ title: "差旅报销", text: "报销需要提供票据。" }]);
+  await local.close();
+  assert.equal((await first.bases.list()).items.length, 1);
+  const page = knowledgeDirectory();
+  const [handbook] = (await page).targets;
+  const ask = () => retrieveKnowledge(page, [handbook.option.value], "报销", new AbortController().signal);
+  assert.ok((await ask()).citations.length);
   assert.ok(calls.every((url) => url.origin !== host.url));
   await connection.save({ ...settings, autoStart: true });
   assert.equal(await getKnowledgeClient(), first);
@@ -354,7 +371,12 @@ test("knowledge consumers share lazy SDK sessions across routes and service chan
   const next = await getKnowledgeClient();
   assert.notEqual(next, first);
   await assert.rejects(first.connections.list(), { code: "UNAVAILABLE" });
-  assert.equal((await next.connections.list())[0].name, "Sample");
+  assert.equal((await next.connections.list())[0].name, "Local");
+  assert.equal(
+    (await ask()).citations[0].target,
+    handbook.option.value,
+    "restarting the same managed service preserves bindings",
+  );
   assert.deepEqual(updates, ["connecting", "connected"]);
 
   const pending = connection.refresh();
@@ -369,6 +391,7 @@ test("knowledge consumers share lazy SDK sessions across routes and service chan
   await assert.rejects(getKnowledgeClient(), { code: "UNAVAILABLE", message: "知识库服务尚未启动。" });
   await assert.rejects(reopened.connections.list(), { code: "UNAVAILABLE" });
   assert.equal(snapshot().phase, "disconnected");
+  assert.deepEqual((await ask()).citations, []);
   // A late credential response must not reopen a session that has been stopped.
   const transportFetch = globalThis.fetch;
   const reading = Promise.withResolvers();

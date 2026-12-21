@@ -26,10 +26,11 @@ test("discovery and config validation do not load provider implementations", asy
     registry.descriptors.map((p) => p.id),
     registry.ids,
   );
-  assert.deepEqual(registry.parse({ provider: "mock", config: {} }), {
-    provider: "mock",
-    config: {},
-  });
+  const input = {
+    provider: "mewvis",
+    config: { endpoint: "https://example.org/api/knowledge" },
+  };
+  assert.deepEqual(registry.parse(input), input);
 });
 test("an external provider runs the public file contract with all local engines disabled", async (t) => {
   const { startTestServer, providerOptions } = await import("./server.mjs");

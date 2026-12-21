@@ -63,6 +63,19 @@ test("vector search scopes before ranking, applies metadata first, and hybrid se
   );
   assert.ok(Math.abs(result.hits[0].score.value - 0.8) < 0.001);
   assert.equal(result.hits[0].score.kind, "similarity");
+  const documentIds = [imported.result.documents[0].documentId];
+  for (const mode of ["keyword", "vector", "hybrid", "auto"]) {
+    const scoped = await service.search({
+      knowledgeBaseIds: [base.id],
+      documentIds,
+      query: "archive",
+      mode,
+    });
+    assert.deepEqual(
+      scoped.hits.map((hit) => hit.documentId),
+      documentIds,
+    );
+  }
   const hybrid = await service.search({
     knowledgeBaseIds: [base.id],
     query: "archive",

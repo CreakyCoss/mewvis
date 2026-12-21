@@ -377,6 +377,7 @@ export const AgentsPage = () => {
       </Dialog>
       <AgentEditDialog
         bind={editor}
+        templates={templates}
         categories={[...new Set([...templates, ...agents].map((item) => item.category))]}
         onSaved={async () => {
           changeTab("mine");

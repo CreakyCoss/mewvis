@@ -3,7 +3,6 @@ import { createRequire } from "node:module";
 import { cp, mkdir, readFile, rm, writeFile, stat, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSqliteVecArm64 } from "./build-sqlite-vec.mjs";
 
 const desktop = fileURLToPath(new URL("../../", import.meta.url));
 const server = join(desktop, "../server");
@@ -17,8 +16,6 @@ const target =
   (targetIndex !== -1 ? process.argv[targetIndex + 1] : process.env.NODE_RUNTIME_TARGET) ??
   `${process.platform === "win32" ? "win" : process.platform}-${process.arch}`;
 if (!/^(win|darwin|linux)-(x64|arm64)$/.test(target)) throw new Error(`Unsupported Node backend target: ${target}`);
-const serverPackage = JSON.parse(await readFile(join(server, "package.json"), "utf8"));
-const compiledVec = target === "win-arm64" ? await buildSqliteVecArm64(serverPackage.dependencies["sqlite-vec"]) : null;
 await rm(output, { recursive: true, force: true });
 await mkdir(output, { recursive: true });
 await build({
@@ -28,7 +25,7 @@ await build({
   platform: "node",
   format: "esm",
   target: "node22",
-  external: ["sqlite-vec", "fs-native-extensions", "fs-ext"],
+  external: ["fs-native-extensions", "fs-ext"],
   banner: {
     js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
   },
@@ -79,20 +76,6 @@ for (const name of ["app", "service", "sdk"]) {
   await cp(join(source, "dist"), join(destination, "dist"), { recursive: true });
 }
 await copyPackage("pdfjs-dist", createRequire(join(knowledgeRoot, "service/package.json")));
-await copyPackage("sqlite-vec");
-if (compiledVec) {
-  const native = join(output, "native");
-  await mkdir(native);
-  for (const name of ["vec0.dll", "LICENSE-MIT", "LICENSE-APACHE"])
-    await cp(join(compiledVec, name), join(native, name));
-} else {
-  const vecTarget = `sqlite-vec-${target.replace(/^win-/, "windows-")}`;
-  try {
-    await copyPackage(vecTarget, createRequire(serverRequire.resolve("sqlite-vec")));
-  } catch (error) {
-    throw new Error(`缺少目标平台依赖 ${vecTarget}，请在目标平台安装依赖后打包`, { cause: error });
-  }
-}
 if (target.startsWith("linux-")) {
   if (target !== `${process.platform}-${process.arch}`) throw new Error("Linux 文件锁模块需要在目标平台构建");
   await copyPackage("fs-ext");

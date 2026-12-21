@@ -40,6 +40,7 @@ type SessionEntry = {
   input: DesktopSessionInput;
   source: ChatRecordSource;
   storage: Storage;
+  catalog?: ReturnType<typeof createDesktopCatalog>;
   opening: Promise<ChatSession>;
   session?: ChatSession;
   closing?: Promise<OperationResult>;
@@ -165,6 +166,7 @@ export function createDesktopChatService({ resolveRecord }: { resolveRecord?: Re
           workspacePath: input.workspacePath,
           chatId: input.identity.id,
         });
+        entry.catalog = catalog;
         const { runtime, context } = createDesktopRuntime(
           client,
           input.workspacePath,
@@ -332,10 +334,15 @@ export function createDesktopChatService({ resolveRecord }: { resolveRecord?: Re
       return Promise.all(entries.map((entry) => closeSession(entry.input.identity)));
     },
     refreshResources() {
-      return Promise.all([...sessions.values()].map(async (entry) => (await entry.opening).refreshResources()));
+      return Promise.all(
+        [...sessions.values()].map(async (entry) => (await entry.opening).refreshResources({ background: true })),
+      );
     },
     findSession(workspacePath: string, chatId: string) {
       return owners.get(addressOf(workspacePath, chatId))?.session;
+    },
+    getKnowledgeDirectory(session: ChatSession) {
+      return entryFor(session)?.catalog?.getDetails().directory;
     },
     getLocation(session: ChatSession) {
       const input = entryFor(session)?.input;

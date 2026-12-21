@@ -1,3 +1,4 @@
+import { KnowledgeSources } from "./knowledge";
 import { Fragment, memo, type ReactNode } from "react";
 import { BotIcon, CircleAlertIcon } from "lucide-react";
 import { resolveAvatar } from "@/assets/avatars";
@@ -79,7 +80,9 @@ export const MessageView = ({
           ].join(" ")}
           data-role={message.role}
         >
-          <MessageBlocks message={message} displayOptions={displayOptions} />
+          <KnowledgeSources knowledge={isAssistant ? message.knowledge : undefined}>
+            <MessageBlocks message={message} displayOptions={displayOptions} />
+          </KnowledgeSources>
 
           {message.status === "error" ? (
             <div role="alert" className="mt-2 flex items-center gap-1.5 text-xs text-destructive">

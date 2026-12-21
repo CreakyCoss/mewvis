@@ -12,7 +12,6 @@ import { openProvider } from "./runtime.js";
 import { parseKnowledgeTransferOrigins } from "./transfer.js";
 import builtin from "./builtin/index.js";
 import mewvis from "./mewvis/index.js";
-import mock from "./mock/index.js";
 import httpSearch from "./http-search/index.js";
 import weknora from "./weknora/index.js";
 
@@ -20,7 +19,6 @@ import weknora from "./weknora/index.js";
 export const registry = createProviderRegistry([
   builtin,
   mewvis,
-  mock,
   httpSearch,
   weknora,
 ]);

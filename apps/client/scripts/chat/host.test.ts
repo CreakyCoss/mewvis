@@ -180,11 +180,12 @@ const historyInput = (id: string) => ({
 function applicationFixture(availableTools = ["own"]) {
   const service = createDesktopChatService({ resolveRecord: (...args) => host.resolveSession(...args) });
   let allowed = true;
+  let knowledge = true;
   const host = createApplicationChatHost(service, {
     tools: async () => availableTools,
     authorize: async () => {
       if (!allowed) throw new Error("permission revoked");
-      return { workspacePath: "fixture", knowledge: true };
+      return { workspacePath: "fixture", knowledge };
     },
   });
   const listeners = new Set<(event: ApplicationChatEvent) => void>();
@@ -203,6 +204,9 @@ function applicationFixture(availableTools = ["own"]) {
     host,
     client,
     connection,
+    revokeKnowledge: () => {
+      knowledge = false;
+    },
     revoke: () => {
       allowed = false;
     },
@@ -314,6 +318,7 @@ test("resource loading tolerates tools failure; UI descriptors contain no runtim
   assert.deepEqual(data.agents, []);
   assert.equal(data.skillGroups?.[0].skills.length, 1);
   assert.equal(data.knowledgeCollections?.length, 1);
+  assert.equal(data.knowledgeCollections?.[0].isDefault, false);
   assert.match(data.errors?.tools ?? "", /工具/);
   assert.deepEqual(data.permissionOptions, []);
   assert.doesNotMatch(
@@ -395,7 +400,7 @@ test("legacy record codec preserves options and serializes view/config/unread ch
       selectedModelId: "model",
       permissionMode: "catalog-defined-mode",
       selectedSkillKeys: ["skill"],
-      selectedKnowledgeCollectionIds: ["knowledge"],
+      selectedKnowledgeCollectionIds: ["knowledge", "kb1:" + "a".repeat(64)],
       showThinkingProcess: false,
       futureField: "preserve",
     },
@@ -409,6 +414,7 @@ test("legacy record codec preserves options and serializes view/config/unread ch
   const record = await host.storage.load();
   assert.equal((await host.loadPreferences()).showThinkingProcess, false);
   assert.equal((record!.config as any).showThinkingProcess, undefined);
+  assert.deepEqual(record!.config!.selectedKnowledgeCollectionIds, ["kb1:" + "a".repeat(64)]);
   assert.equal(record!.config!.permissionMode, "catalog-defined-mode", "the codec must not maintain a mode enum");
   await Promise.all([
     host.storage.save({ ...record!, config: { ...record!.config, selectedSkillKeys: [] } }),
@@ -1096,6 +1102,87 @@ test("opening another chat preserves running and waiting chats at the open-chat 
   );
 });
 
+test("each chat reads its own directory once and skips it on background refresh", async () => {
+  const owner = createDesktopChatService();
+  const initial = fake.directoryReads;
+  try {
+    const first = await owner.openSession(historyInput("first-directory"));
+    assert.equal(fake.directoryReads, initial + 1);
+    await owner.openSession(historyInput("second-directory"));
+    await owner.openSession({
+      ...historyInput("no-directory"),
+      profile: { id: "disabled", systemPrompt: () => "", useKnowledge: false },
+    });
+    assert.equal(fake.directoryReads, initial + 2);
+    await owner.refreshResources();
+    await first.listKnowledgeDocuments!("knowledge");
+    await first.updateConfig({ selectedKnowledgeCollectionIds: ["knowledge"] });
+    await first.send({ text: "use this page's targets" });
+    await first.stop();
+    assert.equal(fake.directoryReads, initial + 2);
+    await first.refreshResources();
+    assert.equal(fake.directoryReads, initial + 3);
+    assert.deepEqual(first.getSnapshot().config.selectedKnowledgeCollectionIds, ["knowledge"]);
+  } finally {
+    await owner.closeAll();
+  }
+});
+
+test("reopening knowledge while tools are loading refreshes an already resolved directory", async () => {
+  const gate = deferred<void>();
+  let allowed = true;
+  const profile = {
+    id: "workspace",
+    systemPrompt: () => "",
+    authorize: async () => {
+      if (!allowed) throw new Error("revoked");
+    },
+  };
+  const client = {
+    capabilities: {
+      async listAgentTools() {
+        await gate.promise;
+        return { tools: [], defaultToolNames: [], permissionOptions: [] };
+      },
+    },
+  };
+  const catalog = createDesktopCatalog(client as any, () => profile);
+  const first = catalog.load({ refresh: true });
+  assert.equal(catalog.load({ refresh: true }), first);
+  await tick();
+  allowed = false;
+  const reopened = catalog.load({ refresh: true });
+  gate.resolve();
+  assert.equal((await first).knowledgeCollections?.length, 1);
+  assert.deepEqual((await reopened).knowledgeCollections, []);
+});
+
+test(
+  "a slow knowledge directory does not hold up ordinary messages or lose late options",
+  { timeout: 3000 },
+  async () => {
+    const owner = createDesktopChatService();
+    let release!: () => void;
+    fake.waitForDirectory = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      const session = await owner.openSession(historyInput("slow-directory"));
+      assert.match(session.getSnapshot().resources.knowledgeNotice ?? "", /正在加载/);
+      assert.equal((await session.send({ text: "greetings" })).status, "dispatched");
+      await session.stop();
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(session.getSnapshot().resources.knowledgeCollections?.length, 1);
+      assert.deepEqual(session.getSnapshot().config.selectedKnowledgeCollectionIds, []);
+    } finally {
+      release();
+      fake.waitForDirectory = undefined;
+      await owner.closeAll();
+    }
+  },
+);
+
 test("added and manually created agents share one catalog, stay unselected by default, and references apply to one turn", async () => {
   const previousAgents = fake.agents;
   fake.record = null;
@@ -1146,6 +1233,7 @@ test("added and manually created agents share one catalog, stay unselected by de
       selectedSkillKeys: [],
       selectedKnowledgeCollectionIds: [],
     });
+    assert.ok(!("knowledgeIds" in session.getSnapshot().resources.agents![1]));
     const referenced = await session.send({
       text: "/Research prepare report",
       blocks: [
@@ -1162,12 +1250,29 @@ test("added and manually created agents share one catalog, stay unselected by de
     assert.deepEqual(run.resources.tools.allowed, ["own"]);
     assert.deepEqual(run.resources.skills.enabled, ["skill"]);
     assert.deepEqual(fake.knowledgeQueries.at(-1).collectionIds, ["knowledge"]);
+    assert.match(run.requestContext, /id="R1" library="Test &amp; Knowledge" title="&lt;note&gt;"/);
+    assert.match(run.requestContext, /&lt;\/retrieved_chunk&gt;说明/);
+    assert.equal("knowledge" in run, false);
+    assert.equal((session.getSnapshot().messages.at(-1) as any).knowledge.citations[0].title, "<note>");
     assert.equal((session.getSnapshot().messages.at(-1) as any).agentName, "Research");
     assert.equal(session.getSnapshot().config.selectedAgentId, "office");
     await session.stop();
     await session.send({ text: "next ordinary request" });
     assert.match(fake.runs.at(-1).systemPrompt, /OFFICE WORKING INSTRUCTIONS/);
     assert.doesNotMatch(fake.runs.at(-1).requestContext, /private skill body/);
+    await session.stop();
+    await session.updateConfig({
+      selectedAgentId: "custom",
+      selectedKnowledgeCollectionIds: ["knowledge"],
+      knowledgeDocumentIds: { knowledge: ["doc"] },
+    });
+    await session.send({ text: "only this document" });
+    assert.deepEqual(fake.knowledgeQueries.at(-1).scopes, { knowledge: ["doc"] });
+    await session.stop();
+    const before = fake.knowledgeQueries.length;
+    await session.updateConfig({ selectedKnowledgeCollectionIds: ["unavailable"] });
+    await session.send({ text: "do not add the agent's library" });
+    assert.equal(fake.knowledgeQueries.length, before);
     await session.stop();
     const count = fake.runs.length;
     const deleted = await session.send({
@@ -1185,8 +1290,75 @@ test("added and manually created agents share one catalog, stay unselected by de
     });
     assert.equal(multiple.status, "rejected");
     assert.equal(fake.runs.length, count);
+    const disabled = await owner.openSession({
+      ...historyInput("no-knowledge"),
+      profile: { id: "no-knowledge", systemPrompt: () => "Restricted", useKnowledge: false },
+    });
+    const queries = fake.knowledgeQueries.length;
+    assert.equal(disabled.getSnapshot().resources.knowledgeCollections, undefined);
+    assert.ok(!("knowledgeIds" in disabled.getSnapshot().resources.agents![1]));
+    await disabled.updateConfig({ selectedAgentId: "custom" });
+    assert.equal((await disabled.send({ text: "restricted turn" })).status, "dispatched");
+    assert.match(fake.runs.at(-1).systemPrompt, /RESEARCH WORKING INSTRUCTIONS/);
+    assert.doesNotMatch(fake.runs.at(-1).requestContext, /retrieved_knowledge/);
+    assert.equal(fake.knowledgeQueries.length, queries);
+    await disabled.stop();
   } finally {
     await owner.closeAll();
     fake.agents = previousAgents;
+  }
+});
+
+test("application knowledge requires an allowed target, an enabled scene and current permission", async () => {
+  fake.record = null;
+  const f = applicationFixture();
+  try {
+    const session = await f.client.createSession(applicationInput);
+    assert.equal((await session.updateConfig({ selectedKnowledgeCollectionIds: ["forged"] })).ok, false);
+    const reads = fake.directoryReads;
+    await session.refreshResources({ background: true });
+    assert.equal(fake.directoryReads, reads);
+    await session.refreshResources();
+    assert.equal(fake.directoryReads, reads + 1);
+    assert.deepEqual(await session.listKnowledgeDocuments!("knowledge"), [
+      { id: "doc", title: "Example", state: "ready" },
+    ]);
+    await assert.rejects(session.listKnowledgeDocuments!("forged"));
+    assert.equal((await session.updateConfig({ knowledgeDocumentIds: { forged: ["doc"] } })).ok, false);
+    assert.equal((await session.updateConfig({ knowledgeDocumentIds: { knowledge: [] } })).ok, false);
+    assert.equal(
+      (
+        await session.updateConfig({
+          selectedKnowledgeCollectionIds: ["knowledge"],
+          knowledgeDocumentIds: { knowledge: ["doc"] },
+        })
+      ).ok,
+      true,
+    );
+    const sent = await session.send({ text: "use knowledge" });
+    assert.deepEqual(fake.knowledgeQueries.at(-1).scopes, { knowledge: ["doc"] });
+    assert.equal(sent.status, "dispatched");
+    assert.match(fake.runs.at(-1).requestContext, /retrieved_knowledge/);
+    completeTask(sent.taskId!);
+    await session.flush();
+    assert.equal((session.getSnapshot().messages.at(-1) as any).knowledge.citations.length, 1);
+    const queries = fake.knowledgeQueries.length;
+    f.revokeKnowledge();
+    await assert.rejects(session.listKnowledgeDocuments!("knowledge"));
+    assert.equal((await session.send({ text: "after revoke" })).status, "rejected");
+    await assert.rejects(f.client.createSession(applicationInput), /未获授权使用知识库/);
+    const disabled = await f.client.createSession({
+      ...applicationInput,
+      profile: { ...applicationInput.profile, useKnowledge: false },
+    });
+    assert.equal(disabled.getSnapshot().resources.knowledgeCollections, undefined);
+    assert.equal((await disabled.updateConfig({ selectedKnowledgeCollectionIds: ["knowledge"] })).ok, false);
+    const normal = await disabled.send({ text: "ordinary" });
+    assert.equal(normal.status, "dispatched");
+    completeTask(normal.taskId!);
+    assert.equal(fake.knowledgeQueries.length, queries);
+  } finally {
+    await f.service.closeAll();
+    f.connection.dispose();
   }
 });

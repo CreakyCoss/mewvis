@@ -1,5 +1,12 @@
 import { DatabaseSync } from "node:sqlite";
-import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs";
+import {
+  lstatSync,
+  unlinkSync,
+  chmodSync,
+  closeSync,
+  mkdirSync,
+  openSync,
+} from "node:fs";
 import { join } from "node:path";
 import { migrateConfig } from "./migrations.js";
 import { seedWorkspaceDefaults } from "./defaults.js";
@@ -15,7 +22,11 @@ export class ConfigDatabase {
   readonly path: string;
   private closed = false;
 
-  constructor(dataDir: string, tolerateError = false, databasePath?: string) {
+  constructor(
+    private readonly dataDir: string,
+    tolerateError = false,
+    databasePath?: string,
+  ) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     this.path = databasePath ?? join(dataDir, "config.db");
     closeSync(openSync(this.path, "a", 0o600));
@@ -36,7 +47,9 @@ export class ConfigDatabase {
       this.connection.exec(
         "PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 100;",
       );
-      migrateConfig(this.connection);
+      const retiredIndex = migrateConfig(this.connection);
+      if (retiredIndex && this.path === join(this.dataDir, "config.db"))
+        removeRetiredIndex(this.dataDir);
       this.transaction(() => seedWorkspaceDefaults(this.connection));
       this.setupError = null;
     } catch (error) {
@@ -74,5 +87,64 @@ export function settingsOperation<T>(work: () => T): T {
     return work();
   } catch (error) {
     throw databaseError(error, "SETTINGS");
+  }
+}
+
+// Only the old host-owned cache is disposable. Never follow a redirected rag directory,
+// remove a source directory, or infer ownership from a filename alone.
+function removeRetiredIndex(dataDir: string) {
+  const dir = join(dataDir, "rag");
+  const file = join(dir, "index.sqlite");
+  try {
+    if (
+      !lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() ||
+      !lstatSync(file, { throwIfNoEntry: false })?.isFile()
+    )
+      return;
+    const sidecars = ["-wal", "-shm", "-journal"].map(
+      (suffix) => file + suffix,
+    );
+    if (
+      sidecars.some((path) =>
+        lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink(),
+      )
+    )
+      return;
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type='table'")
+        .all()
+        .map((row) => String(row.name));
+      if (
+        !["rag_chunks", "rag_documents", "rag_index_state"].every((name) =>
+          tables.includes(name),
+        ) ||
+        tables.some(
+          (name) => !name.startsWith("rag_") && !name.startsWith("sqlite_"),
+        )
+      )
+        return;
+      // Check the old data layout as well as the names before deleting a file.
+      db.prepare(
+        "SELECT document_id,chunk_index,content_hash FROM rag_chunks LIMIT 0",
+      ).all();
+      db.prepare(
+        "SELECT source_id,content_hash FROM rag_documents LIMIT 0",
+      ).all();
+      db.prepare(
+        "SELECT source_fingerprint,chunk_count FROM rag_index_state LIMIT 0",
+      ).all();
+    } finally {
+      db.close();
+    }
+    unlinkSync(file);
+    for (const sidecar of sidecars) {
+      if (lstatSync(sidecar, { throwIfNoEntry: false })?.isFile())
+        unlinkSync(sidecar);
+    }
+  } catch {
+    // A locked or unreadable cache must not block opening the host configuration.
+    console.warn("无法清理旧知识库索引，已保留未清理的文件。");
   }
 }

@@ -30,6 +30,13 @@ function WorkspaceChat({ workspaceId, chatId, isActive }: { workspaceId: string;
       void store.loadWorkspaces();
     }
   }, [store.workspaces.length, store.isLoading, store.error, store.loadWorkspaces]);
+  // A new session loads its resources on creation. Already mounted chats stay
+  // hidden between visits and need one new directory when they become active.
+  const wasActive = useRef(isActive);
+  useEffect(() => {
+    if (isActive && !wasActive.current && session) void session.refreshResources();
+    wasActive.current = isActive;
+  }, [isActive, session]);
   useEffect(() => {
     if (isActive && workspace) store.setCurrentWorkspace(workspace);
   }, [isActive, workspace, store.setCurrentWorkspace]);

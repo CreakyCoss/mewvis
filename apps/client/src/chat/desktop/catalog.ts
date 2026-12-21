@@ -3,11 +3,11 @@ import { listExtensions } from "@/api/extensions";
 import { getLlmModelOptions } from "@/api/llm";
 import { getAgentSettings } from "@/api/agents";
 import { getSkills } from "@/api/skills";
-import { listKnowledgeLibrary } from "@/api/knowledge";
+import { listKnowledgeDocuments, knowledgeDirectory, type Directory } from "@/knowledge/retrieval";
 import type { AgentClient } from "@/agent-client/runtime";
 import type { Skill } from "@/workbench/pages/skills/types";
 import type { AgentDefinition } from "@/workbench/pages/agents/types";
-import type { ChatContext, ChatMessage, ChatResources, TurnInput } from "../core";
+import type { ChatCatalog, ChatContext, ChatMessage, ChatResources, TurnInput } from "../core";
 
 export type ChatProfile = {
   id: string;
@@ -22,6 +22,13 @@ export type ChatProfile = {
   initialMessages?: ChatMessage[];
   context?: (turn: TurnInput, signal: AbortSignal) => Promise<ChatContext>;
 };
+function knowledgeResources(directory?: Directory) {
+  return {
+    knowledgeCollections: directory?.targets.map((t) => t.option) ?? [],
+    knowledgeNotice: directory ? directory.notice : "正在加载知识库…",
+  };
+}
+
 export function createDesktopCatalog(
   client: AgentClient,
   readProfile: () => ChatProfile,
@@ -32,26 +39,58 @@ export function createDesktopCatalog(
   let resources: ChatResources = {};
   let inFlight: Promise<ChatResources> | undefined;
   let loadingProfile: ChatProfile | undefined;
-  let loadingRefresh = false;
+  let canShareRefresh = false;
+  // Keep the targets of this page's selection private to the desktop adapter.
+  let directory: Promise<Directory> | undefined;
   return {
-    getDetails: () => ({ skills, agents, resources }),
-    load({ refresh = false }: { refresh?: boolean } = {}): Promise<ChatResources> {
+    getDetails: () => ({ skills, agents, resources, directory }),
+    async listKnowledgeDocuments(collectionId: string) {
+      const profile = readProfile();
+      if (profile.useKnowledge === false || !directory) throw new Error("当前会话未启用知识库");
+      await profile.authorize?.();
+      return listKnowledgeDocuments(collectionId, directory);
+    },
+    load({
+      refresh = false,
+      background = false,
+      defer,
+    }: Parameters<ChatCatalog["load"]>[0] = {}): Promise<ChatResources> {
       const profile = readProfile();
       if (inFlight)
-        return loadingProfile === profile && (!refresh || loadingRefresh)
+        return loadingProfile === profile && (!refresh || canShareRefresh)
           ? inFlight
           : inFlight.then(
-              () => this.load({ refresh }),
-              () => this.load({ refresh }),
+              () => this.load({ refresh, background }),
+              () => this.load({ refresh, background }),
             );
       loadingProfile = profile;
-      loadingRefresh = refresh;
+      canShareRefresh = refresh && !background && !defer;
       inFlight = (async () => {
+        const previous = directory;
+        const loadKnowledge = async (): Promise<Directory> => {
+          if (refresh && profile.authorize) {
+            try {
+              await profile.authorize();
+            } catch {
+              return { targets: [], notice: "应用的知识库授权已失效" };
+            }
+          }
+          // Background model and tool updates must not reload the knowledge picker.
+          if (background) return previous ?? { targets: [] };
+          return knowledgeDirectory();
+        };
+        let ready: Directory | undefined;
+        directory = profile.useKnowledge === false ? undefined : loadKnowledge();
+        const loading = directory?.then((next) => {
+          if (defer) ready = next;
+          else canShareRefresh = false;
+          return next;
+        });
         const results = await Promise.allSettled([
           getLlmModelOptions({ refresh }),
           getAgentSettings(),
           profile.skills ? Promise.resolve({ skills: profile.skills, groups: [], defaultGroupId: "" }) : getSkills(),
-          profile.useKnowledge === false ? Promise.resolve({ collections: [], sources: [] }) : listKnowledgeLibrary(),
+          defer ? undefined : loading,
           Promise.all([client.capabilities.listAgentTools(), profile.toolCatalog?.()]).then(([tools, catalog]) =>
             catalog ? { ...tools, tools: catalog } : tools,
           ),
@@ -68,7 +107,7 @@ export function createDesktopCatalog(
         const models = value("models", results[0], []);
         const agentSettings = value("agents", results[1], { agents: [] });
         const skillSettings = value("skillGroups", results[2], { skills: [], groups: [], defaultGroupId: "" });
-        const knowledge = value("knowledgeCollections", results[3], { collections: [], sources: [] });
+        const options = ready ?? value("knowledgeCollections", results[3], undefined);
         const toolSettings = value("tools", results[4], { tools: [], defaultToolNames: [], permissionOptions: [] });
         const pluginNames = new Map(
           (results[6].status === "fulfilled" ? results[6].value : []).map(
@@ -101,6 +140,14 @@ export function createDesktopCatalog(
             ]
           : skillSettings.groups.map((group) => ({ ...group, isDefault: group.id === skillSettings.defaultGroupId }));
         resources = {
+          ...(loading ? knowledgeResources(options) : {}),
+          agents: agentSettings.agents.map((agent) => ({
+            value: agent.id,
+            label: agent.name,
+            description: agent.summary,
+            category: agent.category,
+            isDefault: false,
+          })),
           commands: value("commands", results[5], [])
             .filter((command) => command.inputMode === "text")
             .map(({ id, label, description }) => ({
@@ -120,13 +167,6 @@ export function createDesktopCatalog(
             description: `${model.provider.name} / ${model.modelName}${model.capabilities.input.includes("image") ? " · 图片输入" : ""}${model.capabilities.toolCalling ? "" : " · 不支持工具调用"}`,
             isDefault: index === 0,
           })),
-          agents: agents.map((agent) => ({
-            value: agent.id,
-            label: agent.name,
-            description: agent.summary,
-            category: agent.category,
-            isDefault: false,
-          })),
           skillGroups: groups.map((group) => ({
             value: group.id,
             label: group.name,
@@ -137,16 +177,6 @@ export function createDesktopCatalog(
               return found ? [found] : [];
             }),
           })),
-          knowledgeCollections: knowledge.collections
-            .filter((collection) => collection.enabled)
-            .sort((a, b) => a.order - b.order || a.createdAt - b.createdAt)
-            .map((collection) => ({
-              value: collection.id,
-              label: collection.name,
-              description: collection.description ?? collection.sourceDirectory ?? "",
-              sourceDirectory: collection.sourceDirectory,
-              isDefault: true,
-            })),
           tools: toolSettings.tools
             .filter((tool) => !allowedTools || allowedTools.includes(tool.name))
             .map((tool) => ({
@@ -157,6 +187,15 @@ export function createDesktopCatalog(
             })),
           errors,
         };
+        if (loading && defer && !options) {
+          const initial = resources;
+          defer(
+            loading.then((result) => {
+              if (resources === initial) resources = { ...initial, ...knowledgeResources(result) };
+              return resources;
+            }),
+          );
+        }
         return resources;
       })().finally(() => {
         inFlight = undefined;

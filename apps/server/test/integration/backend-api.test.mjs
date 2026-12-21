@@ -5,8 +5,6 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { DatabaseSync } from "node:sqlite";
-import { createServer } from "node:http";
-import { once } from "node:events";
 import { startServer } from "../../dist/server.js";
 import { token } from "../support/helpers.mjs";
 const fixture = fileURLToPath(
@@ -60,7 +58,28 @@ test("every supported historical backend command has a Node command", async (t) 
     headers: { authorization: "Bearer " + token },
   });
   const { commands } = await response.json();
+  const oldKnowledge = names.filter(
+    (name) => name.includes("knowledge") || name.includes("embedding_profile"),
+  );
+  assert.equal(oldKnowledge.length, 17);
+  assert.deepEqual(
+    commands
+      .filter(
+        (name) =>
+          name.includes("knowledge") || name.includes("embedding_profile"),
+      )
+      .sort(),
+    [
+      "get_knowledge_service_connection",
+      "get_knowledge_service_status",
+      "restart_knowledge_service",
+      "save_knowledge_service_settings",
+      "start_knowledge_service",
+      "stop_knowledge_service",
+    ],
+  );
   const retired = [
+    ...oldKnowledge,
     "get_ai_agent_settings",
     "save_ai_agent",
     "delete_ai_agent",
@@ -266,87 +285,6 @@ test("database rebuild preserves matching records, keeps backups and exposes sta
   assert.equal(old.prepare("SELECT id FROM retired").get().id, "keep");
   old.close();
 });
-test("knowledge CRUD and persisted text/vector index use a real HTTP embedding contract", async (t) => {
-  const s = await setup(t);
-  let calls = 0;
-  const embedding = createServer(async (req, res) => {
-    let body = "";
-    for await (const part of req) body += part;
-    const i = JSON.parse(body);
-    calls++;
-    assert.equal(req.url, "/v1/embeddings");
-    res.setHeader("content-type", "application/json");
-    res.end(
-      JSON.stringify({
-        data: i.input.map((_, index) => ({ index, embedding: [1, 0, 0] })),
-      }),
-    );
-  });
-  embedding.listen(0, "127.0.0.1");
-  await once(embedding, "listening");
-  t.after(() => embedding.close());
-  const docs = join(s.root, "knowledge");
-  await fs.mkdir(docs);
-  await fs.writeFile(
-    join(docs, "chapter.md"),
-    "月亮下的图书馆保存着古老的秘密。",
-  );
-  await s.call("save_knowledge_settings", { storageDirectory: docs });
-  const profiles = await s.call("save_embedding_profile", {
-    name: "test",
-    providerKind: "openai-compatible",
-    baseUrl: `http://127.0.0.1:${embedding.address().port}/v1`,
-    modelId: "fixture",
-    dimensions: 3,
-  });
-  const library = await s.call("save_knowledge_collection", {
-    name: "Library",
-    sourceDirectory: docs,
-    enabled: true,
-    embeddingProfileId: profiles[0].id,
-  });
-  const id = library.collections[0].id;
-  assert.equal(library.sources.length, 1);
-  assert.equal(
-    (
-      await s.call(
-        "list_knowledge_collection_files",
-        { collectionId: id },
-        true,
-      )
-    )[0].relativePath,
-    "chapter.md",
-  );
-  const rebuilt = await s.call("rebuild_knowledge_index", { collectionId: id });
-  assert.equal(rebuilt.status.status, "ready", JSON.stringify(rebuilt));
-  assert.equal(rebuilt.status.documentCount, 1);
-  assert.equal(
-    (await s.call("get_knowledge_index_status", { collectionId: id }, true))
-      .chunkCount,
-    1,
-  );
-  const result = await s.call("search_workspace_knowledge", {
-    collectionIds: [id],
-    query: "图书馆",
-  });
-  assert.equal(result.matches.length, 1);
-  assert.equal(result.matches[0].sourceType, "global_knowledge");
-  assert.ok(calls >= 2);
-  await s.call("save_embedding_profile", {
-    ...profiles[0],
-    modelId: "changed",
-  });
-  assert.equal(
-    (await s.call("get_knowledge_index_status", { collectionId: id }, true))
-      .status,
-    "stale",
-  );
-  await s.call("delete_knowledge_collection", { collectionId: id }, true);
-  assert.equal(
-    (await s.call("list_knowledge_library", {}, true)).sources.length,
-    0,
-  );
-});
 test("application data ownership, workspace confirmation, revocation and package removal", async (t) => {
   const s = await setup(t);
   const packagePath = join(s.root, "fixture-package");
@@ -357,7 +295,12 @@ test("application data ownership, workspace confirmation, revocation and package
     type: "module",
     mewvis: {
       app: { version: 1, entry: "index.js" },
-      permissions: ["application-data", "application-workspaces", "chat", "embedded-views"],
+      permissions: [
+        "application-data",
+        "application-workspaces",
+        "chat",
+        "embedded-views",
+      ],
       agentAccess: { process: { execute: false } },
     },
   };
@@ -488,8 +431,9 @@ test("application data ownership, workspace confirmation, revocation and package
   );
   assert.equal((await request("workspaces.remove", { id: sharedId })).ok, true);
   assert.deepEqual(
-    JSON.parse(await fs.readFile(join(shared, ".mewvis/workspace.json"), "utf8"))
-      .applications,
+    JSON.parse(
+      await fs.readFile(join(shared, ".mewvis/workspace.json"), "utf8"),
+    ).applications,
     ["other"],
   );
   assert.equal(

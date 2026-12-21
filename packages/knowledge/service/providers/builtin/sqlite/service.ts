@@ -264,6 +264,7 @@ export async function createSqliteService(
         ? ["keyword", "vector", "hybrid"]
         : ["keyword"],
     filterOperators,
+    documentSearch: access.methods.has("search"),
     idempotency: true,
     limits: {
       maxSearchResults: 100,

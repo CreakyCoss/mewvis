@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { base, capabilities } from "./fixtures.mjs";
 import {
   Knowledge,
   parseProviderDescriptor,
@@ -95,7 +96,7 @@ test("only an established service session losing authentication requests login",
   expired = false;
   const workspace = await Knowledge.connect(options);
   await assert.rejects(
-    workspace.connections.test({ provider: "mock", config: {} }),
+    workspace.connections.test({ provider: "builtin", config: {} }),
     denied,
   );
   await new Promise(setImmediate);
@@ -148,7 +149,12 @@ test("registration rejects invalid schemas and never includes default credential
 
 test("workspace control replies are checked before they can redirect a client to another connection", async () => {
   const endpoint = "http://localhost:4317/";
-  const profile = { id: "other", provider: "mock", name: "Other", config: {} };
+  const profile = {
+    id: "other",
+    provider: "builtin",
+    name: "Other",
+    config: {},
+  };
   const workspace = await Knowledge.connect({
     endpoint,
     fetch: async (url, init) => {
@@ -190,4 +196,107 @@ test("malformed, unavailable and unauthenticated management endpoints return SDK
   ]) {
     await assert.rejects(Knowledge.connect({ endpoint, fetch }), { code });
   }
+});
+
+test("old servers cannot surface the retired sample or accept new sample connections", async () => {
+  const sample = { id: "old", provider: "mock", name: "Old", config: {} };
+  const saved = { id: "local", provider: "builtin", name: "Local", config: {} };
+  const workspace = await Knowledge.connect({
+    endpoint: "http://localhost:4317",
+    async fetch(_url, init) {
+      switch (JSON.parse(init.body).action) {
+        case "info":
+          return Response.json({
+            enabled: true,
+            providers: [
+              {
+                id: "mock",
+                name: "Old",
+                configSchema: {
+                  type: "object",
+                  properties: {},
+                  additionalProperties: false,
+                },
+              },
+            ],
+          });
+        case "list":
+          return Response.json([sample, saved]);
+        case "get":
+          return Response.json(sample);
+        default:
+          assert.fail("Sample writes must not be forwarded");
+      }
+    },
+  });
+  assert.deepEqual(await workspace.providers.list(), []);
+  assert.deepEqual(await workspace.connections.list(), [saved]);
+  const blocked = { code: "NOT_SUPPORTED" };
+  await assert.rejects(workspace.connections.create(sample), blocked);
+  await assert.rejects(
+    workspace.connections.update(sample.id, sample),
+    blocked,
+  );
+  await assert.rejects(workspace.connections.test(sample), blocked);
+  await assert.rejects(workspace.open(sample.id), blocked);
+  await workspace.close();
+});
+
+test("catalog follows each cursor independently and isolates broken connections without dropping empty or non-searchable bases", async (t) => {
+  const profiles = ["one", "loop", "two", "empty"].map((id) => ({
+    id,
+    name: "Team",
+    provider: "custom",
+    config: { address: "private" },
+  }));
+  const requests = [];
+  const workspace = await Knowledge.connect({
+    endpoint: "http://localhost:4317",
+    async fetch(_url, init) {
+      const { action, method, params, id } = JSON.parse(init.body);
+      if (action === "info")
+        return Response.json({ enabled: false, providers: [] });
+      if (action === "list") return Response.json(profiles);
+      if (action === "get")
+        return Response.json(profiles.find((p) => p.id === id));
+      const key = new Headers(init.headers).get("x-knowledge-connection");
+      requests.push([key, method, params.cursor]);
+      const success = (value) => Response.json({ version: 2, ok: true, value });
+      if (method === "service.describe")
+        return success({ protocolVersion: 2, serviceId: key, capabilities });
+      assert.equal(method, "bases.list");
+      if (key === "empty") return success({ items: [], nextCursor: null });
+      if (!params.cursor)
+        return success({ items: [base], nextCursor: "second" });
+      return success({
+        items: [
+          {
+            ...base,
+            id: "base-b",
+            state: "unavailable",
+            capabilities: { ...capabilities, methods: ["bases.list"] },
+          },
+        ],
+        nextCursor: key === "loop" ? "second" : null,
+      });
+    },
+  });
+  t.after(() => workspace.close());
+  const catalog = await workspace.catalog.list();
+  assert.deepEqual(
+    catalog.connections.map((c) => c.id),
+    ["one", "two", "empty"],
+  );
+  assert.deepEqual(
+    catalog.connections.map((c) => c.bases.map((b) => b.id)),
+    [[base.id, "base-b"], [base.id, "base-b"], []],
+  );
+  assert.deepEqual(catalog.unavailable, [
+    { id: "loop", name: "Team", provider: "custom", code: "INVALID_RESPONSE" },
+  ]);
+  assert.equal(requests.length, 11);
+  assert.ok(!JSON.stringify(catalog).includes("private"));
+  await assert.rejects(workspace.catalog.list({ connectionId: "loop" }), {
+    code: "INVALID_RESPONSE",
+  });
 });

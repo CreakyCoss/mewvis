@@ -22,14 +22,13 @@ export function resolveAgentCapabilities(
   const availableSkills = new Set(
     skillKeys ?? (resources.skillGroups ?? []).flatMap((group) => group.skills.map((skill) => skill.key)),
   );
-  const availableKnowledge = new Set((resources.knowledgeCollections ?? []).map((item) => item.value));
   return {
     skillKeys: [...new Set([...config.selectedSkillKeys, ...(agent?.skillKeys ?? [])])].filter((key) =>
       availableSkills.has(key),
     ),
-    knowledgeIds: [
-      ...new Set([...config.selectedKnowledgeCollectionIds, ...(agent?.knowledgeCollectionIds ?? [])]),
-    ].filter((id) => availableKnowledge.has(id)),
+    knowledgeIds: config.selectedKnowledgeCollectionIds.length
+      ? config.selectedKnowledgeCollectionIds
+      : (agent?.knowledgeCollectionIds ?? []),
     // An empty list inherits the chat's tools. A bound list restricts them within the scene's permissions.
     toolNames: (resources.tools ?? [])
       .map((tool) => tool.value)

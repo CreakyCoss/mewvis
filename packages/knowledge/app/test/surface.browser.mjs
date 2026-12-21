@@ -3,6 +3,10 @@ import { mkdtemp, rm, mkdir, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import {
+  searchFetch,
+  searchProvider,
+} from "../../service/test/http-search.mjs";
 import { startTestServer } from "./server.mjs";
 
 const { chromium } = await import(
@@ -163,6 +167,7 @@ test("directory selection only fills the form and the last active profile and ba
   let picks = 0;
   const app = await startTestServer({
     configDirectory: join(root, "config"),
+    serviceOptions: { fetch: searchFetch },
     directoryPicker: async () => (++picks === 1 ? null : directory),
     port: 0,
   });
@@ -246,11 +251,16 @@ test("directory selection only fills the form and the last active profile and ba
   await button("关闭任务").click();
   await button("选择知识库").click();
   await button("添加连接").click();
-  await page.getByRole("combobox", { name: "更多供应商" }).click();
-  await page.getByRole("option", { name: "只读示例" }).click();
+  assert.equal(await page.getByText("只读示例").count(), 0);
+  await button("HTTP 检索").click();
+  const { endpoint, serviceId, baseId, baseName } = searchProvider.config;
+  await page.getByLabel("检索地址").fill(endpoint);
+  await page.getByLabel("服务 ID").fill(serviceId);
+  await page.getByLabel("知识库 ID").fill(baseId);
+  await page.getByLabel("知识库名称").fill(baseName);
   assert.equal(await directoryField.count(), 0);
   await button("保存并连接").click();
-  await button("打开团队手册 · 示例").waitFor();
+  await button("打开团队手册").waitFor();
   assert.equal(
     await page
       .locator(".knowledge-document-heading")
@@ -261,9 +271,10 @@ test("directory selection only fills the form and the last active profile and ba
   await button("跨连接查找").click();
   await page.getByLabel("搜索知识库").fill("团队");
   await button("打开团队资料").waitFor();
-  await button("打开团队手册 · 示例").click();
+  await button("打开团队手册").click();
   await page.getByRole("heading", { name: "知识库检索" }).waitFor();
-  await button("报销").click();
+  await page.getByLabel("检索问题").fill("报销");
+  await button("检索").click();
   await page.getByText("差旅报销说明").waitFor();
   assert.equal(await button("导入文档").count(), 0);
   assert.equal(await button("打开文档").count(), 0);

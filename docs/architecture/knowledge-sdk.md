@@ -9,16 +9,14 @@ import { Knowledge } from "@mewvis/knowledge-sdk";
 
 const knowledge = await Knowledge.connect({ endpoint: "http://127.0.0.1:4317" });
 try {
-  const providers = await knowledge.providers.list();
-  const connections = await knowledge.connections.list();
-  const { items, unavailable } = await knowledge.bases.list();
-  console.log(providers, connections, unavailable);
-  const base = items.find(b => b.capabilities.methods.includes("search"));
-  if (base) {
-    const target = { connectionId: base.connectionId, knowledgeBaseId: base.id };
-    const results = await knowledge.search({ targets: [target], query: "差旅制度" });
-    console.log(results);
+  const { providers, connections, unavailable } = await knowledge.catalog.list();
+  const names = new Map(providers.map(p => [p.id, p.name]));
+  for (const connection of connections) {
+    const { id, name, provider, service, bases } = connection;
+    console.log(id, name, names.get(provider) ?? provider, service.serviceId);
+    for (const base of bases) console.log(base.id, base.name, base.state);
   }
+  for (const failed of unavailable) console.warn(failed.id, failed.code);
 } finally {
   await knowledge.close();
 }
@@ -34,18 +32,33 @@ try {
 | --- | --- |
 | `system.canSelectDirectory`、`system.selectDirectory({ signal }?)` | 查询服务是否支持本机目录弹窗。用户确认后返回绝对路径，取消返回 `null` |
 | `providers.list()`、`providers.get(id)` | 返回服务端允许添加的服务商及其配置字段和默认值 |
-| `connections.list()`、`connections.get(id)` | 获取连接 ID、名称、服务商、可见配置和已设置的密钥字段名 |
+| `connections.list({ signal }?)`、`connections.get(id, { signal }?)` | 获取连接 ID、名称、服务商、可见配置和已设置的密钥字段名 |
 | `connections.test({ provider, config }, id?)` | 仅检查连接，编辑已有配置时可传入原连接 ID |
 | `connections.create({ name, provider, config })` | 创建配置并返回服务端分配 ID 的记录 |
 | `connections.update(id, input)`、`connections.remove(id)` | 更新同一供应商的连接，或移除连接记录 |
+| `catalog.list({ connectionId, signal, timeoutMs }?)` | 汇总供应商描述、已配置连接、服务描述、知识库及连接错误 |
 | `bases.list({ connectionId })` | 返回指定连接的全部知识库。省略参数时汇总各连接，单独列出不可用的连接 |
-| `open(id)` | 打开完整业务客户端，可管理知识库、文档、任务和原件 |
+| `open(id, { signal }?)` | 打开完整业务客户端，可管理知识库、文档、任务和原件 |
 | `documents.upload({ connectionId, knowledgeBaseId, files })` | 向选定知识库上传文件，返回任务 |
 | `search({ targets, query })` | 按连接分组检索，结果保留连接 ID |
 
 同一服务商可保存多个连接，不同连接可能返回相同知识库 ID。宿主应保存 `connectionId` 和 `knowledgeBaseId` 这一对标识，并按返回的能力决定哪些操作可用。
 
 供应商可将字符串字段标记为 `format: "directory"`。页面在服务支持时显示目录选择按钮，仅在用户点击后调用 `knowledge.system.selectDirectory()`。返回值用于填充字段，保存仍需调用连接管理接口。手动填写时使用服务所在电脑的路径。
+
+## 聚合目录
+
+`knowledge.catalog.list()` 在当前授权范围内读取所有已配置的连接。SDK 最多并行读取 4 个连接，逐连接展开所有分页，返回顺序遵循连接列表和各服务的目录顺序。各连接的游标和错误互相独立，退出时 SDK 关闭临时客户端。
+
+| 字段 | 内容 |
+| --- | --- |
+| `providers` | 当前服务公开的供应商类型描述。受限部署可能为空，可以直接使用连接的 `provider` 标识。 |
+| `connections` | 每项包含 `id`、`name`、`provider`、可选的 `readOnly`、完整的 `service` 描述和 `bases` 数组。空连接保留空数组。 |
+| `unavailable` | 获取失败的连接标识、名称、供应商和错误码 `code`。只列出完整读取成功的目录，失败连接的部分分页不会混入结果。 |
+
+返回的 `service` 保留服务标识、协议版本和能力。各个 `base` 保留原始状态、元数据、能力和统计信息。聚合目录不携带连接配置和凭据，也不枚举文档。消费端负责按业务能力筛选，决定如何分组、展示和保存选择。只需要平铺知识库时可以调用 `knowledge.bases.list()`，它复用同一聚合逻辑。
+
+指定 `connectionId` 时只读取该连接，失败时直接抛出错误。传入 `signal` 可以取消整次读取，`timeoutMs` 控制每次业务 RPC 的超时。每次调用都会重新读取目录。
 
 ## 选择供应商和连接
 
@@ -178,7 +191,7 @@ const job = await kb.jobs.get({
 
 任务 `succeeded` 表示操作完成：导入和重建的成功文档已可供后续检索，删除的目标已不再出现在后续结果中。部分成功必须使用 `partially_succeeded`，不能用整体成功掩盖失败项。后续服务实现需要确保重建失败保留上一次可用索引，并明确发布时点；SDK 本身不实现索引发布。
 
-客户端不自动轮询或重试。`jobs.cancel` 请求服务端取消任务，响应仍可能是 `cancelling`；任务完成与取消竞态应返回实际状态。终态任务的取消请求返回当前终态，服务不应重新执行任务。
+客户端不自动轮询或重试。`jobs.cancel` 请求服务端取消任务，响应仍可能是 `cancelling`。任务完成与取消同时发生时应返回实际状态。终态任务的取消请求返回当前终态，服务不应重新执行任务。
 
 ## 检索与出处
 
@@ -196,6 +209,8 @@ const result = await kb.search(
 ```
 
 查询必须显式传入非空、去重的 `knowledgeBaseIds`，缺省或空数组不表示全部知识库。服务应在检索候选生成前应用授权和知识库范围。客户端也校验结果范围，拒绝其他库、其他文档、错误任务或错误片段的响应；这一校验不能代替服务端隔离。
+
+当服务与库都声明 `capabilities.documentSearch` 时，可以在 `kb.search` 中传入非空、去重的 `documentIds`，此时只能指定一个知识库。服务在关键词排序和向量候选生成前限制文档范围。SDK 会拒绝缺少文档 ID 或超出该范围的命中。省略 `documentIds` 时检索整个所选库。
 
 元数据过滤为结构化 AST：`eq / ne / gt / gte / lt / lte / in / notIn / exists`，以及 `and / or / not`。`field` 指文档元数据字段，由适配器安全映射；不接受数据库查询语言。
 
@@ -216,6 +231,7 @@ RPC 指远程过程调用。本项目使用自定义的 v2 消息格式，通过
 | `Knowledge.connect({ endpoint })` | 向 `/api/knowledge/connections` 发送 `POST`，请求体为 `{"action":"info"}` |
 | `knowledge.providers.list()` | 读取初始化时取得的供应商描述 |
 | `knowledge.connections.list()` | 向同一管理端点发送 `{"action":"list"}` |
+| `knowledge.catalog.list()` | 读取连接列表，按连接 ID 调用 `service.describe` 和分页的 `bases.list` |
 | `knowledge.open(id)` | 用 `{"action":"get","id":"…"}` 确认连接，再将 ID 绑定到后续请求头 |
 | `kb.search(params)` | 向 `/api/knowledge` 发送带方法名和参数的 v2 请求 |
 

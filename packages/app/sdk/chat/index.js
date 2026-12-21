@@ -104,7 +104,9 @@ export function createApplicationChatClient(transport) {
       stop: () => call("stop"),
       answer: (input) => call("answer", input),
       updateConfig: (input) => call("updateConfig", input),
-      refreshResources: () => call("refreshResources"),
+      listKnowledgeDocuments: (collectionId) =>
+        call("listKnowledgeDocuments", collectionId),
+      refreshResources: (options) => call("refreshResources", options),
       retryInitialization: () => call("retryInitialization"),
       flush: () => call("flush"),
       retrySave: () => call("retrySave"),

@@ -86,6 +86,7 @@ const capabilities = s.object(
       0,
       true,
     ),
+    documentSearch: opt(s.boolean),
     idempotency: s.boolean,
     fileExtensions: opt(
       s.array(
@@ -503,14 +504,18 @@ const definitions = {
     output: chunk,
   },
   search: {
-    input: s.object({
-      knowledgeBaseIds: ids,
-      query: s.text,
-      limit: opt(s.positive),
-      mode: opt(s.enumeration(["auto", "keyword", "vector", "hybrid"])),
-      filter: opt(filter),
-      allowPartial: opt(s.boolean),
-    }),
+    input: s.refine(
+      s.object({
+        knowledgeBaseIds: ids,
+        documentIds: opt(ids),
+        query: s.text,
+        limit: opt(s.positive),
+        mode: opt(s.enumeration(["auto", "keyword", "vector", "hybrid"])),
+        filter: opt(filter),
+        allowPartial: opt(s.boolean),
+      }),
+      (v) => !v.documentIds || v.knowledgeBaseIds.length === 1,
+    ),
     output: search,
   },
   "jobs.list": {
@@ -603,6 +608,7 @@ export function validateKnowledgeResult<M extends KnowledgeMethod>(
   }
   if (method === "search") {
     const requested = new Set(params.knowledgeBaseIds);
+    const documents = params.documentIds && new Set(params.documentIds);
     const targets = result.diagnostics.targets;
     if (
       targets.length !== requested.size ||
@@ -624,7 +630,9 @@ export function validateKnowledgeResult<M extends KnowledgeMethod>(
     if (
       result.hits.some(
         (h: any) =>
-          !requested.has(h.knowledgeBaseId) || failed.has(h.knowledgeBaseId),
+          !requested.has(h.knowledgeBaseId) ||
+          failed.has(h.knowledgeBaseId) ||
+          (documents && !documents.has(h.documentId)),
       ) ||
       new Set(result.hits.map((h: any) => h.id)).size !== result.hits.length ||
       (params.limit !== undefined && result.hits.length > params.limit) ||

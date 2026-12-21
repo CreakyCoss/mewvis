@@ -2,8 +2,10 @@ import type { AgentClientAgentEvent } from "@/agent-client/contracts";
 import type {
   SessionIdentity,
   ChatRunConfig,
+  ChatKnowledgeDocument,
   ChatResources,
   MessageInput,
+  ChatKnowledge,
   ChatContext,
   ChatRecord,
   ChatSnapshot,
@@ -11,11 +13,17 @@ import type {
 } from "@mewvis/chat-contracts";
 export const sessionKey = ({ scope, id }: SessionIdentity) => JSON.stringify([scope, id]);
 export interface ChatCatalog {
-  load(options?: { refresh?: boolean }): Promise<ChatResources>;
+  listKnowledgeDocuments?(collectionId: string): Promise<ChatKnowledgeDocument[]>;
+  // Optional resources can arrive after the session is ready for its first message.
+  load(options?: {
+    refresh?: boolean;
+    background?: boolean;
+    defer?: (resources: Promise<ChatResources>) => void;
+  }): Promise<ChatResources>;
 }
 export type TurnInput = { identity: SessionIdentity; taskId: string; input: MessageInput; config: ChatRunConfig };
 export interface ChatContextProvider {
-  prepare(turn: TurnInput, signal: AbortSignal): Promise<ChatContext>;
+  prepare(turn: TurnInput, signal: AbortSignal): Promise<ChatContext & { knowledge?: ChatKnowledge }>;
 }
 /** Runtime secrets stay in the adapter's dispatch closure, never in snapshots or UI props. */
 export type PreparedChatRun = { dispatch(): Promise<void>; author?: { name?: string; avatar?: string } };
@@ -55,6 +63,9 @@ export function defaultConfig(resources: ChatResources, saved: Partial<ChatRunCo
     permissions?.find((option) => option.isDefault);
   const selectedModelId =
     saved.selectedModelId ?? (resources.models?.find((model) => model.isDefault) ?? resources.models?.[0])?.value ?? "";
+  const selectedKnowledgeCollectionIds =
+    saved.selectedKnowledgeCollectionIds ??
+    (resources.knowledgeCollections ?? []).filter((item) => item.isDefault).map((item) => item.value);
   const thinking = resources.models?.find((model) => model.value === selectedModelId)?.thinking;
   return {
     selectedModelId,
@@ -65,9 +76,12 @@ export function defaultConfig(resources: ChatResources, saved: Partial<ChatRunCo
     selectedSkillKeys: saved.selectedSkillKeys ?? [
       ...new Set((defaults ? [defaults] : groups).flatMap((group) => group.skills.map((skill) => skill.key))),
     ],
-    selectedKnowledgeCollectionIds:
-      saved.selectedKnowledgeCollectionIds ??
-      (resources.knowledgeCollections ?? []).filter((item) => item.isDefault).map((item) => item.value),
+    selectedKnowledgeCollectionIds,
+    ...(saved.knowledgeDocumentIds && {
+      knowledgeDocumentIds: Object.fromEntries(
+        Object.entries(saved.knowledgeDocumentIds).filter(([id]) => selectedKnowledgeCollectionIds.includes(id)),
+      ),
+    }),
     permissionMode: permission?.mode ?? (permissions?.length ? null : (saved.permissionMode ?? null)),
   };
 }

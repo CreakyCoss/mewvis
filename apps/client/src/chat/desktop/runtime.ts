@@ -1,6 +1,6 @@
 import type { AgentClient } from "@/agent-client/runtime";
 import { resolveLlmModel } from "@/api/llm";
-import { searchEnabledKnowledge } from "@/api/knowledge";
+import { retrieveKnowledge } from "@/knowledge/retrieval";
 import { releaseAgentRuntimeSession } from "@/api/agent-runtime";
 import type { ChatRuntime, ChatContextProvider } from "../core";
 import type { createDesktopCatalog, ChatProfile } from "./catalog";
@@ -30,17 +30,15 @@ export function createDesktopRuntime(
         details.resources,
         details.skills.map((skill) => skill.key),
       );
-      const collections = (details.resources.knowledgeCollections ?? []).filter((item) =>
-        capabilities.knowledgeIds.includes(item.value),
-      );
-      const knowledge = collections.length
-        ? await searchEnabledKnowledge({
-            collectionIds: collections.map((item) => item.value),
-            query: input.text,
-            maxResults: 8,
-            minScore: 0,
-          }).catch(() => null)
-        : null;
+      const knowledge = !details.directory
+        ? undefined
+        : await retrieveKnowledge(
+            details.directory,
+            capabilities.knowledgeIds,
+            input.text,
+            signal,
+            config.knowledgeDocumentIds,
+          );
       signal.throwIfAborted();
       const custom = await profile.context?.(turn, signal);
       signal.throwIfAborted();
@@ -51,11 +49,11 @@ export function createDesktopRuntime(
           skills: details.skills.filter((skill) => capabilities.skillKeys.includes(skill.key)),
           tools: capabilities.toolNames,
           agent,
-          knowledgeCollections: collections,
         },
         knowledge,
       );
       return {
+        knowledge,
         systemPrompt: prompt.systemPrompt,
         requestContext: [prompt.requestContext, custom?.requestContext].filter(Boolean).join("\n\n"),
         runtimeInstruction: [prompt.runtimeInstruction, custom?.runtimeInstruction].filter(Boolean).join("\n\n"),

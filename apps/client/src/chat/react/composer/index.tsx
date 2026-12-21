@@ -227,6 +227,7 @@ export function EmptyComposer({ placeholder = "输入问题" }: { placeholder?: 
         showToolCallProcess: true,
       },
       updateOptions: noop,
+      refreshResources: async () => {},
     },
   };
   return <ComposerView binding={binding} placeholder={placeholder} />;

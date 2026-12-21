@@ -414,7 +414,25 @@ export function createApplicationChatHost(service: DesktopChatService, options: 
                 selectedSkillKeys: resources.skillGroups?.flatMap((x) => x.skills.map((s) => s.key)),
                 selectedKnowledgeCollectionIds: resources.knowledgeCollections?.map((x) => x.value),
               };
-              only(patch, ["permissionMode", "thinkingLevel", ...Object.keys(scalar), ...Object.keys(arrays)]);
+              only(patch, [
+                "permissionMode",
+                "thinkingLevel",
+                "knowledgeDocumentIds",
+                ...Object.keys(scalar),
+                ...Object.keys(arrays),
+              ]);
+              if ("knowledgeDocumentIds" in patch) {
+                const scopes = record(patch.knowledgeDocumentIds);
+                for (const [id, documents] of Object.entries(scopes)) {
+                  if (
+                    !resources.knowledgeCollections?.some((item) => item.value === id && item.documentSelection) ||
+                    !Array.isArray(documents) ||
+                    !documents.length
+                  )
+                    throw new Error("知识库文档范围不可用");
+                  for (const doc of documents) string(doc, 2048);
+                }
+              }
               for (const [key, choices] of Object.entries(scalar))
                 if (
                   key in patch &&
@@ -442,9 +460,18 @@ export function createApplicationChatHost(service: DesktopChatService, options: 
               result = { ok: true };
               break;
 
-            case "refreshResources":
-              result = await session.refreshResources();
+            case "listKnowledgeDocuments":
+              if (!session.listKnowledgeDocuments) throw new Error("当前会话无法列出文档");
+              result = await session.listKnowledgeDocuments(string(request.input));
               break;
+            case "refreshResources": {
+              const input = request.input === undefined ? {} : record(request.input);
+              only(input, ["background"]);
+              if (input.background !== undefined && typeof input.background !== "boolean")
+                throw new Error("后台刷新参数无效");
+              result = await session.refreshResources({ background: input.background === true });
+              break;
+            }
             case "retryInitialization":
               result = await session.retryInitialization();
               break;

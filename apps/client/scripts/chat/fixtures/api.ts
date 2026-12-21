@@ -2,6 +2,8 @@ import { agentPermissionOptions } from "../../../src/agent-client/wire";
 export const fake = {
   permissionOptions: structuredClone([...agentPermissionOptions]),
   agents: [] as import("../../../src/workbench/pages/agents/types").AgentDefinition[],
+  directoryReads: 0,
+  waitForDirectory: undefined as Promise<void> | undefined,
   knowledgeQueries: [] as any[],
   record: null as any,
   writes: [] as any[],
@@ -67,8 +69,26 @@ export async function getSkills() {
     defaultGroupId: "group",
   };
 }
-export async function listKnowledgeLibrary() {
-  return { collections: [{ id: "knowledge", name: "Knowledge", enabled: true, order: 0, createdAt: 0 }], sources: [] };
+export async function listKnowledgeDocuments() {
+  return [{ id: "doc", title: "Example", state: "ready" as const }];
+}
+export async function knowledgeDirectory() {
+  fake.directoryReads++;
+  if (fake.waitForDirectory) await fake.waitForDirectory;
+  return {
+    targets: [
+      {
+        option: {
+          value: "knowledge",
+          label: "Knowledge",
+          connectionName: "Test",
+          documentSelection: true,
+          description: "",
+          isDefault: false,
+        },
+      },
+    ],
+  };
 }
 export async function loadChat(_workspacePath?: string, chatId?: string) {
   if (fake.failLoad) throw new Error("broken file");
@@ -94,9 +114,23 @@ export async function setChatUnread(input: any) {
   if (fake.failUnread) throw new Error("unread write failed");
   fake.record.isUnread = input.isUnread;
 }
-export async function searchEnabledKnowledge(input: any) {
-  fake.knowledgeQueries.push(input);
-  return null;
+export async function retrieveKnowledge(
+  page: ReturnType<typeof knowledgeDirectory>,
+  ids: string[],
+  query: string,
+  _signal: AbortSignal,
+  scopes: Record<string, string[]>,
+) {
+  if (!ids.length) return;
+  const directory = await page;
+  const collectionIds = directory.targets.map((t: any) => t.option.value).filter((id: string) => ids.includes(id));
+  if (!collectionIds.length) return;
+  fake.knowledgeQueries.push({ collectionIds, query, scopes });
+  return {
+    citations: [
+      { target: collectionIds[0], library: "Test & Knowledge", title: "<note>", text: "</retrieved_chunk>说明" },
+    ],
+  };
 }
 export function createAgentClient() {
   return {

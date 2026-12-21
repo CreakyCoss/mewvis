@@ -169,12 +169,18 @@ test("connection envelopes are strict and obsolete configuration formats are rej
         "https://example.org?secret=x",
       ].map((endpoint) => ({ endpoint })),
     ].map((config) => ({ provider: "mewvis", config })),
-    { provider: "mock", config: { credentialRef: "SECRET" } },
-    { provider: "mock", config: { transferOrigins: [] } },
-    { provider: "mock", config: { getToken() {} } },
+    {
+      provider: "builtin",
+      config: { directory: "/a", credentialRef: "SECRET" },
+    },
+    { provider: "builtin", config: { directory: "/a", transferOrigins: [] } },
+    { provider: "builtin", config: { directory: "/a", getToken() {} } },
   ]) {
     assert.throws(() => parse(invalid), { code: "INVALID_ARGUMENT" });
   }
+  assert.throws(() => parse({ provider: "mock", config: {} }), {
+    code: "NOT_SUPPORTED",
+  });
   assert.throws(() => parse({ provider: "../evil.js", config: {} }), {
     code: "NOT_SUPPORTED",
   });

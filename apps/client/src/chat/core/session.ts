@@ -6,6 +6,7 @@ import {
 import { AgentRuntimeEventType as E, agentRuntimeEvents } from "@/agent-client/wire";
 import type {
   ChatRecord,
+  ChatResources,
   ChatSession,
   ChatSnapshot,
   MessageInput,
@@ -309,7 +310,16 @@ export async function createChatSession(options: ChatSessionOptions): Promise<Ch
           }
           unsubscribe = detach;
         }
-        const [record, resources] = await Promise.all([options.storage.load(), options.catalog.load()]);
+        let deferred: Promise<ChatResources> | undefined;
+        const version = resourceGeneration;
+        const [record, resources] = await Promise.all([
+          options.storage.load(),
+          options.catalog.load({
+            defer(next) {
+              deferred = next;
+            },
+          }),
+        ]);
         if (token !== generation) return;
         seed = { ...options.config, ...record?.config };
         const messages = structuredClone(record?.messages ?? options.initialMessages ?? []).map((message) =>
@@ -325,6 +335,11 @@ export async function createChatSession(options: ChatSessionOptions): Promise<Ch
           config: defaultConfig(resources, seed),
           resources,
         });
+        void deferred
+          ?.then((next) => {
+            if (token === generation && version === resourceGeneration) update({ resources: next });
+          })
+          .catch(() => {}); // Optional resources can be retried on the next refresh.
       } catch (error) {
         if (token === generation) update({ phase: "idle", initializationError: errorText(error) });
       } finally {
@@ -400,12 +415,14 @@ export async function createChatSession(options: ChatSessionOptions): Promise<Ch
         const saved = await saves.flush();
         if (active !== turn || turn.cancelled) return;
         if (!saved.ok) throw new Error(`请求尚未发送，保存失败：${saved.error}`);
-        const context = (await options.context?.prepare(request, turn.controller.signal)) ?? {};
+        // Citation snapshots belong to the UI/history, never to the Agent wire protocol.
+        const { knowledge, ...context } = (await options.context?.prepare(request, turn.controller.signal)) ?? {};
         if (active !== turn || turn.cancelled) return;
         const prepared = await options.runtime.prepare({ ...request, context }, turn.controller.signal);
         if (active !== turn || turn.cancelled) return;
         changeMessage(turn, (message) => ({
           ...message,
+          ...(knowledge ? { knowledge } : {}),
           agentName: prepared.author?.name,
           agentAvatar: prepared.author?.avatar,
         }));
@@ -552,10 +569,19 @@ export async function createChatSession(options: ChatSessionOptions): Promise<Ch
       }
       return ok;
     },
-    async refreshResources() {
+    async listKnowledgeDocuments(collectionId) {
+      if (
+        closing ||
+        !options.catalog.listKnowledgeDocuments ||
+        !state.resources.knowledgeCollections?.some((item) => item.value === collectionId && item.documentSelection)
+      )
+        throw new Error("当前知识库不支持按文档选择");
+      return options.catalog.listKnowledgeDocuments(collectionId);
+    },
+    async refreshResources({ background = false } = {}) {
       const token = ++resourceGeneration;
       try {
-        const resources = await options.catalog.load({ refresh: true });
+        const resources = await options.catalog.load({ refresh: true, background });
         if (token !== resourceGeneration || ["closing", "closed"].includes(state.phase)) return;
         const config = active ? state.config : defaultConfig(resources, seed);
         if (!active) {

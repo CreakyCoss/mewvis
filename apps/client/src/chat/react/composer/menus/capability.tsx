@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { ChevronRight, Database, Sparkles } from "lucide-react";
+import { useIsMobile } from "design-system/hooks/use-mobile";
 import { Checkbox } from "design-system/components/ui/checkbox";
 import {
   DropdownMenuCheckboxItem,
@@ -10,19 +11,21 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "design-system/components/ui/dropdown-menu";
+import { ChatKnowledgeMenu } from "./knowledge";
 import type { useChatControls } from "../../provider";
 
 type CapabilitySubmenusProps = {
   controls: ReturnType<typeof useChatControls>;
   disabled: boolean;
+  onOpenKnowledge: () => void;
 };
 
 // Overlay scrollbars otherwise cover the right-aligned checkmarks while scrolling.
 const scrollableMenuClassName = "max-h-96 w-80 overflow-y-auto pr-5";
 
-export const CapabilitySubmenus = ({ disabled, controls }: CapabilitySubmenusProps) => {
+export const CapabilitySubmenus = ({ disabled, controls, onOpenKnowledge }: CapabilitySubmenusProps) => {
   const skillSelectAllId = useId();
-  const knowledgeSelectAllId = useId();
+  const narrow = useIsMobile();
   const skillGroupIdPrefix = useId();
   const [expandedSkillGroups, setExpandedSkillGroups] = useState<Set<string>>(() => new Set());
   const resourceStore = controls;
@@ -34,21 +37,14 @@ export const CapabilitySubmenus = ({ disabled, controls }: CapabilitySubmenusPro
 
   const selectedSkillKeys = new Set(resourceStore.options.selectedSkillKeys);
   const selectedKnowledgeIds = new Set(resourceStore.options.selectedKnowledgeCollectionIds);
+  const knowledgeCount = knowledgeCollections.filter((option) => selectedKnowledgeIds.has(option.value)).length;
   const selectedSkillCount = skills.filter((skill) => selectedSkillKeys.has(skill.key)).length;
-  const selectedKnowledgeCount = knowledgeCollections.filter((collection) =>
-    selectedKnowledgeIds.has(collection.value),
-  ).length;
   const updateSelectedSkills = (skillKeys: string[], selected: boolean) => {
     const nextKeys = new Set(resourceStore.options.selectedSkillKeys);
     skillKeys.forEach((skillKey) => (selected ? nextKeys.add(skillKey) : nextKeys.delete(skillKey)));
     resourceStore.updateOptions({ selectedSkillKeys: [...nextKeys] });
   };
 
-  const updateSelectedKnowledge = (collectionId: string, selected: boolean) => {
-    const nextIds = new Set(resourceStore.options.selectedKnowledgeCollectionIds);
-    selected ? nextIds.add(collectionId) : nextIds.delete(collectionId);
-    resourceStore.updateOptions({ selectedKnowledgeCollectionIds: [...nextIds] });
-  };
   const toggleSkillGroup = (groupId: string) => {
     setExpandedSkillGroups((current) => {
       const next = new Set(current);
@@ -120,50 +116,35 @@ export const CapabilitySubmenus = ({ disabled, controls }: CapabilitySubmenusPro
         </DropdownMenuSubContent>
       </DropdownMenuSub>
 
-      <DropdownMenuSub>
-        <CapabilityTrigger
-          icon={Database}
-          label="知识库"
-          selected={selectedKnowledgeCount}
-          total={knowledgeCollections.length}
-          disabled={disabled}
-        />
-        <DropdownMenuSubContent className={scrollableMenuClassName}>
-          <SelectionHeader
-            id={knowledgeSelectAllId}
-            label="知识库"
-            selected={selectedKnowledgeCount}
-            total={knowledgeCollections.length}
-            onCheckedChange={(selected) =>
-              resourceStore.updateOptions({
-                selectedKnowledgeCollectionIds: selected
-                  ? knowledgeCollections.map((collection) => collection.value)
-                  : [],
-              })
-            }
-          />
-          <DropdownMenuSeparator />
-          {knowledgeCollections.length === 0 ? (
-            <EmptyItem title="暂无已启用的知识库" description="请先在知识库设置中启用" />
-          ) : (
-            knowledgeCollections.map((collection) => (
-              <DropdownMenuCheckboxItem
-                key={collection.value}
-                checked={selectedKnowledgeIds.has(collection.value)}
-                className="min-h-14 items-start py-2"
-                onSelect={(event) => event.preventDefault()}
-                onCheckedChange={(checked) => updateSelectedKnowledge(collection.value, checked === true)}
-                title={collection.sourceDirectory ?? collection.description ?? undefined}
-              >
-                <ItemText
-                  label={collection.label}
-                  description={collection.description || collection.sourceDirectory || "已启用知识检索"}
-                />
-              </DropdownMenuCheckboxItem>
-            ))
-          )}
-        </DropdownMenuSubContent>
-      </DropdownMenuSub>
+      {resourceStore.resources.knowledgeCollections &&
+        (narrow ? (
+          <DropdownMenuItem
+            disabled={disabled}
+            aria-haspopup="menu"
+            onSelect={(event) => {
+              event.preventDefault();
+              onOpenKnowledge();
+            }}
+          >
+            <Database className="size-3.5" />
+            <span className="flex-1">知识库</span>
+            <span className="text-xs text-muted-foreground">
+              {knowledgeCount}/{knowledgeCollections.length}
+            </span>
+            <ChevronRight />
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuSub>
+            <CapabilityTrigger
+              icon={Database}
+              label="知识库"
+              selected={knowledgeCount}
+              total={knowledgeCollections.length}
+              disabled={disabled}
+            />
+            <ChatKnowledgeMenu controls={controls} />
+          </DropdownMenuSub>
+        ))}
     </>
   );
 };
@@ -177,7 +158,18 @@ type CapabilityTriggerProps = {
 };
 
 const CapabilityTrigger = ({ icon: Icon, label, selected, total, disabled }: CapabilityTriggerProps) => (
-  <DropdownMenuSubTrigger disabled={disabled}>
+  <DropdownMenuSubTrigger
+    disabled={disabled}
+    onPointerLeave={(event) => {
+      // A direct pointer jump into a left-opening submenu can miss Radix's hover grace area.
+      const next = event.relatedTarget;
+      if (
+        next instanceof Element &&
+        next.closest('[role="menu"]')?.id === event.currentTarget.getAttribute("aria-controls")
+      )
+        event.preventDefault();
+    }}
+  >
     <Icon className="size-3.5" aria-hidden="true" />
     <span className="min-w-0 flex-1 truncate">{label}</span>
     <span className="max-w-32 truncate text-xs tabular-nums text-muted-foreground">
@@ -244,7 +236,7 @@ const SelectionHeader = ({
         checked={allSelected ? true : hasSelection ? "indeterminate" : false}
         disabled={total === 0}
         aria-label={`全选${label}`}
-        className="[&_[data-slot=checkbox-indicator]_svg]:stroke-primary-foreground"
+        className="data-[state=indeterminate]:border-primary data-[state=indeterminate]:before:h-0.5 data-[state=indeterminate]:before:w-2 data-[state=indeterminate]:before:bg-primary data-[state=indeterminate]:[&_svg]:hidden [&_[data-slot=checkbox-indicator]_svg]:stroke-primary-foreground"
         onCheckedChange={(checked) => onCheckedChange(checked === true)}
       />
     </div>

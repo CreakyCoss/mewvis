@@ -82,6 +82,7 @@ declare function useChatViewState(): {
 declare function useChatComposer(): {
   controls: {
     resources: _mewvis_chat_contracts.ChatResources;
+    refreshResources: (options?: { background?: boolean }) => Promise<void>;
     options: {
       showThinkingProcess: boolean;
       showToolCallProcess: boolean;
@@ -90,6 +91,7 @@ declare function useChatComposer(): {
       selectedAgentId: string;
       selectedSkillKeys: string[];
       selectedKnowledgeCollectionIds: string[];
+      knowledgeDocumentIds?: Record<string, string[]>;
       permissionMode: _mewvis_chat_contracts.ChatPermissionMode | null;
     };
     updateOptions(patch: Partial<ChatRunConfig & ChatDisplayOptions>): void;
@@ -130,6 +132,7 @@ declare function useChatComposer(): {
 };
 declare function useChatControls(): {
   resources: _mewvis_chat_contracts.ChatResources;
+  refreshResources: (options?: { background?: boolean }) => Promise<void>;
   options: {
     showThinkingProcess: boolean;
     showToolCallProcess: boolean;
@@ -138,6 +141,7 @@ declare function useChatControls(): {
     selectedAgentId: string;
     selectedSkillKeys: string[];
     selectedKnowledgeCollectionIds: string[];
+    knowledgeDocumentIds?: Record<string, string[]>;
     permissionMode: _mewvis_chat_contracts.ChatPermissionMode | null;
   };
   updateOptions(patch: Partial<ChatRunConfig & ChatDisplayOptions>): void;

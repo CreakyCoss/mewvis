@@ -3,6 +3,8 @@ import { KNOWLEDGE_ERROR_CODES } from "./contracts.js";
 import type { KnowledgeConnection, KnowledgeUploadInput } from "./index.js";
 import type {
   KnowledgeBase,
+  KnowledgeServiceDescription,
+  KnowledgeRequestOptions,
   KnowledgeMetadata,
   KnowledgeSearchInput,
   KnowledgeSearchResult,
@@ -36,6 +38,24 @@ export interface ConnectedBase extends KnowledgeBase {
   readonly connectionName: string;
   readonly provider: string;
 }
+/** Public identity only. Configuration and credential references stay in connections.get. */
+export type CatalogConnection = Pick<
+  ConnectionProfile,
+  "id" | "name" | "provider" | "readOnly"
+>;
+export interface KnowledgeCatalog {
+  readonly providers: readonly KnowledgeProviderDescriptor[];
+  readonly connections: readonly (CatalogConnection & {
+    readonly service: KnowledgeServiceDescription;
+    readonly bases: readonly KnowledgeBase[];
+  })[];
+  readonly unavailable: readonly (CatalogConnection & {
+    readonly code: KnowledgeErrorCode;
+  })[];
+}
+export type KnowledgeCatalogOptions = KnowledgeRequestOptions & {
+  readonly connectionId?: string;
+};
 export interface KnowledgeServiceEndpoint {
   /** 服务根地址或完整的 /api/knowledge 地址。 */
   readonly endpoint: string;
@@ -59,8 +79,13 @@ export interface KnowledgeWorkspace {
     get(id: string): Promise<KnowledgeProviderDescriptor>;
   };
   readonly connections: {
-    list(): Promise<readonly ConnectionProfile[]>;
-    get(id: string): Promise<ConnectionProfile>;
+    list(options?: {
+      signal?: AbortSignal;
+    }): Promise<readonly ConnectionProfile[]>;
+    get(
+      id: string,
+      options?: { signal?: AbortSignal },
+    ): Promise<ConnectionProfile>;
     create(input: ConnectionInput): Promise<ConnectionProfile>;
     update(id: string, input: ConnectionInput): Promise<ConnectionProfile>;
     remove(id: string): Promise<void>;
@@ -70,9 +95,16 @@ export interface KnowledgeWorkspace {
     ): Promise<Pick<KnowledgeProbeResult, "status">>;
   };
   /** 按持久化连接 ID 打开完整业务接口。调用者负责 close。 */
-  open(id: string): Promise<KnowledgeConnection>;
+  open(
+    id: string,
+    options?: { signal?: AbortSignal },
+  ): Promise<KnowledgeConnection>;
+  readonly catalog: {
+    /** Enumerate complete connections, service descriptions and paginated bases without opening documents. */
+    list(options?: KnowledgeCatalogOptions): Promise<KnowledgeCatalog>;
+  };
   readonly bases: {
-    list(options?: { connectionId?: string }): Promise<{
+    list(options?: KnowledgeCatalogOptions): Promise<{
       items: ConnectedBase[];
       unavailable: { connectionId: string; code: KnowledgeErrorCode }[];
     }>;
@@ -97,6 +129,14 @@ function invalid(): never {
     message: "知识库服务返回了无效的管理数据。",
   });
 }
+// Older servers advertised the page-only sample as a configurable provider.
+function checkProvider(provider: string) {
+  if (provider === "mock")
+    throw new KnowledgeError({
+      code: "NOT_SUPPORTED",
+      message: "示例仅在知识库页面提供。",
+    });
+}
 function profile(value: unknown, expectedId?: string): ConnectionProfile {
   if (
     !isRecord(value) ||
@@ -112,6 +152,7 @@ function profile(value: unknown, expectedId?: string): ConnectionProfile {
         value.configuredSecrets.some((k) => typeof k !== "string")))
   )
     return invalid();
+  checkProvider(value.provider);
   return freeze(value) as unknown as ConnectionProfile;
 }
 
@@ -270,31 +311,37 @@ export async function connectKnowledgeService(
   )
     return invalid();
   const descriptors = Object.freeze(
-    info.providers.map((entry) => {
-      try {
-        return parseProviderDescriptor(entry);
-      } catch {
-        return invalid();
-      }
-    }),
+    info.providers
+      .filter((entry) => !isRecord(entry) || entry.id !== "mock")
+      .map((entry) => {
+        try {
+          return parseProviderDescriptor(entry);
+        } catch {
+          return invalid();
+        }
+      }),
   );
   if (new Set(descriptors.map((entry) => entry.id)).size !== descriptors.length)
     invalid();
   const canSelectDirectory = info.enabled && info.canSelectDirectory === true;
   const connections: KnowledgeWorkspace["connections"] = {
-    async list() {
-      const list = await manage("list");
+    async list(options) {
+      const list = await manage("list", {}, options?.signal);
       return Array.isArray(list)
-        ? list.map((item) => profile(item))
+        ? list
+            .filter((item) => !isRecord(item) || item.provider !== "mock")
+            .map((item) => profile(item))
         : invalid();
     },
-    async get(id) {
-      return profile(await manage("get", { id }), id);
+    async get(id, options) {
+      return profile(await manage("get", { id }, options?.signal), id);
     },
     async create({ name, provider, config }) {
+      checkProvider(provider);
       return profile(await manage("create", { name, provider, config }));
     },
     async update(id, { name, provider, config }) {
+      checkProvider(provider);
       return profile(
         await manage("update", { id, name, provider, config }),
         id,
@@ -305,6 +352,7 @@ export async function connectKnowledgeService(
       if (!isRecord(result) || result.removed !== true) invalid();
     },
     async test({ provider, config }, id) {
+      checkProvider(provider);
       const result = await manage("test", { provider, config, id });
       if (
         !isRecord(result) ||
@@ -315,15 +363,18 @@ export async function connectKnowledgeService(
       return { status: result.status as KnowledgeProbeResult["status"] };
     },
   };
-  async function open(id: string) {
+  async function open(id: string, options?: { signal?: AbortSignal }) {
     check();
-    const saved = await connections.get(id);
+    const saved = await connections.get(id, options);
+    return attach(saved.id);
+  }
+  function attach(id: string) {
     check();
     const client = openHttpConnection(
       {
         endpoint,
         fetch: request,
-        headers: { ...headers, "x-knowledge-connection": saved.id },
+        headers: { ...headers, "x-knowledge-connection": id },
       },
       () => clients.delete(client),
     );
@@ -340,6 +391,70 @@ export async function connectKnowledgeService(
     } finally {
       await client.close();
     }
+  }
+  async function listCatalog({
+    connectionId,
+    ...requestOptions
+  }: KnowledgeCatalogOptions = {}): Promise<KnowledgeCatalog> {
+    const profiles =
+      connectionId === undefined
+        ? await connections.list(requestOptions)
+        : [await connections.get(connectionId, requestOptions)];
+    type Entry = KnowledgeCatalog["connections"][number];
+    type Failure = KnowledgeCatalog["unavailable"][number];
+    const results = new Array<Entry | Failure>(profiles.length);
+    let next = 0;
+    async function worker() {
+      while (next < profiles.length) {
+        const index = next++;
+        const { id, name, provider, readOnly } = profiles[index]!;
+        const identity = {
+          id,
+          name,
+          provider,
+          ...(readOnly !== undefined ? { readOnly } : {}),
+        };
+        const client = attach(id);
+        try {
+          const service = await client.service.describe(requestOptions);
+          const bases: KnowledgeBase[] = [];
+          const seen = new Set<string>();
+          let cursor: string | null = null;
+          do {
+            const page = await client.bases.list(
+              cursor ? { cursor } : {},
+              requestOptions,
+            );
+            bases.push(...page.items);
+            cursor = page.nextCursor;
+            if (cursor && seen.has(cursor)) invalid();
+            if (cursor) seen.add(cursor);
+          } while (cursor);
+          results[index] = { ...identity, service, bases };
+        } catch (error) {
+          check();
+          if (requestOptions.signal?.aborted || connectionId !== undefined)
+            throw error;
+          results[index] = {
+            ...identity,
+            code: error instanceof KnowledgeError ? error.code : "UNAVAILABLE",
+          };
+        } finally {
+          await client.close();
+        }
+      }
+    }
+    await Promise.all(
+      Array.from({ length: Math.min(4, profiles.length) }, worker),
+    );
+    check();
+    return {
+      providers: descriptors,
+      connections: results.filter(
+        (entry): entry is Entry => "service" in entry,
+      ),
+      unavailable: results.filter((entry): entry is Failure => "code" in entry),
+    };
   }
   return {
     canManage: info.enabled,
@@ -382,48 +497,26 @@ export async function connectKnowledgeService(
     },
     connections,
     open,
+    catalog: {
+      list: listCatalog,
+    },
     bases: {
-      async list({ connectionId } = {}) {
-        const saved =
-          connectionId === undefined
-            ? await connections.list()
-            : [await connections.get(connectionId)];
-        const items: ConnectedBase[] = [];
-        const unavailable: {
-          connectionId: string;
-          code: KnowledgeErrorCode;
-        }[] = [];
-        for (const p of saved) {
-          try {
-            const bases = await using(p.id, async (kb) => {
-              const rows: ConnectedBase[] = [];
-              const seen = new Set<string>();
-              let cursor: string | null = null;
-              do {
-                const page = await kb.bases.list(cursor ? { cursor } : {});
-                for (const b of page.items)
-                  rows.push({
-                    ...b,
-                    connectionId: p.id,
-                    connectionName: p.name,
-                    provider: p.provider,
-                  });
-                cursor = page.nextCursor;
-                if (cursor && seen.has(cursor)) invalid();
-                if (cursor) seen.add(cursor);
-              } while (cursor);
-              return rows;
-            });
-            items.push(...bases);
-          } catch (e) {
-            if (connectionId !== undefined) throw e;
-            unavailable.push({
-              connectionId: p.id,
-              code: e instanceof KnowledgeError ? e.code : "UNAVAILABLE",
-            });
-          }
-        }
-        return { items, unavailable };
+      async list(options) {
+        const { connections, unavailable } = await listCatalog(options);
+        return {
+          items: connections.flatMap(({ id, name, provider, bases }) =>
+            bases.map((base) => ({
+              ...base,
+              connectionId: id,
+              connectionName: name,
+              provider,
+            })),
+          ),
+          unavailable: unavailable.map(({ id, code }) => ({
+            connectionId: id,
+            code,
+          })),
+        };
       },
     },
     documents: {
@@ -431,6 +524,11 @@ export async function connectKnowledgeService(
         using(connectionId, (kb) => kb.documents.upload(input)),
     },
     async search({ targets, ...input }) {
+      if (input.documentIds && targets.length !== 1)
+        throw new KnowledgeError({
+          code: "INVALID_ARGUMENT",
+          message: "指定文档时只能检索一个知识库。",
+        });
       if (!targets.length)
         throw new KnowledgeError({
           code: "INVALID_ARGUMENT",

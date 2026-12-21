@@ -1,5 +1,5 @@
 // Retains legacy settings with additive model configuration fields.
-export const CONFIG_SCHEMA_VERSION = 30;
+export const CONFIG_SCHEMA_VERSION = 31;
 export const configTables = [
   {
     name: "workspace_groups",
@@ -102,64 +102,9 @@ export const configTables = [
     sql: "CREATE TABLE IF NOT EXISTS agent_runtime_settings (\n    key TEXT PRIMARY KEY,\n    value_json TEXT NOT NULL,\n    updated_at INTEGER NOT NULL\n);",
   },
   {
-    name: "knowledge_collections",
-    columns: [
-      "id",
-      "name",
-      "description",
-      "source_directory",
-      "color",
-      "order",
-      "enabled",
-      "embedding_profile_id",
-      "created_at",
-      "updated_at",
-    ],
-    sql: 'CREATE TABLE IF NOT EXISTS knowledge_collections (\n    id TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    description TEXT,\n    source_directory TEXT,\n    color TEXT,\n    "order" INTEGER NOT NULL DEFAULT 0,\n    enabled INTEGER NOT NULL DEFAULT 1,\n    embedding_profile_id TEXT,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL,\n    UNIQUE(name)\n);',
-  },
-  {
-    name: "knowledge_sources",
-    columns: [
-      "id",
-      "kind",
-      "uri",
-      "title",
-      "description",
-      "enabled",
-      "include_patterns_json",
-      "exclude_patterns_json",
-      "metadata_json",
-      "created_at",
-      "updated_at",
-    ],
-    sql: "CREATE TABLE IF NOT EXISTS knowledge_sources (\n    id TEXT PRIMARY KEY,\n    kind TEXT NOT NULL,\n    uri TEXT NOT NULL,\n    title TEXT NOT NULL,\n    description TEXT,\n    enabled INTEGER NOT NULL DEFAULT 1,\n    include_patterns_json TEXT,\n    exclude_patterns_json TEXT,\n    metadata_json TEXT,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL,\n    UNIQUE(kind, uri)\n);",
-  },
-  {
-    name: "knowledge_collection_sources",
-    columns: ["collection_id", "source_id", "created_at"],
-    sql: "CREATE TABLE IF NOT EXISTS knowledge_collection_sources (\n    collection_id TEXT NOT NULL,\n    source_id TEXT NOT NULL,\n    created_at INTEGER NOT NULL,\n    PRIMARY KEY(collection_id, source_id),\n    FOREIGN KEY(collection_id) REFERENCES knowledge_collections(id) ON DELETE CASCADE,\n    FOREIGN KEY(source_id) REFERENCES knowledge_sources(id) ON DELETE CASCADE\n);",
-  },
-  {
-    name: "knowledge_settings",
+    name: "knowledge_service_settings",
     columns: ["key", "value_json", "updated_at"],
-    sql: "CREATE TABLE IF NOT EXISTS knowledge_settings (\n    key TEXT PRIMARY KEY,\n    value_json TEXT NOT NULL,\n    updated_at INTEGER NOT NULL\n);",
-  },
-  {
-    name: "embedding_profiles",
-    columns: [
-      "id",
-      "name",
-      "provider_kind",
-      "base_url",
-      "api_key",
-      "model_id",
-      "dimensions",
-      "batch_size",
-      "is_default",
-      "created_at",
-      "updated_at",
-    ],
-    sql: "CREATE TABLE IF NOT EXISTS embedding_profiles (\n    id TEXT PRIMARY KEY,\n    name TEXT NOT NULL,\n    provider_kind TEXT NOT NULL,\n    base_url TEXT,\n    api_key TEXT,\n    model_id TEXT NOT NULL,\n    dimensions INTEGER NOT NULL,\n    batch_size INTEGER NOT NULL DEFAULT 64,\n    is_default INTEGER NOT NULL DEFAULT 0,\n    created_at INTEGER NOT NULL,\n    updated_at INTEGER NOT NULL\n);",
+    sql: "CREATE TABLE IF NOT EXISTS knowledge_service_settings (\n    key TEXT PRIMARY KEY,\n    value_json TEXT NOT NULL,\n    updated_at INTEGER NOT NULL\n);",
   },
 ] as const;
 export const configSchema = configTables.map((t) => t.sql).join("\n");

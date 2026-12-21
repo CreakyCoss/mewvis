@@ -96,6 +96,8 @@ export interface KnowledgeCapabilities {
   readonly methods: readonly string[];
   readonly searchModes: readonly Exclude<KnowledgeSearchMode, "auto">[];
   readonly filterOperators: readonly KnowledgeFilterOperator[];
+  /** Search can be restricted to explicit document IDs within a single base. */
+  readonly documentSearch?: boolean;
   readonly idempotency: boolean;
   /** File extensions including the dot. Omit when the service accepts arbitrary files. */
   readonly fileExtensions?: readonly string[];
@@ -315,6 +317,8 @@ export interface KnowledgeChunk {
 export interface KnowledgeSearchInput {
   /** Explicit, nonempty scope. Omission/[] never means "all knowledge bases". */
   readonly knowledgeBaseIds: readonly string[];
+  /** Nonempty, unique IDs. Requires one knowledge base and documentSearch support. */
+  readonly documentIds?: readonly string[];
   readonly query: string;
   readonly limit?: number;
   readonly mode?: KnowledgeSearchMode;

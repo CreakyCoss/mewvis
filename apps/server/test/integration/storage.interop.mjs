@@ -1,3 +1,4 @@
+import { CONFIG_SCHEMA_VERSION } from "../../dist/storage/config/schema.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs/promises";
@@ -6,10 +7,6 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { once } from "node:events";
-import { createServer } from "node:http";
-import { ConfigDatabase } from "../../dist/storage/config/database.js";
-import { KnowledgeRepository } from "../../dist/modules/knowledge/repository.js";
-import { KnowledgeIndex } from "../../dist/modules/knowledge/indexer.js";
 import { leaseDataDirectory } from "../../dist/storage/lease.js";
 import { startServer } from "../../dist/server.js";
 import { token } from "../support/helpers.mjs";
@@ -113,7 +110,10 @@ test("Rust v24 config → Node HTTP read/write → Rust SQL write → Node read,
   }
   assert.equal((await fs.stat(path)).ino, before.ino);
   // The frozen Rust schema is v25; newer versions retire roles and model enablement.
-  assert.equal(rust("query", path, "PRAGMA user_version")[0].user_version, 27);
+  assert.equal(
+    rust("query", path, "PRAGMA user_version")[0].user_version,
+    CONFIG_SCHEMA_VERSION,
+  );
   assert.equal(
     rust(
       "query",
@@ -162,101 +162,6 @@ test("Rust v24 config → Node HTTP read/write → Rust SQL write → Node read,
     ),
     false,
   );
-});
-
-test("Rust and Node search each other's sqlite-vec index without rebuilding on backend switch", async (t) => {
-  const root = await temporary(t),
-    docs = join(root, "documents");
-  await fs.mkdir(docs);
-  await fs.mkdir(join(root, "rag"));
-  await fs.writeFile(
-    join(docs, "chapter.md"),
-    "Shared library under the moon. 保存原有知识索引。",
-  );
-  const endpoint = createServer(async (req, res) => {
-    let body = "";
-    for await (const part of req) body += part;
-    const input = JSON.parse(body).input;
-    res.setHeader("content-type", "application/json");
-    res.end(
-      JSON.stringify({
-        data: input.map((_, index) => ({ index, embedding: [1, 0, 0] })),
-      }),
-    );
-  });
-  endpoint.listen(0, "127.0.0.1");
-  await once(endpoint, "listening");
-  t.after(() => endpoint.close());
-  const config = new ConfigDatabase(root),
-    repo = new KnowledgeRepository(config);
-  t.after(() => config.close());
-  const p = repo.saveProfile({
-    name: "Shared",
-    providerKind: "openai-compatible",
-    baseUrl: `http://127.0.0.1:${endpoint.address().port}/v1`,
-    modelId: "fixture",
-    dimensions: 3,
-  })[0];
-  const c = repo.saveCollection(
-      { name: "Library", enabled: true, embeddingProfileId: p.id },
-      docs,
-    ).collections[0],
-    source = c.sourceIds[0];
-  const path = join(root, "rag", "index.sqlite");
-  const sql = await fs.readFile(
-    new URL("../support/legacy-rust/rag-index.sql", import.meta.url),
-    "utf8",
-  );
-  rust(
-    "exec",
-    path,
-    sql +
-      `INSERT INTO rag_documents(id,source_id,path,title,content_hash,created_at,updated_at) VALUES('rust-document','${source}','chapter.md','Rust chapter','hash',1,1);
-    INSERT INTO rag_chunks(id,source_id,document_id,chunk_index,content,content_hash,created_at) VALUES('rust-chunk','${source}','rust-document',0,'Rust original content','hash',1);
-    INSERT INTO rag_chunks_fts VALUES('rust-chunk','${source}','Rust chapter','chapter.md','Rust original content');
-    INSERT INTO rag_index_state(id,version,status,document_count,chunk_count,updated_at) VALUES('${c.id}',3,'ready',1,1,1);`,
-  );
-  rust("vector-write", path, p.id, "rust-chunk", source);
-  const before = await fs.stat(path);
-  const index = new KnowledgeIndex(repo, root);
-  try {
-    assert.equal(index.status(c.id).status, "ready");
-    const found = await index.search({
-      collectionIds: [c.id],
-      query: "completely unrelated words",
-    });
-    assert.equal(found.matches[0].chunkId, "rust-chunk");
-    const rebuilt = await index.rebuild({ collectionId: c.id });
-    assert.equal(rebuilt.status.status, "ready");
-  } finally {
-    index.close();
-  }
-  const hits = rust("vector-search", path, p.id, source);
-  assert.equal(hits.length, 1);
-  assert.notEqual(hits[0].chunkId, "rust-chunk");
-  assert.equal(hits[0].score, 1);
-  assert.equal(
-    rust(
-      "query",
-      path,
-      "SELECT typeof(vector) AS kind,length(vector) AS bytes FROM rag_embeddings",
-    )[0].bytes,
-    12,
-  );
-  const rows = rust(
-    "query",
-    path,
-    "SELECT c.content,d.title FROM rag_chunks c JOIN rag_documents d ON d.id=c.document_id",
-  );
-  assert.match(rows[0].content, /Shared library/);
-  assert.equal(rows[0].title, "chapter.md");
-  assert.equal((await fs.stat(path)).ino, before.ino);
-  const reopened = new KnowledgeIndex(repo, root);
-  try {
-    assert.equal(reopened.status(c.id).status, "ready");
-  } finally {
-    reopened.close();
-  }
 });
 
 test("Node and Rust share the original lifetime lock and release it on process death", async (t) => {

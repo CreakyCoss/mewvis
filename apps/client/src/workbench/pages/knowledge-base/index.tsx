@@ -14,12 +14,7 @@ export function KnowledgeBasePage() {
   const settings = useConnectionSettings(connection);
   const settingsButton = (
     <DialogTrigger asChild>
-      <Button
-        variant={client ? "ghost" : "outline"}
-        size={client ? "sm" : "default"}
-        disabled={!!settings.busy}
-        className={client ? "text-xs" : undefined}
-      >
+      <Button variant="ghost" size="sm" disabled={!!settings.busy} className={client ? "text-xs" : undefined}>
         <SlidersHorizontal />
         服务设置
       </Button>

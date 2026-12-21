@@ -101,7 +101,7 @@ test("new and previously automatic managed connections default to a fixed port",
   const db = new DatabaseSync(join(s.root, "config.db"));
   try {
     db.prepare(
-      "UPDATE knowledge_settings SET value_json=? WHERE key='knowledgeClient'",
+      "UPDATE knowledge_service_settings SET value_json=? WHERE key='knowledgeClient'",
     ).run(JSON.stringify(managed(0)));
   } finally {
     db.close();
@@ -140,9 +140,14 @@ test("manual controls, auto-start and SDK sessions are independent even at a fix
   const client = await browserClient(connection, s.server.url);
   assert.equal(client.web, "standalone");
   const profile = await client.connections.create({
-    provider: "mock",
-    name: "Example",
-    config: {},
+    provider: "http-search",
+    name: "Handbook",
+    config: {
+      endpoint: "https://search.example.org/query",
+      serviceId: "team",
+      baseId: "guide",
+      baseName: "Guide",
+    },
   });
   assert.equal((await client.bases.list()).items[0].connectionId, profile.id);
   await client.close();

@@ -106,15 +106,19 @@ export class ConnectionStore {
       return fail("NOT_READY", "无法读取连接配置，请检查服务配置目录及密钥。");
     }
   }
+  // Older installations could save the page's read-only example as a connection.
   list() {
     return this.db
-      .prepare("SELECT * FROM connections ORDER BY rowid")
+      .prepare(
+        "SELECT * FROM connections WHERE provider <> 'mock' ORDER BY rowid",
+      )
       .all()
       .map((row) => this.decode(row as unknown as Row));
   }
   get(id: string) {
     const row = this.db.prepare("SELECT * FROM connections WHERE id=?").get(id);
-    if (!row) return fail("NOT_FOUND", "连接不存在。");
+    if (!row || row.provider === "mock")
+      return fail("NOT_FOUND", "连接不存在。");
     return this.decode(row as unknown as Row);
   }
   save(input: ConnectionInput, previous?: StoredConnection): StoredConnection {

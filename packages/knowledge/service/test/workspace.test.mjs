@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Knowledge } from "@mewvis/knowledge-sdk";
+import { searchFetch, searchProvider } from "./http-search.mjs";
 import { setup } from "./workspace.mjs";
 import { rm, readdir, readFile, mkdir, symlink } from "node:fs/promises";
 import { join } from "node:path";
@@ -13,7 +14,6 @@ test("no data directory is created on startup, validation or save, and removing 
     "builtin",
     "http-search",
     "mewvis",
-    "mock",
     "weknora",
   ]);
   const directory = join(root, "docs");
@@ -62,7 +62,7 @@ test("separate listeners share settings, preserve distinct connection IDs and cl
   const a = await setup(t);
   const b = await a.start();
   assert.notEqual(a.endpoint, b.endpoint);
-  const input = { name: "One", provider: "mock", config: {} };
+  const input = { name: "One", ...searchProvider };
   const first = await a.knowledge.connections.create(input);
   const second = await b.knowledge.connections.create({
     ...input,
@@ -141,8 +141,7 @@ test("two ports never open the same builtin SQLite directory for writing at once
   const base = await owned.bases.create({ name: "Notes" });
   const shared = await b.knowledge.connections.create({
     name: "Read only",
-    provider: "mock",
-    config: {},
+    ...searchProvider,
   });
   const partial = await b.knowledge.bases.list();
   assert.deepEqual(partial.unavailable, [
@@ -181,11 +180,12 @@ test("change and removal by a second process release stale builtin instances", a
 });
 
 test("search on a selected connection sends a single v2 RPC and never sends provider configuration", async (t) => {
-  const { knowledge, endpoint } = await setup(t);
+  const { knowledge, endpoint } = await setup(t, {
+    serviceOptions: { fetch: searchFetch },
+  });
   const profile = await knowledge.connections.create({
     name: "Handbook",
-    provider: "mock",
-    config: {},
+    ...searchProvider,
   });
   const requests = [];
   const session = await Knowledge.connect({
@@ -258,7 +258,7 @@ test("disabled and restricted deployments cannot invoke directory selection", as
     { directoryPicker: false },
     {
       access: { subjectId: "reader" },
-      configuration: { provider: "mock", config: {} },
+      configuration: searchProvider,
       directoryPicker: () => assert.fail("unexpected picker"),
     },
   ]) {
@@ -319,4 +319,97 @@ test("one local picker at a time, no client-supplied arguments, and no picker er
       e.code === "UNAVAILABLE" && !e.message.includes("private OS diagnostic"),
   );
   assert.equal(await knowledge.system.selectDirectory(), null);
+});
+
+test("saved legacy sample connections are excluded from service discovery and cannot be reopened", async (t) => {
+  const { ConnectionStore } = await import("../dist/storage/connections.js");
+  const { knowledge, configDirectory, endpoint } = await setup(t);
+  const store = new ConnectionStore(configDirectory);
+  const sample = { provider: "mock", name: "Old", config: {} };
+  const { id } = store.save(sample);
+  store.close();
+  const saved = await knowledge.connections.create({
+    name: "Team",
+    ...searchProvider,
+  });
+  const request = async (params) => {
+    const res = await fetch(endpoint + "/api/knowledge/connections", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(params),
+    });
+    return res.json();
+  };
+  assert.deepEqual(await request({ action: "list" }), [saved]);
+  assert.equal((await request({ action: "get", id })).error.code, "NOT_FOUND");
+  assert.equal(
+    (await request({ action: "create", ...sample })).error.code,
+    "INVALID_ARGUMENT",
+  );
+  assert.deepEqual(
+    (await knowledge.bases.list()).items.map((b) => b.connectionId),
+    [saved.id],
+  );
+});
+
+test("catalog preserves identities, raw capabilities, empty connections and private configuration boundaries", async (t) => {
+  const { knowledge, root } = await setup(t);
+  const directory = join(root, "private");
+  await mkdir(directory);
+  const local = await knowledge.connections.create({
+    name: "Team",
+    provider: "builtin",
+    config: { directory },
+  });
+  const remote = await knowledge.connections.create({
+    name: "Team",
+    ...searchProvider,
+    config: { ...searchProvider.config, apiKey: "NOT_FOR_EXPORT" },
+  });
+  const empty = await knowledge.catalog.list();
+  assert.deepEqual(
+    empty.connections.map((row) => row.id),
+    [local.id, remote.id],
+  );
+  assert.deepEqual(empty.connections[0].bases, []);
+  assert.equal(
+    empty.connections[1].service.serviceId,
+    searchProvider.config.serviceId,
+  );
+  assert.deepEqual(
+    empty.connections[1].bases.map((b) => b.id),
+    ["guide"],
+  );
+  assert.ok(empty.providers.some((p) => p.id === remote.provider));
+  assert.deepEqual(empty.unavailable, []);
+  assert.ok(
+    empty.connections.every(
+      (row) => !("config" in row) && !("configuredSecrets" in row),
+    ),
+  );
+  assert.ok(!JSON.stringify(empty).includes(directory));
+  assert.ok(!JSON.stringify(empty).includes("NOT_FOR_EXPORT"));
+  const client = await knowledge.open(local.id);
+  const base = await client.bases.create({
+    name: "notes",
+    description: "notes description",
+  });
+  const single = await knowledge.catalog.list({ connectionId: local.id });
+  assert.equal(single.connections.length, 1);
+  assert.deepEqual(
+    single.connections[0].service,
+    await client.service.describe(),
+  );
+  assert.deepEqual(single.connections[0].bases, [
+    await client.bases.get({ knowledgeBaseId: base.id }),
+  ]);
+  await client.close();
+  await assert.rejects(
+    knowledge.catalog.list({ signal: AbortSignal.abort() }),
+    { code: "ABORTED" },
+  );
+  await knowledge.connections.remove(remote.id);
+  await assert.rejects(knowledge.catalog.list({ connectionId: remote.id }), {
+    code: "NOT_FOUND",
+  });
 });

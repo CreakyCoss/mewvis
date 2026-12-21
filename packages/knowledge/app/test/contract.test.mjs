@@ -49,7 +49,6 @@ const fixtures = {
   async forwarded(t) {
     return proxy(t, await builtin(t));
   },
-  mock: (t) => open(t, { provider: "mock", config: {} }),
   async "http-search"(t) {
     const endpoint = await listen(t, async (req, res) => {
       if (req.method === "HEAD") return res.end();
