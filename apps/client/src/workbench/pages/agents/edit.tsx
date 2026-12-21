@@ -23,8 +23,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "design-system/components/ui/tabs";
 import { AgentBasicFields } from "./basic-fields";
 import { AgentCapabilityBinding } from "./capability-binding";
-import { KnowledgeOptions } from "@/chat/react/knowledge-options";
-import { useAgentKnowledgeDirectory } from "./knowledge-binding";
+import { AgentKnowledgeBinding } from "./knowledge-binding";
+import { useAgentKnowledgeDirectory } from "./use-knowledge-directory";
 import { createAgentDraft } from "./draft";
 import type { AgentDefinition, AgentTemplate, SaveAgentInput } from "./types";
 import "./editor.css";
@@ -234,7 +234,7 @@ export function AgentEditDialog({
                   className="agent-knowledge-panel h-[596px] data-active:flex data-active:flex-col sm:h-[384px]"
                 >
                   {knowledge ? (
-                    <KnowledgeOptions
+                    <AgentKnowledgeBinding
                       {...knowledge}
                       values={draft.knowledgeCollectionIds}
                       onChange={(knowledgeCollectionIds) => patch({ knowledgeCollectionIds })}

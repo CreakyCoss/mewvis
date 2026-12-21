@@ -2,4 +2,3 @@
 @import "design-system/theme.css";
 @import "./components/media/styles.css";
 @import "@mewvis/extension-host/ui/styles.css";
-@import "./chat/react/knowledge-options.css";

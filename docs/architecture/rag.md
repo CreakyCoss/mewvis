@@ -16,6 +16,8 @@
 
 [宿主适配器](../../apps/client/src/knowledge/retrieval.ts) 调用 `knowledge.catalog.list()`，筛选支持检索的可用库，并将连接、能力和库信息转换成选择项。菜单不请求文档列表。
 
+各入口只共用知识库目录数据。[聊天菜单](../../apps/client/src/chat/react/composer/menus/knowledge.tsx)和[智能体编辑器](../../apps/client/src/workbench/pages/agents/knowledge-binding.tsx)各自实现分组、选择交互和样式。新增入口也在自己的模块内实现选择界面。
+
 每次进入会话页面或打开智能体配置时，当前页面独立读取一次知识库目录，最多等待 3.5 秒。打开选择菜单、切换配置标签或窗口重新获得焦点时，页面继续展示本次读取的选项。需要更新时可以点击「刷新」。聊天初始化时异步读取目录，普通消息无需等待。
 
 智能体的 `knowledgeCollectionIds` 和会话的 `selectedKnowledgeCollectionIds` 都保存带有 `kb1:` 前缀的标识。标识由托管服务或外部服务地址、数据空间 `serviceId`、连接 ID 和库 ID 共同确定。地址和凭据不写入选项或会话。重启同一服务可继续使用原绑定。同名库、不同连接中的相同库 ID 互不替代。连接暂时不可用时，目录隐藏对应的库。主动修改选择时，只保存当前可选的库。
