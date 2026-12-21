@@ -406,8 +406,8 @@ test("failed historical upgrade rolls back all changes and leaves version/data i
 test("v30 keeps the independent client, removes old bindings and only discards an identified host cache", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "retire-knowledge-"));
   t.after(() => rm(root, { recursive: true, force: true }));
-  for (const owned of [true, false]) {
-    const dir = join(root, String(owned)),
+  for (const layout of ["index", "mixed", "unknown", "empty"]) {
+    const dir = join(root, layout),
       rag = join(dir, "rag"),
       file = join(rag, "index.sqlite");
     await mkdir(rag, { recursive: true });
@@ -433,14 +433,17 @@ test("v30 keeps the independent client, removes old bindings and only discards a
       INSERT INTO agent_definitions VALUES ('a','{"name":"A","knowledgeCollectionIds":["old"]}',1,1);
       PRAGMA user_version=30;`);
     fresh.close();
-    await writeFile(join(rag, "original.txt"), "user file");
-    const index = new DatabaseSync(file);
-    index.exec(
-      owned
-        ? "CREATE TABLE rag_chunks(document_id,chunk_index,content_hash); CREATE TABLE rag_documents(source_id,content_hash); CREATE TABLE rag_index_state(source_fingerprint,chunk_count)"
-        : "CREATE TABLE unrelated(id)",
-    );
-    index.close();
+    if (layout === "mixed")
+      await writeFile(join(rag, "original.txt"), "user file");
+    if (layout !== "empty") {
+      const index = new DatabaseSync(file);
+      index.exec(
+        layout === "unknown"
+          ? "CREATE TABLE unrelated(id)"
+          : "CREATE TABLE rag_chunks(document_id,chunk_index,content_hash); CREATE TABLE rag_documents(source_id,content_hash); CREATE TABLE rag_index_state(source_fingerprint,chunk_count)",
+      );
+      index.close();
+    }
     const upgraded = new ConfigDatabase(dir);
     try {
       assert.deepEqual(
@@ -469,12 +472,15 @@ test("v30 keeps the independent client, removes old bindings and only discards a
           .map((t) => t.name),
         ["knowledge_service_settings"],
       );
-      if (owned) await assert.rejects(access(file), { code: "ENOENT" });
-      else await access(file);
-      assert.equal(
-        await readFile(join(rag, "original.txt"), "utf8"),
-        "user file",
-      );
+      if (layout === "unknown") await access(file);
+      else await assert.rejects(access(file), { code: "ENOENT" });
+      if (layout === "mixed")
+        assert.equal(
+          await readFile(join(rag, "original.txt"), "utf8"),
+          "user file",
+        );
+      if (layout === "empty" || layout === "index")
+        await assert.rejects(access(rag), { code: "ENOENT" });
     } finally {
       upgraded.close();
     }

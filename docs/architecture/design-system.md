@@ -74,9 +74,9 @@ Mewvis 的宿主工作台承载应用、聊天和管理界面。界面采用“�
 
 ### 通用 PageHeader
 
-应用、智能体、知识库、插件、应用管理、模型与沙箱设置等常规宿主页统一使用 `PageHeader` 的默认布局。标题、说明、图标、返回按钮、内边距和操作区间距均由组件管理，页面只传入内容、是否显示及业务回调，不再各自编写头部样式。
+应用、智能体、插件、应用管理、模型与沙箱设置等常规宿主页统一使用 `PageHeader` 的默认布局。标题、说明、图标、返回按钮、内边距和操作区间距均由组件管理，页面只传入内容、是否显示及业务回调，不再各自编写头部样式。
 
-技能页与中枢办公室有独立完整设计，不接入 PageHeader，也不引用头部共享排版变量。
+知识库工作台、技能页与中枢办公室各自管理页面布局和头部样式。
 
 视觉实现位于 `packages/design-system/components/page-header.tsx`，宿主页直接从 `design-system/components/page-header` 导入。
 
@@ -96,7 +96,7 @@ Mewvis 的宿主工作台承载应用、聊天和管理界面。界面采用“�
 ```tsx
 <PageHeader title="应用" description="为你的创作，选一件顺手的工具。" actions={<ApplicationActions />} />
 
-<PageHeader title="知识库" description="管理资料目录与向量模型" icon={<Database />} actions={<KnowledgeActions />} />
+<PageHeader title="智能体" description="从配置库添加，或新建自己的智能体" actions={<AgentActions />} />
 
 <PageHeader
   title="模型设置"

@@ -1,6 +1,8 @@
 import { DatabaseSync } from "node:sqlite";
 import {
   lstatSync,
+  readdirSync,
+  rmdirSync,
   unlinkSync,
   chmodSync,
   closeSync,
@@ -96,11 +98,14 @@ function removeRetiredIndex(dataDir: string) {
   const dir = join(dataDir, "rag");
   const file = join(dir, "index.sqlite");
   try {
-    if (
-      !lstatSync(dir, { throwIfNoEntry: false })?.isDirectory() ||
-      !lstatSync(file, { throwIfNoEntry: false })?.isFile()
-    )
-      return;
+    if (!lstatSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
+    // rmdir is deliberately non-recursive, including when a file appears after the check.
+    const removeIfEmpty = () => {
+      if (readdirSync(dir).length === 0) rmdirSync(dir);
+    };
+    const index = lstatSync(file, { throwIfNoEntry: false });
+    if (!index) return removeIfEmpty();
+    if (!index.isFile()) return;
     const sidecars = ["-wal", "-shm", "-journal"].map(
       (suffix) => file + suffix,
     );
@@ -143,6 +148,7 @@ function removeRetiredIndex(dataDir: string) {
       if (lstatSync(sidecar, { throwIfNoEntry: false })?.isFile())
         unlinkSync(sidecar);
     }
+    removeIfEmpty();
   } catch {
     // A locked or unreadable cache must not block opening the host configuration.
     console.warn("无法清理旧知识库索引，已保留未清理的文件。");

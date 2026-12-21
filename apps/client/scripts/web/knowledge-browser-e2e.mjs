@@ -613,11 +613,8 @@ try {
     assert.equal(await page.locator("#agent-name").inputValue(), template.name);
     await click("取消");
     assert.ok((await command("get_agent_settings")).agents.some((item) => item.name === "已修改的智能体"));
-    for (const path of ["knowledge-base", "knowledge/embedding", "knowledge/legacy-id"]) {
-      await page.goto(host.url + "/#/" + path);
-      await page.waitForURL(host.url + "/#/knowledge");
-      await expectWorkspace();
-    }
+    await openPage();
+    await expectWorkspace();
     await wait("查看原件");
 
     await openSettings();
@@ -747,9 +744,7 @@ try {
     await expectWelcome("本地服务已停止");
     assert.equal((await status()).settings.autoStart, true);
     assert.equal((await fetch(url + "/healthz")).status, 200);
-    assert.ok(
-      requests.every((address) => !address.includes("list_knowledge_service_bases") && !address.includes(secret)),
-    );
+    assert.ok(requests.every((address) => !address.includes(secret)));
     assert.deepEqual(errors, []);
     console.log(
       "Browser passed: unified knowledge navigation, agent and chat selection, saved citations and originals, direct workspace, service settings, embedded and standalone pages, PDF preview, headless service, authentication recovery, reload and disable.",

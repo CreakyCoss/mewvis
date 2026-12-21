@@ -31,7 +31,7 @@ apps/server/
 │   │   ├── settings/          模型、智能体与系统配置库
 │   │   ├── extensions/        插件安装、配置与宿主服务
 │   │   ├── workspaces/        工作区登记与默认工作区保护
-│   │   ├── knowledge/         知识配置、文档分块、Embedding、索引
+│   │   ├── knowledge/         知识库服务连接设置与托管进程管理
 │   │   ├── files/             工作区文件与监听
 │   │   ├── chats/             聊天存档
 │   │   ├── skills/            技能安装与分组
@@ -313,6 +313,6 @@ pnpm test:server:runtime
 pnpm test:server:interop
 ```
 
-`test:server` 核对保留的历史命令与退役接口，使用真实 Git 临时仓库、真实 Node ApplicationHost、临时文件/数据库及本地 Embedding HTTP fixture 验证业务行为。沙箱安装使用控制程序 fixture，不在测试中安装用户沙箱；技能 ZIP 安装使用离线包，公开市场下载不作为离线测试依赖。基础进程测试使用真实子进程 fixture 验证排队、取消、追问、审批、崩溃、错误输出、心跳、空闲回收、关闭清理、HTTP 与 SSE，并使用临时 SQLite 验证配置接口、持久化、回滚、锁冲突和 schema 边界。`test:server:runtime` 使用现有 Runtime 构建和 mock profile，通过 HTTP 验证 Agent、协作、聊天、会话读取、摘要、释放与删除；不消耗模型额度。缺少 Runtime 构建时测试失败并提示构建，不静默跳过。
+`test:server` 核对保留的历史命令与退役接口，使用真实 Git 临时仓库、真实 Node ApplicationHost、临时数据库及本地托管知识库服务 验证业务行为。沙箱安装使用控制程序 fixture，不在测试中安装用户沙箱；技能 ZIP 安装使用离线包，公开市场下载不作为离线测试依赖。基础进程测试使用真实子进程 fixture 验证排队、取消、追问、审批、崩溃、错误输出、心跳、空闲回收、关闭清理、HTTP 与 SSE，并使用临时 SQLite 验证配置接口、持久化、回滚、锁冲突和 schema 边界。`test:server:runtime` 使用现有 Runtime 构建和 mock profile，通过 HTTP 验证 Agent、协作、聊天、会话读取、摘要、释放与删除；不消耗模型额度。缺少 Runtime 构建时测试失败并提示构建，不静默跳过。
 
 `test:server:interop` 需要 Rust 工具链，会编译 `test/support/legacy-rust` 中冻结的旧版 schema 和迁移快照到测试辅助程序。测试在临时目录中验证 Rust → Node HTTP → Rust 的配置读写、原文件锁互斥及崩溃释放，以及原应用目录和旧版目录升级。辅助程序仅用于测试，启动 Node Server 不需要 Rust 服务或 Rust 编译器。常规测试核对保留配置表定义、v3–v25 历史库升级和回滚，以及 v26 废弃旧角色而不迁移、v27 移除模型启用字段并保留所有已添加模型、v31 移除旧知识库并保留服务连接设置。冻结的 Rust 程序仍按 v25 初始化历史库，升级后用 SQL 核验保留配置。

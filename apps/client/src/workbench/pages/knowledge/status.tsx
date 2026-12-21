@@ -3,14 +3,14 @@ import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
 
-interface KnowledgeBaseStatusProps {
+interface KnowledgeServiceBarProps {
   managed: boolean;
   address: string;
   children: ReactNode;
   openExternal: (() => void) | undefined;
 }
 
-export function KnowledgeBaseStatus({ managed, address, children, openExternal }: KnowledgeBaseStatusProps) {
+export function KnowledgeServiceBar({ managed, address, children, openExternal }: KnowledgeServiceBarProps) {
   return (
     <footer
       aria-label="知识库服务"

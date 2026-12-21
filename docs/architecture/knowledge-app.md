@@ -39,7 +39,7 @@ pnpm start:knowledge --port 4317 --client-origin http://127.0.0.1:1420
 
 ### 宿主页面
 
-宿主工作台的路由是 `knowledge`，对应 `apps/client/src/workbench/pages/knowledge-base/index.tsx`。页面订阅宿主的共享连接，根据连接状态切换内容，地址保持不变。
+宿主工作台的路由是 `knowledge`，对应 `apps/client/src/workbench/pages/knowledge/index.tsx`。页面订阅宿主的共享连接，根据连接状态切换内容，地址保持不变。
 
 - 已连接时，底部显示服务状态。点击「服务设置」打开弹窗，可查看地址、修改配置、管理托管进程或停用连接。关闭弹窗后仍可继续阅读。服务提供独立网页时才显示「在浏览器打开」。
 - 本地托管服务已停止时，页面提供「启动服务」和「服务设置」。连接失败或认证失效时，可以重试或修改设置。

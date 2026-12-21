@@ -3,12 +3,12 @@ import { Dialog, DialogTrigger } from "design-system/components/ui/dialog";
 import { Button } from "design-system/components/ui/button";
 import { SlidersHorizontal } from "lucide-react";
 import { useKnowledgeConnection } from "@/knowledge";
-import { KnowledgeBaseStatus } from "./status";
+import { KnowledgeServiceBar } from "./status";
 import { ConnectionScreen } from "./connection/screen";
 import { ConnectionSettingsDialog } from "./connection/settings-dialog";
 import { useConnectionSettings } from "./connection/use-connection-settings";
 
-export function KnowledgeBasePage() {
+export function KnowledgePage() {
   const connection = useKnowledgeConnection();
   const { client, service } = connection;
   const settings = useConnectionSettings(connection);
@@ -35,13 +35,13 @@ export function KnowledgeBasePage() {
                 {settings.failure}
               </p>
             )}
-            <KnowledgeBaseStatus
+            <KnowledgeServiceBar
               managed={settings.managed}
               address={settings.address}
               openExternal={settings.openExternal}
             >
               {settingsButton}
-            </KnowledgeBaseStatus>
+            </KnowledgeServiceBar>
           </>
         ) : (
           <ConnectionScreen connection={connection} settings={settings}>

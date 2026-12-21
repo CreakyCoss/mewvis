@@ -151,7 +151,6 @@ test("manual controls, auto-start and SDK sessions are independent even at a fix
   });
   assert.equal((await client.bases.list()).items[0].connectionId, profile.id);
   await client.close();
-  await s.invoke("list_knowledge_service_bases", {}, 404);
   const fixed = await s.save(managed(port));
   assert.equal(fixed.sessionId, started.sessionId);
   assert.equal(fixed.url, started.url);

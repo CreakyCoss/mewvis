@@ -293,8 +293,8 @@ test("SSE parser handles every UTF-8 and CRLF split, multiline data and unsubscr
 });
 
 test("knowledge consumers share lazy SDK sessions across routes and service changes", async (t) => {
-  const root = await mkdtemp(join(tmpdir(), "mewvis-knowledge-base-"));
-  const token = "knowledge-base-host-test-token";
+  const root = await mkdtemp(join(tmpdir(), "mewvis-knowledge-"));
+  const token = "knowledge-host-test-token";
   const host = await startServer({ token, port: 0, runtime: { cliPath: fixture, dataDir: root } });
   t.after(async () => {
     globalThis.fetch = nativeFetch;

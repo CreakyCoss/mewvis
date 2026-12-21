@@ -3,7 +3,7 @@ import { AppLayout } from "@/workbench/shell/layout";
 import { ChatHomePage } from "@/workbench/pages/chats/home";
 import { WorkspaceChatRoute } from "@/workbench/pages/chats";
 import { HubPage } from "@/workbench/pages/hub";
-import { KnowledgeBasePage } from "@/workbench/pages/knowledge-base";
+import { KnowledgePage } from "@/workbench/pages/knowledge";
 import { ApplicationUiPage } from "@/workbench/pages/applications";
 import { ApplicationManagePage } from "@/workbench/pages/applications/manage";
 import { AgentsPage } from "@/workbench/pages/agents";
@@ -22,9 +22,7 @@ export const AppRoutes = () => (
         <Route path="chats/:workspaceId/:chatId" />
         <Route path="agents" element={<AgentsPage />} />
         <Route path="skills" element={<SkillsPage />} />
-        <Route path="knowledge" element={<KnowledgeBasePage />} />
-        <Route path="knowledge-base" element={<Navigate to="/knowledge" replace />} />
-        <Route path="knowledge/*" element={<Navigate to="/knowledge" replace />} />
+        <Route path="knowledge" element={<KnowledgePage />} />
         <Route path="apps" element={<ApplicationUiPage />} />
         <Route path="apps/manage" element={<ApplicationManagePage />} />
         <Route path="apps/:applicationId" element={<ApplicationUiPage />} />

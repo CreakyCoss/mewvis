@@ -22,7 +22,7 @@
 
 `core/` 保存故事项目的业务内核与协议基础，`@story/project` 别名指向 `core/project`。Node 文件系统适配放在 `main/host/adapters/project-file.ts`，助手配置放在 `main/stories/assistant/profile.ts`，主题放在 `main/styles/theme.css`。
 
-宿主与故事共用 `packages/design-system` 的组件、主题变量和通用样式，组件从 `design-system/components/...` 引用。`cn` 和通用 hooks 分别由 `design-system/lib/utils`、`design-system/hooks/...` 提供。知识库列表样式属于宿主，酒馆强调样式属于故事应用。酒馆文件写入时由应用后端创建父目录。
+宿主与故事共用 `packages/design-system` 的组件、主题变量和通用样式，组件从 `design-system/components/...` 引用。`cn` 和通用 hooks 分别由 `design-system/lib/utils`、`design-system/hooks/...` 提供。酒馆强调样式由故事应用维护。酒馆文件写入时由应用后端创建父目录。
 
 窗口标题栏与拖动区域由宿主统一管理，故事页面默认全屏，占满标题栏下方的应用工作区；顶部保留全屏切换与返回应用列表的入口。故事页面不设置窗口拖动区或为其预留空间，SDK 不提供窗口拖动接口。
 
