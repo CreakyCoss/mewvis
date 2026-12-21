@@ -8,6 +8,10 @@ import {
 } from "react";
 import {
   FileText,
+  CircleCheck,
+  Search,
+  FileType,
+  File,
   MoreHorizontal,
   PanelLeft,
   Settings2,
@@ -24,7 +28,8 @@ import {
   Download,
 } from "lucide-react";
 import { BasePicker, WorkspaceActions } from "../components/toolbar.js";
-import { SearchBox, SearchPage, SearchResults } from "../components/search.js";
+import { Input } from "design-system/components/ui/input";
+import { ReaderSearch, SearchPage } from "../components/search.js";
 import { importModes } from "../components/capabilities.js";
 import { Button } from "design-system/components/ui/button";
 import {
@@ -158,6 +163,25 @@ function FirstImport({ workspace: w }: { workspace: KnowledgeWorkspace }) {
   );
 }
 
+function fileType(title: string) {
+  return title
+    .match(/\.(md|markdown|txt|pdf|docx?|html?|csv)$/i)?.[1]
+    ?.toUpperCase();
+}
+function DocumentLabel({ title }: { title: string }) {
+  const type = fileType(title);
+  const Icon = type === "PDF" ? FileType : type === "TXT" ? File : FileText;
+  return (
+    <>
+      <Icon size={17} data-format={type} />
+      <span title={title}>
+        {type ? title.slice(0, -type.length - 1) : title}
+      </span>
+      {type && <small>{type === "MARKDOWN" ? "MD" : type}</small>}
+    </>
+  );
+}
+
 export function KnowledgeWorkbench({
   workspace: w,
   subtitle,
@@ -165,6 +189,8 @@ export function KnowledgeWorkbench({
   workspace: KnowledgeWorkspace;
   subtitle: string;
 }) {
+  const [filter, setFilter] = useState("");
+  const filterInput = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState("text");
   const document = w.document;
   const documentStates = {
@@ -173,6 +199,7 @@ export function KnowledgeWorkbench({
     indexing: "正在索引",
     failed: "处理失败",
   };
+  const format = document && fileType(document.title);
   const canReplace = document && w.canImport(w.base, document);
   const showReader = w.showReader;
   const canDownload =
@@ -198,12 +225,15 @@ export function KnowledgeWorkbench({
   const actions = (
     <WorkspaceActions workspace={w} manage={false} upload={!empty} />
   );
-  const items = w.documents.items.filter((item) =>
-    item.title.toLowerCase().includes(w.query.trim().toLowerCase()),
-  );
-  const locate = (hit: Parameters<typeof w.locate>[0]) => {
+  const needle = filter.trim().toLowerCase();
+  const items = needle
+    ? w.documents.items.filter((item) =>
+        item.title.toLowerCase().includes(needle),
+      )
+    : w.documents.items;
+  const locate: KnowledgeWorkspace["locate"] = (target) => {
     setTab("text");
-    w.locate(hit);
+    w.locate(target);
     setDrawer(false);
   };
   useEffect(() => {
@@ -226,20 +256,25 @@ export function KnowledgeWorkbench({
         w.original ||
         !root.offsetWidth ||
         root.closest('[inert], [aria-hidden="true"]') ||
-        (!browsing && !w.can("search")) ||
+        !w.can("search") ||
         empty
       )
         return;
       event.preventDefault();
-      if (browsing && !sidebar) toggle();
-      else if (!browsing && w.documentId) w.setDocumentId("");
+      if (w.view === "tasks") w.setView("workspace");
+      if (browsing) {
+        setDrawer(false);
+        w.setDialog({ kind: "search" });
+        return;
+      }
+      if (w.documentId) w.setDocumentId("");
       requestAnimationFrame(() =>
         root.querySelector<HTMLInputElement>("[data-knowledge-query]")?.focus(),
       );
     };
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
-  }, [w, browsing, sidebar, toggle, empty]);
+  }, [w, browsing, empty]);
   const invoke = (action: () => Promise<void>) => {
     void w.run(action).catch(() => {});
   };
@@ -264,7 +299,39 @@ export function KnowledgeWorkbench({
           )}
           <aside className="knowledge-documents" aria-label="文档导航">
             {picker}
-            <SearchBox workspace={w} compact />
+            <div className="knowledge-filter">
+              <Search size={16} />
+              <Input
+                ref={filterInput}
+                aria-label="筛选文档名"
+                placeholder="筛选文档名"
+                value={filter}
+                onChange={(event) => setFilter(event.target.value)}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Escape" &&
+                    filter &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.stopPropagation();
+                    setFilter("");
+                  }
+                }}
+              />
+              {filter && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="清空文档筛选"
+                  onClick={() => {
+                    filterInput.current?.focus();
+                    setFilter("");
+                  }}
+                >
+                  <X />
+                </Button>
+              )}
+            </div>
             <div className="knowledge-document-actions">
               <h2>
                 文档{" "}
@@ -285,28 +352,15 @@ export function KnowledgeWorkbench({
                 {items.map((item) => (
                   <button
                     key={item.id}
+                    aria-label={item.title}
                     type="button"
                     className={item.id === w.documentId ? "is-selected" : ""}
-                    onClick={() =>
-                      locate({
-                        id: "selection",
-                        knowledgeBaseId: item.knowledgeBaseId,
-                        documentId: item.id,
-                        title: item.title,
-                        text: "",
-                      })
-                    }
+                    onClick={() => locate(item.id)}
                   >
-                    <FileText size={17} />
-                    <span title={item.title}>{item.title}</span>
-                    <small>
-                      {item.title
-                        .match(/\.(md|txt|pdf|docx?|html?|csv)$/i)?.[1]
-                        ?.toUpperCase()}
-                    </small>
+                    <DocumentLabel title={item.title} />
                   </button>
                 ))}
-                {w.query && !items.length && (
+                {filter && !items.length && (
                   <p className="knowledge-muted">未找到匹配的文档名</p>
                 )}
                 {w.documents.hasMore && (
@@ -319,7 +373,6 @@ export function KnowledgeWorkbench({
                   </Button>
                 )}
               </div>
-              <SearchResults workspace={w} compact locate={locate} />
             </div>
             <footer>
               <WorkspaceActions workspace={w} />
@@ -382,11 +435,18 @@ export function KnowledgeWorkbench({
                   <TabsTrigger value="chunks">片段</TabsTrigger>
                 </TabsList>
               )}
-              <span />
+              <div className="knowledge-toolbar-center">
+                {browsing && w.can("search") && (
+                  <ReaderSearch workspace={w} locate={locate} />
+                )}
+              </div>
               {document && (
                 <>
                   {canDownload && (
                     <Button
+                      className="knowledge-open-original"
+                      aria-label="查看原件"
+                      title="查看原件"
                       variant="ghost"
                       size="sm"
                       onClick={() =>
@@ -399,7 +459,7 @@ export function KnowledgeWorkbench({
                       }
                     >
                       <ScanLine />
-                      查看原件
+                      <span>查看原件</span>
                     </Button>
                   )}
                   {(w.can("documents.delete") ||
@@ -541,11 +601,29 @@ export function KnowledgeWorkbench({
                       {document.title.replace(/\.(md|markdown|txt)$/i, "")}
                     </h1>
                     <p>
-                      {documentStates[document.state]} ·{" "}
-                      {document.chunkCount === undefined
-                        ? ""
-                        : document.chunkCount + " 个片段 · "}
-                      {formatTime(document.updatedAt)} 更新
+                      <span
+                        className={
+                          document.state === "ready" ? "knowledge-success" : ""
+                        }
+                      >
+                        {document.state === "ready" && (
+                          <CircleCheck size={14} />
+                        )}
+                        {documentStates[document.state]}
+                      </span>
+                      {format && (
+                        <span>
+                          {format === "MD" || format === "MARKDOWN"
+                            ? "Markdown"
+                            : format}
+                        </span>
+                      )}
+                      {document.chunkCount !== undefined && (
+                        <span>{document.chunkCount} 个片段</span>
+                      )}
+                      {document.updatedAt && (
+                        <span>{formatTime(document.updatedAt)} 更新</span>
+                      )}
                     </p>
                   </div>
                   <TabsContent value="text">

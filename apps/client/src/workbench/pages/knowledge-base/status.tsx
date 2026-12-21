@@ -13,7 +13,7 @@ export function KnowledgeBaseStatus({ managed, address, children, openExternal }
   return (
     <footer
       aria-label="知识库服务"
-      className="flex h-9 shrink-0 items-center gap-1 border-t px-3 text-xs text-muted-foreground"
+      className="flex h-[33px] shrink-0 items-center gap-1 border-t bg-background pr-2 pl-[18px] text-xs text-muted-foreground"
     >
       <span role="status" title={address} className="mr-auto flex min-w-0 items-center gap-2">
         <span className="size-1.5 shrink-0 rounded-full bg-success" />

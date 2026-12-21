@@ -300,11 +300,14 @@ test("directory selection only fills the form and the last active profile and ba
   await doc.waitFor();
   await page.setViewportSize({ width: 480, height: 670 });
   await page.emulateMedia({ colorScheme: "dark" });
-  await button("展开文档列表").click();
+  await button("检索知识库").click();
   const query = page.getByLabel("检索问题");
+  await query.waitFor();
+  assert.ok(await query.evaluate((input) => input === document.activeElement));
+  assert.equal(await page.locator(".knowledge-documents").count(), 0);
   await query.fill("年假");
   await query.press("Enter");
-  await page.locator(".knowledge-hit").first().click();
+  await page.locator(".knowledge-hit button").first().click();
   await query.waitFor({ state: "detached" });
   await page.locator(".knowledge-document mark").first().waitFor();
   await capture("narrow");
@@ -357,6 +360,7 @@ test("manager actions target the chosen row and preserve the active workspace", 
     document.activeElement.hasAttribute("data-knowledge-query"),
   );
   await page.getByLabel("检索问题").fill("需要保留的问题");
+  await page.keyboard.press("Escape");
   await button("选择知识库").click();
   await create("归档库");
   await row("归档库").waitFor();
@@ -376,7 +380,9 @@ test("manager actions target the chosen row and preserve the active workspace", 
     .last()
     .click({ position: { x: 6, y: 6 } });
   assert.equal(await dialog.count(), 1);
-  await dialog.getByLabel("正文").fill("这份资料只应进入归档库。");
+  await dialog
+    .getByLabel("正文")
+    .fill("这份资料只应进入归档库。\n\n- 📂 存档\n\n> 核对文件编号。");
   assert.equal((await dialog.boundingBox()).width, initialWidth);
   await button("预览正文").click();
   await dialog.getByRole("heading", { name: "内容预览" }).waitFor();
@@ -388,10 +394,12 @@ test("manager actions target the chosen row and preserve the active workspace", 
     .waitFor();
   assert.equal(await search.inputValue(), "归档");
   await upload.click();
+  const attachment =
+    "第二份文件。" + "前置说明。".repeat(32) + "核对文件类型。";
   await page.locator('input[type="file"]').setInputFiles({
     name: "归档附件.txt",
     mimeType: "text/plain",
-    buffer: Buffer.from("第二份文件。"),
+    buffer: Buffer.from(attachment),
   });
   await button("开始导入", dialog).click();
   await row("归档库").locator("small").filter({ hasText: "2" }).waitFor();
@@ -409,10 +417,12 @@ test("manager actions target the chosen row and preserve the active workspace", 
   await button("清空搜索").click();
   await row("阅读库").getByText("当前").waitFor();
   await page.keyboard.press("Escape");
+  await button("检索知识库").click();
   assert.equal(
     await page.getByLabel("检索问题").inputValue(),
     "需要保留的问题",
   );
+  await page.keyboard.press("Escape");
   await button("选择知识库").getByText("阅读库").waitFor();
   await page.getByRole("heading", { name: "知识库使用示例" }).waitFor();
   await button("选择知识库").click();
@@ -420,6 +430,50 @@ test("manager actions target the chosen row and preserve the active workspace", 
   await button("选择知识库").getByText("归档库修订版").waitFor();
   await button("归档说明").waitFor();
   await page.getByRole("button", { name: /归档附件.txt/ }).waitFor();
+  const filter = page.getByLabel("筛选文档名");
+  await filter.fill("附件");
+  assert.equal(await button("归档说明").count(), 0);
+  await button("收起文档列表").click();
+  await page.keyboard.press("Meta+k");
+  const query = dialog.getByLabel("检索问题");
+  assert.equal(await query.inputValue(), "");
+  await query.fill("核对文件");
+  await query.press("Enter");
+  const excerpt = dialog
+    .locator(".knowledge-hit")
+    .filter({ hasText: "归档附件" });
+  const preview = excerpt.locator(".knowledge-hit-text");
+  await preview.locator("mark").first().waitFor();
+  assert.ok((await preview.innerText()).startsWith("…"));
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await button("复制", excerpt).click();
+  await button("已复制", excerpt).waitFor();
+  assert.equal(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    attachment,
+  );
+  await dialog.getByRole("combobox", { name: "按来源筛选" }).click();
+  await page.getByRole("option", { name: "归档说明" }).click();
+  await dialog.locator(".knowledge-hit button").first().click();
+  await page.locator(".knowledge-document blockquote mark").first().waitFor();
+  await page.getByRole("heading", { name: "归档说明" }).waitFor();
+  assert.equal(
+    await page.locator(".knowledge-document .knowledge-list-line").innerText(),
+    "📂 存档",
+  );
+  await button("展开文档列表").click();
+  assert.equal(await filter.inputValue(), "附件");
+  assert.equal(await button("归档说明").count(), 0);
+  await button("检索知识库").click();
+  assert.equal(await query.inputValue(), "核对文件");
+  assert.equal(await dialog.locator(".knowledge-hit").count(), 1);
+  await dialog
+    .locator(".knowledge-hit.is-selected")
+    .getByText("归档说明")
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await filter.press("Escape");
+  await button("归档说明").waitFor();
   assert.deepEqual(errors, []);
 });
 
@@ -468,7 +522,7 @@ test("same-name bases on separate connections keep their files, reader and actio
   });
   await button("开始导入", dialog).click();
   await title.getByText("项目说明", { exact: true }).waitFor();
-  await page.getByLabel("检索问题").fill("保留查询");
+  await page.getByLabel("筛选文档名").fill("项目");
   await button("管理知识库").click();
   await button("添加连接").click();
   await connect("资料二", directories[1]);
@@ -498,7 +552,7 @@ test("same-name bases on separate connections keep their files, reader and actio
   await page.keyboard.press("Escape");
   await manager.waitFor({ state: "detached" });
   assert.equal(await title.innerText(), "项目说明");
-  assert.equal(await page.getByLabel("检索问题").inputValue(), "保留查询");
+  assert.equal(await page.getByLabel("筛选文档名").inputValue(), "项目");
   await button("管理知识库").click();
   await button("跨连接查找", manager).click();
   await button(
@@ -510,6 +564,6 @@ test("same-name bases on separate connections keep their files, reader and actio
     await page.locator(".knowledge-document-list > button").count(),
     1,
   );
-  assert.equal(await page.getByLabel("检索问题").inputValue(), "");
+  assert.equal(await page.getByLabel("筛选文档名").inputValue(), "");
   assert.deepEqual(errors, []);
 });

@@ -1,7 +1,7 @@
 .knowledge-root {
   .knowledge-manager {
     width: min(890px, 100%);
-    height: min(540px, 100%);
+    height: min(clamp(414px, calc(55cqh + 82px), 551px), 100%);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -110,7 +110,7 @@
   }
   .knowledge-catalog-header h3,
   .knowledge-no-bases h3 {
-    font-size: 16px;
+    font-size: 17px;
     font-weight: 600;
   }
   .knowledge-catalog-header small {
@@ -127,6 +127,7 @@
   }
   .knowledge-catalog-tools > button {
     height: 38px;
+    padding-inline: 15px;
   }
   .knowledge-catalog-scroll {
     margin: 10px 12px;

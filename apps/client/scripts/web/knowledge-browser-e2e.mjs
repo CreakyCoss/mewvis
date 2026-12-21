@@ -163,22 +163,35 @@ try {
     assert.ok(requests.includes(managed.url + "/api/knowledge"));
     assert.equal(await page.locator(".knowledge-app").count(), 1);
     assert.equal(await page.locator('iframe[title="知识库管理页面"]').count(), 0);
-    await page.getByLabel("检索问题").waitFor();
+    await page.locator(".knowledge-reader-toolbar").getByRole("button", { name: "检索知识库" }).waitFor();
+    assert.equal(
+      await page.locator(".knowledge-document-heading h1").evaluate((h) => getComputedStyle(h).fontSize),
+      "28px",
+    );
+    assert.equal(
+      await page.locator(".knowledge-document").evaluate((doc) => getComputedStyle(doc).lineHeight),
+      "29.25px",
+    );
     assert.equal(await page.locator(".knowledge-rail").count(), 0);
     await click("任务");
     await wait("最近任务");
     await click("关闭任务");
+    await click("检索知识库");
     await page.getByLabel("检索问题").fill("海鸥计划归档联系人");
-    await click("检索正文");
+    await click("检索");
     await page.locator(".knowledge-hit").first().waitFor();
     await capture("managed");
+    await page.keyboard.press("Escape");
+    await page.locator(".knowledge-reader-search").waitFor({ state: "detached" });
     const before = connectionReads();
     await openSettings();
     await settings.getByLabel("本机端口").fill("12345");
     await page.keyboard.press("Escape");
     await settings.waitFor({ state: "detached" });
+    await click("检索知识库");
     assert.equal(await page.getByLabel("检索问题").inputValue(), "海鸥计划归档联系人");
     assert.ok(await page.locator(".knowledge-hit").count());
+    await page.keyboard.press("Escape");
     assert.equal(connectionReads(), before);
     assert.equal((await status()).settings.port, port);
     await openSettings();
@@ -189,7 +202,9 @@ try {
     assert.equal((await status()).settings.autoStart, true);
     assert.equal((await status()).sessionId, managed.sessionId);
     assert.equal(connectionReads(), before);
+    await click("检索知识库");
     assert.equal(await page.getByLabel("检索问题").inputValue(), "海鸥计划归档联系人");
+    await page.keyboard.press("Escape");
     await click("查看原件");
     await page.waitForFunction(() => document.querySelector(".knowledge-original-body canvas")?.width > 300);
     await click("下一页");

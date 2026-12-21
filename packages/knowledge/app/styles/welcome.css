@@ -253,7 +253,7 @@
     margin: 10px 0 30px;
   }
   .mast h1 {
-    font-size: clamp(27px, 2.4cqw, 34px);
+    font-size: clamp(27px, 2.4vw, 34px);
     line-height: 1.35;
     font-weight: 650;
     letter-spacing: -0.8px;
@@ -289,7 +289,7 @@
     margin: 6px 0 23px;
   }
   &.step .mast h1 {
-    font-size: clamp(25px, 2.25cqw, 31px);
+    font-size: clamp(25px, min(2.25vw, 2.6cqw), 31px);
     font-weight: 640;
   }
   &.step .mast p {

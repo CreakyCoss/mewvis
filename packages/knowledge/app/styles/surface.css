@@ -1,3 +1,15 @@
+/* Match the system type used in the knowledge screens without changing the host theme. */
+.knowledge-root,
+.knowledge-service,
+.knowledge-sample {
+  font-family:
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
+    sans-serif;
+  font-feature-settings: normal;
+  -webkit-font-smoothing: antialiased;
+  line-height: 1.55;
+}
+
 .knowledge-root {
   position: relative;
   isolation: isolate;
@@ -11,15 +23,21 @@
   flex: 1;
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans, sans-serif);
   font-size: 14px;
-  line-height: 1.6;
   text-align: start;
 
   /* Keep design-system's base and utility layers, discard unlayered element rules. */
   :where(*),
   :is(.knowledge-ui, .knowledge-menu) :where(*) {
     all: revert-layer;
+  }
+  .knowledge-ui [data-slot="button"],
+  .knowledge-menu [role="menuitem"] {
+    font-size: 13px;
+    line-height: 20px;
+  }
+  .knowledge-ui [data-slot="select-trigger"] {
+    font-size: 13px;
   }
   .knowledge-stage {
     isolation: isolate;

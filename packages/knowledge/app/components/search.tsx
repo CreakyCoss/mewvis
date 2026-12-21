@@ -1,6 +1,7 @@
-import { useState, useEffect, useRef, type ReactNode } from "react";
+import { useState, useEffect, useRef, useId, type ReactNode } from "react";
 import {
   ArrowUpRight,
+  BookOpenText,
   Check,
   Copy,
   CornerDownLeft,
@@ -17,42 +18,62 @@ import type {
   KnowledgeSearchMode,
 } from "@mewvis/knowledge-sdk";
 import type { KnowledgeWorkspace } from "../pages/workspace.js";
-import { KnowledgeSelect } from "./layers.js";
+import { KnowledgeSelect, KnowledgeDialog } from "./layers.js";
 import { KnowledgeWelcome } from "./welcome.js";
 import { locationText, modeLabels } from "./helpers.js";
 
-export function SearchBox({
+function Shortcut() {
+  return <kbd>{/Mac/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd>;
+}
+
+function SearchBox({
   workspace: w,
-  compact = false,
+  formId,
 }: {
   workspace: KnowledgeWorkspace;
-  compact?: boolean;
+  formId?: string;
 }) {
-  const canSearch = w.can("search");
+  const reader = !!formId;
+  const input = useRef<HTMLInputElement>(null);
   const modes = w.base!.capabilities.searchModes;
-  const hasMode = canSearch && modes.length > 0;
+  const options = modes.length > 0 && (
+    <KnowledgeSelect
+      label="检索方式"
+      value={w.mode}
+      onChange={(value) => w.setMode(value as KnowledgeSearchMode)}
+      options={Array.from(new Set(["auto", ...modes]), (value) => ({
+        value,
+        label: modeLabels[value] ?? value,
+      }))}
+    />
+  );
   return (
     <>
       <form
-        className={compact ? "knowledge-filter" : "knowledge-query"}
+        id={formId}
+        className="knowledge-query"
         role="search"
         onSubmit={(event) => {
           event.preventDefault();
-          if (canSearch) void w.search();
+          // The submit button becomes disabled while loading. Keep Escape in the dialog.
+          input.current?.focus({ preventScroll: true });
+          if (!w.searching) void w.search();
         }}
       >
-        <Search size={compact ? 16 : 20} />
+        <Search size={20} />
         <Input
-          aria-label={canSearch ? "检索问题" : "搜索文档"}
+          ref={input}
+          aria-label="检索问题"
           data-knowledge-query=""
-          placeholder={
-            compact ? (canSearch ? "搜索文档或正文" : "搜索文档") : "输入关键词"
-          }
+          placeholder={reader ? "输入关键词，检索库内正文" : "输入关键词"}
           value={w.query}
           maxLength={8192}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) return;
-            if (event.key === "Escape" && w.query) {
+            if (event.nativeEvent.isComposing) {
+              event.stopPropagation();
+              return;
+            }
+            if (!reader && event.key === "Escape" && w.query) {
               event.stopPropagation();
               w.resetSearch();
             }
@@ -69,54 +90,127 @@ export function SearchBox({
             variant="ghost"
             size="icon-sm"
             aria-label="清空检索"
-            onClick={(event) => {
-              event.currentTarget.form?.querySelector("input")?.focus();
+            onClick={() => {
+              input.current?.focus();
               w.resetSearch();
             }}
           >
             <X />
           </Button>
         ) : (
-          <kbd>{/Mac/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd>
+          !reader && <Shortcut />
         )}
-        {!compact && (
-          <Button disabled={!w.query.trim() || w.searching} type="submit">
-            {w.searching ? "检索中…" : "检索"}
-            <CornerDownLeft />
-          </Button>
-        )}
+        {reader && options}
+        <Button disabled={!w.query.trim() || w.searching} type="submit">
+          {w.searching ? "检索中…" : "检索"}
+          <CornerDownLeft />
+        </Button>
       </form>
-      {((compact && w.query.trim() && canSearch) || (!compact && hasMode)) && (
-        <div className="knowledge-search-options">
-          {hasMode && (
-            <KnowledgeSelect
-              label="检索方式"
-              value={w.mode}
-              onChange={(v) => w.setMode(v as KnowledgeSearchMode)}
-              options={Array.from(new Set(["auto", ...modes]), (value) => ({
-                value,
-                label: modeLabels[value] ?? value,
-              }))}
-            />
-          )}
-          {compact && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={w.searching}
-              onClick={() => void w.search()}
-            >
-              {w.searching ? "检索中…" : "检索正文"}
-              <CornerDownLeft />
-            </Button>
-          )}
-        </div>
+      {!reader && options && (
+        <div className="knowledge-search-options">{options}</div>
       )}
     </>
   );
 }
 
-function highlight(text: string, query: string) {
+type ReaderSearchProps = {
+  workspace: KnowledgeWorkspace;
+  locate: KnowledgeWorkspace["locate"];
+};
+
+export function ReaderSearch({ workspace: w, locate }: ReaderSearchProps) {
+  const formId = useId();
+  const open = w.dialog?.kind === "search";
+  const results = useRef<HTMLDivElement>(null);
+  const term = w.query.trim();
+  const submitted = !!w.submitted && term === w.submitted;
+  const matching =
+    open && !submitted
+      ? w.documents.items
+          .filter((item) =>
+            item.title.toLowerCase().includes(term.toLowerCase()),
+          )
+          .slice(0, 5)
+      : [];
+
+  useEffect(() => {
+    if (!open) return;
+    results.current
+      ?.querySelector(".knowledge-hit.is-selected")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [open]);
+
+  const choose: KnowledgeWorkspace["locate"] = (target) => {
+    w.setDialog(undefined);
+    locate(target);
+  };
+  return (
+    <>
+      <button
+        className="knowledge-search-launch"
+        aria-haspopup="dialog"
+        aria-label="检索知识库"
+        title="检索知识库"
+        onClick={() => w.setDialog({ kind: "search" })}
+      >
+        <Search size={16} />
+        <span>{term || "检索知识库"}</span>
+        {submitted && w.result && <small>{w.result.hits.length} 个片段</small>}
+        <Shortcut />
+      </button>
+      {open && (
+        <KnowledgeDialog
+          className="knowledge-reader-search"
+          onClose={() => w.setDialog(undefined)}
+          title={
+            <>
+              <BookOpenText size={18} />
+              检索知识库<small title={w.base!.name}>{w.base!.name}</small>
+            </>
+          }
+        >
+          <SearchBox workspace={w} formId={formId} />
+          <div
+            className="knowledge-search-body"
+            ref={results}
+            key={w.submitted}
+          >
+            {submitted ? (
+              <SearchResults workspace={w} locate={choose} preview />
+            ) : (
+              <div className="knowledge-search-files">
+                {term && (
+                  <button
+                    type="submit"
+                    form={formId}
+                    disabled={w.searching}
+                    className="knowledge-search-command"
+                  >
+                    <Search size={17} />
+                    <span>在正文中检索「{term}」</span>
+                    <CornerDownLeft size={15} />
+                  </button>
+                )}
+                {matching.length > 0 && (
+                  <p>{term ? "匹配的文档名" : "库内文档"}</p>
+                )}
+                {matching.map((item) => (
+                  <button key={item.id} onClick={() => choose(item.id)}>
+                    <FileText size={17} />
+                    <span>{highlight(item.title, w.query)}</span>
+                    <ArrowUpRight size={15} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </KnowledgeDialog>
+      )}
+    </>
+  );
+}
+
+function highlight(text: string, query: string, preview = false) {
   const terms = query
     .trim()
     .split(/\s+/)
@@ -127,9 +221,14 @@ function highlight(text: string, query: string) {
   const pattern = terms
     .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
-  return text
-    .split(new RegExp("(" + pattern + ")", "ig"))
-    .map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
+  const parts = text.split(new RegExp("(" + pattern + ")", "ig"));
+  // Keep the first match visible in the preview. Copy and navigation use the full hit.
+  if (preview && parts.length > 1) {
+    const prefix = Array.from(parts[0]!.replace(/\s+/g, " "));
+    parts[0] =
+      prefix.length > 24 ? "…" + prefix.slice(-20).join("") : prefix.join("");
+  }
+  return parts.map((part, i) => (i % 2 ? <mark key={i}>{part}</mark> : part));
 }
 function CopySnippet({ text }: { text: string }) {
   const [state, setState] = useState("复制");
@@ -155,36 +254,40 @@ function CopySnippet({ text }: { text: string }) {
 function sourceKey(hit: KnowledgeSearchHit) {
   return hit.documentId ? "id:" + hit.documentId : "title:" + hit.title;
 }
-export function SearchResults({
+function SearchResults({
   workspace: w,
   locate,
-  compact = false,
-}: {
-  workspace: KnowledgeWorkspace;
-  locate: (hit: KnowledgeSearchHit) => void;
-  compact?: boolean;
-}) {
-  const [source, setSource] = useState("*");
-  if (w.searching) return <p role="status">正在检索…</p>;
+  preview = false,
+}: ReaderSearchProps & { preview?: boolean }) {
+  const source = w.sourceFilter;
+  if (w.searching)
+    return (
+      <p className="knowledge-query-hint" role="status">
+        正在检索…
+      </p>
+    );
+  if (w.searchError)
+    return (
+      <p className="knowledge-query-hint knowledge-error" role="alert">
+        {w.searchError}
+      </p>
+    );
   if (!w.result) return null;
   const { diagnostics, hits } = w.result;
   const sources = new Map(hits.map((hit) => [sourceKey(hit), hit.title]));
   const filtered =
     source === "*" ? hits : hits.filter((hit) => source === sourceKey(hit));
   return (
-    <section
-      className={"knowledge-results" + (compact ? " is-compact" : "")}
-      aria-label="检索结果"
-    >
+    <section className="knowledge-results" aria-label="检索结果">
       <div className="knowledge-search-summary" role="status">
         <span title={Math.round(diagnostics.elapsedMs) + " 毫秒"}>
           <strong>「{w.submitted}」</strong>共 {filtered.length} 个片段
         </span>
-        {!compact && sources.size > 1 && (
+        {sources.size > 1 && (
           <KnowledgeSelect
             label="按来源筛选"
             value={source}
-            onChange={setSource}
+            onChange={w.setSourceFilter}
             options={[
               { value: "*", label: "全部来源 · " + sources.size },
               ...Array.from(sources, ([value, label]) => ({ value, label })),
@@ -210,7 +313,7 @@ export function SearchResults({
         </div>
       )}
       {filtered.map((hit) => {
-        const readable = hit.documentId && w.can("documents.get");
+        const readable = !!hit.documentId && w.can("documents.get");
         const excerpt = (
           <>
             <span className="knowledge-hit-heading">
@@ -219,7 +322,7 @@ export function SearchResults({
             </span>
             <small>{locationText(hit)}</small>
             <span className="knowledge-hit-text">
-              {highlight(hit.text, w.submitted)}
+              {highlight(hit.text, w.submitted, preview && readable)}
             </span>
           </>
         );
@@ -242,7 +345,7 @@ export function SearchResults({
             ) : (
               excerpt
             )}
-            {(!compact || !readable) && <CopySnippet text={hit.text} />}
+            <CopySnippet text={hit.text} />
           </article>
         );
       })}
@@ -259,7 +362,7 @@ export function SearchPage({
   workspace: KnowledgeWorkspace;
   picker: ReactNode;
   actions: ReactNode;
-  locate: (hit: KnowledgeSearchHit) => void;
+  locate: KnowledgeWorkspace["locate"];
 }) {
   const landing = !w.submitted;
   const root = useRef<HTMLDivElement>(null);

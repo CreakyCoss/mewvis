@@ -34,6 +34,7 @@ export type KnowledgeDialog =
       text?: string;
     }
   | { kind: "status" }
+  | { kind: "search" }
   | {
       kind: "confirm";
       title: string;
@@ -70,6 +71,8 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const [submitted, setSubmitted] = useState("");
   const [mode, setMode] = useState<KnowledgeSearchMode>("auto");
   const [result, setResult] = useState<KnowledgeSearchResult>();
+  const [sourceFilter, setSourceFilter] = useState("*");
+  const [searchError, setSearchError] = useState("");
   const [searching, setSearching] = useState(false);
   const [evidence, setEvidence] = useState<KnowledgeSearchHit>();
   const searchController = useRef<AbortController | undefined>(undefined);
@@ -254,6 +257,8 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     searchController.current?.abort();
     setResult(undefined);
     setSubmitted("");
+    setSearchError("");
+    setSourceFilter("*");
     setEvidence(undefined);
     setDocumentId("");
     setMode("auto");
@@ -499,6 +504,8 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     setQuery("");
     setResult(undefined);
     setSubmitted("");
+    setSearchError("");
+    setSourceFilter("*");
     setSearching(false);
     setEvidence(undefined);
   }, []);
@@ -510,6 +517,8 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       searchController.current = controller;
       setQuery(term);
       setSubmitted(term.trim());
+      setSearchError("");
+      setSourceFilter("*");
       setSearching(true);
       setResult(undefined);
       setEvidence(undefined);
@@ -530,7 +539,14 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
         );
         if (!controller.signal.aborted) setResult(value);
       } catch (error) {
-        if (!controller.signal.aborted) fail(error);
+        if (!controller.signal.aborted) {
+          if (
+            error instanceof KnowledgeError &&
+            error.code === "UNAUTHENTICATED"
+          )
+            fail(error);
+          setSearchError(errorText(error));
+        }
       } finally {
         if (!controller.signal.aborted) setSearching(false);
       }
@@ -538,9 +554,12 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     [base, query, mode, can, client, fail],
   );
   const locate = useCallback(
-    (hit: KnowledgeSearchHit) => {
-      setEvidence(hit);
-      if (hit.documentId && can("documents.get")) setDocumentId(hit.documentId);
+    (target: KnowledgeSearchHit | string) => {
+      const id = typeof target === "string" ? target : target.documentId;
+      if (!id || !can("documents.get")) return;
+      // Selecting the same excerpt again should scroll back to it.
+      setEvidence(typeof target === "string" ? undefined : { ...target });
+      setDocumentId(id);
     },
     [can],
   );
@@ -609,6 +628,9 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     result,
     searching,
     submitted,
+    sourceFilter,
+    setSourceFilter,
+    searchError,
     resetSearch,
     search,
     evidence,

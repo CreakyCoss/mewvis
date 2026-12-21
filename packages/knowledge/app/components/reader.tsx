@@ -23,7 +23,7 @@ export function KnowledgeDocumentView({
       container.current
         ?.querySelector("mark")
         ?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [document.id, document.revision, evidence?.id]);
+  }, [document.id, document.revision, evidence]);
   let offset = 0;
   let inCode = false;
   const lines = document.text.split("\n");
@@ -49,13 +49,14 @@ export function KnowledgeDocumentView({
             </div>
           );
         }
-        if (!line.trim())
-          return <div key={index} className="knowledge-paragraph-gap" />;
-        let prefix = 0;
+        // Block margins handle Markdown spacing. Count blank lines in the
+        // original offset above, even when there is no visible text.
+        if (!line.trim() && !inCode) return null;
         const heading = !inCode ? /^(#{1,6})\s+/.exec(line) : null;
-        const list = !inCode ? /^[-*]\s+/.exec(line) : null;
-        if (heading) prefix = Array.from(heading[0]).length;
-        if (list) prefix = Array.from(list[0]).length;
+        const list = !inCode ? /^[-*+•]\s+/.exec(line) : null;
+        const quote = !inCode ? /^>\s+/.exec(line) : null;
+        const marker = heading ?? list ?? quote;
+        const prefix = marker?.[0].length ?? 0;
         const content: ReactNode[] = [];
         const textStart = start + prefix;
         const visible = chars.slice(prefix);
@@ -84,6 +85,7 @@ export function KnowledgeDocumentView({
               {content}
             </h2>
           );
+        if (quote) return <blockquote key={index}>{content}</blockquote>;
         if (list)
           return (
             <p key={index} className="knowledge-list-line">
