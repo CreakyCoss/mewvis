@@ -1,24 +1,14 @@
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { type PointerEvent, useRef, useState } from "react";
+import { ChevronLeft, Search, X } from "lucide-react";
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuPortal,
-  DropdownMenuSub,
   DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
 } from "design-system/components/ui/dropdown-menu";
 import type { useChatControls } from "../../provider";
 
 type Controls = ReturnType<typeof useChatControls>;
 type Library = NonNullable<Controls["resources"]["knowledgeCollections"]>[number];
-type Group = ReturnType<typeof menuChoices>["groups"][number];
-const heading = "flex min-h-[50px] shrink-0 items-center gap-2.5 border-b px-4 py-2";
-const list = "min-h-0 overflow-y-auto overscroll-contain p-1.5";
-const menu =
-  "flex max-h-[min(448px,var(--radix-dropdown-menu-content-available-height))] flex-col overflow-hidden rounded-2xl p-0";
-const status = "px-4 py-6 text-center text-[13px] text-muted-foreground";
 
 // DropdownMenuCheckboxItem renders its indicator before the label.
 const checkbox = [
@@ -29,297 +19,232 @@ const checkbox = [
   "aria-[checked=mixed]:[&_svg]:hidden aria-[checked=mixed]:[&>span>span]:h-0.5 aria-[checked=mixed]:[&>span>span]:w-[9px] aria-[checked=mixed]:[&>span>span]:bg-primary-foreground",
 ].join(" ");
 
-function menuChoices({ resources, options, updateOptions }: Controls) {
-  const libraries = resources.knowledgeCollections ?? [];
-  const ids = libraries.map((library) => library.value);
-  const available = new Set(ids);
-  const selected = new Set(options.selectedKnowledgeCollectionIds.filter((id) => available.has(id)));
-  const documents = options.knowledgeDocumentIds ?? {};
-
-  // A document-scoped library counts as selected, but its checkbox remains mixed.
-  function choice(values: string[]) {
-    const count = values.filter((id) => selected.has(id)).length;
-    const all = values.every((id) => selected.has(id) && !documents[id]);
-    const toggle = () => {
-      const next = new Set(selected);
-      const knowledgeDocumentIds = { ...documents };
-      for (const id of values) {
-        if (all) next.delete(id);
-        else next.add(id);
-        delete knowledgeDocumentIds[id];
-      }
-      updateOptions({ selectedKnowledgeCollectionIds: [...next], knowledgeDocumentIds });
-    };
-    const checked = count > 0 && !all ? "indeterminate" : all;
-    return { count, all, checked, toggle } as const;
-  }
-
-  const connections = new Map<string, Library[]>();
-  for (const library of libraries) {
-    const { connectionKey, connectionName, providerId, providerName } = library;
-    const key = connectionKey ?? JSON.stringify([providerId ?? providerName, connectionName]);
-    const group = connections.get(key);
-    if (group) group.push(library);
-    else connections.set(key, [library]);
-  }
-  const groups = Array.from(connections, ([key, entries]) => {
-    const { connectionName, providerId, providerName } = entries[0];
-    return {
-      key,
-      name: connectionName ?? providerName ?? "知识库",
-      providerId,
-      providerName,
-      ...choice(entries.map(({ value }) => value)),
-      items: entries.map((entry) => ({ ...entry, ...choice([entry.value]) })),
-    };
-  });
-  return { groups, total: libraries.length, ...choice(ids) };
-}
-
-function ProviderType({ group }: { group: Group }) {
-  if (!group.providerName) return null;
+function ProviderType({ providerId, providerName }: Library) {
+  const type = providerName || providerId;
+  if (!type) return null;
   const colors =
-    group.providerId === "builtin"
-      ? "bg-primary/9 text-primary"
-      : group.providerId === "http-search"
-        ? "bg-teal-500/10 text-teal-800 dark:text-teal-300"
-        : group.providerId === "weknora"
-          ? "bg-amber-500/10 text-amber-800 dark:text-amber-300"
-          : "bg-sky-500/10 text-sky-800 dark:text-sky-300";
+    providerId === "builtin"
+      ? "bg-primary/9 text-primary!"
+      : providerId === "http-search"
+        ? "bg-teal-500/10 text-teal-800! dark:text-teal-300!"
+        : providerId === "weknora"
+          ? "bg-amber-500/10 text-amber-800! dark:text-amber-300!"
+          : "bg-sky-500/10 text-sky-800! dark:text-sky-300!";
   return (
-    <span
-      className={"max-w-[45%] shrink-0 truncate rounded-[5px] px-1.5 py-0.5 text-[12px]/4 font-medium " + colors}
-      title={group.providerName}
-    >
-      {group.providerName}
+    <span className={"max-w-[32%] shrink-0 truncate rounded-[5px] px-1.5 py-0.5 text-xs/4 font-medium " + colors}>
+      {type}
     </span>
   );
 }
 
-function Back({ label, onBack }: { label: string; onBack: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onBack}
-      className="-ml-2 rounded-md p-1.5 text-muted-foreground hover:bg-muted"
-    >
-      <ChevronLeft className="size-4" />
-    </button>
-  );
-}
-
-function LibraryChoices({ group, onBack }: { group: Group; onBack?: () => void }) {
-  return (
-    <>
-      <div className={heading}>
-        {onBack && <Back label="返回供应商" onBack={onBack} />}
-        <h3 className="min-w-0 truncate text-[14px] font-semibold" title={group.name}>
-          {group.name}
-        </h3>
-        <ProviderType group={group} />
-        <button
-          type="button"
-          className="ml-auto shrink-0 py-1 text-[13px] font-medium text-primary hover:underline"
-          aria-label={(group.all ? "取消全选" : "全选") + group.name + "的知识库"}
-          onClick={group.toggle}
-        >
-          {group.all ? "取消全选" : "全选"}
-        </button>
-      </div>
-      <div role="group" aria-label={group.name + "的知识库"} className={list}>
-        {group.items.map((item) => (
-          <DropdownMenuCheckboxItem
-            key={item.value}
-            textValue={item.label}
-            title={[item.label, item.description].filter(Boolean).join(" · ")}
-            className={checkbox + " min-h-11 gap-2 py-2 pr-3 pl-9 focus:bg-muted"}
-            checked={item.checked}
-            onSelect={(event) => event.preventDefault()}
-            onCheckedChange={item.toggle}
-          >
-            <span className="min-w-0 flex-1 truncate text-[13.5px] text-foreground!">{item.label}</span>
-            {item.documentCount != null && (
-              <span className="shrink-0 text-xs font-normal text-muted-foreground!">{item.documentCount} 篇</span>
-            )}
-          </DropdownMenuCheckboxItem>
-        ))}
-      </div>
-    </>
-  );
-}
-
 export function ChatKnowledgeMenu({ controls, onBack }: { controls: Controls; onBack?: () => void }) {
-  const [level, setLevel] = useState<string>();
-  const [padding, setPadding] = useState<{ left: number; right: number }>();
-  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const { resources, options } = controls;
+  const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
-  const notice = controls.resources.knowledgeNotice;
-  const selection = menuChoices(controls);
-  const active = selection.groups.find((group) => group.key === level);
+  const search = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const Content = onBack ? DropdownMenuContent : DropdownMenuSubContent;
-  useEffect(() => {
-    if (!panel) {
-      setLevel(undefined);
-      return;
-    }
-    if (onBack) return;
-    const measure = () => {
-      const box = panel.getBoundingClientRect();
-      const left = panel.dataset.side === "left";
-      const rightSpace = window.innerWidth - box.right;
-      // Reserve the side occupied by the model menu. Drill down in place if space is tight.
-      if ((left ? box.left : rightSpace) < 322) setPadding(undefined);
-      else setPadding({ left: left ? 12 : box.left, right: left ? rightSpace : 12 });
-    };
-    const frame = requestAnimationFrame(measure);
-    window.addEventListener("resize", measure);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", measure);
-    };
-  }, [onBack, panel]);
+  const libraries = resources.knowledgeCollections ?? [];
+  const notice = resources.knowledgeNotice;
+  const needle = query.trim().toLowerCase();
+  const visible = needle
+    ? libraries.filter(({ label, connectionName, providerName, providerId }) =>
+        [label, connectionName, providerName || providerId].some((text) => text?.toLowerCase().includes(needle)),
+      )
+    : libraries;
 
-  function row(group: Group) {
-    const { key, name, providerName, count, checked, items } = group;
-    const title = [name, providerName].filter(Boolean).join(" · ");
-    const info = (
-      <>
-        <span className="min-w-0 truncate text-[14px] font-medium text-foreground!">{name}</span>
-        <ProviderType group={group} />
-        <span
-          className={
-            "ml-auto shrink-0 text-xs font-normal tabular-nums " + (count ? "text-primary" : "text-muted-foreground")
-          }
-        >
-          {count}/{items.length}
-        </span>
-      </>
-    );
-    const triggerClass =
-      "flex min-h-12 min-w-0 flex-1 cursor-pointer gap-2 bg-transparent py-2 pr-2 pl-10 text-foreground focus:bg-transparent focus:text-foreground data-open:bg-transparent data-open:text-foreground [&>svg]:ml-0 [&>svg]:text-muted-foreground!";
-    return (
-      <div
-        key={key}
-        className="relative flex rounded-[9px] hover:bg-muted focus-within:bg-muted has-data-[state=open]:bg-muted"
-      >
-        <DropdownMenuCheckboxItem
-          aria-label={[name, providerName, "全部知识库"].filter(Boolean).join("，")}
-          checked={checked}
-          textValue={name}
-          onSelect={(event) => event.preventDefault()}
-          onCheckedChange={group.toggle}
-          title={group.all ? "取消全选此供应商" : "全选此供应商"}
-          className={checkbox + " absolute! inset-y-0 left-0 z-10 w-10 p-0"}
-        />
-        {padding ? (
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger
-              className={triggerClass}
-              title={title}
-              textValue={name}
-              onPointerLeave={(event) => {
-                const next = event.relatedTarget;
-                if (
-                  next instanceof Element &&
-                  next.closest('[role="menu"]')?.id === event.currentTarget.getAttribute("aria-controls")
-                )
-                  event.preventDefault();
-              }}
-            >
-              {info}
-            </DropdownMenuSubTrigger>
-            <DropdownMenuPortal>
-              <DropdownMenuSubContent
-                className={menu + " w-[302px]"}
-                aria-label={name + "的知识库"}
-                sideOffset={10}
-                collisionPadding={{ ...padding, top: 12, bottom: 12 }}
-              >
-                <LibraryChoices group={group} />
-              </DropdownMenuSubContent>
-            </DropdownMenuPortal>
-          </DropdownMenuSub>
-        ) : (
-          <DropdownMenuItem
-            title={title}
-            className={triggerClass}
-            textValue={name}
-            aria-haspopup="menu"
-            onSelect={(event) => {
-              event.preventDefault();
-              setLevel(key);
-            }}
-          >
-            {info}
-            <ChevronRight className="size-4" />
-          </DropdownMenuItem>
-        )}
-      </div>
-    );
+  const available = new Set(libraries.map(({ value }) => value));
+  const selected = new Set(options.selectedKnowledgeCollectionIds.filter((id) => available.has(id)));
+  const documents = options.knowledgeDocumentIds ?? {};
+  const full = ({ value }: Library) => selected.has(value) && !documents[value];
+  const all = visible.every(full);
+  const outside = needle ? selected.size - visible.filter(({ value }) => selected.has(value)).length : 0;
+
+  function toggle(items: Library[]) {
+    const remove = items.every(full);
+    const next = new Set(selected);
+    const knowledgeDocumentIds = { ...documents };
+    for (const { value } of items) {
+      if (remove) next.delete(value);
+      else next.add(value);
+      // Only an explicit change to this library can replace a document selection.
+      delete knowledgeDocumentIds[value];
+    }
+    controls.updateOptions({ selectedKnowledgeCollectionIds: [...next], knowledgeDocumentIds });
+  }
+
+  function filter(value: string) {
+    setQuery(value);
+    list.current?.scrollTo(0, 0);
+  }
+
+  function clear() {
+    filter("");
+    search.current?.focus();
+  }
+
+  // Radix normally moves focus between menu items as the pointer travels.
+  function keepSearchFocus(event: PointerEvent) {
+    if (document.activeElement === search.current) event.preventDefault();
   }
 
   return (
     <Content
-      ref={setPanel}
       collisionPadding={onBack ? 10 : { top: 10, bottom: 64, left: 10, right: 10 }}
       sideOffset={onBack ? 5 : 13}
-      className={menu + " w-[min(334px,calc(100vw-24px))]"}
+      className="flex max-h-[min(448px,var(--radix-dropdown-menu-content-available-height))] w-[min(404px,calc(100vw-24px))] flex-col overflow-hidden rounded-2xl p-0"
       onEscapeKeyDown={(event) => {
-        if (active || onBack) {
+        if (event.isComposing) event.preventDefault();
+        else if (query || onBack) {
           event.preventDefault();
-          if (active) setLevel(undefined);
+          if (query) clear();
           else onBack?.();
         }
       }}
     >
-      {active ? (
-        <LibraryChoices group={active} onBack={() => setLevel(undefined)} />
-      ) : (
-        <section aria-label="会话知识库" className="flex min-h-0 flex-col">
-          <div className={heading}>
-            {onBack && <Back label="返回对话设置" onBack={onBack} />}
-            <h2 className="text-[15px] font-semibold">知识库</h2>
-            <span role="status" className="mr-auto text-[12.5px] text-muted-foreground">
-              已选 {selection.count} 个
-            </span>
+      <section aria-label="会话知识库" className="flex min-h-0 flex-col">
+        <div className="flex h-12 shrink-0 items-center gap-2.5 px-4 whitespace-nowrap max-[360px]:gap-1.5 max-[360px]:pr-3">
+          {onBack && (
             <button
               type="button"
-              className="shrink-0 py-1 text-[13px] text-muted-foreground hover:text-foreground"
-              aria-label="刷新知识库"
-              disabled={refreshing}
-              onClick={async () => {
-                setRefreshing(true);
-                try {
-                  await controls.refreshResources();
-                } finally {
-                  setRefreshing(false);
+              aria-label="返回对话设置"
+              onClick={onBack}
+              className="-mr-2 -ml-4 grid size-11 shrink-0 place-items-center text-muted-foreground hover:text-foreground"
+            >
+              <ChevronLeft className="size-4" />
+            </button>
+          )}
+          <h2 className="text-[15px] font-semibold">知识库</h2>
+          <span role="status" className="mr-auto truncate text-[12.5px] text-muted-foreground tabular-nums">
+            已选 {selected.size} 个
+          </span>
+          <button
+            type="button"
+            className="h-11 shrink-0 cursor-pointer text-[13px] text-muted-foreground hover:text-foreground disabled:cursor-wait"
+            aria-label="刷新知识库"
+            disabled={refreshing}
+            onClick={async () => {
+              setRefreshing(true);
+              try {
+                await controls.refreshResources();
+              } finally {
+                setRefreshing(false);
+              }
+            }}
+          >
+            {refreshing ? "刷新中…" : "刷新"}
+          </button>
+          {visible.length > 0 && (
+            <button
+              type="button"
+              className="h-11 shrink-0 cursor-pointer text-[13px] font-medium text-primary hover:underline"
+              onClick={() => toggle(visible)}
+            >
+              {all ? (needle ? "取消全选结果" : "取消全选") : "全选 " + visible.length + (needle ? " 个结果" : " 个库")}
+            </button>
+          )}
+        </div>
+        <div className="mx-3 mb-1 flex h-9 shrink-0 items-center gap-2 rounded-[9px] border border-border/70 bg-muted/50 pl-2.5 text-muted-foreground focus-within:border-primary/60 focus-within:bg-popover focus-within:ring-2 focus-within:ring-primary/10 max-md:h-11">
+          <Search className="size-4 shrink-0" aria-hidden="true" />
+          <input
+            ref={search}
+            aria-label="搜索知识库"
+            placeholder="搜索知识库名称、供应商或类型"
+            autoComplete="off"
+            spellCheck={false}
+            value={query}
+            onChange={(event) => filter(event.target.value)}
+            onKeyDown={(event) => {
+              // Keep Radix typeahead and submenu navigation out of text editing.
+              event.stopPropagation();
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "ArrowDown") {
+                event.preventDefault();
+                list.current?.querySelector<HTMLElement>('[role="menuitemcheckbox"]')?.focus();
+              }
+              if (event.key === "Enter") event.preventDefault();
+            }}
+            className="h-full min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground max-md:text-base"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label="清空搜索"
+              onClick={clear}
+              className="grid h-full w-9 cursor-pointer place-items-center hover:text-foreground max-md:w-11"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+        {notice && (
+          <p role="status" className="shrink-0 px-4 py-2 text-xs text-muted-foreground">
+            {notice}
+          </p>
+        )}
+        <div
+          ref={list}
+          className="min-h-0 overflow-y-auto overscroll-contain p-1.5"
+          // Keep the search field stationary when the menu opens above the composer.
+          style={{ height: libraries.length ? `calc(${libraries.length} * 2.75rem + 0.75rem)` : undefined }}
+        >
+          {visible.map((item, index) => (
+            <DropdownMenuCheckboxItem
+              key={item.value}
+              textValue={item.label}
+              title={[
+                item.label,
+                item.connectionName,
+                item.providerName || item.providerId,
+                item.description,
+                item.documentCount != null && item.documentCount + " 篇",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              className={checkbox + " min-h-11 gap-2 py-2 pr-2.5 pl-9 hover:bg-muted focus:bg-muted"}
+              checked={selected.has(item.value) && !full(item) ? "indeterminate" : full(item)}
+              onSelect={(event) => event.preventDefault()}
+              onCheckedChange={() => toggle([item])}
+              onPointerMove={keepSearchFocus}
+              onPointerLeave={keepSearchFocus}
+              onKeyDown={(event) => {
+                if (index === 0 && event.key === "ArrowUp") {
+                  event.preventDefault();
+                  search.current?.focus();
                 }
               }}
             >
-              {refreshing ? "刷新中…" : "刷新"}
-            </button>
-            {selection.total > 0 && (
-              <button
-                type="button"
-                className="shrink-0 rounded-md py-1 text-[13px] font-medium text-primary hover:underline"
-                onClick={selection.toggle}
-              >
-                {selection.all ? "取消全选" : "全选 " + selection.total + " 个库"}
-              </button>
-            )}
-          </div>
-          {notice && (
-            <p role="status" className={selection.total ? "px-4 pt-2 text-xs text-muted-foreground" : status}>
-              {notice}
-            </p>
+              <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-foreground!">{item.label}</span>
+              {item.connectionName && (
+                <span className="max-w-[28%] shrink-0 truncate text-[12.5px] text-muted-foreground!">
+                  {item.connectionName}
+                </span>
+              )}
+              <ProviderType {...item} />
+            </DropdownMenuCheckboxItem>
+          ))}
+          {outside > 0 && visible.length > 0 && (
+            <p className="px-2.5 py-2.5 text-xs text-muted-foreground">另有 {outside} 个已选库未显示</p>
           )}
-          <div className={list}>
-            {selection.groups.map(row)}
-            {!selection.total && !notice && <p className={status}>暂无可选知识库</p>}
-          </div>
-        </section>
-      )}
+          {!visible.length && (needle || !notice) && (
+            <div
+              role="status"
+              className="flex min-h-11 items-center justify-center gap-2 text-[13px] text-muted-foreground"
+            >
+              {needle ? (
+                <>
+                  没有找到知识库
+                  <button type="button" className="h-11 cursor-pointer text-primary hover:underline" onClick={clear}>
+                    清空关键词
+                  </button>
+                </>
+              ) : (
+                "暂无可选知识库"
+              )}
+            </div>
+          )}
+        </div>
+      </section>
     </Content>
   );
 }
