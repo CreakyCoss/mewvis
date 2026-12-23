@@ -41,7 +41,11 @@ async function setup(
       return;
     }
     const vectors = input.input.map(() =>
-      control.response === "zero" ? [0, 0, 0] : [1, 0, 0],
+      control.response === "zero"
+        ? [0, 0, 0]
+        : control.response === "partial"
+          ? [0.6, 0.8, 0]
+          : [1, 0, 0],
     );
     if (provider === "ollama") res.end(JSON.stringify({ embeddings: vectors }));
     else
@@ -222,6 +226,25 @@ test("HTTP failures and invalid vector responses cannot overwrite published docu
       "old archive",
     );
   }
+});
+
+test("HTTP embedding rejects thresholds outside the cosine range", async (t) => {
+  await rejectsCode(
+    setup(t, "ollama", { minSimilarity: 1.01 }),
+    "INVALID_ARGUMENT",
+  );
+});
+
+test("HTTP embedding thresholds filter the original cosine before RRF", async (t) => {
+  const { service, control } = await setup(t, "ollama", { minSimilarity: 0.7 });
+  const base = await service.bases.create({ name: "base" });
+  await importText(service, base, [{ title: "notes", text: "archive" }]);
+  const query = { knowledgeBaseIds: [base.id], query: "record" };
+  assert.equal((await service.search(query)).hits.length, 1);
+  control.response = "partial";
+  const result = await service.search(query);
+  assert.deepEqual(result.hits, []);
+  assert.deepEqual(result.diagnostics.warnings, []);
 });
 
 test("query HTTP deadlines are separate from document indexing and fallback is visible", async (t) => {

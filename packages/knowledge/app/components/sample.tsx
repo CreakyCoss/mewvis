@@ -1,97 +1,142 @@
-import { useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Input } from "design-system/components/ui/input";
-import { FileText, Search } from "lucide-react";
+import { FileText, Search, SearchX, X } from "lucide-react";
+import { sampleDocuments } from "./sample-documents.js";
+import { createSampleSearch, sampleQueries } from "./sample-search.js";
 
-const examples = [
-  {
-    title: "发布流程",
-    sections: [
-      ["上线前检查", "每周三发布新版本。先确认验收清单，再分阶段扩大范围。"],
-      [
-        "灰度发布",
-        "先向内部成员开放新版本，观察 30 分钟。运行稳定后，再将灰度范围扩大到 10% 的用户。",
-      ],
-      ["回滚条件", "关键指标异常时，暂停发布并恢复上一个稳定版本。"],
-    ],
-  },
-  {
-    title: "设计规范",
-    sections: [
-      ["交付设计稿", "设计文件按产品和模块归档，保留最新版本和变更记录。"],
-      [
-        "组件选择",
-        "优先使用设计系统中的组件。新组件需覆盖默认、悬停、禁用和加载状态。",
-      ],
-      ["验收清单", "检查浅色和深色主题，确认键盘和窄屏操作顺畅。"],
-    ],
-  },
-  {
-    title: "迭代纪要",
-    sections: [
-      ["本周进展", "完成了资料导入和检索体验的改版，周三安排灰度发布。"],
-      ["下周计划", "整理新成员手册中的常见问题，并补充示例文档。"],
-    ],
-  },
-] as const;
+// Merge overlapping CJK bigrams and keep identifiers on word boundaries.
+function highlight(text: string, terms: string[]) {
+  if (!terms.length) return text;
+  const words = terms.map((word) =>
+    /^[\w-]+$/.test(word) ? "\\b" + word + "\\b" : word,
+  );
+  const pattern = new RegExp("(?=(" + words.join("|") + "))", "giu");
+  const ranges: { start: number; end: number }[] = [];
+  for (const match of text.matchAll(pattern)) {
+    const start = match.index;
+    const end = start + match[1]!.length;
+    const last = ranges.at(-1);
+    if (last && last.end >= start) last.end = Math.max(last.end, end);
+    else ranges.push({ start, end });
+  }
+  const result = [];
+  let offset = 0;
+  for (const { start, end } of ranges) {
+    result.push(
+      text.slice(offset, start),
+      <mark key={start}>{text.slice(start, end)}</mark>,
+    );
+    offset = end;
+  }
+  return [...result, text.slice(offset)];
+}
 
 /** Local, read-only tour. It does not require or configure a service. */
 export function KnowledgeSample() {
-  const [query, setQuery] = useState("灰度");
+  const [query, setQuery] = useState("");
   const [selected, select] = useState("");
-  const hits = examples.filter((d) =>
-    [d.title, ...d.sections.flat()].some((value) =>
-      value.includes(query.trim()),
-    ),
-  );
+  const search = useMemo(createSampleSearch, []);
+  const { hits, terms } = search(query);
   const current = hits.find((d) => d.title === selected) ?? hits[0];
-  const mark = (text: string) =>
-    query.trim()
-      ? text.split(query.trim()).map((s, i) => (
-          <span key={i}>
-            {i > 0 && <mark>{query.trim()}</mark>}
-            {s}
-          </span>
-        ))
-      : text;
+  const reader = useRef<HTMLElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const changeQuery = (value: string) => {
+    setQuery(value);
+    select("");
+  };
+  const clear = () => {
+    changeQuery("");
+    input.current?.focus();
+  };
+  useLayoutEffect(() => {
+    const article = reader.current;
+    if (!article) return;
+    article.scrollTop = 0;
+    const first = article.querySelector("mark");
+    if (!first) return;
+    const bounds = article.getBoundingClientRect();
+    if (first.getBoundingClientRect().bottom > bounds.bottom) {
+      const section = first.closest("section") ?? first;
+      article.scrollTop = section.getBoundingClientRect().top - bounds.top - 16;
+    }
+  }, [current, query]);
+
   return (
     <div className="knowledge-sample">
-      <div>
-        <label>
-          <Search size={16} />
-          <Input
-            type="search"
-            value={query}
-            aria-label="搜索示例文档"
-            placeholder="搜索文档或正文"
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </label>
-        {hits.map((d) => (
+      <div className="sample-query">
+        <Search size={16} aria-hidden />
+        <Input
+          ref={input}
+          type="search"
+          value={query}
+          aria-label="搜索示例文档"
+          placeholder="输入问题、关键词或错误码"
+          maxLength={512}
+          onChange={(e) => changeQuery(e.target.value)}
+        />
+        {query && (
+          <button type="button" aria-label="清空检索" onClick={clear}>
+            <X size={15} />
+          </button>
+        )}
+      </div>
+      <div className="sample-queries">
+        <span>试试</span>
+        {sampleQueries.map((question) => (
           <button
-            key={d.title}
-            aria-pressed={d === current}
-            onClick={() => select(d.title)}
+            type="button"
+            key={question}
+            aria-pressed={query === question}
+            onClick={() => changeQuery(question)}
           >
-            <FileText size={16} />
-            {d.title}
+            {question}
           </button>
         ))}
       </div>
-      <article>
-        {current ? (
-          <>
-            <h2>{mark(current.title)}</h2>
+      {current ? (
+        <div className="sample-reader">
+          <div className="sample-sidebar">
+            <div role="status">
+              {query.trim() ? "匹配文档" : "全部文档"}
+              <span>
+                {query.trim() ? hits.length + " / " : ""}
+                {sampleDocuments.length}
+              </span>
+            </div>
+            <div className="sample-results" key={query}>
+              {hits.map((d) => (
+                <button
+                  type="button"
+                  key={d.title}
+                  aria-pressed={d === current}
+                  onClick={() => select(d.title)}
+                >
+                  <FileText size={15} />
+                  {d.title}
+                </button>
+              ))}
+            </div>
+          </div>
+          <article ref={reader} aria-label={current.title}>
+            <h2>{highlight(current.title, terms)}</h2>
             {current.sections.map(([title, text]) => (
               <section key={title}>
-                <h3>{mark(title)}</h3>
-                <p>{mark(text)}</p>
+                <h3>{highlight(title, terms)}</h3>
+                <p>{highlight(text, terms)}</p>
               </section>
             ))}
-          </>
-        ) : (
-          <p>没有找到匹配的示例文档。</p>
-        )}
-      </article>
+          </article>
+        </div>
+      ) : (
+        <div className="sample-empty" role="status">
+          <SearchX size={26} />
+          <strong>没有找到匹配的示例文档</strong>
+          <span>换个关键词，或试试上面的问题。</span>
+          <button type="button" onClick={clear}>
+            查看全部文档
+          </button>
+        </div>
+      )}
     </div>
   );
 }

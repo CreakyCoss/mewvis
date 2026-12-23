@@ -10,9 +10,14 @@ import type { ServiceLimits } from "./types.js";
 import { SqliteKnowledgeStore, type BaseRow, type ChunkRow } from "./store.js";
 import { abortable, cosine, normalized } from "../embeddings.js";
 import { checkSignal, fail, safeError, yieldTask } from "../../../util.js";
-import { matchQuery } from "../ingestion/text.js";
+import { keywordQuery } from "../../../keyword.js";
 import { metadataWhere } from "./filter.js";
-import { reciprocalRankFusion } from "../retrieval/ranking.js";
+import { distinctHits, reciprocalRankFusion } from "../retrieval/ranking.js";
+
+interface KeywordRow extends ChunkRow {
+  title_tokens: string;
+  body_tokens: string;
+}
 
 const hit = (
   chunk: KnowledgeChunk,
@@ -48,7 +53,8 @@ export class KnowledgeRetriever {
     if ((mode === "vector" || mode === "hybrid") && !this.embedding)
       fail("NOT_SUPPORTED", "Vector retrieval requires an embedding provider");
     const predicate = metadataWhere(input.filter),
-      terms = matchQuery(input.query),
+      query = mode === "vector" ? undefined : keywordQuery(input.query),
+      match = query?.terms.map((term) => `"${term}"`).join(" OR "),
       candidates = Math.min(500, Math.max(40, limit * 5));
     // Apply scope before keyword ranking, vector limits and fusion, including large selections.
     if (input.documentIds) {
@@ -120,16 +126,20 @@ export class KnowledgeRetriever {
       checkSignal(signal);
       try {
         const base = this.store.base(initial.id);
-        const keywordRows =
-          mode !== "vector" && terms
-            ? this.store.all<ChunkRow>(
-                `SELECT c.id,c.data_json,d.summary_json,NULL AS vector,bm25(kb_fts,0,0,3,1) rank FROM kb_fts JOIN kb_chunks c ON c.id=kb_fts.chunk_id JOIN kb_documents d ON d.id=c.document_id AND d.base_id=c.base_id WHERE kb_fts MATCH ? AND c.base_id=? AND (${predicate.sql}) ORDER BY rank,c.id LIMIT ?`,
-                terms,
-                base.id,
-                ...predicate.params,
-                candidates,
-              )
-            : [];
+        const keywordRows = match
+          ? this.store.all<KeywordRow>(
+              `SELECT c.id,c.data_json,d.summary_json,NULL AS vector,
+                      kb_fts.title_tokens,kb_fts.body_tokens,bm25(kb_fts,0,0,3,1) rank
+               FROM kb_fts JOIN kb_chunks c ON c.id=kb_fts.chunk_id
+               JOIN kb_documents d ON d.id=c.document_id AND d.base_id=c.base_id
+               WHERE kb_fts MATCH ? AND c.base_id=? AND (${predicate.sql})
+               ORDER BY rank,c.id LIMIT ?`,
+              match,
+              base.id,
+              ...predicate.params,
+              candidates,
+            )
+          : [];
         let vectorHits: KnowledgeSearchHit[] = [];
         if (mode !== "keyword") {
           const exists = !!this.store.one(
@@ -178,8 +188,11 @@ export class KnowledgeRetriever {
                 ...predicate.params,
               );
               const scored: { row: ChunkRow; score: number }[] = [];
+              // RRF retains rank only, so filter on the model's cosine before fusion.
+              const minSimilarity = this.embedding!.minSimilarity ?? 0.3;
               for (const [i, row] of rows.entries()) {
-                scored.push({ row, score: cosine(q, row.vector!) });
+                const score = cosine(q, row.vector!);
+                if (score >= minSimilarity) scored.push({ row, score });
                 if (i > 0 && i % 128 === 0) await yieldTask(signal);
               }
               vectorHits = scored
@@ -202,16 +215,17 @@ export class KnowledgeRetriever {
             }
           }
         }
-        keyword.push(
-          ...keywordRows.map((row) =>
+        for (const row of keywordRows) {
+          if (!query?.accepts(row.title_tokens, row.body_tokens)) continue;
+          keyword.push(
             hit(
               this.store.chunkValue(row),
               Number(row.rank),
               "relevance",
               false,
             ),
-          ),
-        );
+          );
+        }
         vector.push(...vectorHits);
         targets.push({
           knowledgeBaseId: base.id,
@@ -239,7 +253,7 @@ export class KnowledgeRetriever {
             ? reciprocalRankFusion(keyword, vector)
             : keyword;
     return {
-      hits: results.slice(0, limit),
+      hits: distinctHits(results, limit),
       diagnostics: {
         status: targets.some((target) => target.status === "error")
           ? "partial"

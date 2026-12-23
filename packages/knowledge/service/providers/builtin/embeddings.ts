@@ -65,6 +65,19 @@ export function createEmbeddingProvider(
   config: KnowledgeEmbeddingConfiguration | undefined,
   options: BuiltinRuntimeOptions,
 ): KnowledgeEmbeddingProvider | undefined {
+  const minSimilarity =
+    options.embedding?.minSimilarity ?? config?.options?.minSimilarity;
+  if (
+    minSimilarity !== undefined &&
+    (typeof minSimilarity !== "number" ||
+      !Number.isFinite(minSimilarity) ||
+      minSimilarity < -1 ||
+      minSimilarity > 1)
+  )
+    fail(
+      "INVALID_ARGUMENT",
+      "minSimilarity must be a cosine value between -1 and 1",
+    );
   if (options.embedding) {
     if (config)
       fail(
@@ -81,6 +94,7 @@ export function createEmbeddingProvider(
     const provider = options.embedding;
     return Object.freeze({
       signature: provider.signature,
+      ...(minSimilarity !== undefined ? { minSimilarity } : {}),
       ...(provider.dimensions !== undefined
         ? { dimensions: provider.dimensions }
         : {}),
@@ -104,6 +118,7 @@ export function createEmbeddingProvider(
           "batchSize",
           "requestTimeoutMs",
           "queryTimeoutMs",
+          "minSimilarity",
           "documentPrefix",
           "queryPrefix",
           "includeTitle",
@@ -124,7 +139,7 @@ export function createEmbeddingProvider(
     256,
   );
   const documentTimeout = positive(settings.requestTimeoutMs, 60_000, 600_000),
-    queryTimeout = positive(settings.queryTimeoutMs, 10_000, 600_000);
+    queryTimeout = positive(settings.queryTimeoutMs, 25_000, 600_000);
   if (config.dimensions !== undefined) positive(config.dimensions, 1, 65_536);
   const endpoint = new URL(config.endpoint);
   // Keep the trimmed path outside URL: assigning "" to pathname restores "/".
@@ -150,6 +165,7 @@ export function createEmbeddingProvider(
   });
   return {
     signature,
+    ...(minSimilarity !== undefined ? { minSimilarity } : {}),
     ...(config.dimensions ? { dimensions: config.dimensions } : {}),
     async embed(documents, context) {
       const vectors: number[][] = [];

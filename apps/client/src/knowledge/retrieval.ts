@@ -30,6 +30,7 @@ export interface Directory {
 
 const maxHits = 8;
 const maxQuote = 2000;
+const retrievalTimeoutMs = 30_000;
 
 function checkSession(client: KnowledgeWorkspace, signal: AbortSignal) {
   signal.throwIfAborted();
@@ -228,7 +229,7 @@ export async function retrieveKnowledge(
   if (!ids.length || !query.trim()) return;
   cancel.throwIfAborted();
   const unavailable: ChatKnowledge = { citations: [], notice: "本轮未能检索所选知识库" };
-  const signal = AbortSignal.any([cancel, AbortSignal.timeout(5000)]);
+  const signal = AbortSignal.any([cancel, AbortSignal.timeout(retrievalTimeoutMs)]);
   try {
     const directory = await waitForShared(page, signal);
     const wanted = new Set(ids);

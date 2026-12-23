@@ -73,6 +73,24 @@ test("chat scopes identical base ids to selected connections, observes limits, c
   assert.ok(partial.citations.length && partial.citations.every((c) => c.library.startsWith("乙 / ")));
 });
 
+test("chat gives retrieval 30 seconds and a user stop interrupts the wait", async (t) => {
+  const pending = new Promise(() => {});
+  const deadline = new AbortController();
+  const timeout = t.mock.method(AbortSignal, "timeout", () => deadline.signal);
+  const ask = (signal) => retrieveKnowledge(pending, ["guide"], "报销", signal);
+  const stop = new AbortController();
+  const interrupted = ask(stop.signal);
+  assert.deepEqual(timeout.mock.calls[0].arguments, [30_000]);
+  stop.abort();
+  await assert.rejects(interrupted, { name: "AbortError" });
+
+  const timedOut = ask(new AbortController().signal);
+  deadline.abort();
+  const result = await timedOut;
+  assert.deepEqual(result.citations, []);
+  assert.ok(result.notice);
+});
+
 test("chat retrieves only selected bases, keeps readable excerpts and revalidates source identity", async (t) => {
   const { root, knowledge: k } = await setup(t);
   select(k);

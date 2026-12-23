@@ -30,7 +30,7 @@ export default defineProvider({
         type: "integer",
         minimum: 1,
         maximum: 2147483647,
-        default: 10000,
+        default: 30_000,
         title: "超时（毫秒）",
       },
       fields: {

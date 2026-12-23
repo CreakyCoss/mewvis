@@ -4,35 +4,6 @@ import type {
 } from "@mewvis/knowledge-sdk";
 import { hash } from "../../../util.js";
 
-const cjk =
-  /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu;
-const stop = new Set(Array.from("的了是在和与请问我你他她它这那有吗呢么什"));
-/** Shared index/query normalization. CJK unigrams and bigrams preserve short names and natural questions. */
-export function tokens(text: string, query = false): string[] {
-  const expanded = text
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(cjk, (run) => {
-      const chars = Array.from(run),
-        words: string[] = [];
-      for (let i = 0; i < chars.length; i++) {
-        if (!query || !stop.has(chars[i]!)) words.push(chars[i]!);
-        if (
-          i + 1 < chars.length &&
-          (!query || (!stop.has(chars[i]!) && !stop.has(chars[i + 1]!)))
-        )
-          words.push(chars[i]! + chars[i + 1]!);
-      }
-      return ` ${words.join(" ")} `;
-    });
-  const result = expanded.match(/[\p{L}\p{N}_]+/gu) ?? [];
-  return query ? [...new Set(result)].slice(0, 64) : result;
-}
-export const matchQuery = (query: string) =>
-  tokens(query, true)
-    .map((token) => `"${token.replaceAll('"', '""')}"`)
-    .join(" OR ");
-
 export interface Chunking {
   maxCharacters: number;
   overlapCharacters: number;

@@ -25,6 +25,8 @@ console.log(app.server.url);
 | `http-search` | `endpoint`、`serviceId`、`baseId`、`baseName` 等 | 可映射请求和结果字段的只读接口 |
 | `weknora` | `endpoint`、`apiKey`、`baseId`，可选 `allowImport` | 访问一个已有知识库，按需开放文件导入 |
 
+`http-search` 的请求超时默认为 30 秒，可通过连接的 `config.timeoutMs` 指定毫秒数。宿主聊天仍按[整轮检索时限](rag.md#一轮检索)取消未完成的请求。
+
 ### WeKnora
 
 ```ts
@@ -53,6 +55,7 @@ packages/knowledge/service/
   index.ts               创建单个服务，定义启动参数、服务接口与访问范围
   configuration.ts       启动配置与存储配置的校验入口
   access.ts              访问范围与操作授权
+  keyword.ts             离线示例与内置服务共用的分词和关键词筛选规则
   providers/
     registry.ts          默认服务商清单与隔离注册表
     definition.ts        注册项校验
@@ -334,7 +337,7 @@ SQLite 后端在指定目录创建 `knowledge.sqlite`，运行时可能出现 `-
 
 默认分块最长 1200 个 Unicode 码点、重叠 160 个码点，优先在句子、换行和空白边界分割。可通过 内置连接的 `config.chunkSize` 和 `config.chunkOverlap` 调整。每个片段保留标准文本中的半开字符范围和行号；提供 `locations` 时附带对应页码、章节等原始位置。提供页码范围时，分块在页面边界停止，不跨页重叠；PDF 逐页提取由 `providers/builtin/parsing` 的独立工作线程完成。
 
-索引文本采用 NFKC、小写及 CJK 单字/双字组合，查询使用相同规则并排除部分常见中文功能字。原文、元数据值和出处不随检索规范化改变。这提供中文自然问句与短名称的基本词法召回；当前不包含专业分词词典、同义词扩展、查询改写或 reranker。
+索引文本采用 NFKC、小写及 CJK 单字和双字组合。查询先按完整词去掉常见中英文问句用词，再取最多 64 个不同的检索词。多字查询忽略孤立的 CJK 单字，避免“天气”和“天数”仅因一个“天”字命中。直接搜索单字仍可命中。检索规范化不改变原文、元数据值和出处。
 
 入库在数据库事务之外完成分块、Embedding 与校验，随后一次事务写入成功文档、片段、向量并更新任务终态。替换失败的文档保持原有版本。批次导入允许部分成功，失败逐文档报告；整库或选中文档重建任一目标失败时不发布本次重建，继续提供上次可用索引。
 
@@ -357,7 +360,7 @@ const knowledge = await createKnowledgeService(
         endpoint: "https://embedding.example/v1",
         model: "embedding-model",
         credentialRef: "embedding-secret",
-        options: { batchSize: 32, queryTimeoutMs: 5000 },
+        options: { batchSize: 32, queryTimeoutMs: 25_000, minSimilarity: 0.3 },
       },
     },
   },
@@ -375,7 +378,8 @@ OpenAI-compatible 适配器调用 `/embeddings`，Ollama 调用 `/api/embed`；�
 | ------------------------------ | ----------------------------------------------------------------------------- |
 | `batchSize`                    | 云端 32、Ollama 1，最大 256；入库管线还会将工作分成最多 32 个片段的可取消批次 |
 | `requestTimeoutMs`             | 文档批次 60000 毫秒                                                           |
-| `queryTimeoutMs`               | 查询 10000 毫秒，独立于文档批次                                               |
+| `queryTimeoutMs`               | 查询 25000 毫秒，独立于文档批次，给宿主聊天的自动回退留出时间                  |
+| `minSimilarity`                | 默认 0.3，向量候选的最低余弦相似度，取值范围为 [-1, 1]                       |
 | `documentPrefix / queryPrefix` | 默认空字符串，由接入方按模型要求配置                                          |
 | `includeTitle`                 | 默认 false；开启时文档向量输入包含标题                                        |
 | `sendInputType`                | 默认 false；开启时发送 `input_type: document / query`，需供应商支持           |
@@ -386,9 +390,13 @@ OpenAI-compatible 适配器调用 `/embeddings`，Ollama 调用 `/api/embed`；�
 
 ## 检索、过滤与限制
 
-关键词召回使用 FTS5 BM25，按 SQLite 的较小值优先排序；不将负分做反向换算。向量召回对选定知识库及元数据范围内的向量计算精确余弦相似度，混合检索通过 RRF 融合排名。知识库范围与元数据条件都在取候选前应用，不先从全库截断再过滤。
+知识库、文档和元数据条件都在取候选前应用。关键词检索使用 FTS5 BM25，按 SQLite 的较小值优先排序。标题和正文命中的不同检索词各计一次，命中标题额外加一次。单词查询至少需要 1 次，2 至 3 个词需要 2 次，4 个词及以上需要 3 次。
 
-当前 SQLite 后端没有 ANN 索引，精确向量扫描适合有限规模本地资料。默认单库每次向量查询最多扫描 20000 个片段、估算数据量 128 MiB。超过限制时，显式 `vector / hybrid` 返回错误；`auto` 回退词法召回并在 `warnings` 中解释。没有通用相似度阈值，调用方应根据结果和出处判断是否适合用于回答。
+向量检索计算精确余弦相似度，在 RRF 融合排名前剔除低于 `minSimilarity` 的向量候选。关键词命中独立保留。建议用实际模型和业务问题校准阈值。进程内注入的向量提供方也可设置 `minSimilarity`，调整阈值无需重建索引。
+
+返回结果前，同一文档内正文完全相同或字符范围重叠达到较长片段 80% 的结果只保留排名较高的一条，沿用其原文位置。来自不同文档的相同正文仍保留各自的出处。
+
+当前 SQLite 后端没有 ANN 索引，精确向量扫描适合有限规模本地资料。默认单库每次向量查询最多扫描 20000 个片段、估算数据量 128 MiB。超过限制时，显式 `vector / hybrid` 返回错误，`auto` 回退词法召回并在 `warnings` 中解释。
 
 其他默认限制为：每次导入 100 份文档，每份 2000000 个码点，每库 100000 个片段；请求 JSON 16 MiB，单任务向量准备区 128 MiB；每次检索 100 个结果、64 个知识库、8192 码点查询；列表每页最多 100 项。可在内置连接的 `config.limits` 中调整导入文档数、每篇字符数、每库片段数和向量检索上限，具体字段见 `(await knowledge.providers.get("builtin")).configSchema`。
 

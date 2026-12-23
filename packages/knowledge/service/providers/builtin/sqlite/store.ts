@@ -21,7 +21,7 @@ import type {
 } from "@mewvis/knowledge-sdk";
 import type { PendingJob } from "./types.js";
 import { fail, hash, json, now } from "../../../util.js";
-import { tokens } from "../ingestion/text.js";
+import { tokens } from "../../../keyword.js";
 
 export interface BaseRow {
   id: string;

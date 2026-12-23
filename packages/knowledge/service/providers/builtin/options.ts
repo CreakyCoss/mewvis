@@ -17,6 +17,8 @@ export interface KnowledgeEmbeddingProvider {
   /** 向量空间的稳定标识，包含模型版本和输入格式，不含凭据。 */
   readonly signature: string;
   readonly dimensions?: number;
+  /** 此模型的最低余弦相似度，默认 0.3，调整后无需重建索引。 */
+  readonly minSimilarity?: number;
   embed(
     documents: readonly { readonly title: string; readonly text: string }[],
     context: {

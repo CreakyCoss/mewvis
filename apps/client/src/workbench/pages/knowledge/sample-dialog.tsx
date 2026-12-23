@@ -19,11 +19,11 @@ export function KnowledgeSampleDialog({ compact = false }: { compact?: boolean }
           {compact ? "体验示例" : "体验示例知识库"}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-4 overflow-y-auto sm:max-w-[52rem]">
         <DialogHeader>
           <DialogTitle>示例知识库</DialogTitle>
           <DialogDescription>
-            搜索示例文档，选择结果查看原文。仅在当前页面体验，不会创建连接或保存资料。
+            输入问题或关键词，选择匹配的文档查看原文。示例仅在本页检索，不会创建连接或保存资料。
           </DialogDescription>
         </DialogHeader>
         <KnowledgeSample />

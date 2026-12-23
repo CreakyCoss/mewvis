@@ -8,6 +8,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./keyword": {
+      "types": "./dist/keyword.d.ts",
+      "default": "./dist/keyword.js"
+    },
     "./server": {
       "types": "./dist/server/application.d.ts",
       "default": "./dist/server/application.js"

@@ -26,7 +26,7 @@ export function open(
     hitsKey = field("hits");
   if (queryKey === limitKey || titleKey === textKey)
     fail("INVALID_ARGUMENT", "Conflicting http-search field names");
-  const timeoutMs = positive(options.timeoutMs, 10_000, 2_147_483_647);
+  const timeoutMs = positive(options.timeoutMs, 30_000, 2_147_483_647);
 
   async function request(signal: AbortSignal, body?: string) {
     const token = await credential?.();
