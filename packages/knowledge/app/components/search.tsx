@@ -1,4 +1,11 @@
-import { useState, useEffect, useRef, useId, type ReactNode } from "react";
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useRef,
+  useId,
+  type ReactNode,
+} from "react";
 import {
   ArrowUpRight,
   BookOpenText,
@@ -17,6 +24,7 @@ import type {
   KnowledgeSearchHit,
   KnowledgeSearchMode,
 } from "@mewvis/knowledge-sdk";
+import { createSearchEvidence } from "../excerpts.js";
 import type { KnowledgeWorkspace } from "../pages/workspace.js";
 import { KnowledgeSelect, KnowledgeDialog } from "./layers.js";
 import { KnowledgeWelcome } from "./welcome.js";
@@ -222,7 +230,7 @@ function highlight(text: string, query: string, preview = false) {
     .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("|");
   const parts = text.split(new RegExp("(" + pattern + ")", "ig"));
-  // Keep the first match visible in the preview. Copy and navigation use the full hit.
+  // Keep the first match visible even within a long paragraph.
   if (preview && parts.length > 1) {
     const prefix = Array.from(parts[0]!.replace(/\s+/g, " "));
     parts[0] =
@@ -260,6 +268,14 @@ function SearchResults({
   preview = false,
 }: ReaderSearchProps & { preview?: boolean }) {
   const source = w.sourceFilter;
+  const canRead = w.can("documents.get");
+  const results = useMemo(() => {
+    const select = createSearchEvidence(w.submitted);
+    return (w.result?.hits ?? []).map((hit) => ({
+      hit,
+      target: canRead ? select(hit) : hit,
+    }));
+  }, [w.result, w.submitted, canRead]);
   if (w.searching)
     return (
       <p className="knowledge-query-hint" role="status">
@@ -276,7 +292,9 @@ function SearchResults({
   const { diagnostics, hits } = w.result;
   const sources = new Map(hits.map((hit) => [sourceKey(hit), hit.title]));
   const filtered =
-    source === "*" ? hits : hits.filter((hit) => source === sourceKey(hit));
+    source === "*"
+      ? results
+      : results.filter(({ hit }) => source === sourceKey(hit));
   return (
     <section className="knowledge-results" aria-label="检索结果">
       <div className="knowledge-search-summary" role="status">
@@ -312,17 +330,24 @@ function SearchResults({
           <p>试试更短的关键词，或换一种说法。</p>
         </div>
       )}
-      {filtered.map((hit) => {
-        const readable = !!hit.documentId && w.can("documents.get");
+      {filtered.map(({ hit, target }) => {
+        const readable = !!hit.documentId && canRead;
+        const clipped =
+          (target.location?.characters?.start ?? 0) >
+          (hit.location?.characters?.start ?? 0);
         const excerpt = (
           <>
             <span className="knowledge-hit-heading">
               <FileText size={16} />
               <strong>{hit.title}</strong>
             </span>
-            <small>{locationText(hit)}</small>
+            <small>{locationText(target)}</small>
             <span className="knowledge-hit-text">
-              {highlight(hit.text, w.submitted, preview && readable)}
+              {highlight(
+                (clipped ? "…" : "") + target.text,
+                w.submitted,
+                preview && readable,
+              )}
             </span>
           </>
         );
@@ -335,7 +360,7 @@ function SearchResults({
             }
           >
             {readable ? (
-              <button onClick={() => locate(hit)}>
+              <button onClick={() => locate(target)}>
                 {excerpt}
                 <span className="knowledge-locate">
                   {hit.location?.characters ? "定位到原文" : "打开文档"}{" "}

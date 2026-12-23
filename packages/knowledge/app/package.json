@@ -6,6 +6,10 @@
   "description": "Complete embeddable knowledge application and standalone web entry",
   "exports": {
     "./cli": "./dist/standalone/cli.js",
+    "./excerpts": {
+      "types": "./dist/excerpts.d.ts",
+      "default": "./dist/excerpts.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"

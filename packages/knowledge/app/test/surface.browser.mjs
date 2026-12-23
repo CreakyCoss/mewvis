@@ -321,6 +321,11 @@ test("directory selection only fills the form and the last active profile and ba
   await page.locator(".knowledge-hit button").first().click();
   await query.waitFor({ state: "detached" });
   await page.locator(".knowledge-document mark").first().waitFor();
+  assert.deepEqual(
+    await page.locator(".knowledge-document mark").allTextContents(),
+    ["员工可在内部平台查询年假余额。"],
+  );
+  await page.locator(".knowledge-document").getByText("申请流程").waitFor();
   await capture("narrow");
   assert.deepEqual(errors, []);
 });
@@ -463,10 +468,21 @@ test("manager actions target the chosen row and preserve the active workspace", 
     await page.evaluate(() => navigator.clipboard.readText()),
     attachment,
   );
+  await excerpt.locator("button").first().click();
+  await page.locator(".knowledge-document mark").first().waitFor();
+  assert.deepEqual(
+    await page.locator(".knowledge-document mark").allTextContents(),
+    ["核对文件类型。"],
+  );
+  await button("检索知识库").click();
   await dialog.getByRole("combobox", { name: "按来源筛选" }).click();
   await page.getByRole("option", { name: "归档说明" }).click();
   await dialog.locator(".knowledge-hit button").first().click();
   await page.locator(".knowledge-document blockquote mark").first().waitFor();
+  assert.deepEqual(
+    await page.locator(".knowledge-document mark").allTextContents(),
+    ["核对文件编号。"],
+  );
   await page.getByRole("heading", { name: "归档说明" }).waitFor();
   assert.equal(
     await page.locator(".knowledge-document .knowledge-list-line").innerText(),

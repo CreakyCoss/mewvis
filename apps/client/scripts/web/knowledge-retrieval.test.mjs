@@ -11,7 +11,8 @@ import { waitJob } from "../../../../packages/knowledge/service/test/helpers.mjs
 // Use real SDK/HTTP connections. Only the window's current session is supplied by the test.
 const { outputFiles } = await build({
   stdin: {
-    contents: 'export * from "./retrieval";export {select} from "./connection"',
+    contents:
+      'export * from "./retrieval";export {select} from "./connection"; export {buildAgentPrompt} from "../chat/desktop/context"',
     resolveDir: fileURLToPath(new URL("../../src/knowledge/", import.meta.url)),
   },
   format: "esm",
@@ -35,9 +36,8 @@ const { outputFiles } = await build({
     },
   ],
 });
-const { knowledgeDirectory, listKnowledgeDocuments, retrieveKnowledge, loadCitation, select } = await import(
-  "data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64")
-);
+const { knowledgeDirectory, listKnowledgeDocuments, retrieveKnowledge, loadCitation, select, buildAgentPrompt } =
+  await import("data:text/javascript;base64," + Buffer.from(outputFiles[0].contents).toString("base64"));
 
 test("chat scopes identical base ids to selected connections, observes limits, cancellation and partial failures", async (t) => {
   const { knowledge: k } = await setup(t, { serviceOptions: { fetch: searchFetch } });
@@ -127,6 +127,53 @@ test("chat retrieves only selected bases, keeps readable excerpts and revalidate
   assert.match(evidence.text, /小明/);
   select(k, { mode: "external", endpoint: "https://example.invalid" });
   await assert.rejects(loadCitation(ref, signal, page));
+});
+
+test("chat sends bounded context and locates a single original paragraph across overlapping chunks", async (t) => {
+  const { root, knowledge: k } = await setup(t);
+  select(k);
+  const directory = join(root, "passages");
+  await mkdir(directory);
+  const { id } = await k.connections.create({
+    name: "本地",
+    provider: "builtin",
+    config: { directory, chunkSize: 360, chunkOverlap: 150 },
+  });
+  const kb = await k.open(id);
+  const query = "蓝色信封交给了谁";
+  const answer = "林岑把蓝色信封交给了许知遥。";
+  const before = ("🌙".repeat(28) + "。\n").repeat(9);
+  const text = before + answer + "\n" + ("晚".repeat(28) + "。\n").repeat(16);
+  try {
+    const { id: knowledgeBaseId } = await kb.bases.create({ name: "手稿" });
+    await waitJob(kb, await kb.documents.import({ knowledgeBaseId, documents: [{ title: "第一章.md", text }] }));
+    const raw = await kb.search({ knowledgeBaseIds: [knowledgeBaseId], query });
+    assert.equal(raw.hits.length, 2);
+    const page = knowledgeDirectory();
+    const signal = new AbortController().signal;
+    const target = (await page).targets[0].option.value;
+    const result = await retrieveKnowledge(page, [target], query, signal);
+    assert.equal(result.citations.length, 1);
+    const ref = result.citations[0];
+    const quote = Array.from(ref.text);
+    assert.ok(quote.length > answer.length && quote.length <= 400);
+    assert.equal(ref.text, Array.from(text).slice(ref.document.start, ref.document.end).join(""));
+    const prompt = buildAgentPrompt("", { blocks: [], skills: [], tools: [], agent: null }, result);
+    assert.ok(prompt.requestContext.includes(ref.text));
+    assert.ok(!prompt.requestContext.includes(before));
+    const { document, evidence } = await loadCitation(ref, signal, page);
+    assert.equal(document.text, text);
+    assert.equal(evidence.text, answer);
+    assert.deepEqual(evidence.location.characters, { start: 270, end: 270 + answer.length });
+    assert.equal(ref.location, "第 10–10 行");
+    const historic = structuredClone(ref);
+    delete historic.document.focus;
+    assert.equal((await loadCitation(historic, signal, page)).evidence.text, ref.text);
+    ref.document.focus.start = ref.document.start - 1;
+    await assert.rejects(loadCitation(ref, signal, page), /引用位置无效/);
+  } finally {
+    await kb.close();
+  }
 });
 
 test("document selection lists real titles and limits ranking to the chosen documents in each base", async (t) => {

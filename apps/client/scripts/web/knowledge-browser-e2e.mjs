@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { importText, waitJob } from "../../../../packages/knowledge/service/test/helpers.mjs";
 import { Knowledge } from "@mewvis/knowledge-sdk";
+import { createExcerptSelector } from "@mewvis/knowledge-app/excerpts";
 import { startServer } from "../../../server/dist/server.js";
 import { testPort } from "../../../server/test/support/port.mjs";
 
@@ -230,8 +231,12 @@ try {
     await click("检索");
     await page.locator(".knowledge-hit").first().waitFor();
     await capture("managed");
-    await page.keyboard.press("Escape");
+    await page.locator(".knowledge-hit button").first().click();
     await page.locator(".knowledge-reader-search").waitFor({ state: "detached" });
+    const marks = page.locator(".knowledge-document mark");
+    await marks.first().waitFor();
+    assert.deepEqual(await marks.allTextContents(), ["海鸥计划的资料归档联系人是林老师。"]);
+    await capture("reader-located");
     const before = connectionReads();
     await openSettings();
     await settings.getByLabel("本机端口").fill("12345");
@@ -400,12 +405,14 @@ try {
       const {
         hits: [hit],
       } = await kb.search({ knowledgeBaseIds: [base.id], query: "海鸥计划归档联系人" });
+      const excerpt = createExcerptSelector("海鸥计划归档联系人")(hit);
+      assert.ok(excerpt.focus);
       const citation = {
         target: binding[0],
         library: "本地资料 / 产品手册",
         title: hit.title,
-        text: hit.text,
-        document: { id: hit.documentId, revision: hit.documentRevision, ...hit.location.characters },
+        text: excerpt.text,
+        document: { id: hit.documentId, revision: hit.documentRevision, ...excerpt.characters, focus: excerpt.focus },
       };
       const deliverables = await kb.bases.create({ name: "交付规范" });
       const imported = await waitJob(
@@ -455,7 +462,10 @@ try {
       await click("[R1]");
       await capture("citation");
       await click("定位到原文");
-      await page.getByRole("dialog").locator(".knowledge-document mark").first().waitFor();
+      const original = page.getByRole("dialog").locator(".knowledge-document");
+      await original.locator("mark").first().waitFor();
+      assert.deepEqual(await original.locator("mark").allTextContents(), ["海鸥计划的资料归档联系人是林老师。"]);
+      assert.match(await original.textContent(), /验收报告和最终交付清单/);
       await capture("original");
       await page.keyboard.press("Escape");
       const knowledgeMenu = page.getByRole("region", { name: "会话知识库" });

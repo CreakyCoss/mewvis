@@ -163,7 +163,14 @@ export type KnowledgeCitation = {
   title: string;
   text: string;
   location?: string;
-  document?: { id: string; revision: string; start: number; end: number };
+  document?: {
+    id: string;
+    revision: string;
+    /** Saved excerpt and optional highlight, both absolute Unicode code-point ranges. */
+    start: number;
+    end: number;
+    focus?: { start: number; end: number };
+  };
 };
 export type ChatKnowledge = {
   citations: KnowledgeCitation[];

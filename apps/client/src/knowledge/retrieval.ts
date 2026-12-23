@@ -1,4 +1,5 @@
 import { waitForShared } from "./wait";
+import { createExcerptSelector, focusedEvidence } from "@mewvis/knowledge-app/excerpts";
 import type { ChatKnowledge, ChatKnowledgeDocument, KnowledgeCitation } from "@mewvis/chat-contracts";
 import type { KnowledgeConnection, KnowledgeSearchHit, KnowledgeWorkspace } from "@mewvis/knowledge-sdk";
 import { getKnowledgeClient, knowledgeConnection } from "./connection";
@@ -29,7 +30,6 @@ export interface Directory {
 }
 
 const maxHits = 8;
-const maxQuote = 2000;
 const retrievalTimeoutMs = 30_000;
 
 function checkSession(client: KnowledgeWorkspace, signal: AbortSignal) {
@@ -182,8 +182,13 @@ export async function listKnowledgeDocuments(
   });
 }
 
-function citation(hit: KnowledgeSearchHit, target: Target): KnowledgeCitation {
-  const { page, section, lines, characters } = hit.location ?? {};
+function citation(
+  hit: KnowledgeSearchHit,
+  target: Target,
+  select: ReturnType<typeof createExcerptSelector>,
+): KnowledgeCitation {
+  const { page, section } = hit.location ?? {};
+  const { text, lines, characters, focus } = select(hit);
   const location = [
     page && "第 " + page + " 页",
     section?.join(" / "),
@@ -191,28 +196,19 @@ function citation(hit: KnowledgeSearchHit, target: Target): KnowledgeCitation {
   ]
     .filter(Boolean)
     .join(" · ");
-  const points = Array.from(hit.text.slice(0, 2 * maxQuote + 1)).slice(0, maxQuote);
-  const text = points.join("");
   return {
     target: target.option.value,
     library: target.option.connectionName + " / " + target.option.label,
     title: hit.title.slice(0, 300),
     text,
     location: location.slice(0, 400),
-    ...(target.readable &&
-    hit.documentId &&
-    hit.documentRevision &&
-    characters &&
-    points.length &&
-    (text === hit.text
-      ? characters.end - characters.start === points.length
-      : characters.end - characters.start > points.length)
+    ...(target.readable && hit.documentId && hit.documentRevision && characters
       ? {
           document: {
             id: hit.documentId,
             revision: hit.documentRevision,
-            start: characters.start,
-            end: characters.start + points.length,
+            ...characters,
+            ...(focus ? { focus } : {}),
           },
         }
       : {}),
@@ -280,7 +276,7 @@ export async function retrieveKnowledge(
             const target = group.find((t) => t.baseId === hit.knowledgeBaseId);
             if (!target || (documents && (!hit.documentId || !documents.includes(hit.documentId))))
               throw new Error("检索结果超出所选范围");
-            return citation(hit, target);
+            return { hit, target };
           }),
         };
       }),
@@ -289,10 +285,28 @@ export async function retrieveKnowledge(
     if (!rows.some(Boolean)) return unavailable;
     // Scores from different providers do not share a scale. Interleave by rank.
     const citations: KnowledgeCitation[] = [];
+    const select = createExcerptSelector(text);
     for (let rank = 0; rank < maxHits; rank++) {
       for (const row of rows) {
-        const ref = row?.hits[rank];
-        if (ref && citations.length < maxHits) citations.push(ref);
+        if (citations.length >= maxHits) break;
+        const item = row?.hits[rank];
+        if (!item) continue;
+        const ref = citation(item.hit, item.target, select);
+        if (!ref.text) continue;
+        // Adjacent chunks can point at the same paragraph after narrowing.
+        const doc = ref.document;
+        if (
+          doc &&
+          citations.some((other) => {
+            const prev = other.document;
+            if (other.target !== ref.target || prev?.id !== doc.id || prev.revision !== doc.revision) return false;
+            const a = prev.focus ?? prev,
+              b = doc.focus ?? doc;
+            return a.start === b.start && a.end === b.end;
+          })
+        )
+          continue;
+        citations.push(ref);
       }
     }
     const partial = targets.length < wanted.size || rows.some((row) => !row || row.partial);
@@ -322,15 +336,18 @@ export async function loadCitation(ref: KnowledgeCitation, signal: AbortSignal, 
     )
       throw new Error("来源已变化");
     const document = await kb.documents.get({ knowledgeBaseId: target.baseId, documentId: doc.id }, { signal });
-    const evidence: KnowledgeSearchHit = {
-      id: "reference",
-      knowledgeBaseId: target.baseId,
-      documentId: doc.id,
-      documentRevision: doc.revision,
-      text: ref.text,
-      title: ref.title,
-      location: { characters: { start: doc.start, end: doc.end } },
-    };
+    const evidence = focusedEvidence(
+      {
+        id: "reference",
+        knowledgeBaseId: target.baseId,
+        documentId: doc.id,
+        documentRevision: doc.revision,
+        text: ref.text,
+        title: ref.title,
+        location: { characters: { start: doc.start, end: doc.end } },
+      },
+      doc.focus,
+    );
     return { document, evidence };
   });
 }
