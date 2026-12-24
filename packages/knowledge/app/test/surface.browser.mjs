@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm, mkdir, readdir } from "node:fs/promises";
+import { mkdtemp, rm, mkdir, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -245,9 +245,79 @@ test("directory selection only fills the form and the last active profile and ba
   await capture("reader");
   await button("任务").click();
   await page.getByRole("heading", { name: "最近任务" }).waitFor();
-  await page.getByRole("button", { name: "详情" }).first().waitFor();
+  const tasks = page.getByRole("complementary", { name: "任务" });
+  const summary = tasks.getByRole("button", { name: /导入文档/ }).first();
+  await summary.getByText("员工休假制度").waitFor();
+  const assertTaskAlignment = async () => {
+    const centers = await summary.evaluate((row) =>
+      [
+        ".knowledge-job-marker",
+        ".knowledge-job-summary",
+        "time",
+        ".knowledge-job-toggle",
+      ].map((selector) => {
+        const box = row.querySelector(selector).getBoundingClientRect();
+        return box.y + box.height / 2;
+      }),
+    );
+    assert.ok(Math.max(...centers) - Math.min(...centers) < 1);
+  };
+  await assertTaskAlignment();
+  await tasks.getByRole("heading", { name: "今天" }).waitFor();
+  assert.doesNotMatch(await summary.innerText(), /失败 0|跳过 0/);
+  assert.equal(await summary.getAttribute("aria-expanded"), "false");
+  const pane = await page.locator(".knowledge-reader-pane").boundingBox();
+  assert.ok(pane.x + pane.width <= (await tasks.boundingBox()).x + 1);
+  await summary.click();
+  await tasks.getByText("成功", { exact: true }).waitFor();
+  assert.equal(await summary.getAttribute("aria-expanded"), "true");
+  await button("刷新任务").click();
+  const copyId = button("复制任务 ID");
+  await copyId.waitFor();
   await doc.waitFor();
   await capture("tasks");
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: undefined,
+    }),
+  );
+  await copyId.click();
+  const manualId = tasks.locator(".knowledge-job-detail code");
+  const expectedId = await manualId.innerText();
+  assert.ok(expectedId);
+  await page.evaluate(() => delete navigator.clipboard);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await copyId.click();
+  await button("已复制任务 ID").waitFor();
+  assert.equal(await summary.getAttribute("aria-expanded"), "true");
+  assert.equal(await manualId.count(), 0);
+  assert.equal(
+    await page.evaluate(() => navigator.clipboard.readText()),
+    expectedId,
+  );
+  await page.setViewportSize({ width: 320, height: 640 });
+  await assertTaskAlignment();
+  const copyBox = await tasks.locator(".knowledge-job-copy").boundingBox();
+  const timeBox = await summary.locator("time").boundingBox();
+  assert.ok(copyBox.x + copyBox.width <= timeBox.x);
+  assert.ok(
+    Math.abs(
+      copyBox.y + copyBox.height / 2 - (timeBox.y + timeBox.height / 2),
+    ) < 1,
+  );
+  assert.equal(
+    await tasks.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    true,
+  );
+  await summary.click();
+  assert.equal(await tasks.locator(".knowledge-job-detail").count(), 0);
+  assert.equal(await tasks.locator(".knowledge-job-copy").count(), 0);
+  await page.setViewportSize({ width: 800, height: 640 });
+  await button("收起任务栏").click({ position: { x: 10, y: 10 } });
+  await tasks.waitFor({ state: "detached" });
+  await page.setViewportSize({ width: 1050, height: 740 });
+  await button("任务").click();
   await button("关闭任务").click();
   await button("选择知识库").click();
   await button("添加连接").click();
@@ -328,6 +398,101 @@ test("directory selection only fills the form and the last active profile and ba
   await page.locator(".knowledge-document").getByText("申请流程").waitFor();
   await capture("narrow");
   assert.deepEqual(errors, []);
+});
+
+test("originals fill the workspace and switch between rendered Markdown and the unchanged file", async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), "knowledge-original-"));
+  const app = await startTestServer({
+    configuration: { provider: "builtin", config: { directory } },
+    port: 0,
+  });
+  t.after(async () => {
+    await app.close();
+    await rm(directory, { recursive: true, force: true });
+  });
+  const browser = await chromium.launch({
+    executablePath: process.env.MEWVIS_VIEW_TEST_CHROMIUM_EXECUTABLE,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage({
+    viewport: { width: 1050, height: 740 },
+  });
+  page.setDefaultTimeout(6000);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const name = "员工手册-年度课程报销流程及年度津贴使用须知.md";
+  const markdown = [
+    "# 课程报销",
+    "可报销 **3000 元**，申请编号 `EDU-28`。",
+    "## 申请流程",
+    "3. 创建报销单\n4. 附上凭证",
+    "> 财务审核通过后发放。",
+    "| 类型 | 报销比例 |\n| --- | ---: |\n| 线上课程 | 80% |",
+    "```js\nconst payment = Math.min(price * 0.8, limit);\n```",
+    "- [x] 提交申请",
+    "![课程图片](https://example.com/course.png)",
+  ].join("\n\n");
+  await page.goto(app.server.url);
+  await page.getByLabel("知识库名称").fill("员工手册");
+  await button("创建并进入").click();
+  await button("导入文档").first().click();
+  await page
+    .getByRole("dialog")
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name,
+      mimeType: "text/plain",
+      buffer: Buffer.from(markdown),
+    });
+  await button("开始导入").click();
+  await button("查看原件").click();
+  const reader = page.getByRole("dialog", { name, exact: true });
+  const body = reader.locator(".knowledge-original-body");
+  await body.getByRole("heading", { level: 1, name: "课程报销" }).waitFor();
+  assert.deepEqual(
+    await reader.boundingBox(),
+    await page.locator(".knowledge-root").boundingBox(),
+  );
+  assert.equal(await body.locator("strong").textContent(), "3000 元");
+  assert.equal(await body.locator("ol").getAttribute("start"), "3");
+  assert.equal(
+    await body.locator("blockquote").innerText(),
+    "财务审核通过后发放。",
+  );
+  assert.equal(
+    await body
+      .getByRole("cell", { name: "80%" })
+      .evaluate((el) => getComputedStyle(el).textAlign),
+    "right",
+  );
+  assert.equal(await body.getByRole("checkbox").isChecked(), true);
+  assert.equal(await body.locator("img").count(), 0);
+  assert.equal(
+    await body.getByRole("link", { name: "课程图片" }).getAttribute("href"),
+    "https://example.com/course.png",
+  );
+  await page.setViewportSize({ width: 375, height: 650 });
+  await page.emulateMedia({ colorScheme: "dark" });
+  for (const el of [reader, body, body.locator("pre")]) {
+    assert.equal(
+      await el.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      true,
+    );
+  }
+  await button("源码").click();
+  assert.equal(await body.locator("pre").textContent(), markdown);
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    button("下载原件").click(),
+  ]);
+  assert.equal(download.suggestedFilename(), name);
+  assert.equal(await readFile(await download.path(), "utf8"), markdown);
+  await button("预览").click();
+  await body.locator("pre code").waitFor();
+  await page.keyboard.press("Escape");
+  await reader.waitFor({ state: "detached" });
+  assert.ok(
+    await button("查看原件").evaluate((el) => document.activeElement === el),
+  );
 });
 
 test("manager actions target the chosen row and preserve the active workspace", async (t) => {
@@ -470,6 +635,16 @@ test("manager actions target the chosen row and preserve the active workspace", 
   );
   await excerpt.locator("button").first().click();
   await page.locator(".knowledge-document mark").first().waitFor();
+  assert.deepEqual(
+    await page.locator(".knowledge-document mark").allTextContents(),
+    ["核对文件类型。"],
+  );
+  await button("查看原件").click();
+  assert.equal(
+    await dialog.locator(".knowledge-original-text").textContent(),
+    attachment,
+  );
+  await page.keyboard.press("Escape");
   assert.deepEqual(
     await page.locator(".knowledge-document mark").allTextContents(),
     ["核对文件类型。"],

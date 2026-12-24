@@ -1,6 +1,7 @@
 import "./styles/surface.css";
 import "./styles/workspace.css";
 import "./styles/components.css";
+import "./styles/original.css";
 import "./styles/manager.css";
 import "./styles/welcome.css";
 import "./styles/search.css";

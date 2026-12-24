@@ -261,8 +261,22 @@ try {
     await page.keyboard.press("Escape");
     await click("查看原件");
     await page.waitForFunction(() => document.querySelector(".knowledge-original-body canvas")?.width > 300);
+    const pdfBody = page.locator(".knowledge-original-body");
+    const pdfWidth = await pdfBody.locator("canvas").evaluate((el) => el.clientWidth);
+    await click("放大");
+    await page.waitForFunction(
+      (w) => document.querySelector(".knowledge-original-body canvas").clientWidth > w,
+      pdfWidth,
+    );
+    await click("重置缩放");
+    await page.waitForFunction(
+      (w) => document.querySelector(".knowledge-original-body canvas").clientWidth === w,
+      pdfWidth,
+    );
+    await pdfBody.evaluate((el) => el.scrollTo(0, el.scrollHeight));
     await click("下一页");
     await page.getByRole("img", { name: "PDF 第 2 页" }).waitFor();
+    await page.waitForFunction(() => document.querySelector(".knowledge-original-body").scrollTop === 0);
     await capture("pdf");
     await page.getByRole("dialog").getByRole("button", { name: "关闭", exact: true }).click();
     const assets = await readdir(new URL("../../dist/assets/", import.meta.url));

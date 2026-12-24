@@ -7,9 +7,10 @@ type MarkdownProps = {
   className?: string;
   inverted?: boolean;
   renderText?: (text: string) => ReactNode;
+  renderImage?: (src: string | undefined, alt: string) => ReactNode;
 };
 
-const MarkdownComponent = ({ content, className, inverted = false, renderText }: MarkdownProps) => {
+const MarkdownComponent = ({ content, className, inverted = false, renderText, renderImage }: MarkdownProps) => {
   const prose = (children: ReactNode) =>
     renderText ? Children.map(children, (child) => (typeof child === "string" ? renderText(child) : child)) : children;
   return (
@@ -36,7 +37,11 @@ const MarkdownComponent = ({ content, className, inverted = false, renderText }:
             </a>
           ),
           ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
-          ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
+          ol: ({ children, start }) => (
+            <ol start={start} className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">
+              {children}
+            </ol>
+          ),
           li: ({ children }) => <li className="pl-1">{prose(children)}</li>,
           blockquote: ({ children }) => (
             <blockquote
@@ -80,23 +85,32 @@ const MarkdownComponent = ({ content, className, inverted = false, renderText }:
               <table className="w-full border-collapse text-left text-xs">{children}</table>
             </div>
           ),
-          th: ({ children }) => (
-            <th className="border border-border bg-muted/60 px-2 py-1 font-medium">{prose(children)}</th>
+          th: ({ children, style }) => (
+            <th style={style} className="border border-border bg-muted/60 px-2 py-1 font-medium">
+              {prose(children)}
+            </th>
           ),
-          td: ({ children }) => <td className="border border-border px-2 py-1 align-top">{prose(children)}</td>,
+          td: ({ children, style }) => (
+            <td style={style} className="border border-border px-2 py-1 align-top">
+              {prose(children)}
+            </td>
+          ),
           h1: ({ children }) => <h1 className="mb-2 text-lg font-semibold last:mb-0">{children}</h1>,
           h2: ({ children }) => <h2 className="mb-2 text-base font-semibold last:mb-0">{children}</h2>,
           h3: ({ children }) => <h3 className="mb-2 text-sm font-semibold last:mb-0">{children}</h3>,
           h4: ({ children }) => <h4 className="mb-2 text-sm font-medium last:mb-0">{children}</h4>,
           hr: () => <hr className={inverted ? "my-3 border-primary-foreground/25" : "my-3 border-border"} />,
-          img: ({ alt, src }) => (
-            <img
-              src={src}
-              alt={alt ?? ""}
-              loading="lazy"
-              className="my-3 h-auto max-w-full rounded-xl border border-border/60"
-            />
-          ),
+          img: ({ alt, src }) =>
+            renderImage ? (
+              renderImage(src, alt ?? "")
+            ) : (
+              <img
+                src={src}
+                alt={alt ?? ""}
+                loading="lazy"
+                className="my-3 h-auto max-w-full rounded-xl border border-border/60"
+              />
+            ),
         }}
       >
         {content}

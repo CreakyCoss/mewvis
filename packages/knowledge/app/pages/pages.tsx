@@ -1,11 +1,5 @@
 import { KnowledgeMenu } from "../components/layers.js";
-import {
-  useCallback,
-  useState,
-  useRef,
-  useEffect,
-  type ReactNode,
-} from "react";
+import { useState, useRef, useEffect, type ReactNode } from "react";
 import {
   FileText,
   CircleCheck,
@@ -22,8 +16,6 @@ import {
   RefreshCw,
   Trash2,
   ArrowLeft,
-  LoaderCircle,
-  ListTodo,
   X,
   Download,
 } from "lucide-react";
@@ -43,17 +35,10 @@ import {
   TabsTrigger,
   TabsContent,
 } from "design-system/components/ui/tabs";
-import type { KnowledgeJob } from "@mewvis/knowledge-sdk";
 import type { KnowledgeWorkspace } from "./workspace.js";
 import { KnowledgeDocumentView } from "../components/reader.js";
-import {
-  activeStates,
-  formatTime,
-  jobLabels,
-  kindLabels,
-  locationText,
-} from "../components/helpers.js";
-import { useLoad } from "../components/resources.js";
+import { formatTime, locationText } from "../components/helpers.js";
+import { KnowledgeTasksPage } from "../components/tasks.js";
 
 export function KnowledgeEmpty({
   title,
@@ -173,7 +158,7 @@ function DocumentLabel({ title }: { title: string }) {
   const Icon = type === "PDF" ? FileType : type === "TXT" ? File : FileText;
   return (
     <>
-      <Icon size={17} data-format={type} />
+      <Icon size={17} />
       <span title={title}>
         {type ? title.slice(0, -type.length - 1) : title}
       </span>
@@ -680,165 +665,16 @@ export function KnowledgeWorkbench({
         </section>
       )}
       {w.view === "tasks" && w.can("jobs.list") && (
-        <KnowledgeTasksPage workspace={w} />
+        <>
+          <button
+            className="knowledge-tasks-backdrop"
+            aria-label="收起任务栏"
+            tabIndex={-1}
+            onClick={() => w.setView("workspace")}
+          />
+          <KnowledgeTasksPage workspace={w} />
+        </>
       )}
     </div>
-  );
-}
-
-function JobDetails({
-  workspace: w,
-  job,
-}: {
-  workspace: KnowledgeWorkspace;
-  job: KnowledgeJob;
-}) {
-  const loaded = useLoad(
-    useCallback(
-      (signal: AbortSignal) =>
-        w.client.jobs.get(
-          { knowledgeBaseId: job.knowledgeBaseId, jobId: job.id },
-          { signal },
-        ),
-      [w.client, job.id, job.updatedAt],
-    ),
-  );
-  const data = loaded.data ?? job;
-  return (
-    <div className="knowledge-job-detail">
-      <p>任务 ID：{job.id}</p>
-      {data.error && <p className="knowledge-error">{data.error.message}</p>}
-      {data.result?.documents.map((item, index) => (
-        <div key={index}>
-          <span>
-            {w.documents.items.find(
-              (document) => document.id === item.documentId,
-            )?.title ?? `资料 ${index + 1}`}
-          </span>
-          <strong
-            className={
-              item.status === "failed" ? "knowledge-error" : "knowledge-success"
-            }
-          >
-            {
-              { succeeded: "成功", skipped: "已跳过", failed: "失败" }[
-                item.status
-              ]
-            }
-          </strong>
-          {item.error && (
-            <p className="knowledge-error">{item.error.message}</p>
-          )}
-        </div>
-      ))}
-      {loaded.pending && <p>正在读取详情…</p>}
-    </div>
-  );
-}
-
-export function KnowledgeTasksPage({
-  workspace: w,
-}: {
-  workspace: KnowledgeWorkspace;
-}) {
-  const [expanded, setExpanded] = useState("");
-  const jobs = w.jobs.items;
-  return (
-    <aside className="knowledge-tasks" aria-label="任务">
-      <div className="knowledge-list-heading">
-        <h2>最近任务</h2>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="刷新任务"
-          onClick={w.refreshJobs}
-          disabled={w.jobs.pending}
-        >
-          <RefreshCw />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label="关闭任务"
-          onClick={() => w.setView("workspace")}
-        >
-          <X />
-        </Button>
-      </div>
-      {!jobs.length && (
-        <KnowledgeEmpty title={w.jobs.pending ? "正在读取任务…" : "还没有任务"}>
-          导入、删除和索引维护的处理进度会显示在这里。
-        </KnowledgeEmpty>
-      )}
-      {jobs.map((job) => (
-        <article className="knowledge-job" key={job.id}>
-          <div className="knowledge-job-heading">
-            <ListTodo size={22} />
-            <div>
-              <h3>{kindLabels[job.kind]}</h3>
-              <p>
-                {formatTime(job.createdAt)} · 已处理 {job.progress.processed} /{" "}
-                {job.progress.total ?? "—"} · 失败 {job.progress.failed} · 跳过{" "}
-                {job.progress.skipped}
-              </p>
-            </div>
-            <span
-              className={
-                job.state === "failed" ? "knowledge-error" : "knowledge-muted"
-              }
-            >
-              {activeStates.has(job.state) && (
-                <LoaderCircle size={14} className="knowledge-spin" />
-              )}
-              {jobLabels[job.state]}
-            </span>
-            {w.can("jobs.get") && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setExpanded(expanded === job.id ? "" : job.id)}
-              >
-                {expanded === job.id ? "收起" : "详情"}
-              </Button>
-            )}
-            {activeStates.has(job.state) &&
-              job.state !== "cancelling" &&
-              w.can("jobs.cancel") && (
-                <Button
-                  variant="outline"
-                  disabled={w.busy}
-                  onClick={() => {
-                    void w
-                      .run(async () =>
-                        w.accepted(
-                          await w.client.jobs.cancel(
-                            {
-                              knowledgeBaseId: job.knowledgeBaseId,
-                              jobId: job.id,
-                            },
-                            w.mutationOptions(),
-                          ),
-                        ),
-                      )
-                      .catch(() => {});
-                  }}
-                >
-                  取消任务
-                </Button>
-              )}
-          </div>
-          {expanded === job.id && <JobDetails workspace={w} job={job} />}
-        </article>
-      ))}
-      {w.jobs.hasMore && (
-        <Button
-          variant="outline"
-          onClick={() => void w.jobs.more()}
-          disabled={w.jobs.pending}
-        >
-          加载更多任务
-        </Button>
-      )}
-    </aside>
   );
 }

@@ -17,7 +17,7 @@ export function KnowledgeServiceBar({ managed, address, children, openExternal }
       className="flex h-[33px] shrink-0 items-center gap-1 border-t bg-background pr-2 pl-[18px] text-xs text-muted-foreground"
     >
       <span role="status" title={address} className="mr-auto flex min-w-0 items-center gap-2">
-        <span className="size-1.5 shrink-0 rounded-full bg-success" />
+        <span className="size-1.5 shrink-0 rounded-full bg-primary" />
         <span className="truncate">{managed ? "本地服务已连接" : "已有服务已连接"}</span>
       </span>
       <KnowledgeSampleDialog compact />

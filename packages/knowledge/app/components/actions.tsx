@@ -1,16 +1,11 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { X, CircleCheck, AlertCircle } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
 import { KnowledgeDialog } from "./layers.js";
 import { KnowledgeBaseDialog, KnowledgeImportDialog } from "./dialogs.js";
+import { OriginalViewer } from "./original-viewer.js";
 import type { KnowledgeWorkspace } from "../pages/workspace.js";
 import { errorText } from "./helpers.js";
-
-const OriginalViewer = lazy(() =>
-  import("./original-viewer.js").then((m) => ({
-    default: m.OriginalViewer,
-  })),
-);
 
 function Confirmation({ workspace: w }: { workspace: KnowledgeWorkspace }) {
   const [error, setError] = useState("");
@@ -176,9 +171,7 @@ export function WorkspaceDialogs({
         </KnowledgeDialog>
       )}
       {w.original && (
-        <Suspense fallback={null}>
-          <OriginalViewer file={w.original} onClose={w.closeOriginal} />
-        </Suspense>
+        <OriginalViewer file={w.original} onClose={w.closeOriginal} />
       )}
     </>
   );

@@ -213,7 +213,7 @@ export function ConnectionForm({
           </p>
         )}
         {tested && (
-          <p role="status" className="text-success">
+          <p role="status" className="text-primary">
             连接成功
           </p>
         )}

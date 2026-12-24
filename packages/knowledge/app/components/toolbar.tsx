@@ -69,6 +69,7 @@ export function WorkspaceActions({
           variant="ghost"
           size="sm"
           aria-label="任务"
+          aria-expanded={w.view === "tasks"}
           onClick={() => w.setView(w.view === "tasks" ? "workspace" : "tasks")}
         >
           <ListChecks />
