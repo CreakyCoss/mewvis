@@ -24,16 +24,15 @@ import {
 } from "../components/helpers.js";
 
 export type KnowledgeDialog =
-  | { kind: "create-base" }
   | { kind: "edit-base"; base: KnowledgeBase }
   | {
       kind: "import";
+      created?: boolean;
       base: KnowledgeBase;
       replace?: KnowledgeDocument;
       files?: readonly File[];
       text?: string;
     }
-  | { kind: "status" }
   | { kind: "search" }
   | {
       kind: "confirm";
@@ -44,7 +43,9 @@ export type KnowledgeDialog =
     };
 
 export function useKnowledgeWorkspace(props: WorkspaceProps) {
-  const { client, connectionId, initialBaseId, catalogOnly } = props;
+  const { client, connectionId, initialBaseId, onCatalogChange } = props;
+  const catalogOnly = !!onCatalogChange;
+  const importOnOpen = useRef(props.importOnOpen);
   const [original, setOriginal] = useState<OriginalFile>();
   const [view, setView] = useState<KnowledgeView>("workspace");
   // Management overlays the current reader. Only opening a base changes that selection.
@@ -55,7 +56,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const [documentId, setDocumentId] = useState("");
   const [basesVersion, setBasesVersion] = useState(0);
   const [contentVersion, setContentVersion] = useState(0);
-  const [probeVersion, setProbeVersion] = useState(0);
+  const [connectionVersion, setConnectionVersion] = useState(0);
   const [sidebar, setSidebar] = useState(true);
   const [dialog, setDialog] = useState<KnowledgeDialog>();
   const [notice, setNotice] = useState<{
@@ -76,10 +77,10 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const [searching, setSearching] = useState(false);
   const [evidence, setEvidence] = useState<KnowledgeSearchHit>();
   const searchController = useRef<AbortController | undefined>(undefined);
-  const refreshBases = useCallback(
-    () => setBasesVersion((value) => value + 1),
-    [],
-  );
+  const refreshBases = useCallback(() => {
+    setBasesVersion((value) => value + 1);
+    onCatalogChange?.();
+  }, [onCatalogChange]);
   const fail = useCallback(
     (error: unknown) => {
       if (
@@ -94,30 +95,25 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   );
   const connection = useLoad(
     useCallback(
-      async (signal: AbortSignal) => {
-        const [description, probe] = await Promise.all([
-          client.service.describe({ signal }),
-          client.service.probe({ signal }),
-        ]);
-        return { description, probe };
-      },
-      [client, probeVersion],
+      (signal: AbortSignal) => client.service.describe({ signal }),
+      [client],
     ),
+    connectionVersion,
   );
+  const description = connection.data;
   const baseLoader = useCallback(
     (input: Parameters<typeof client.bases.list>[0], signal: AbortSignal) =>
       client.bases.list(input, { signal }),
     [client],
   );
   const pages = usePages(
-    connection.data?.description.capabilities.methods.includes("bases.list")
+    !catalogOnly && description?.capabilities.methods.includes("bases.list")
       ? baseLoader
       : undefined,
     basesVersion,
-    connection.data?.description.capabilities.limits?.maxPageSize,
+    description?.capabilities.limits?.maxPageSize,
     { preservePages: true },
   );
-  const description = connection.data?.description;
   const bases = {
     ...pages,
     items: useMemo(
@@ -152,6 +148,12 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const base =
     listedBase ??
     (selectedBase.data?.id === baseId ? selectedBase.data : undefined);
+  useEffect(() => {
+    if (!importOnOpen.current || !base || base.id !== initialBaseId) return;
+    importOnOpen.current = false;
+    if (importModes(base.capabilities).available)
+      setDialog({ kind: "import", base, created: true });
+  }, [base, initialBaseId]);
   const can = useCallback(
     (method: string, target = base) =>
       Boolean(
@@ -268,8 +270,7 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   useEffect(() => {
     if (catalogOnly || !bases.items.length || bases.pending) return;
     if (!baseId) {
-      if (discover.current && (bases.hasMore || bases.items.length > 1))
-        setManaging(true);
+      if (discover.current) setManaging(true);
       discover.current = false;
       let saved: string | null = null;
       try {
@@ -466,12 +467,15 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const accepted = useCallback(
     (job: KnowledgeJob) => {
       const target =
+        (dialog?.kind === "import" && dialog.base.id === job.knowledgeBaseId
+          ? dialog.base
+          : undefined) ??
         bases.items.find((item) => item.id === job.knowledgeBaseId) ??
         (base?.id === job.knowledgeBaseId ? base : undefined);
       reportJob(job, target);
       setDialog(undefined);
     },
-    [reportJob, bases.items, base],
+    [reportJob, bases.items, base, dialog],
   );
   const run = useCallback(
     async (action: () => Promise<void>) => {
@@ -566,7 +570,8 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   return {
     client,
     serviceLabel: props.serviceLabel,
-    catalogOnly,
+    connectionId,
+    basesVersion,
     original,
     closeOriginal: () => setOriginal(undefined),
     async openAttachment(ref: KnowledgeAttachmentReference) {
@@ -662,10 +667,10 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       setDocumentId("");
       setView("workspace");
       setNotice(undefined);
-      setProbeVersion((value) => value + 1);
+      setConnectionVersion((value) => value + 1);
       refreshBases();
     },
-    recheck: () => setProbeVersion((value) => value + 1),
+    recheck: () => setConnectionVersion((value) => value + 1),
   };
 }
 export type KnowledgeWorkspace = ReturnType<typeof useKnowledgeWorkspace>;

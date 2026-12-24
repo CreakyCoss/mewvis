@@ -23,12 +23,13 @@ export function connectionError(reason: unknown) {
 
 export async function openProfile(
   knowledge: KnowledgeWorkspace,
-  profile: ConnectionProfile,
+  profile: Pick<ConnectionProfile, "id" | "name">,
 ) {
   const client = await knowledge.open(profile.id);
   try {
-    await client.service.describe();
+    const description = await client.service.describe();
     return {
+      description,
       client,
       id: profile.id,
       name: profile.name,
@@ -56,7 +57,12 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
     readonly KnowledgeProviderDescriptor[]
   >([]);
   const [active, setActive] = useState<
-    Active & { revision: number; discover: boolean; initialBaseId?: string }
+    Active & {
+      revision: number;
+      discover: boolean;
+      initialBaseId?: string;
+      importOnOpen: boolean;
+    }
   >();
   const [profiles, setProfiles] = useState<readonly ConnectionProfile[]>([]);
   const [settings, setSettings] = useState(false);
@@ -72,20 +78,20 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
   }, [knowledge]);
   const select = useCallback(
     async (
-      profile: ConnectionProfile,
+      profile: Pick<ConnectionProfile, "id" | "name">,
       saved = false,
-      initialBaseId?: string,
+      initial?: { baseId: string } | { name: string; importAfter: boolean },
     ) => {
       const request = ++revision.current;
+      let profiles: readonly ConnectionProfile[] | undefined;
       if (saved) {
         if (current.current?.id === profile.id) {
           void current.current.release().catch(() => {});
           current.current = undefined;
           setActive(undefined);
         }
-        const list = await knowledge.connections.list();
+        profiles = await knowledge.connections.list();
         if (request !== revision.current) return;
-        setProfiles(list);
       }
       let next: Active;
       try {
@@ -97,12 +103,28 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
       }
       try {
         if (request !== revision.current) return;
+        let initialBaseId: string | undefined;
+        let importOnOpen = false;
+        if (initial && "baseId" in initial) initialBaseId = initial.baseId;
+        else if (initial) {
+          const base = await next.client.bases.create(
+            { name: initial.name },
+            next.description.capabilities.idempotency
+              ? { idempotencyKey: crypto.randomUUID() }
+              : {},
+          );
+          if (request !== revision.current) return;
+          initialBaseId = base.id;
+          importOnOpen = initial.importAfter;
+        }
         const previous = current.current;
         current.current = next;
+        if (profiles) setProfiles(profiles);
         setActive({
           ...next,
           revision: request,
-          discover: saved,
+          discover: saved && !initialBaseId,
+          importOnOpen,
           ...(initialBaseId ? { initialBaseId } : {}),
         });
         setError("");
@@ -165,19 +187,22 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
     }
   }, [profiles, active]);
 
-  const showSettings = useCallback(() => {
-    setError("");
-    setSettings(true);
-    const request = revision.current;
-    void knowledge.connections
-      .list()
-      .then((list) => {
-        if (request === revision.current) setProfiles(list);
-      })
-      .catch((reason) => {
-        if (request === revision.current) setError(errorText(reason));
-      });
-  }, [knowledge]);
+  const showSettings = useCallback(
+    (message = "") => {
+      setError(message);
+      setSettings(true);
+      const request = revision.current;
+      void knowledge.connections
+        .list()
+        .then((list) => {
+          if (request === revision.current) setProfiles(list);
+        })
+        .catch((reason) => {
+          if (request === revision.current) setError(errorText(reason));
+        });
+    },
+    [knowledge],
+  );
   return {
     knowledge,
     providers,

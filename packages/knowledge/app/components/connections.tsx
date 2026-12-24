@@ -214,64 +214,66 @@ export function Connections({
                 </Button>
               </div>
             )}
+            {(!target || providers.length > 1 || editing) && (
+              <div>
+                <label id={id + "-provider-label"}>服务类型</label>
+                {!editing ? (
+                  <div
+                    className="knowledge-providers"
+                    role="group"
+                    aria-labelledby={id + "-provider-label"}
+                  >
+                    {primary.map((d) => {
+                      const Icon = directoryKey(d) ? HardDrive : Cloud;
+                      return (
+                        <button
+                          type="button"
+                          key={d.id}
+                          aria-pressed={d.id === provider}
+                          onClick={() => {
+                            if (d.id !== provider) changeProvider(d.id);
+                          }}
+                        >
+                          <Icon size={15} />
+                          {d.name}
+                        </button>
+                      );
+                    })}
+                    {!!more.length && (
+                      <KnowledgeSelect
+                        label="更多供应商"
+                        placeholder="更多供应商"
+                        value={
+                          more.some((d) => d.id === provider) ? provider : ""
+                        }
+                        options={more.map((d) => ({
+                          value: d.id,
+                          label: directoryKey(d) ? "本地存储" : d.name,
+                        }))}
+                        onChange={changeProvider}
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <KnowledgeSelect
+                    label="服务类型"
+                    value={provider}
+                    options={providers.map((d) => ({
+                      value: d.id,
+                      label: directoryKey(d) ? "本地存储" : d.name,
+                    }))}
+                    disabled={!!editing || pending}
+                    onChange={changeProvider}
+                  />
+                )}
+              </div>
+            )}
             <div>
-              <label id={id + "-provider-label"}>供应商</label>
-              {!editing ? (
-                <div
-                  className="knowledge-providers"
-                  role="group"
-                  aria-labelledby={id + "-provider-label"}
-                >
-                  {primary.map((d) => {
-                    const Icon = directoryKey(d) ? HardDrive : Cloud;
-                    return (
-                      <button
-                        type="button"
-                        key={d.id}
-                        aria-pressed={d.id === provider}
-                        onClick={() => {
-                          if (d.id !== provider) changeProvider(d.id);
-                        }}
-                      >
-                        <Icon size={15} />
-                        {d.name}
-                      </button>
-                    );
-                  })}
-                  {!!more.length && (
-                    <KnowledgeSelect
-                      label="更多供应商"
-                      placeholder="更多供应商"
-                      value={
-                        more.some((d) => d.id === provider) ? provider : ""
-                      }
-                      options={more.map((d) => ({
-                        value: d.id,
-                        label: d.name,
-                      }))}
-                      onChange={changeProvider}
-                    />
-                  )}
-                </div>
-              ) : (
-                <KnowledgeSelect
-                  label="供应商"
-                  value={provider}
-                  options={providers.map((d) => ({
-                    value: d.id,
-                    label: d.name,
-                  }))}
-                  disabled={!!editing || pending}
-                  onChange={changeProvider}
-                />
-              )}
-            </div>
-            <div>
-              <label htmlFor={id + "-name"}>连接名称</label>
+              <label htmlFor={id + "-name"}>连接备注名</label>
               <Input
                 id={id + "-name"}
                 value={name}
-                placeholder="为此连接起个名字"
+                placeholder="例如，研发中心"
                 required
                 maxLength={120}
                 onChange={(e) => setName(e.target.value)}
@@ -381,7 +383,9 @@ export function Connections({
                     "保存修改"
                   ) : (
                     <>
-                      保存并连接
+                      {directoryKey(descriptor)
+                        ? "使用此目录"
+                        : "连接并查看知识库"}
                       <ArrowRight />
                     </>
                   )}
@@ -394,11 +398,11 @@ export function Connections({
     </>
   );
 
-  if (!activeId)
+  if (!activeId && !target)
     return (
       <KnowledgeWelcome
         stage="link"
-        title={profiles.length ? "供应商连接" : "添加供应商连接"}
+        title={profiles.length ? "管理连接" : "连接已有服务"}
         subtitle={
           profiles.length
             ? "请选择已有连接或添加供应商。"
@@ -411,7 +415,15 @@ export function Connections({
   return (
     <KnowledgeDialog
       className="knowledge-connections"
-      title={target ? (editing ? "连接设置" : "添加供应商连接") : "供应商连接"}
+      title={
+        target
+          ? editing
+            ? "连接设置"
+            : directoryKey(descriptor)
+              ? "添加本地目录"
+              : "连接已有服务"
+          : "管理连接"
+      }
       busy={pending}
       onClose={onClose}
       dismissOnBackdrop={false}

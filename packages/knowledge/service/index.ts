@@ -22,6 +22,8 @@ export interface ServiceProvider extends KnowledgeProviderDescriptor {
   readonly allowTransferOrigins?: boolean;
   /** 校验受管连接的本地资源，不能在检查时创建数据文件。 */
   readonly checkLocalConfig?: (config: KnowledgeMetadata) => Promise<void>;
+  /** 测试连接时只读统计已有库，不创建目录或启动服务。 */
+  readonly countLocalBases?: (config: KnowledgeMetadata) => Promise<number>;
   /** 仅支持本地目录启动的服务商提供，供 CLI 的 --data 使用。 */
   readonly fromDataDirectory?: (directory: string) => KnowledgeMetadata;
   readonly supportsDemo?: boolean;

@@ -7,6 +7,7 @@ import {
   LoaderCircle,
   AlertCircle,
   Database,
+  ArrowRight,
 } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
 import { Input } from "design-system/components/ui/input";
@@ -35,20 +36,85 @@ import { digestText, errorText } from "./helpers.js";
 
 export interface KnowledgeBaseDialogProps {
   readonly base?: KnowledgeBase;
-  readonly connectionName: string;
+  readonly locations?: readonly {
+    id: string;
+    label: string;
+    canImport: boolean;
+  }[];
+  readonly defaultLocation?: string;
+  readonly canImport?: boolean;
   readonly inline?: boolean;
   readonly pending?: boolean;
   readonly onClose: () => void;
-  readonly onSubmit: (input: KnowledgeBaseCreateInput) => Promise<void>;
+  readonly onSubmit: (
+    input: KnowledgeBaseCreateInput,
+    importAfter: boolean,
+    locationId: string,
+  ) => Promise<void>;
 }
+export function CreateActions({
+  busy,
+  disabled,
+  canImport = true,
+  onCancel,
+}: {
+  busy?: boolean | undefined;
+  disabled: boolean;
+  canImport?: boolean | undefined;
+  onCancel?: (() => void) | undefined;
+}) {
+  return (
+    <div className="knowledge-dialog-actions knowledge-create-actions">
+      {canImport && (
+        <Button
+          variant={onCancel ? "ghost" : "outline"}
+          type="submit"
+          value="create"
+          disabled={disabled}
+        >
+          仅创建
+        </Button>
+      )}
+      {onCancel && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onCancel}
+          disabled={busy}
+        >
+          取消
+        </Button>
+      )}
+      <Button
+        type="submit"
+        value={canImport ? "import" : "create"}
+        disabled={disabled}
+      >
+        {busy && <LoaderCircle className="knowledge-spin" />}
+        {canImport ? "创建并导入文档" : "创建知识库"}
+        {canImport && !onCancel && <ArrowRight />}
+      </Button>
+    </div>
+  );
+}
+
 export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
   const id = useId();
   const [name, setName] = useState(props.base?.name ?? "");
   const [description, setDescription] = useState(props.base?.description ?? "");
+  const [destination, setDestination] = useState(props.defaultLocation);
+  const locations = props.locations ?? [];
+  const location = destination
+    ? locations.find((l) => l.id === destination)
+    : locations[0];
   const changed =
     name.trim() !== (props.base?.name ?? "") ||
     description.trim() !== (props.base?.description ?? "");
-  const invalid = !name.trim() || !changed || props.pending;
+  const invalid =
+    !name.trim() ||
+    !changed ||
+    !!props.pending ||
+    (!!props.locations && !location);
   const [error, setError] = useState("");
   const form = (
     <form
@@ -57,7 +123,13 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
         if (invalid) return;
         setError("");
         void props
-          .onSubmit({ name: name.trim(), description: description.trim() })
+          .onSubmit(
+            { name: name.trim(), description: description.trim() },
+            (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+              "value",
+            ) === "import",
+            location?.id ?? "",
+          )
           .catch((reason) => setError(errorText(reason)));
       }}
     >
@@ -71,6 +143,32 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
         required
         disabled={props.pending}
       />
+      {props.locations && !location && (
+        <p role="alert" className="knowledge-error">
+          保存位置已不可用，请关闭窗口后重新选择。
+        </p>
+      )}
+      {location &&
+        (locations.length > 1 ? (
+          <>
+            <label htmlFor={id + "-location"}>保存到</label>
+            <KnowledgeSelect
+              id={id + "-location"}
+              value={location.id}
+              options={locations.map((l) => ({
+                value: l.id,
+                label: l.label,
+              }))}
+              disabled={!!props.pending}
+              onChange={setDestination}
+            />
+          </>
+        ) : (
+          <div className="knowledge-save-target">
+            <span>保存到</span>
+            {location.label}
+          </div>
+        ))}
       <label htmlFor={id + "-base-description"}>
         描述 <span className="knowledge-muted">（选填）</span>
       </label>
@@ -88,20 +186,39 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
           {error}
         </p>
       )}
-      <div className="knowledge-dialog-actions">
+      {props.base ? (
+        <div className="knowledge-dialog-actions">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={props.onClose}
+            disabled={props.pending}
+          >
+            取消
+          </Button>
+          <Button type="submit" disabled={invalid}>
+            保存修改
+          </Button>
+        </div>
+      ) : (
+        <CreateActions
+          busy={props.pending}
+          disabled={invalid}
+          canImport={location?.canImport ?? props.canImport}
+          onCancel={props.inline ? undefined : props.onClose}
+        />
+      )}
+      {props.inline && (
         <Button
+          className="knowledge-empty-manage"
           type="button"
-          variant="outline"
+          variant="ghost"
           onClick={props.onClose}
           disabled={props.pending}
         >
-          {props.inline ? "管理连接" : "取消"}
+          管理知识库
         </Button>
-        <Button type="submit" disabled={invalid}>
-          {props.pending && <LoaderCircle className="knowledge-spin" />}
-          {props.base ? "保存修改" : props.inline ? "创建并进入" : "创建知识库"}
-        </Button>
-      </div>
+      )}
     </form>
   );
   if (props.inline) return form;
@@ -109,7 +226,6 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
     <KnowledgeDialog
       className="knowledge-base-dialog"
       title={props.base ? "编辑知识库" : "新建知识库"}
-      description={`供应商连接 · ${props.connectionName}`}
       icon={<Database />}
       dismissOnBackdrop={!changed}
       busy={props.pending}
@@ -121,6 +237,8 @@ export function KnowledgeBaseDialog(props: KnowledgeBaseDialogProps) {
 }
 
 export interface KnowledgeImportDialogProps {
+  readonly connectionName: string;
+  readonly created: boolean;
   readonly base: KnowledgeBase;
   readonly replacement?: KnowledgeDocument;
   readonly files?: readonly File[] | undefined;
@@ -394,7 +512,12 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
       className={`knowledge-import-dialog ${showPreview ? "with-preview" : ""}`}
       icon={<Upload />}
       title={props.replacement ? "替换文档" : "导入文档"}
-      description={`导入到「${props.base.name}」`}
+      description={
+        <>
+          <span>导入到「{props.base.name}」</span> · {props.connectionName}
+          {props.created && <span className="knowledge-badge">已创建</span>}
+        </>
+      }
       dismissOnBackdrop={
         !entries.length && !text.trim() && title === initialTitle
       }
@@ -636,7 +759,7 @@ export function KnowledgeImportDialog(props: KnowledgeImportDialogProps) {
           )}
           <div className="knowledge-dialog-actions">
             <Button variant="outline" onClick={props.onClose} disabled={busy}>
-              取消
+              {props.created ? "稍后导入" : "取消"}
             </Button>
             <Button
               onClick={() => {

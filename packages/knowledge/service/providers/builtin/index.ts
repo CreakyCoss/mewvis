@@ -66,6 +66,10 @@ export function createBuiltinProvider(options: BuiltinOptions = {}) {
       const { checkDirectory } = await import("./directory.js");
       await checkDirectory(directory);
     },
+    async countLocalBases({ directory }) {
+      const { countBases } = await import("./sqlite/store.js");
+      return countBases(directory as string);
+    },
     fromDataDirectory: (directory) => ({ directory }),
     supportsDemo: true,
     configSchema,

@@ -319,7 +319,11 @@ export async function startKnowledgeServer(
     await def.checkLocalConfig?.(config);
     signal.throwIfAborted();
     if (action === "test") {
-      if (def.checkLocalConfig) return { status: "ready" };
+      if (def.checkLocalConfig)
+        return {
+          status: "ready",
+          baseCount: await def.countLocalBases?.(config),
+        };
       const target = await openProvider(def, config, {
         fetch: options.serviceOptions?.fetch ?? globalThis.fetch,
       });

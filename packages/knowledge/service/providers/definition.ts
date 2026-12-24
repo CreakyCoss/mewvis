@@ -32,6 +32,7 @@ export function defineProvider(input: ServiceProvider): ServiceProvider {
     input.credentialReference,
     input.fromDataDirectory,
     input.checkLocalConfig,
+    input.countLocalBases,
   ]) {
     if (hook !== undefined && typeof hook !== "function")
       fail("INVALID_ARGUMENT", "Invalid provider hook");

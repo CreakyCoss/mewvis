@@ -7,6 +7,7 @@ export interface WorkspaceProps {
   readonly connectionId: string;
   readonly initialBaseId?: string | undefined;
   readonly discover?: boolean;
-  readonly catalogOnly?: boolean;
+  readonly importOnOpen?: boolean;
+  readonly onCatalogChange?: () => void;
   readonly onConnectionSettings?: () => void;
 }

@@ -11,7 +11,13 @@ import type { useProviderConnections } from "./hooks/use-provider-connections.js
 import type { WorkspaceProps } from "./pages/types.js";
 import { KnowledgeWorkbench, KnowledgeEmpty } from "./pages/pages.js";
 import { useKnowledgeWorkspace } from "./pages/workspace.js";
-import { errorText, profileDirectory } from "./components/helpers.js";
+import { FirstLibrary } from "./components/first-library.js";
+import { importModes } from "./components/capabilities.js";
+import {
+  errorText,
+  directoryKey,
+  profileDirectory,
+} from "./components/helpers.js";
 
 /** 连接切换时只重建工作台，清空上一个服务的文档、任务和检索状态。 */
 export function App({
@@ -20,6 +26,19 @@ export function App({
   connections: ReturnType<typeof useProviderConnections>;
 }) {
   const { active, manageConnections, showSettings } = connections;
+  if (
+    !active &&
+    connections.settings &&
+    manageConnections &&
+    !connections.profiles.length
+  ) {
+    const local = connections.providers.find((d) => {
+      const key = directoryKey(d);
+      return key && d.configSchema.required?.every((name) => name === key);
+    });
+    if (local)
+      return <FirstLibrary connections={connections} provider={local} />;
+  }
   return (
     <>
       {active && (
@@ -29,6 +48,7 @@ export function App({
           client={active.client}
           initialBaseId={active.initialBaseId}
           discover={active.discover}
+          importOnOpen={active.importOnOpen}
           connectionId={active.id}
           serviceLabel={
             connections.profiles.find((p) => p.id === active.id)?.name ??
@@ -69,7 +89,12 @@ function Workspace(
   const location = profileDirectory(current, provider);
   const subtitle = Array.from(
     new Set(
-      [props.serviceLabel, provider?.name ?? current?.provider].filter(Boolean),
+      [
+        props.serviceLabel,
+        directoryKey(provider)
+          ? "本地存储"
+          : (provider?.name ?? current?.provider),
+      ].filter(Boolean),
     ),
   ).join(" · ");
   return (
@@ -127,10 +152,10 @@ function Workspace(
               </div>
               <KnowledgeBaseDialog
                 inline
-                connectionName={props.serviceLabel}
+                canImport={importModes(w.description?.capabilities).available}
                 pending={w.busy}
                 onClose={w.manageBases}
-                onSubmit={(input) =>
+                onSubmit={(input, importAfter) =>
                   w.run(async () => {
                     const base = await w.client.bases.create(
                       input,
@@ -138,6 +163,8 @@ function Workspace(
                     );
                     w.selectBase(base.id);
                     w.refreshBases();
+                    if (importAfter && w.canImport(base))
+                      w.setDialog({ kind: "import", base, created: true });
                   })
                 }
               />
@@ -148,7 +175,7 @@ function Workspace(
             title="暂无可访问的知识库"
             action={
               <Button variant="outline" onClick={w.manageBases}>
-                管理连接
+                管理知识库
               </Button>
             }
           >

@@ -45,6 +45,7 @@
     overflow: hidden;
   }
   .knowledge-backdrop {
+    isolation: isolate;
     position: absolute;
     inset: 0;
     display: flex;

@@ -92,7 +92,9 @@ export interface KnowledgeWorkspace {
     test(
       input: KnowledgeProviderConfig,
       id?: string,
-    ): Promise<Pick<KnowledgeProbeResult, "status">>;
+    ): Promise<
+      Pick<KnowledgeProbeResult, "status"> & { readonly baseCount?: number }
+    >;
   };
   /** 按持久化连接 ID 打开完整业务接口。调用者负责 close。 */
   open(
@@ -360,7 +362,18 @@ export async function connectKnowledgeService(
         !["ready", "degraded", "unavailable"].includes(result.status)
       )
         return invalid();
-      return { status: result.status as KnowledgeProbeResult["status"] };
+      const { baseCount } = result;
+      if (
+        baseCount !== undefined &&
+        (typeof baseCount !== "number" ||
+          !Number.isSafeInteger(baseCount) ||
+          baseCount < 0)
+      )
+        return invalid();
+      return {
+        status: result.status as KnowledgeProbeResult["status"],
+        ...(baseCount !== undefined && { baseCount }),
+      };
     },
   };
   async function open(id: string, options?: { signal?: AbortSignal }) {

@@ -1,5 +1,6 @@
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { closeSync, openSync, chmodSync } from "node:fs";
+import { closeSync, openSync, chmodSync, existsSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { join, resolve } from "node:path";
 import { hostname } from "node:os";
 import {
@@ -78,6 +79,29 @@ CREATE INDEX kb_attachments_base ON kb_attachments(base_id,id);
 CREATE TABLE kb_attachment_cleanup(key TEXT PRIMARY KEY);
 CREATE TRIGGER kb_attachment_delete BEFORE DELETE ON kb_attachments BEGIN INSERT OR IGNORE INTO kb_attachment_cleanup VALUES('staging/'||old.id); INSERT OR IGNORE INTO kb_attachment_cleanup VALUES('objects/'||old.id); END;
 PRAGMA user_version=2;`;
+
+/** Inspect a validated directory without creating a store, claiming a lease or running jobs. */
+export function countBases(directory: string) {
+  const path = join(directory, "knowledge.sqlite");
+  if (!existsSync(path)) return 0;
+  // A clean WAL database would otherwise create -wal and -shm even when opened read-only.
+  const uri = pathToFileURL(path);
+  if (!existsSync(path + "-wal")) uri.searchParams.set("immutable", "1");
+  const db = new DatabaseSync(uri.href, { readOnly: true });
+  try {
+    db.exec("PRAGMA trusted_schema=OFF");
+    if (db.prepare("PRAGMA user_version").get()?.user_version !== 2)
+      return fail(
+        "NOT_SUPPORTED",
+        "此目录中的数据库格式不受支持，请选择其他目录。",
+      );
+    return Number(
+      db.prepare("SELECT COUNT(*) AS count FROM kb_bases").get()!.count,
+    );
+  } finally {
+    db.close();
+  }
+}
 
 /** A single owned database makes publishing documents, indexes and terminal jobs one atomic transaction. */
 export class SqliteKnowledgeStore {

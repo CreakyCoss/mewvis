@@ -33,7 +33,7 @@ try {
 | `system.canSelectDirectory`、`system.selectDirectory({ signal }?)` | 查询服务是否支持本机目录弹窗。用户确认后返回绝对路径，取消返回 `null` |
 | `providers.list()`、`providers.get(id)` | 返回服务端允许添加的服务商及其配置字段和默认值 |
 | `connections.list({ signal }?)`、`connections.get(id, { signal }?)` | 获取连接 ID、名称、服务商、可见配置和已设置的密钥字段名 |
-| `connections.test({ provider, config }, id?)` | 仅检查连接，编辑已有配置时可传入原连接 ID |
+| `connections.test({ provider, config }, id?)` | 检查连接，编辑已有配置时可传入原连接 ID。返回 `status`，支持只读统计的本地供应商还返回 `baseCount`，省略时表示数量未知 |
 | `connections.create({ name, provider, config })` | 创建配置并返回服务端分配 ID 的记录 |
 | `connections.update(id, input)`、`connections.remove(id)` | 更新同一供应商的连接，或移除连接记录 |
 | `catalog.list({ connectionId, signal, timeoutMs }?)` | 汇总供应商描述、已配置连接、服务描述、知识库及连接错误 |

@@ -29,11 +29,15 @@ test("no data directory is created on startup, validation or save, and removing 
   await symlink(root, join(directory, "originals"));
   await assert.rejects(k.connections.test(input), { code: "INVALID_ARGUMENT" });
   await rm(join(directory, "originals"));
-  assert.equal((await k.connections.test(input)).status, "ready");
+  assert.deepEqual(await k.connections.test(input), {
+    status: "ready",
+    baseCount: 0,
+  });
   const saved = await k.connections.create(input);
   assert.deepEqual(await readdir(directory), []);
   const kb = await k.open(saved.id);
   const { id: knowledgeBaseId } = await kb.bases.create({ name: "Research" });
+  assert.equal((await k.connections.test(input)).baseCount, 1);
   const target = { connectionId: saved.id, knowledgeBaseId };
   const job = await k.documents.upload({
     ...target,
@@ -42,6 +46,9 @@ test("no data directory is created on startup, validation or save, and removing 
   assert.equal((await waitJob(kb, job)).state, "succeeded");
   await close();
   const { knowledge: next } = await start();
+  const files = await readdir(directory);
+  assert.equal((await next.connections.test(input)).baseCount, 1);
+  assert.deepEqual(await readdir(directory), files);
   assert.deepEqual(await next.connections.get(saved.id), saved);
   const {
     items: [base],
