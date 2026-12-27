@@ -107,13 +107,14 @@ export function WorkspaceDialogs({
           }
         />
       )}
-      {w.dialog?.kind === "import" && (
+      {w.dialog?.kind === "import" && w.base && !w.managing && (
         <KnowledgeImportDialog
+          key={w.base.id}
           connectionName={w.serviceLabel}
           created={!!w.dialog.created}
           files={w.dialog.files}
           text={w.dialog.text}
-          base={w.dialog.base}
+          base={w.base}
           client={w.client}
           onSubmitFiles={w.importFiles}
           {...(w.dialog.replace ? { replacement: w.dialog.replace } : {})}

@@ -56,10 +56,7 @@ export function WorkspaceActions({
         </Button>
       )}
       {upload && w.canImport() && (
-        <Button
-          size="sm"
-          onClick={() => w.setDialog({ kind: "import", base: w.base! })}
-        >
+        <Button size="sm" onClick={() => w.setDialog({ kind: "import" })}>
           <Upload />
           导入文档
         </Button>

@@ -73,7 +73,10 @@ export function FirstLibrary({
           true,
           action === "open"
             ? undefined
-            : { name: name.trim(), importAfter: action === "import" },
+            : {
+                create: { name: name.trim() },
+                importAfter: action === "import",
+              },
         );
       } catch (reason) {
         // Keep the saved connection available for retry even if opening or creation failed.

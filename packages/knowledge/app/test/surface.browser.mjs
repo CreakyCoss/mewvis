@@ -3,11 +3,12 @@ import { mkdtemp, rm, mkdir, readFile, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { defineKnowledgeProvider } from "@mewvis/knowledge-sdk";
 import {
   searchFetch,
   searchProvider,
 } from "../../service/test/http-search.mjs";
-import { startTestServer } from "./server.mjs";
+import { providerOptions, startTestServer } from "./server.mjs";
 
 const { chromium } = await import(
   process.env.MEWVIS_PLAYWRIGHT_MODULE ?? "playwright"
@@ -108,6 +109,15 @@ test("theme, menus and dialogs stay inside the knowledge surface", async (t) => 
   const menu = workspace.getByRole("menu");
   await menu.waitFor();
   await shell.click({ trial: true });
+  await menu.getByRole("menuitem", { name: "删除知识库" }).waitFor();
+  await menu.getByRole("menuitem", { name: "重建索引" }).click();
+  await dialog.getByRole("heading", { name: "重建知识库索引" }).waitFor();
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.ok(
+    await button("资料的更多操作").evaluate((el) => el.matches(":focus")),
+  );
+  await button("资料的更多操作").click();
   await menu.getByRole("menuitem", { name: "编辑信息" }).click();
   await dialog.getByLabel("知识库名称").waitFor();
   const bounds = await workspace.boundingBox();
@@ -130,8 +140,19 @@ test("theme, menus and dialogs stay inside the knowledge surface", async (t) => 
     await manager.evaluate((el) => el.scrollWidth === el.clientWidth),
     true,
   );
-  await manager.getByRole("button", { name: "导入到资料" }).click();
-  await dialog.waitFor();
+  assert.equal(
+    await manager.getByRole("button", { name: /导入|上传/ }).count(),
+    0,
+  );
+  await page.keyboard.press("Shift+Tab");
+  assert.ok(
+    await button("打开资料").evaluate((el) => el.matches(":focus-visible")),
+  );
+  await page.keyboard.press("Enter");
+  await manager.waitFor({ state: "detached" });
+  await button("导入文档").click();
+  await dialog.getByText("导入到「资料」").waitFor();
+  assert.equal(await workspace.locator(".knowledge-backdrop").count(), 1);
   assert.equal(
     await dialog.evaluate(
       (el) =>
@@ -147,13 +168,10 @@ test("theme, menus and dialogs stay inside the knowledge surface", async (t) => 
   assert.equal(await dialog.count(), 1);
   await button("取消").click();
   await dialog.waitFor({ state: "detached" });
-  assert.equal(await manager.isVisible(), true);
   assert.equal(
-    await workspace.locator(".knowledge-stage").evaluate((el) => el.inert),
+    await button("导入文档").evaluate((e) => e.matches(":focus")),
     true,
   );
-  await page.keyboard.press("Escape");
-  await manager.waitFor({ state: "detached" });
   assert.equal(
     await workspace.locator(".knowledge-stage").evaluate((s) => s.inert),
     false,
@@ -223,8 +241,14 @@ test("directory selection only fills the form and the last active profile and ba
     .locator(".knowledge-base-dialog")
     .getByLabel("知识库名称")
     .fill("团队资料");
-  await button("仅创建").click();
-  await button("打开团队资料").click();
+  await button("创建并导入文档").click();
+  await page.getByRole("dialog").getByText("导入到「团队资料」").waitFor();
+  assert.equal(await page.locator(".knowledge-manager").count(), 0);
+  assert.equal(
+    await page.locator(".knowledge-picker strong").innerText(),
+    "团队资料",
+  );
+  await button("稍后导入").click();
   await button("选择知识库").getByText("团队资料").waitFor();
   await button("导入文档").click();
   const dialog = page.getByRole("dialog");
@@ -333,6 +357,19 @@ test("directory selection only fills the form and the last active profile and ba
   assert.equal(await directoryField.count(), 0);
   await button("连接并查看知识库").click();
   await button("打开团队手册").waitFor();
+  const limitedRow = page
+    .getByRole("listitem")
+    .filter({ has: button("打开团队手册") });
+  await limitedRow.getByText("仅检索").waitFor();
+  assert.deepEqual(await limitedRow.getByRole("button").allTextContents(), [
+    "打开",
+  ]);
+  assert.equal(
+    await button("打开团队资料").getAttribute("aria-current"),
+    "true",
+  );
+  assert.equal(await button("打开团队手册").getAttribute("aria-current"), null);
+  assert.equal(await button("团队手册的更多操作").count(), 0);
   assert.equal(
     await page
       .locator(".knowledge-document-heading")
@@ -402,6 +439,11 @@ test("directory selection only fills the form and the last active profile and ba
   await capture("limited");
   await button("选择知识库").click();
   await button("打开团队手册").waitFor();
+  assert.equal(
+    await button("打开团队手册").getAttribute("aria-current"),
+    "true",
+  );
+  assert.equal(await button("打开团队资料").getAttribute("aria-current"), null);
   await button("打开团队资料").click();
   await doc.waitFor();
   await page.reload();
@@ -522,7 +564,7 @@ test("originals fill the workspace and switch between rendered Markdown and the 
   );
 });
 
-test("manager actions target the chosen row and preserve the active workspace", async (t) => {
+test("managing libraries preserves the reader and importing requires opening the library", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "knowledge-manager-"));
   const app = await startTestServer({
     configuration: { provider: "builtin", config: { directory } },
@@ -572,13 +614,55 @@ test("manager actions target the chosen row and preserve the active workspace", 
   await button("选择知识库").click();
   await create("归档库");
   await row("归档库").waitFor();
+  assert.equal(
+    await manager.getByRole("button", { name: /导入|上传/ }).count(),
+    0,
+  );
   await search.fill("归档");
-  const upload = button("导入到归档库", row("归档库"));
-  await upload.click();
-  await dialog.getByText("导入到「归档库」").waitFor();
-  assert.equal(await page.locator(".knowledge-management").count(), 1);
-  await button("取消", dialog).click();
+  assert.equal(await row("归档库").getByRole("button").count(), 2);
+  assert.equal(await button("打开归档库").innerText(), "打开");
+  const more = button("归档库的更多操作");
+  assert.equal(await more.innerText(), "");
+  await more.click();
+  const menu = page.getByRole("menu");
+  await menu.waitFor();
+  assert.deepEqual(await menu.getByRole("menuitem").allInnerTexts(), [
+    "编辑信息",
+    "重建索引",
+    "删除知识库",
+  ]);
+  await menu.getByRole("menuitem", { name: "编辑信息" }).click();
+  await dialog.getByLabel("知识库名称").fill("归档库修订版");
+  await page
+    .locator(".knowledge-backdrop")
+    .last()
+    .click({ position: { x: 6, y: 6 } });
+  assert.equal(await dialog.count(), 1);
+  await button("保存修改", dialog).click();
+  await row("归档库修订版").waitFor();
   assert.equal(await search.inputValue(), "归档");
+  assert.equal(await manager.locator('[aria-current="true"]').count(), 0);
+  await button("清空搜索").click();
+  await row("阅读库").locator('[aria-current="true"]').waitFor();
+  await page.keyboard.press("Escape");
+  await button("检索知识库").click();
+  assert.equal(
+    await page.getByLabel("检索问题").inputValue(),
+    "需要保留的问题",
+  );
+  await page.keyboard.press("Escape");
+  await button("选择知识库").getByText("阅读库").waitFor();
+  await page.getByRole("heading", { name: "知识库使用示例" }).waitFor();
+  await button("选择知识库").click();
+  await button("打开归档库修订版", row("归档库修订版")).click();
+  await manager.waitFor({ state: "detached" });
+  await button("选择知识库").getByText("归档库修订版").waitFor();
+  const upload = button("导入文档").first();
+  await upload.click();
+  await dialog.getByText("导入到「归档库修订版」").waitFor();
+  assert.equal(await page.locator(".knowledge-manager").count(), 0);
+  await button("取消", dialog).click();
+  await button("选择知识库").getByText("归档库修订版").waitFor();
   await upload.click();
   await page.getByRole("tab", { name: "粘贴文本" }).click();
   const initialWidth = (await dialog.boundingBox()).width;
@@ -595,12 +679,11 @@ test("manager actions target the chosen row and preserve the active workspace", 
   await button("预览正文").click();
   await dialog.getByRole("heading", { name: "内容预览" }).waitFor();
   await button("开始导入", dialog).click();
-  await row("归档库").getByText("1 份文档").waitFor();
+  await button("归档说明").waitFor();
   await page
     .getByRole("status")
-    .filter({ hasText: "「归档库」导入文档已完成" })
+    .filter({ hasText: "「归档库修订版」导入文档已完成" })
     .waitFor();
-  assert.equal(await search.inputValue(), "归档");
   await upload.click();
   const attachment =
     "第二份文件。" + "前置说明。".repeat(32) + "核对文件类型。";
@@ -610,32 +693,12 @@ test("manager actions target the chosen row and preserve the active workspace", 
     buffer: Buffer.from(attachment),
   });
   await button("开始导入", dialog).click();
-  await row("归档库").locator("small").filter({ hasText: "2" }).waitFor();
-  await button("归档库的更多操作").click();
-  await page.getByRole("menuitem", { name: "编辑信息" }).click();
-  await dialog.getByLabel("知识库名称").fill("归档库修订版");
-  await page
-    .locator(".knowledge-backdrop")
-    .last()
-    .click({ position: { x: 6, y: 6 } });
-  assert.equal(await dialog.count(), 1);
-  await button("保存修改", dialog).click();
-  await row("归档库修订版").waitFor();
-  assert.equal(await search.inputValue(), "归档");
-  await button("清空搜索").click();
-  await row("阅读库").getByText("当前").waitFor();
-  await page.keyboard.press("Escape");
-  await button("检索知识库").click();
-  assert.equal(
-    await page.getByLabel("检索问题").inputValue(),
-    "需要保留的问题",
-  );
-  await page.keyboard.press("Escape");
-  await button("选择知识库").getByText("阅读库").waitFor();
-  await page.getByRole("heading", { name: "知识库使用示例" }).waitFor();
+  await button("归档附件.txt").waitFor();
   await button("选择知识库").click();
-  await button("打开归档库修订版", row("归档库修订版")).click();
-  await button("选择知识库").getByText("归档库修订版").waitFor();
+  await row("阅读库").getByText("1 份文档").waitFor();
+  await row("归档库修订版").getByText("2 份文档").waitFor();
+  await row("归档库修订版").locator('[aria-current="true"]').waitFor();
+  await page.keyboard.press("Escape");
   await button("归档说明").waitFor();
   await page.getByRole("button", { name: /归档附件.txt/ }).waitFor();
   const filter = page.getByLabel("筛选文档名");
@@ -706,6 +769,74 @@ test("manager actions target the chosen row and preserve the active workspace", 
   assert.deepEqual(errors, []);
 });
 
+test("create and import waits for the new library on a later page without bases.get", async (t) => {
+  const bases = [{ id: "first", name: "已有资料", state: "ready" }];
+  const imports = [];
+  const app = await startTestServer({
+    ...providerOptions(() =>
+      defineKnowledgeProvider({
+        serviceId: "paged",
+        capabilities: { limits: { maxPageSize: 1 } },
+        handlers: {
+          "bases.list"({ cursor }, { capabilities }) {
+            return {
+              items: [{ ...bases[cursor ? 1 : 0], capabilities }],
+              nextCursor: !cursor && bases.length > 1 ? "next" : null,
+            };
+          },
+          "bases.create"({ name }, { capabilities }) {
+            const base = { id: "second", name, state: "empty", capabilities };
+            bases.push(base);
+            return base;
+          },
+          "documents.list"() {
+            return { items: [], nextCursor: null };
+          },
+          "documents.import"({ knowledgeBaseId }) {
+            imports.push(knowledgeBaseId);
+            const now = new Date().toISOString();
+            return {
+              id: "task",
+              kind: "import",
+              knowledgeBaseId,
+              state: "succeeded",
+              progress: { processed: 1, total: 1, skipped: 0, failed: 0 },
+              createdAt: now,
+              updatedAt: now,
+            };
+          },
+        },
+      }),
+    ),
+    port: 0,
+  });
+  t.after(() => app.close());
+  const browser = await chromium.launch({
+    executablePath: process.env.MEWVIS_VIEW_TEST_CHROMIUM_EXECUTABLE,
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(5000);
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  await page.goto(app.server.url);
+  await button("选择知识库").getByText("已有资料").waitFor();
+  await button("选择知识库").click();
+  await button("新建知识库").click();
+  await page.getByLabel("知识库名称").fill("新资料");
+  await button("创建并导入文档").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByText("导入到「新资料」").waitFor();
+  assert.equal(
+    await page.locator(".knowledge-picker strong").innerText(),
+    "新资料",
+  );
+  await dialog.getByLabel("正文").fill("仅属于新资料的正文。");
+  await button("开始导入").click();
+  await dialog.waitFor({ state: "detached" });
+  assert.deepEqual(imports, ["second"]);
+  await button("选择知识库").getByText("新资料").waitFor();
+});
+
 test("same-name bases on separate connections keep their files, reader and actions isolated", async (t) => {
   const root = await mkdtemp(join(tmpdir(), "knowledge-scopes-"));
   const directories = [join(root, "alpha"), join(root, "bravo")];
@@ -757,10 +888,16 @@ test("same-name bases on separate connections keep their files, reader and actio
   await button("添加本地目录").click();
   await connect("资料二", directories[1]);
   await manager.getByLabel("按来源筛选").waitFor();
+  await page.keyboard.press("Escape");
+  await manager.waitFor({ state: "detached" });
+  assert.equal(await title.innerText(), "项目说明");
+  assert.equal(await page.getByLabel("筛选文档名").inputValue(), "项目");
+  await button("管理知识库").click();
   await button("新建知识库", manager).click();
   await dialog.getByLabel("保存到").click();
   await page.getByRole("option", { name: /资料二/ }).click();
   await dialog.getByLabel("知识库名称").fill("项目归档");
+  await dialog.getByLabel(/描述/).fill("外部项目");
   assert.equal(await page.locator(".knowledge-notice:visible").count(), 0);
   if (process.env.MEWVIS_TEST_SCREENSHOTS)
     await page.screenshot({
@@ -768,15 +905,37 @@ test("same-name bases on separate connections keep their files, reader and actio
     });
   await button("创建并导入文档", dialog).click();
   await dialog.getByText(/导入到「项目归档」.*资料二/).waitFor();
+  assert.equal(await manager.count(), 0);
+  assert.equal(
+    await page.locator(".knowledge-picker strong").innerText(),
+    "项目归档",
+  );
+  assert.match(
+    await page.locator(".knowledge-picker small").innerText(),
+    /资料二/,
+  );
+  assert.equal(await page.locator(".knowledge-backdrop").count(), 1);
   await dialog.getByRole("tab", { name: "粘贴文本" }).click();
   await dialog.getByLabel("文档标题").fill("另一份说明");
   await dialog.getByLabel("正文").fill("这份文件只在资料二里。");
   await button("开始导入", dialog).click();
-  const second = manager.getByRole("listitem").filter({ hasText: "资料二" });
-  await second.getByText("1 份文档").waitFor();
-  await button("导入到项目归档", second).click();
+  await title.getByText("另一份说明", { exact: true }).waitFor();
+  assert.equal(await page.getByLabel("筛选文档名").inputValue(), "");
+  await button("导入文档").first().click();
   await dialog.getByText(/导入到「项目归档」.*资料二/).waitFor();
   await page.keyboard.press("Escape");
+  await button("管理知识库").click();
+  const first = manager.getByRole("listitem").filter({ hasText: "本机" });
+  const second = manager.getByRole("listitem").filter({ hasText: "资料二" });
+  await first.getByText("1 份文档").waitFor();
+  await second.getByText("1 份文档 · 外部项目").waitFor();
+  await second.locator('[aria-current="true"]').waitFor();
+  await second.locator(".knowledge-current-mark").waitFor();
+  assert.equal(await first.locator(".knowledge-current-mark").count(), 0);
+  assert.equal(
+    await manager.getByRole("button", { name: /导入|上传/ }).count(),
+    0,
+  );
   await button("管理连接", manager).click();
   await button("资料二的连接设置").click();
   assert.equal(
@@ -789,14 +948,33 @@ test("same-name bases on separate connections keep their files, reader and actio
   const matches = button("打开项目归档", manager);
   await matches.nth(1).waitFor();
   assert.equal(await matches.count(), 2);
-  assert.equal(await manager.getByText("当前打开", { exact: true }).count(), 1);
+  assert.equal(await manager.locator('[aria-current="true"]').count(), 1);
+  assert.equal(await manager.getByText("当前打开", { exact: true }).count(), 0);
+  await button("打开项目归档", first).click();
+  await title.getByText("项目说明", { exact: true }).waitFor();
+  assert.equal(
+    await page.locator(".knowledge-document-list > button").count(),
+    1,
+  );
+  await button("导入文档").first().click();
+  await dialog.getByText(/导入到「项目归档」.*本机/).waitFor();
   await page.keyboard.press("Escape");
-  await manager.waitFor({ state: "detached" });
-  assert.equal(await title.innerText(), "项目说明");
-  assert.equal(await page.getByLabel("筛选文档名").inputValue(), "项目");
+  await button("文档操作").click();
+  await page.getByRole("menuitem", { name: "替换文档" }).click();
+  await dialog.getByText(/导入到「项目归档」.*本机/).waitFor();
+  await dialog.locator('input[type="file"]').setInputFiles({
+    name: "项目说明.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("本机的项目说明已修订。"),
+  });
+  await button("确认替换", dialog).click();
+  const reader = page.locator(".knowledge-document");
+  await reader.getByText("本机的项目说明已修订。").waitFor();
   await button("管理知识库").click();
+  await first.getByText("1 份文档").waitFor();
   await button("打开项目归档", second).click();
   await title.getByText("另一份说明", { exact: true }).waitFor();
+  await reader.getByText("这份文件只在资料二里。").waitFor();
   assert.equal(
     await page.locator(".knowledge-document-list > button").count(),
     1,

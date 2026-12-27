@@ -161,10 +161,8 @@ function Workspace(
                       input,
                       w.mutationOptions(),
                     );
-                    w.selectBase(base.id);
+                    w.selectBase(base.id, importAfter);
                     w.refreshBases();
-                    if (importAfter && w.canImport(base))
-                      w.setDialog({ kind: "import", base, created: true });
                   })
                 }
               />

@@ -65,8 +65,7 @@ function FirstImport({ workspace: w }: { workspace: KnowledgeWorkspace }) {
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   function add(files: readonly File[]) {
-    if (files.length && allowFiles)
-      w.setDialog({ kind: "import", base, files });
+    if (files.length && allowFiles) w.setDialog({ kind: "import", files });
   }
   return (
     <div className="knowledge-first-import">
@@ -114,7 +113,7 @@ function FirstImport({ workspace: w }: { workspace: KnowledgeWorkspace }) {
         </>
       )}
       <div className="knowledge-dialog-actions">
-        <Button onClick={() => w.setDialog({ kind: "import", base })}>
+        <Button onClick={() => w.setDialog({ kind: "import" })}>
           <Upload />
           导入文档
         </Button>
@@ -123,7 +122,7 @@ function FirstImport({ workspace: w }: { workspace: KnowledgeWorkspace }) {
             {allowFiles && (
               <Button
                 variant="outline"
-                onClick={() => w.setDialog({ kind: "import", base, text: "" })}
+                onClick={() => w.setDialog({ kind: "import", text: "" })}
               >
                 <Clipboard />
                 粘贴文本
@@ -134,7 +133,6 @@ function FirstImport({ workspace: w }: { workspace: KnowledgeWorkspace }) {
               onClick={() =>
                 w.setDialog({
                   kind: "import",
-                  base,
                   text: "## 如何检索资料\n输入关键词并按回车，查找文档中的相关片段。选择片段即可定位到原文。\n\n## 如何更新资料\n在文档右上角的操作菜单里选择替换文档，确认内容后提交。",
                 })
               }
@@ -185,7 +183,7 @@ export function KnowledgeWorkbench({
     failed: "处理失败",
   };
   const format = document && fileType(document.title);
-  const canReplace = document && w.canImport(w.base, document);
+  const canReplace = document && w.canImport(document);
   const showReader = w.showReader;
   const canDownload =
     document?.source?.attachmentId &&
@@ -325,7 +323,7 @@ export function KnowledgeWorkbench({
               {w.canImport() && (
                 <Button
                   size="sm"
-                  onClick={() => w.setDialog({ kind: "import", base: w.base! })}
+                  onClick={() => w.setDialog({ kind: "import" })}
                 >
                   <Upload />
                   导入文档
@@ -509,7 +507,6 @@ export function KnowledgeWorkbench({
                             onSelect={() =>
                               w.setDialog({
                                 kind: "import",
-                                base: w.base!,
                                 replace: document,
                               })
                             }

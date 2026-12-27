@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   KnowledgeError,
+  type KnowledgeBaseCreateInput,
   type KnowledgeWorkspace,
   type KnowledgeProviderDescriptor,
   type ConnectionProfile,
@@ -80,7 +81,9 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
     async (
       profile: Pick<ConnectionProfile, "id" | "name">,
       saved = false,
-      initial?: { baseId: string } | { name: string; importAfter: boolean },
+      initial?:
+        | { baseId: string }
+        | { create: KnowledgeBaseCreateInput; importAfter: boolean },
     ) => {
       const request = ++revision.current;
       let profiles: readonly ConnectionProfile[] | undefined;
@@ -108,7 +111,7 @@ export function useProviderConnections(knowledge: KnowledgeWorkspace) {
         if (initial && "baseId" in initial) initialBaseId = initial.baseId;
         else if (initial) {
           const base = await next.client.bases.create(
-            { name: initial.name },
+            initial.create,
             next.description.capabilities.idempotency
               ? { idempotencyKey: crypto.randomUUID() }
               : {},

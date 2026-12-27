@@ -284,6 +284,9 @@ try {
       assert.ok((await response.arrayBuffer()).byteLength > 1024);
     }
     await click("选择知识库");
+    const manager = page.locator(".knowledge-manager");
+    await manager.getByRole("button", { name: "打开产品手册" }).waitFor();
+    assert.equal(await manager.getByRole("button", { name: /导入|上传/ }).count(), 0);
     await capture("manager");
     await click("管理连接");
     await click("连接已有服务");
@@ -300,6 +303,11 @@ try {
     await click("选择知识库");
     await click("打开产品手册");
     await wait("查看原件");
+    await click("导入文档");
+    await page.getByRole("dialog").getByText("导入到「产品手册」").waitFor();
+    assert.equal(await manager.count(), 0);
+    await capture("workspace-import");
+    await click("取消");
     const serviceBar = page.locator('footer[aria-label="知识库服务"]');
     await capture("connected");
     const beforeSample = directoryReads;
@@ -711,10 +719,7 @@ try {
     assert.equal((await status()).running, false);
     await click("启动服务");
     await expectWorkspace();
-    await page
-      .locator(".knowledge-picker")
-      .getByText(/本机/)
-      .waitFor();
+    await page.locator(".knowledge-picker").getByText(/本机/).waitFor();
     await openSettings();
     await page.getByText("已有服务", { exact: true }).click();
     await page.getByLabel("服务地址").fill(url);

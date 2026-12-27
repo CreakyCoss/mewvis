@@ -44,7 +44,14 @@ export function usePages<T>(
   const loadedPages = useRef(1);
   const [items, setItems] = useState<readonly T[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [pending, setPending] = useState(Boolean(loader));
+  // A changed request is pending immediately. The previous page cannot rule out
+  // a newly created library while its refreshed listing is still on the way.
+  const [settled, setSettled] = useState<{
+    loader: PageLoader<T>;
+    version: number;
+  }>();
+  const pending =
+    !!loader && (settled?.loader !== loader || settled.version !== version);
   const [error, setError] = useState<unknown>();
   const generation = useRef(0);
   const previousLoader = useRef(loader);
@@ -60,7 +67,7 @@ export function usePages<T>(
     }
     previousLoader.current = loader;
     setError(undefined);
-    setPending(Boolean(loader));
+    setSettled(undefined);
     async function reload(load: PageLoader<T>) {
       const limit = Math.min(100, maxPageSize);
       const count = preservePages ? loadedPages.current : 1;
@@ -86,7 +93,7 @@ export function usePages<T>(
           setError(reason);
       } finally {
         if (!controller.signal.aborted && epoch === generation.current)
-          setPending(false);
+          setSettled({ loader: load, version });
       }
     }
     if (loader) void reload(loader);
@@ -100,7 +107,7 @@ export function usePages<T>(
     const epoch = generation.current;
     const controller = new AbortController();
     current.current = controller;
-    setPending(true);
+    setSettled(undefined);
     setError(undefined);
     try {
       const page = await loader(
@@ -116,9 +123,9 @@ export function usePages<T>(
       if (!controller.signal.aborted && epoch === generation.current)
         setError(reason);
     } finally {
-      if (epoch === generation.current) setPending(false);
+      if (epoch === generation.current) setSettled({ loader, version });
     }
-  }, [cursor, loader, pending, maxPageSize]);
+  }, [cursor, loader, pending, maxPageSize, version]);
   useEffect(() => () => current.current?.abort(), []);
   return { items, pending, error, hasMore: cursor !== null, more };
 }

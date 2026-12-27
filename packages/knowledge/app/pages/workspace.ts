@@ -28,7 +28,6 @@ export type KnowledgeDialog =
   | {
       kind: "import";
       created?: boolean;
-      base: KnowledgeBase;
       replace?: KnowledgeDocument;
       files?: readonly File[];
       text?: string;
@@ -45,7 +44,7 @@ export type KnowledgeDialog =
 export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const { client, connectionId, initialBaseId, onCatalogChange } = props;
   const catalogOnly = !!onCatalogChange;
-  const importOnOpen = useRef(props.importOnOpen);
+  const importOnOpen = useRef(props.importOnOpen ? initialBaseId : undefined);
   const [original, setOriginal] = useState<OriginalFile>();
   const [view, setView] = useState<KnowledgeView>("workspace");
   // Management overlays the current reader. Only opening a base changes that selection.
@@ -149,11 +148,11 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     listedBase ??
     (selectedBase.data?.id === baseId ? selectedBase.data : undefined);
   useEffect(() => {
-    if (!importOnOpen.current || !base || base.id !== initialBaseId) return;
-    importOnOpen.current = false;
+    if (!base || base.id !== importOnOpen.current) return;
+    importOnOpen.current = undefined;
     if (importModes(base.capabilities).available)
-      setDialog({ kind: "import", base, created: true });
-  }, [base, initialBaseId]);
+      setDialog({ kind: "import", created: true });
+  }, [base]);
   const can = useCallback(
     (method: string, target = base) =>
       Boolean(
@@ -427,7 +426,9 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
     return () => clearTimeout(timer);
   }, [jobs.items, jobs.pending, jobs.error, refreshJobs]);
 
-  const selectBase = useCallback((id: string) => {
+  const selectBase = useCallback((id: string, importAfter = false) => {
+    importOnOpen.current = importAfter ? id : undefined;
+    setDialog(undefined);
     setBaseId(id);
     setManaging(false);
     setView("workspace");
@@ -467,15 +468,12 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
   const accepted = useCallback(
     (job: KnowledgeJob) => {
       const target =
-        (dialog?.kind === "import" && dialog.base.id === job.knowledgeBaseId
-          ? dialog.base
-          : undefined) ??
         bases.items.find((item) => item.id === job.knowledgeBaseId) ??
         (base?.id === job.knowledgeBaseId ? base : undefined);
       reportJob(job, target);
       setDialog(undefined);
     },
-    [reportJob, bases.items, base, dialog],
+    [reportJob, bases.items, base],
   );
   const run = useCallback(
     async (action: () => Promise<void>) => {
@@ -647,8 +645,8 @@ export function useKnowledgeWorkspace(props: WorkspaceProps) {
       run(async () => {
         accepted(await client.documents.import(input, options));
       }),
-    canImport: (target = base, replacement?: KnowledgeDocument) =>
-      importModes(target?.capabilities, replacement).available,
+    canImport: (replacement?: KnowledgeDocument) =>
+      importModes(base?.capabilities, replacement).available,
     importFiles: (
       input: KnowledgeInput<"documents.importFiles">,
       options?: KnowledgeMutationOptions,

@@ -1,8 +1,9 @@
 import {
   BookOpen,
-  ArrowUpRight,
+  Check,
   ListFilter,
-  BookOpenText,
+  MoreHorizontal,
+  Pencil,
   Plus,
   Search,
   Settings2,
@@ -10,11 +11,8 @@ import {
   CircleAlert,
   Cloud,
   HardDrive,
-  MoreHorizontal,
-  Pencil,
   RefreshCw,
   Trash2,
-  Upload,
 } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
 import {
@@ -69,11 +67,13 @@ function BaseActions({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button
+          className="knowledge-row-more"
           variant="ghost"
           size="icon-sm"
           aria-label={`${base.name}的更多操作`}
+          title="更多操作"
         >
-          <MoreHorizontal size={18} />
+          <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
       <KnowledgeMenu>
@@ -204,7 +204,8 @@ function BaseRow({
   const limited =
     methods.includes("search") &&
     !methods.includes("documents.list") &&
-    !methods.includes("documents.get");
+    !methods.includes("documents.get") &&
+    !importModes(base.capabilities).available;
   const details = [
     base.documentCount != null ? base.documentCount + " 份文档" : undefined,
     base.state !== "ready" ? baseLabels[base.state] : undefined,
@@ -212,69 +213,50 @@ function BaseRow({
   ]
     .filter(Boolean)
     .join(" · ");
-  const Icon = current ? BookOpenText : BookOpen;
   const Place = local ? HardDrive : Cloud;
-  const canImport = importModes(base.capabilities).available;
+  const sourceLabel =
+    provider === source.name ? source.name : `${source.name} · ${provider}`;
   return (
-    <li className={"knowledge-base-row" + (current ? " is-current" : "")}>
-      <button
-        type="button"
-        className="knowledge-open-base"
-        aria-label={`打开${base.name}`}
-        onClick={onOpen}
-      >
+    <li className="knowledge-base-row">
+      <div className="knowledge-base-summary">
         <span className="knowledge-icon-tile">
-          <Icon size={19} />
+          <BookOpen size={19} />
         </span>
         <span className="knowledge-base-info">
           <span>
             <strong title={base.name}>{base.name}</strong>
-            {current && <span className="knowledge-badge">当前打开</span>}
+            {current && (
+              <Check
+                className="knowledge-current-mark"
+                size={16}
+                strokeWidth={2.5}
+                aria-hidden="true"
+              />
+            )}
+            {limited && <span className="knowledge-search-only">仅检索</span>}
           </span>
           {details && <small title={details}>{details}</small>}
         </span>
-      </button>
-      <div
-        className="knowledge-base-source"
-        title={source.name + " · " + provider}
-      >
+      </div>
+      <div className="knowledge-base-source" title={sourceLabel}>
         <Place size={16} />
         <span>{source.name}</span>
         {provider !== source.name && <small>{provider}</small>}
       </div>
       <div className="knowledge-row-actions">
-        {canImport ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={`导入到${base.name}`}
-            onClick={() =>
-              dispatch((w) => w.setDialog({ kind: "import", base }))
-            }
-          >
-            <Upload />
-            <span>
-              导入<span>文档</span>
-            </span>
-          </Button>
-        ) : (
-          limited && <span className="knowledge-search-only">仅检索</span>
-        )}
+        <Button
+          className="knowledge-open-base"
+          variant="link"
+          size="sm"
+          aria-label={`打开${base.name}`}
+          aria-current={current ? "true" : undefined}
+          aria-description={limited ? `${sourceLabel}，仅检索` : sourceLabel}
+          title={current ? `当前使用「${base.name}」` : `打开「${base.name}」`}
+          onClick={onOpen}
+        >
+          打开
+        </Button>
         <BaseActions base={base} dispatch={dispatch} />
-        {limited &&
-          !canImport &&
-          !methods.some((m) =>
-            ["bases.delete", "bases.update", "bases.reindex"].includes(m),
-          ) && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={`检索${base.name}`}
-              onClick={onOpen}
-            >
-              <ArrowUpRight />
-            </Button>
-          )}
       </div>
     </li>
   );
@@ -434,27 +416,32 @@ export function KnowledgeManagerPage({
   ) {
     const source = sources.find((s) => s.id === id);
     if (!source) throw new Error("请重新选择保存位置。");
+    setError("");
     setPending(true);
     try {
+      if (importAfter && id !== w.connectionId) {
+        await c.select(source, false, { create: input, importAfter });
+        return;
+      }
       const client =
         id === w.connectionId ? w.client : await knowledge.open(id);
       try {
         const caps = source.service.capabilities;
-        const created = await client.bases.create(
+        const base = await client.bases.create(
           input,
           caps.idempotency ? { idempotencyKey: crypto.randomUUID() } : {},
         );
-        const base = availableBase(created, caps);
-        setCreating(false);
-        if (selected && selected !== id) setScope("");
-        if (!matches(base, filter)) setFilter("");
         if (id === w.connectionId) w.refreshBases();
         else refresh();
-        dispatch(source, (owner) => {
-          owner.setNotice({ tone: "success", text: `已创建「${base.name}」` });
-          if (importAfter && owner.canImport(base))
-            owner.setDialog({ kind: "import", base, created: true });
-        });
+        if (importAfter) {
+          w.selectBase(base.id, true);
+          return;
+        }
+        setCreating(false);
+        borrow(undefined);
+        if (selected && selected !== id) setScope("");
+        if (!matches(base, filter)) setFilter("");
+        w.setNotice({ tone: "success", text: `已创建「${base.name}」` });
       } finally {
         if (client !== w.client) await client.close();
       }
