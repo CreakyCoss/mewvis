@@ -576,6 +576,37 @@ importers:
         specifier: ^0.28.0
         version: 0.28.1
 
+  apps/applications/builtins/gameplay-lab:
+    dependencies:
+      '@mewvis/app-sdk':
+        specifier: workspace:*
+        version: link:../../../../packages/app/sdk
+      lucide-react:
+        specifier: ^0.500.0
+        version: 0.500.0(react@19.1.0)
+      react:
+        specifier: ^19.1.0
+        version: 19.1.0
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.1.0(react@19.1.0)
+    devDependencies:
+      '@mewvis/app-dev':
+        specifier: workspace:*
+        version: link:../../../../packages/app/dev
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.0.0
+      '@types/react':
+        specifier: ^19.1.8
+        version: 19.1.8
+      '@types/react-dom':
+        specifier: ^19.1.6
+        version: 19.1.6(@types/react@19.1.8)
+      esbuild:
+        specifier: ^0.28.0
+        version: 0.28.1
+
   apps/applications/builtins/learning:
     dependencies:
       '@mewvis/app-sdk':
@@ -2394,6 +2425,10 @@ packages:
 
   /@cfworker/json-schema@4.1.1:
     resolution: {integrity: sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og==}
+    dev: false
+
+  /@cfworker/json-schema@4.1.7:
+    resolution: {integrity: sha512-X/SpuO5UlfOsqkKSBKSlBUjp7oO22MspkhhqeaoU8aKOF6m8SR5Lue0kX/jujURN4xEvHa0ntWA2V3/DmXqN6w==}
     dev: false
 
   /@cspotcode/source-map-support@0.8.1:

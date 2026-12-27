@@ -1,0 +1,78 @@
+.scene-editor-root .graph-scroll {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.scene-editor-root .graph-scroll {
+  padding: 18px;
+}
+.scene-editor-root .graph-surface {
+  position: relative;
+  height: 100%;
+}
+.scene-editor-root .graph-edge {
+  position: absolute;
+  height: 2px;
+  background: #78b39a;
+  transform-origin: left center;
+  pointer-events: none;
+}
+.scene-editor-root .graph-node {
+  position: absolute;
+  width: var(--node-width);
+  min-height: 76px;
+  padding: 12px;
+  background: #2c4035;
+  color: var(--text);
+  border: 1px solid #557d66;
+  border-radius: 9px;
+  text-align: left;
+  box-shadow: 0 8px 25px #10191366;
+}
+.scene-editor-root .graph-node.is-selected {
+  border: 2px solid var(--accent);
+  padding: 11px;
+}
+.scene-editor-root .graph-node > span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.scene-editor-root .graph-node > span svg {
+  color: var(--accent);
+}
+.scene-editor-root .graph-node strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scene-editor-root .graph-node small {
+  display: block;
+  margin: 4px 0 0 25px;
+  color: var(--muted);
+}
+
+.scene-editor-root .graph-preview {
+  margin: auto;
+  width: min(85%, 510px);
+  background: #263a30;
+  border: 1px solid #4c6858;
+  border-radius: 12px;
+  padding: clamp(18px, 5vw, 36px);
+  display: grid;
+  gap: 14px;
+}
+.scene-editor-root .graph-preview svg {
+  color: var(--accent);
+}
+.scene-editor-root .graph-preview h2 {
+  font-size: 24px;
+}
+.scene-editor-root .graph-preview p {
+  line-height: 1.8;
+  white-space: pre-wrap;
+}
+.scene-editor-root .graph-preview strong {
+  color: var(--accent);
+}
