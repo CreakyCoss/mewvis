@@ -539,6 +539,52 @@ importers:
         specifier: ^0.28.0
         version: 0.28.1
 
+  apps/applications/builtins/design-system-lab:
+    dependencies:
+      '@mewvis/app-sdk':
+        specifier: workspace:*
+        version: link:../../../../packages/app/sdk
+      '@mewvis/product-config':
+        specifier: workspace:*
+        version: link:../../../../packages/product-config
+      design-system:
+        specifier: workspace:*
+        version: link:../../../../packages/design-system
+      lucide-react:
+        specifier: ^0.500.0
+        version: 0.500.0(react@19.1.0)
+      react:
+        specifier: ^19.1.0
+        version: 19.1.0
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.1.0(react@19.1.0)
+    devDependencies:
+      '@mewvis/app-dev':
+        specifier: workspace:*
+        version: link:../../../../packages/app/dev
+      '@tailwindcss/postcss':
+        specifier: ^4.3.0
+        version: 4.3.0
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.19.19
+      '@types/react':
+        specifier: ^19.1.8
+        version: 19.1.8
+      '@types/react-dom':
+        specifier: ^19.1.6
+        version: 19.1.6(@types/react@19.1.8)
+      postcss:
+        specifier: ^8.5.15
+        version: 8.5.15
+      tailwindcss:
+        specifier: ^4.3.0
+        version: 4.3.0
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+
   apps/applications/builtins/film-workshop:
     dependencies:
       '@mewvis/app-sdk':

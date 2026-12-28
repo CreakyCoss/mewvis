@@ -75,3 +75,4 @@
 - [文档中心](apps/builtins/docs-reader.md)
 - [RSS 阅读器](apps/builtins/rss-reader.md)
 - [调试台](apps/builtins/chat-playground.md)
+- [设计系统](apps/builtins/design-system-lab.md)

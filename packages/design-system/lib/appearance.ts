@@ -153,6 +153,13 @@ const bases = {
   },
 } as const;
 
+/** Match a resolved surface without coupling consumers to the palette table. */
+export function matchAppearanceBase(background: string | undefined, mode: AppearanceMode) {
+  const index = mode === "dark" ? 1 : 0;
+  const color = background?.trim().toLowerCase();
+  return (Object.keys(bases) as AppearanceValues["base"][]).find((key) => bases[key]["--background"][index] === color);
+}
+
 function linearRGB(hex: string) {
   function channel(start: number) {
     const v = parseInt(hex.slice(start, start + 2), 16) / 255;
@@ -213,6 +220,23 @@ function mix(first: string, second: string, fraction: number) {
       })
       .join("")
   );
+}
+
+/** The two theme primaries anchor the sampling scale. Intermediate stops are not UI tokens. */
+export function primaryScale(light: string, dark: string) {
+  return [
+    [50, mix("#ffffff", dark, 0.16)],
+    [100, mix("#ffffff", dark, 0.31)],
+    [200, mix("#ffffff", dark, 0.61)],
+    [300, dark],
+    [400, mix(dark, light, 1 / 3)],
+    [500, mix(dark, light, 2 / 3)],
+    [600, light],
+    [700, mix(light, "#000000", 0.12)],
+    [800, mix(light, "#000000", 0.25)],
+    [900, mix(light, "#000000", 0.37)],
+    [950, mix(light, "#000000", 0.51)],
+  ] as const;
 }
 
 function readable(color: string, background: string, toward: string, minimum = 4.5) {

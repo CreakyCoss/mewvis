@@ -1,10 +1,12 @@
 /* Project-owned shadcn/Tailwind entry; edit palette values in tokens.css. */
-@source "./components";
-@source "./preview";
 @import "./tokens.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
+
+/* Keep imports ahead of @source so Vite's CSS import pass retains dependencies. */
+@source "./components";
+@source "./preview";
 
 /* A light preview inside a dark workbench must opt out of dark: utilities too. */
 @custom-variant dark (&:is(.dark *, :where(:root)[data-theme="dark"] *, [data-appearance-scope="dark"] *):not(:where([data-appearance-scope="light"] *)));

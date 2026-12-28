@@ -7,6 +7,7 @@ packages:
   - "packages/*"
   - "packages/*/*"
   - "apps/applications/builtins/chat-playground"
+  - "apps/applications/builtins/design-system-lab"
   - "apps/applications/builtins/story"
   - "apps/applications/builtins/film-workshop"
   - "apps/applications/builtins/pocket-civilization"

@@ -104,10 +104,13 @@ const appearance = resolveAppearance({
 
 ### 开发预览与检查
 
+在应用列表打开内置[设计系统](../apps/builtins/design-system-lab.md)，可以查看实际计算的变量值、复制组件示例，或用同一份笔记比较两种明暗模式。应用和开发预览共用 `design-system/preview` 的试调控件及示例数据模型。
+
 在仓库根目录执行 `pnpm --filter client dev:appearance`，浏览器会打开 `/scripts/docs/appearance.html`。已有客户端开发服务时，可以直接打开此路径。预览提供明暗对照、新建笔记、知识库、对话和基础组件。可用“海蓝 + 宽松”检查 40 px 控件和海蓝焦点环，切换深色宿主后确认浅色预览仍保持浅色。
 
 - `pnpm --filter design-system check` 和 `pnpm --filter design-system test` 检查类型、配置、颜色、密度和类名合并。
 - `pnpm --filter client test:appearance:browser` 构建隔离的预览产物，检查实际颜色、键盘焦点、浮层、触摸和窄屏布局。
+- `pnpm --filter client test:app-host:design-system:browser` 检查开发样式入口，并在宿主沙箱中验证内置应用的主题同步、试调、复制和场景交互。
 - `pnpm --filter client test:app-host:theme` 和 `pnpm --filter client test:app-host:views:browser` 检查主题变量从宿主到应用及内嵌视图的同步。
 
 浏览器测试默认使用本机 Playwright 的 Chromium。可用 `MEWVIS_PLAYWRIGHT_MODULE` 指定已安装的 Playwright 模块路径，用 `MEWVIS_VIEW_TEST_BROWSERS=chromium,webkit` 同时验证两种引擎。

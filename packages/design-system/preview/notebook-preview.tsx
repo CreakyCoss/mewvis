@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef, type KeyboardEvent } from "react";
 import {
   ArrowLeft,
   ArrowUp,
@@ -27,19 +27,20 @@ type NoteProps = PreviewProps & { note: PreviewNote };
 const panel = "flex min-w-0 flex-col gap-group p-[min(var(--space-inset),6cqi)]";
 const heading = "text-[length:calc(var(--text-body-size)+0.1875rem)] leading-snug font-semibold tracking-tight";
 
-function NoteForm({ model }: PreviewProps) {
+// Built-in apps run in a sandbox without allow-forms. Keep both the pointer
+// and keyboard action local, including when Enter confirms IME composition.
+function onEnter(event: KeyboardEvent<HTMLInputElement>, action: () => void) {
+  if (event.key !== "Enter" || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+  event.preventDefault();
+  action();
+}
+
+function NoteForm({ model, save }: PreviewProps & { save: () => void }) {
   const title = useId();
   const pin = useId();
-  const { draft, setDraft, cancel, save } = model;
+  const { draft, setDraft, cancel } = model;
   return (
-    <form
-      className={panel}
-      aria-label="新建笔记"
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
-    >
+    <div role="form" className={panel} aria-label="新建笔记">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className={heading}>新建笔记</h3>
         <span className="flex items-center gap-1.5 text-caption text-muted-foreground">
@@ -59,6 +60,7 @@ function NoteForm({ model }: PreviewProps) {
           maxLength={24}
           placeholder="输入笔记标题"
           value={draft.title}
+          onKeyDown={(event) => onEnter(event, save)}
           onChange={(event) => setDraft({ ...draft, title: event.target.value })}
         />
       </div>
@@ -94,11 +96,11 @@ function NoteForm({ model }: PreviewProps) {
         <Button className="min-w-18" type="button" variant="outline" data-preview-nav="" onClick={cancel}>
           取消
         </Button>
-        <Button type="submit" disabled={!draft.title.trim()}>
+        <Button type="button" onClick={save} disabled={!draft.title.trim()}>
           保存笔记
         </Button>
       </div>
-    </form>
+    </div>
   );
 }
 
@@ -288,6 +290,7 @@ function Article({ model, note }: NoteProps) {
 }
 
 function Chat({ model }: PreviewProps) {
+  const send = () => model.ask(model.input);
   return (
     <section className={panel} aria-label="知识库对话">
       <p className="max-w-[93%] self-end rounded-panel rounded-br-(--radius-tag) bg-primary-subtle px-3.5 py-2 wrap-anywhere">
@@ -317,34 +320,29 @@ function Chat({ model }: PreviewProps) {
           </Button>
         ))}
       </div>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          model.ask(model.input);
-        }}
-      >
-        <InputGroup className="h-auto gap-1 rounded-panel bg-surface-raised p-1.5">
-          <InputGroupInput
-            data-preview-entry=""
-            aria-label="继续提问"
-            placeholder="继续提问…"
-            autoComplete="off"
-            maxLength={100}
-            value={model.input}
-            onChange={(event) => model.setInput(event.target.value)}
-            className="px-1.5 text-body"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            aria-label="发送示例消息"
-            className="size-control disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none"
-            disabled={!model.input.trim()}
-          >
-            <ArrowUp />
-          </Button>
-        </InputGroup>
-      </form>
+      <InputGroup aria-label="对话输入" className="h-auto gap-1 rounded-panel bg-surface-raised p-1.5">
+        <InputGroupInput
+          data-preview-entry=""
+          aria-label="继续提问"
+          placeholder="继续提问…"
+          autoComplete="off"
+          maxLength={100}
+          value={model.input}
+          onKeyDown={(event) => onEnter(event, send)}
+          onChange={(event) => model.setInput(event.target.value)}
+          className="px-1.5 text-body"
+        />
+        <Button
+          type="button"
+          onClick={send}
+          size="icon"
+          aria-label="发送示例消息"
+          className="size-control disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none"
+          disabled={!model.input.trim()}
+        >
+          <ArrowUp />
+        </Button>
+      </InputGroup>
     </section>
   );
 }
@@ -372,9 +370,6 @@ export function NotebookPreview({ model }: PreviewProps) {
       onClickCapture={(event) => {
         navigating.current = event.target instanceof Element && !!event.target.closest("[data-preview-nav]");
       }}
-      onSubmitCapture={() => {
-        navigating.current = model.scene === "form" && !!model.draft.title.trim();
-      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && model.article) {
           event.stopPropagation();
@@ -387,7 +382,14 @@ export function NotebookPreview({ model }: PreviewProps) {
         {model.article ? (
           <Article model={model} note={model.article} />
         ) : model.scene === "form" ? (
-          <NoteForm model={model} />
+          <NoteForm
+            model={model}
+            save={() => {
+              if (!model.draft.title.trim()) return;
+              navigating.current = true;
+              model.save();
+            }}
+          />
         ) : model.scene === "library" ? (
           <Library model={model} />
         ) : (

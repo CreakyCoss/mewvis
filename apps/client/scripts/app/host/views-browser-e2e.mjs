@@ -1,37 +1,11 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { build } from "esbuild";
+import { sandboxDocument } from "./sandbox-fixture.mjs";
 
 // Use an installed Playwright or the desktop's bundled browser test runtime.
 const playwright = await import(process.env.MEWVIS_PLAYWRIGHT_MODULE ?? "playwright");
 const browsers = (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split(",");
-const result = await build({
-  entryPoints: [new URL("../../../src/workbench/pages/applications/sandbox-document.ts", import.meta.url).pathname],
-  bundle: true,
-  write: false,
-  format: "esm",
-  target: "es2022",
-  minify: true,
-  plugins: [
-    {
-      name: "theme-css",
-      setup(builder) {
-        builder.onResolve({ filter: /tokens\.css\?raw$/ }, () => ({
-          path: new URL("../../../../../packages/design-system/tokens.css", import.meta.url).pathname,
-          namespace: "theme",
-        }));
-        builder.onLoad({ filter: /.*/, namespace: "theme" }, async ({ path }) => ({
-          contents: `export default ${JSON.stringify(await readFile(path, "utf8"))}`,
-        }));
-      },
-    },
-  ],
-});
-const { sandboxDocument } = await import(
-  `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
-);
 const ownerScript = `
 window.test = { views: {}, errors: [], calls: [], aborted: [], protocol: [], releases: [] };
 addEventListener("message", event => {

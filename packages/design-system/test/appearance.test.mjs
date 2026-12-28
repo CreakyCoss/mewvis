@@ -6,6 +6,7 @@ import {
   contrastRatio,
   defaultAppearance,
   normalizeAppearance,
+  primaryScale,
   resolveAppearance,
 } from "../lib/appearance.ts";
 import { cn } from "../lib/utils.ts";
@@ -26,6 +27,22 @@ test("standalone defaults match both CSS modes, including the two contrast refer
     assert.equal(rules[mode]["--page-header-title-leading"], "1.5rem");
     assert.equal(rules[mode]["--background"], mode === "light" ? "#f7f8fc" : "#171720");
     assert.equal(rules[mode]["--muted"], mode === "light" ? "#eef0f5" : "#2a2a35");
+  }
+});
+
+test("the sampling scale uses actual resolved primaries at 600 and 300", () => {
+  for (const preset of Object.keys(appearancePresets)) {
+    const settings = { ...defaultAppearance, preset };
+    const light = resolveAppearance(settings, "light").tokens["--primary"];
+    const dark = resolveAppearance(settings, "dark").tokens["--primary"];
+    const scale = primaryScale(light, dark);
+    assert.deepEqual(
+      scale.map(([stop]) => stop),
+      [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950],
+    );
+    assert.equal(new Map(scale).get(300), dark);
+    assert.equal(new Map(scale).get(600), light);
+    for (const [, hex] of scale) assert.match(hex, /^#[0-9a-f]{6}$/);
   }
 });
 
