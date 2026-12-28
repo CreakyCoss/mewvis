@@ -32,6 +32,8 @@ function Slider({ className, min = 0, max = 100, ...props }: React.ComponentProp
         <SliderPrimitive.Thumb
           data-slot="slider-thumb"
           key={index}
+          aria-label={thumbCount === 1 ? props["aria-label"] : undefined}
+          aria-labelledby={thumbCount === 1 ? props["aria-labelledby"] : undefined}
           className="block size-4 shrink-0 rounded-full border border-primary bg-primary-foreground shadow-sm ring-ring/50 transition-[color,box-shadow] motion-reduce:transition-none select-none hover:ring-4 focus-visible:ring-4 focus-visible:outline-hidden disabled:pointer-events-none disabled:opacity-50"
         />
       ))}

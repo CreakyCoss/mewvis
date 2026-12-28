@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
+import { samples } from "../../../../applications/builtins/design-system-lab/main/library/catalog.ts";
 import { sandboxDocument } from "./sandbox-fixture.mjs";
 
 const playwright = await import(process.env.MEWVIS_PLAYWRIGHT_MODULE ?? "playwright");
@@ -18,6 +19,7 @@ const dev = await createServer({
 });
 try {
   const css = await dev.transformRequest("/main/styles.css?direct");
+  assert.doesNotMatch(css.code, /url\(["']?\.\/files\/inter-/, "Vite resolves the theme font URLs");
   assert.match(css.code, /--radius-control\s*:/);
   assert.match(css.code, /--text-title-size\s*:/);
 } finally {
@@ -132,6 +134,142 @@ async function checkButtonStates(page, app) {
   assert.deepEqual(await Promise.all((await buttons.all()).map(paint)), pressed);
 }
 
+async function checkGallery(page, app) {
+  const example = (id) => app.locator(`[data-component="${id}"]`);
+  const search = app.getByRole("textbox", { name: "搜索组件" });
+  assert.equal(
+    await app.locator("main").evaluate((el) => el.scrollTop),
+    0,
+    "examples do not scroll the gallery on mount",
+  );
+  const ids = await app.locator("[data-component]").evaluateAll((items) => items.map((el) => el.dataset.component));
+  assert.deepEqual(ids.sort(), samples.map(({ id }) => id).sort());
+  await search.fill("AppearanceScope");
+  await button(app, "切换局部外观").click();
+  await app.getByText("陶土 · 浅色").waitFor();
+  assert.equal(await style(button(app, "切换局部外观"), "color-scheme"), "light");
+  assert.equal(await style(search, "color-scheme"), "dark");
+  await search.fill("命令面板");
+  await button(app, "查找命令").click();
+  const command = app.getByRole("dialog", { name: "命令面板" }).getByRole("combobox");
+  await command.fill("查找笔记");
+  await command.press("Enter");
+  await example("command").getByText("已选择「查找笔记」").waitFor();
+  await search.fill("Alert Dialog");
+  assert.equal(await app.locator("[data-component]").count(), 1);
+  await button(app, "移除示例").click();
+  const confirm = app.getByRole("alertdialog");
+  assert.equal(await style(confirm, "--primary"), "#85baff");
+  await button(confirm, "确认移除").click();
+  await button(app, "撤销移除").click();
+  await search.fill("按钮组");
+  const zoom = example("button-group");
+  await button(zoom, "放大").click();
+  await zoom.getByText("110%", { exact: true }).waitFor();
+  await button(zoom, "查看按钮组代码").click();
+  const code = await zoom.locator("pre").innerText();
+  assert.match(code, /design-system\/components\/ui\/button-group/);
+  await button(zoom, "复制按钮组代码").click();
+  await page.waitForFunction((text) => window.copied === text, code);
+  await button(zoom, "预览按钮组").click();
+  await zoom.getByText("110%", { exact: true }).waitFor();
+  await button(zoom, "重置按钮组").click();
+  await zoom.getByText("100%", { exact: true }).waitFor();
+  await search.fill("未知控件");
+  await button(app, "清除筛选").click();
+  await button(app.getByRole("group", { name: "组件分类" }), "反馈").click();
+  assert.equal(await example("button").count(), 0);
+  const progress = example("progress").getByRole("progressbar");
+  await button(example("progress"), "+20%").click();
+  assert.equal(await progress.getAttribute("aria-valuenow"), "80");
+  await button(app.getByRole("group", { name: "组件分类" }), "全部").click();
+  await search.fill("滑块");
+  await app.getByRole("slider", { name: "缩放比例" }).press("ArrowRight");
+  await example("slider").getByText("85%", { exact: true }).waitFor();
+  await search.fill("combobox");
+  await example("combobox").getByRole("combobox").fill("摄影");
+  const option = app.getByRole("option", { name: "摄影素材" });
+  assert.equal(await style(option, "--primary"), "#85baff");
+  await option.click();
+  await search.fill("浮层");
+  for (const [id, label, selector] of [
+    ["popover", "查看标签", "popover-content"],
+    ["sheet", "打开侧栏", "sheet-content"],
+    ["drawer", "分享笔记", "drawer-content"],
+  ]) {
+    await button(example(id), label).click();
+    const panel = app.locator(`[data-slot="${selector}"]`);
+    await panel.waitFor();
+    assert.equal(await style(panel, "--primary"), "#85baff");
+    await page.keyboard.press("Escape");
+    await panel.waitFor({ state: "detached" });
+  }
+  await button(app, "清空组件搜索").click();
+}
+
+async function checkCompositions(page, app) {
+  await navigate(app, "组合组件");
+  const picker = app.getByRole("group", { name: "选择组合组件" });
+  const study = (label) => button(picker, label).click();
+  const search = app.getByRole("searchbox", { name: "搜索知识库" });
+  await search.fill("山野");
+  assert.equal(await app.locator(".proposal-library li").count(), 1);
+  await search.press("Escape");
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await search.evaluate((element) => element === document.activeElement), true);
+  await choose(app, "团队");
+  assert.equal(await app.locator(".proposal-library li").count(), 2);
+  await button(app, "筛选与排序").click();
+  await app.getByRole("menuitemcheckbox", { name: "只看收藏" }).click();
+  assert.equal(await app.locator(".proposal-library li").count(), 1);
+  await button(app, "收藏产品设计").click();
+  await button(app, "清除筛选").click();
+  assert.equal(await app.locator(".proposal-library li").count(), 4);
+
+  await button(app, "新建知识库").click();
+  const dialog = app.getByRole("dialog", { name: "新建知识库" });
+  assert.equal(await style(dialog, "--primary"), "#85baff");
+  const input = dialog.getByRole("textbox", { name: "知识库名称" });
+  await button(dialog, "创建").click();
+  await dialog.getByRole("alert").filter({ hasText: "请输入知识库名称" }).waitFor();
+  await input.fill(" 山野手记 ");
+  await dialog.getByRole("alert").filter({ hasText: "已有同名知识库" }).waitFor();
+  await input.fill("临时手册");
+  await dialog.getByRole("switch", { name: "加入收藏" }).click();
+  await input.press("Enter");
+  await button(dialog, "创建中").waitFor();
+  assert.ok(await button(dialog, "取消").isDisabled());
+  await page.keyboard.press("Escape");
+  assert.ok(await dialog.isVisible(), "the pending form stays open");
+  await dialog.waitFor({ state: "detached" });
+  assert.equal(await button(app, "收藏临时手册").getAttribute("aria-pressed"), "true");
+  await button(app, "重置示例").click();
+  assert.equal(await app.locator(".proposal-library li").count(), 4);
+
+  await study("分段选择");
+  await app.getByRole("radio", { name: "全部" }).press("ArrowRight");
+  await app.getByText("当前显示 6 篇笔记").waitFor();
+  await study("设置项");
+  const sync = app.getByRole("switch", { name: "自动同步" });
+  const attachments = app.getByRole("switch", { name: "同步附件" });
+  await attachments.click();
+  await sync.click();
+  assert.ok(await attachments.isDisabled());
+  await sync.click();
+  assert.equal(await attachments.getAttribute("aria-checked"), "true");
+  await study("加载按钮");
+  await app.getByRole("switch", { name: "模拟保存失败" }).click();
+  await button(app, "保存更改").click();
+  await button(app, "重试").click();
+  await button(app, "已保存").waitFor();
+  await study("空状态");
+  await choose(app, "加载失败");
+  await button(app, "重新加载").click();
+  await app.getByText("已重新加载 4 个知识库").waitFor();
+  await study("联动预览");
+  assert.equal(await app.locator(".proposal-library li").count(), 4);
+}
+
 async function desktop(page, app) {
   await checkPreviewTools(app);
   const tools = button(app, "试调样式");
@@ -194,7 +332,9 @@ async function desktop(page, app) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await button(app, "关闭试调").click();
   await page.setViewportSize({ width: 1366, height: 850 });
+  await checkCompositions(page, app);
   await navigate(app, "基础组件");
+  await checkGallery(page, app);
   await checkButtonStates(page, app);
   await choose(app, "禁用");
   assert.ok(await button(app, "保存草稿").isDisabled());
@@ -312,9 +452,31 @@ async function mobile(page, app) {
     assert.ok((await mode.getAttribute("aria-label")).includes(name));
   }
   await page.setViewportSize({ width: 320, height: 850 });
-  for (const name of ["色彩", "文字排版", "间距与尺寸", "圆角与阴影", "交互动效", "基础组件", "明暗对照", "设计总览"]) {
+  for (const name of [
+    "色彩",
+    "文字排版",
+    "间距与尺寸",
+    "圆角与阴影",
+    "交互动效",
+    "基础组件",
+    "组合组件",
+    "明暗对照",
+    "设计总览",
+  ]) {
     await navigate(app, name);
     await dialog.waitFor({ state: "detached" });
+    if (name === "组合组件") {
+      const picker = app.getByRole("combobox", { name: "选择组合组件" });
+      await picker.selectOption({ label: "表单弹窗" });
+      await button(app, "新建知识库").click();
+      await page.setViewportSize({ width: 740, height: 340 });
+      const actions = dialog.locator('[data-slot="dialog-footer"]');
+      const bounds = await actions.boundingBox();
+      assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= 340, "landscape form actions remain visible");
+      await button(dialog, "取消").click();
+      await dialog.waitFor({ state: "detached" });
+      await page.setViewportSize({ width: 320, height: 850 });
+    }
     assert.ok(
       await app.evaluate(() =>
         [...document.querySelectorAll("main, .lab-toolbar, .lab-page")].every(

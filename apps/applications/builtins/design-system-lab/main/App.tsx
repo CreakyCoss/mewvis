@@ -11,7 +11,9 @@ import { CopyFeedback, Navigate, useMedia } from "./ui";
 import { Navigation, PageHeading, PreviewTools, Editor } from "./Navigation";
 import { ColorGuide } from "./Colors";
 import { MotionGuide, ShapeGuide, SpacingGuide, TypeGuide } from "./Foundations";
-import { Compare, Components, Overview } from "./Examples";
+import { Compare, Overview } from "./Examples";
+import { Components } from "./library/Components";
+import { Compositions } from "./compositions/Compositions";
 import "./styles.css";
 
 const readHost = () => getApplicationHost().getHost();
@@ -34,7 +36,10 @@ function useHostTheme() {
 
 export default function App() {
   const host = useHostTheme();
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>(() => {
+    const initial = new URLSearchParams(window.location.search).get("page");
+    return initial && Object.hasOwn(pages, initial) ? (initial as Page) : "home";
+  });
   const [draft, setDraft] = useState<AppearanceSettings | null>(null);
   const [editing, setEditing] = useState(false);
   const main = useRef<HTMLElement>(null);
@@ -94,7 +99,9 @@ export default function App() {
       case "motion":
         return <MotionGuide samples={samples} />;
       case "components":
-        return <Components model={model} />;
+        return <Components model={model} mode={mode} />;
+      case "compositions":
+        return <Compositions />;
     }
   };
 

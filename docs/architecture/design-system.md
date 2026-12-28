@@ -127,6 +127,10 @@ const appearance = resolveAppearance({
 
 在应用列表打开内置[设计系统](../apps/builtins/design-system-lab.md)，可以查看实际计算的变量值、复制组件示例，或用同一份笔记比较两种明暗模式。应用和开发预览共用 `design-system/preview` 的试调控件及示例数据模型。
 
+「基础组件」展示 `packages/design-system/components/` 与 `components/ui/` 下的组件。新增模块时，在 `apps/applications/builtins/design-system-lab/main/library/catalog.ts` 登记中英文名称、搜索关键词与用法，在对应分组加入可操作示例。`pnpm --filter @mewvis/design-system-lab test` 会核对目录，并把每段用法作为独立 TSX 模块做类型检查。
+
+「组合组件」中的交互草案位于设计系统应用的 `main/compositions/`，只使用本地示例数据。宿主和子应用继续使用现有业务实现。
+
 在仓库根目录执行 `pnpm --filter client dev:appearance`，浏览器会打开 `/scripts/docs/appearance.html`。已有客户端开发服务时，可以直接打开此路径。预览提供明暗对照、新建笔记、知识库、对话和基础组件。可用“海蓝 + 宽松”检查 40 px 控件和海蓝焦点环，切换深色宿主后确认浅色预览仍保持浅色。
 
 - `pnpm --filter design-system check` 和 `pnpm --filter design-system test` 检查类型、配置、颜色、密度和类名合并。

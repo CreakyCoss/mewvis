@@ -1,0 +1,133 @@
+@layer components {
+  .library-toolbar {
+    @apply sticky top-0 z-20 -mt-3 grid items-center gap-3 border-b bg-card py-3;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .library-filters {
+    @apply hidden items-center gap-1;
+  }
+
+  .library-filters button {
+    @apply inline-flex min-h-control cursor-pointer items-center justify-center rounded-control px-2.5
+      text-label whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground
+      aria-pressed:bg-primary-subtle aria-pressed:font-medium aria-pressed:text-primary;
+  }
+
+  .library-section {
+    @apply mt-6;
+  }
+
+  .library-grid {
+    @apply grid gap-4;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
+
+  .library-example {
+    @apply isolate flex min-w-0 flex-col rounded-panel border bg-background;
+  }
+
+  .library-example[data-component="button"] {
+    grid-column: 1 / -1;
+  }
+
+  .library-example-bar {
+    @apply flex min-h-11 items-center justify-between gap-2 rounded-t-[var(--radius-panel)] border-b bg-card py-1 pr-2 pl-4;
+  }
+
+  .library-action {
+    @apply inline-flex size-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground
+      hover:bg-muted hover:text-foreground;
+  }
+
+  .library-action svg {
+    @apply size-icon;
+  }
+
+  .library-stage {
+    @apply flex min-h-36 min-w-0 grow items-center justify-center px-inset py-5;
+  }
+
+  /* Preserve input state and the chart's measured width while viewing its code. */
+  .library-stage[inert] {
+    @apply invisible h-0 min-h-0 grow-0 overflow-hidden py-0;
+  }
+
+  .library-stage :is(button, label:has(input), [role="button"], [role="option"]) {
+    cursor: pointer;
+  }
+
+  .library-stage :is(button:disabled, [aria-disabled="true"], [data-disabled]) {
+    cursor: default;
+  }
+
+  .library-code {
+    @apply min-h-36 max-h-72 grow overflow-auto rounded-b-[var(--radius-panel)] p-4 text-caption leading-relaxed
+      whitespace-pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  main:has(.library) {
+    scroll-padding-top: 80px;
+  }
+
+  .library-example[data-component="calendar"] .library-stage {
+    container-type: inline-size;
+  }
+}
+
+@container lab (min-width: 950px) {
+  .library-toolbar {
+    grid-template-columns: minmax(200px, 280px) 1fr auto;
+    gap: 20px;
+  }
+  .library-filters {
+    display: flex;
+  }
+  .library-select {
+    display: none;
+  }
+}
+@container lab (max-width: 530px) {
+  .library-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .library-count {
+    @apply sr-only;
+  }
+}
+@container lab (max-width: 340px) {
+  .library-stage {
+    padding-inline: 12px;
+  }
+  .library-toolbar input {
+    font-size: 13px;
+  }
+  .library-toolbar select {
+    font-size: 13px;
+  }
+}
+
+@media (pointer: coarse) {
+  .library-action,
+  .library-filters button,
+  .library-toolbar :is(input, select),
+  .library-stage
+    :is(
+      [data-slot="button"],
+      [data-slot="toggle"],
+      [data-slot="toggle-group-item"],
+      [data-slot="label"],
+      [data-slot="field-label"]
+    ) {
+    min-height: var(--touch-target);
+  }
+  .library-action,
+  .library-stage :is([data-slot="button"]:not([data-day]), [data-slot="toggle"], [data-slot="toggle-group-item"]) {
+    min-width: var(--touch-target);
+  }
+  .library-stage button[data-day] {
+    aspect-ratio: auto;
+  }
+}

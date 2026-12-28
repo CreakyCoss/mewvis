@@ -2,6 +2,7 @@ import * as React from "react";
 import { HoverCard as HoverCardPrimitive } from "radix-ui";
 
 import { cn } from "../../lib/utils";
+import { useAppearanceContainer } from "../appearance-scope";
 
 function HoverCard({
   ...props
@@ -35,8 +36,9 @@ function HoverCardContent({
   sideOffset = 8,
   ...props
 }: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
+  const scope = useAppearanceContainer();
   return (
-    <HoverCardPrimitive.Portal data-slot="hover-card-portal">
+    <HoverCardPrimitive.Portal container={scope} data-slot="hover-card-portal">
       <HoverCardPrimitive.Content
         data-slot="hover-card-content"
         align={align}

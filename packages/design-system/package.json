@@ -13,6 +13,10 @@
     "./hooks/*": "./hooks/*.ts",
     "./lib/*": "./lib/*.ts",
     "./preview": "./preview/index.ts",
+    "./preview/chart": {
+      "types": "./preview/chart.d.ts",
+      "default": "./preview/chart.tsx"
+    },
     "./theme.css": "./theme.css",
     "./tokens.css": "./tokens.css"
   },
