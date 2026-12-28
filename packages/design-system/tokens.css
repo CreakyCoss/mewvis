@@ -1,5 +1,29 @@
 /* Shared semantic theme tokens; usable without Tailwind or component styles. */
-:root {
+/* Repeat declarations at a preview boundary so var() references resolve locally. */
+:root,
+[data-appearance-scope] {
+  --text-body-size: 0.9375rem;
+  --text-body-leading: 1.5;
+  --text-title-size: calc(var(--text-body-size) + 0.4375rem);
+  --text-title-leading: calc(var(--text-body-size) + 0.9375rem);
+  --text-label-size: calc(var(--text-body-size) - 0.0625rem);
+  --text-label-leading: calc(var(--text-body-size) + 0.3125rem);
+  --text-caption-size: max(0.75rem, var(--text-body-size) - 0.1875rem);
+  --text-caption-leading: max(1.125rem, var(--text-body-size) + 0.1875rem);
+  --icon-size-sm: 0.875rem;
+  --icon-size: 1rem;
+  --icon-size-lg: 1.25rem;
+  --icon-size-xl: 1.5rem;
+  --control-height: 2.25rem;
+  --space-group: 1rem;
+  --space-inset: 1.25rem;
+  --touch-target: max(44px, 2.75rem);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 3px;
+  --radius: 0.625rem;
+  --radius-tag: round(nearest, var(--radius) * 0.5, 0.0625rem);
+  --radius-control: round(nearest, var(--radius) * 0.8, 0.0625rem);
+  --radius-panel: round(nearest, var(--radius) * 1.4, 0.0625rem);
   --page-header-title-size: 1.125rem;
   --page-header-title-leading: 1.5rem;
   --page-header-description-size: 0.8125rem;
@@ -15,9 +39,9 @@
   --surface: #f0f2f8;
   --surface-raised: #ffffff;
   --card: #ffffff;
-  --card-foreground: #23232d;
+  --card-foreground: var(--foreground);
   --popover: #ffffff;
-  --popover-foreground: #23232d;
+  --popover-foreground: var(--foreground);
   --primary: #5a56d6;
   --primary-foreground: #ffffff;
   --secondary: var(--muted);
@@ -38,6 +62,7 @@
   --destructive-foreground: var(--error-foreground);
   --overlay: #000000;
   --primary-hover: color-mix(in oklab, var(--primary) 90%, var(--foreground));
+  --primary-pressed: color-mix(in oklab, var(--primary) 82%, var(--foreground));
   --primary-subtle: color-mix(in oklab, var(--primary) 10%, var(--background));
   --primary-border: color-mix(in oklab, var(--primary) 30%, var(--border));
   --success-subtle: color-mix(in oklab, var(--success) 10%, var(--background));
@@ -57,13 +82,12 @@
   --chart-3: #0f8c84;
   --chart-4: #a75ccd;
   --chart-5: #c78712;
-  --radius: 0.625rem;
   --sidebar: #f2f3f8;
   --sidebar-foreground: #272731;
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: var(--primary-subtle);
-  --sidebar-accent-foreground: var(--primary);
+  --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: #dcdde7;
   --sidebar-ring: var(--primary);
   --shadow-card:
@@ -81,16 +105,17 @@
 }
 
 .dark,
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+[data-appearance-scope="dark"] {
   color-scheme: dark;
   --background: #171720;
   --foreground: #f4f4f8;
   --surface: #1d1d27;
   --surface-raised: #23232f;
   --card: #21212b;
-  --card-foreground: #f4f4f8;
+  --card-foreground: var(--foreground);
   --popover: #272733;
-  --popover-foreground: #f4f4f8;
+  --popover-foreground: var(--foreground);
   --primary: #a8a4ff;
   --primary-foreground: #1b1941;
   --secondary: var(--muted);
@@ -111,6 +136,7 @@
   --destructive-foreground: var(--error-foreground);
   --overlay: #000000;
   --primary-hover: color-mix(in oklab, var(--primary) 90%, var(--foreground));
+  --primary-pressed: color-mix(in oklab, var(--primary) 82%, var(--foreground));
   --primary-subtle: color-mix(in oklab, var(--primary) 10%, var(--background));
   --primary-border: color-mix(in oklab, var(--primary) 30%, var(--border));
   --success-subtle: color-mix(in oklab, var(--success) 10%, var(--background));
@@ -135,7 +161,7 @@
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
   --sidebar-accent: var(--primary-subtle);
-  --sidebar-accent-foreground: var(--primary);
+  --sidebar-accent-foreground: var(--accent-foreground);
   --sidebar-border: #363641;
   --sidebar-ring: var(--primary);
   --shadow-card: 0 1px 2px rgb(0 0 0 / 24%), 0 14px 30px -24px rgb(0 0 0 / 64%);

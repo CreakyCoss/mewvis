@@ -225,6 +225,27 @@ try {
         await a.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--primary")),
         "#abcdef",
       );
+      // Changing appearance in the same color scheme also reaches mounted child views.
+      const themeTokens = {
+        "--primary": "#85baff",
+        "--control-height": "2.5rem",
+        "--text-body-size": "1rem",
+        "--radius-control": "0.375rem",
+      };
+      await page.evaluate((themeTokens) => {
+        document.getElementById("owner").contentWindow.postMessage(
+          { channel: "mewvis-app-ui-v1", type: "host:theme", theme: "dark", themeTokens },
+          "*",
+        );
+      }, themeTokens);
+      await a.waitForFunction(() => mewvisEmbeddedView.getHost().themeTokens["--primary"] === "#85baff");
+      for (const frame of [owner, a]) {
+        const actual = await frame.evaluate((keys) => {
+          const style = getComputedStyle(document.documentElement);
+          return Object.fromEntries(keys.map((key) => [key, style.getPropertyValue(key).trim()]));
+        }, Object.keys(themeTokens));
+        assert.deepEqual(actual, themeTokens);
+      }
 
       await page.clock.install();
       await b.evaluate(() => {

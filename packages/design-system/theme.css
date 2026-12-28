@@ -1,11 +1,13 @@
 /* Project-owned shadcn/Tailwind entry; edit palette values in tokens.css. */
 @source "./components";
+@source "./preview";
 @import "./tokens.css";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
-@custom-variant dark (&:is(.dark *));
+/* A light preview inside a dark workbench must opt out of dark: utilities too. */
+@custom-variant dark (&:is(.dark *, :where(:root)[data-theme="dark"] *, [data-appearance-scope="dark"] *):not(:where([data-appearance-scope="light"] *)));
 
 @theme inline {
   --font-heading: var(--font-sans);
@@ -15,10 +17,26 @@
   --font-serif:
     "Iowan Old Style", "Songti SC", "STSong", "Noto Serif CJK SC", Georgia,
     serif;
+  --text-title: var(--text-title-size);
+  --text-title--line-height: var(--text-title-leading);
+  --text-body: var(--text-body-size);
+  --text-body--line-height: var(--text-body-leading);
+  --text-label: var(--text-label-size);
+  --text-label--line-height: var(--text-label-leading);
+  --text-caption: var(--text-caption-size);
+  --text-caption--line-height: var(--text-caption-leading);
+  --spacing-icon-sm: var(--icon-size-sm);
+  --spacing-icon: var(--icon-size);
+  --spacing-icon-lg: var(--icon-size-lg);
+  --spacing-icon-xl: var(--icon-size-xl);
+  --spacing-control: var(--control-height);
+  --spacing-group: var(--space-group);
+  --spacing-inset: var(--space-inset);
   --color-surface: var(--surface);
   --color-surface-raised: var(--surface-raised);
   --color-overlay: var(--overlay);
   --color-primary-hover: var(--primary-hover);
+  --color-primary-pressed: var(--primary-pressed);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-primary-subtle: var(--primary-subtle);
   --color-primary-border: var(--primary-border);
@@ -79,15 +97,26 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+@utility rounded-tag {
+  border-radius: var(--radius-tag);
+}
+@utility rounded-control {
+  border-radius: var(--radius-control);
+}
+@utility rounded-panel {
+  border-radius: var(--radius-panel);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
+  body,
+  [data-appearance-scope] {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-    font-size: 0.9375rem;
-    line-height: 1.5;
+    font-size: var(--text-body-size);
+    line-height: var(--text-body-leading);
     text-rendering: optimizeLegibility;
   }
   html {
@@ -116,12 +145,32 @@
       scroll-behavior: auto !important;
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      /* A nonzero duration starts an implicit transition on every descendant. */
+      transition-duration: 0s !important;
+      transition-delay: 0s !important;
     }
   }
 }
 
 @layer components {
+  .app-control-focus:focus-visible,
+  .app-field-focus:has(> :is(input, textarea):focus-visible) {
+    outline: var(--focus-ring-width) solid var(--ring);
+    outline-offset: var(--focus-ring-offset);
+  }
+
+  .app-control-focus[aria-invalid="true"]:focus-visible,
+  .app-field-focus:has(> [aria-invalid="true"]:focus-visible) {
+    outline-color: var(--destructive);
+  }
+
+  @media (pointer: coarse) {
+    .app-touch-target {
+      min-width: var(--touch-target);
+      min-height: var(--touch-target);
+    }
+  }
+
   .app-canvas {
     background: var(--background);
   }

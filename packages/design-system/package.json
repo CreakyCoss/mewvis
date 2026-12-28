@@ -8,6 +8,7 @@
     "./components/*": "./components/*.tsx",
     "./hooks/*": "./hooks/*.ts",
     "./lib/*": "./lib/*.ts",
+    "./preview": "./preview/index.ts",
     "./theme.css": "./theme.css",
     "./tokens.css": "./tokens.css"
   },
@@ -15,6 +16,7 @@
     "components",
     "hooks",
     "lib",
+    "preview",
     "theme.css",
     "tokens.css"
   ],
@@ -55,6 +57,7 @@
     "@types/lodash-es": "^4.17.12"
   },
   "scripts": {
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
   }
 }

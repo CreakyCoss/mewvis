@@ -10,6 +10,8 @@
     "moduleResolution": "Bundler",
     "jsx": "react-jsx",
     "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
     "skipLibCheck": true,
     "noEmit": true,
     "noUnusedLocals": true,
@@ -24,6 +26,7 @@
   "include": [
     "components",
     "hooks",
-    "lib"
+    "lib",
+    "preview"
   ]
 }

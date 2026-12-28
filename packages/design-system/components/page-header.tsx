@@ -122,9 +122,9 @@ export function PageHeader({
                   title={backLabel}
                   disabled={backDisabled || !onBack}
                   onClick={onBack}
-                  className="shrink-0 text-muted-foreground pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                  className="shrink-0 text-muted-foreground pointer-coarse:min-h-(--touch-target) pointer-coarse:min-w-(--touch-target)"
                 >
-                  <ArrowLeft aria-hidden="true" className="size-4" />
+                  <ArrowLeft aria-hidden="true" className="size-icon" />
                 </Button>
               )}
               {hasContent(leading) ? (
@@ -135,7 +135,7 @@ export function PageHeader({
                     <span
                       data-slot="page-header-icon"
                       aria-hidden="true"
-                      className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-primary [&_svg]:size-5"
+                      className="flex size-10 shrink-0 items-center justify-center rounded-panel bg-accent text-accent-foreground [&_svg]:size-icon-lg"
                     >
                       {icon}
                     </span>
@@ -167,7 +167,7 @@ export function PageHeader({
             {hasContent(actions) && (
               <div
                 data-slot="page-header-actions"
-                className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-[var(--page-header-inline-gap)] [&_button]:pointer-coarse:min-h-11 [&_button]:pointer-coarse:min-w-11 [&_a]:pointer-coarse:min-h-11 [&_a]:pointer-coarse:min-w-11"
+                className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-[var(--page-header-inline-gap)] [&_button]:pointer-coarse:min-h-(--touch-target) [&_button]:pointer-coarse:min-w-(--touch-target) [&_a]:pointer-coarse:min-h-(--touch-target) [&_a]:pointer-coarse:min-w-(--touch-target)"
               >
                 {actions}
               </div>

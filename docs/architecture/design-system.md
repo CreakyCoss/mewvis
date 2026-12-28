@@ -44,20 +44,87 @@ Mewvis 的宿主工作台承载应用、聊天和管理界面。界面采用“�
 
 共享视觉系统覆盖应用管理/市场、聊天任务与文件状态、共享浮层与提示、故事通用场景、文档中心、RSS、学习工坊和调试台。森林、赛博、武侠等明确的场景主题，以及办公室和学习首页插画保留独立艺术配色。
 
+## 使用外观变量
+
+普通 CSS 只需加载 `design-system/tokens.css`。它保持为可直接内联的单文件，宿主从中提取公共变量名，应用工坊也会直接读入这份文件。使用 Tailwind 的项目加载 `design-system/theme.css`，其中已包含公共变量。插画、游戏和画布的专用色保留在各自的组件里。
+
+| 用途             | CSS 变量                                                            | Tailwind 用法                                                 | 默认尺寸                  |
+| ---------------- | ------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------- |
+| 内容标题         | `--text-title-size`、`--text-title-leading`                         | `text-title font-semibold`                                    | 22 / 30 px                |
+| 正文             | `--text-body-size`、`--text-body-leading`                           | `text-body`                                                   | 15 px，行高 1.5 倍        |
+| 控件和标签       | `--text-label-size`、`--text-label-leading`                         | `text-label font-medium`                                      | 14 / 20 px                |
+| 辅助说明         | `--text-caption-size`、`--text-caption-leading`                     | `text-caption`                                                | 12 / 18 px                |
+| 图标             | `--icon-size-sm`、`--icon-size`、`--icon-size-lg`、`--icon-size-xl` | `size-icon-sm`、`size-icon`、`size-icon-lg`、`size-icon-xl`   | 14 / 16 / 20 / 24 px      |
+| 常规控件         | `--control-height`                                                  | `h-control`、`min-h-control`                                  | 36 px                     |
+| 分组和内边距     | `--space-group`、`--space-inset`                                    | `gap-group`、`p-inset`                                        | 16 / 20 px                |
+| 标签、控件、面板 | `--radius-tag`、`--radius-control`、`--radius-panel`                | `rounded-tag`、`rounded-control`、`rounded-panel`             | 5 / 8 / 14 px             |
+| 主操作状态       | `--primary`、`--primary-hover`、`--primary-pressed`                 | `bg-primary hover:bg-primary-hover active:bg-primary-pressed` | 按主色派生                |
+| 键盘焦点         | `--ring`、`--focus-ring-width`、`--focus-ring-offset`               | `app-control-focus`                                           | 2 px 实线，外偏移 3 px    |
+| 触摸目标         | `--touch-target`                                                    | `app-touch-target`                                            | 粗指针设备至少 44 × 44 px |
+
+新增语义类时，同步检查 `lib/utils.ts` 的合并规则。`cn("text-label text-primary")` 应保留字号和颜色，`cn("h-control h-8")` 应以调用方的明确尺寸为准。
+
+### 预设、模式与局部试调
+
+`design-system/lib/appearance` 提供六套预设和纯函数。外观配置由 `version: 1`、`preset`、`scheme` 和可选的 `overrides` 组成。切换预设保留明暗模式。模式可设为 `system`、`light` 或 `dark`。选用 `system` 时，调用方把当前系统模式作为第二个参数传给 `resolveAppearance`，省略时以浅色解析。
+
+| 可调项                                   | 支持的值                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------ |
+| `preset`                                 | `default` 默认、`ocean` 海蓝、`pine` 松青、`clay` 陶土、`rose` 蔷薇、`graphite` 石墨 |
+| `overrides.base`                         | `cool` 冷灰、`neutral` 中性、`warm` 暖灰                                             |
+| `overrides.light`、`overrides.dark`      | 两个独立的 `#RRGGBB` 主色                                                            |
+| `overrides.bodySize`、`overrides.radius` | 正文 14–18，基准圆角 0–16，均为整数                                                  |
+| `overrides.density`                      | `compact`、`standard`、`relaxed`                                                     |
+
+`normalizeAppearance(unknown)` 校验外部输入，忽略非法字段和与预设相同的覆盖项。未知版本或预设回到默认配置。只需保存规范化后的输入。`resolveAppearance` 返回的 `values` 保留用户选择的原色，`tokens` 给出实际应用的覆盖值。主色和选中文字分别以相应背景校验 4.5∶1 的对比度，必要时分别修正。切换方案时应清除旧的覆盖项，防止残留。
+
+在同一页面对照主题时，让每个样例拥有独立的 `AppearanceScope`。容器会在本地重新解析变量，避免焦点环、选中背景和侧栏色仍沿用父级主题。内部的 Select、DropdownMenu 和 Dialog 默认将浮层挂在此容器中，调用方显式传入的 `container` 优先。未使用容器时保留 Radix 的默认挂载位置。
+
+```tsx
+import { AppearanceScope } from "design-system/components/appearance-scope";
+import { Button } from "design-system/components/ui/button";
+import {
+  defaultAppearance,
+  resolveAppearance,
+} from "design-system/lib/appearance";
+
+const appearance = resolveAppearance({
+  ...defaultAppearance,
+  preset: "ocean",
+  scheme: "dark",
+  overrides: { density: "relaxed" },
+});
+
+<AppearanceScope appearance={appearance} className="rounded-panel p-inset">
+  <Button>保存笔记</Button>
+</AppearanceScope>;
+```
+
+常规界面直接使用宿主主题。只有需要试调或对照时才引入局部容器。`design-system/preview` 是按需加载的本地示例，`useNotebookPreview()` 的同一份数据可供多个 `NotebookPreview` 和 `ControlPreview` 使用。它们不会调用模型、访问知识库或保存系统外观。
+
+### 开发预览与检查
+
+在仓库根目录执行 `pnpm --filter client dev:appearance`，浏览器会打开 `/scripts/docs/appearance.html`。已有客户端开发服务时，可以直接打开此路径。预览提供明暗对照、新建笔记、知识库、对话和基础组件。可用“海蓝 + 宽松”检查 40 px 控件和海蓝焦点环，切换深色宿主后确认浅色预览仍保持浅色。
+
+- `pnpm --filter design-system check` 和 `pnpm --filter design-system test` 检查类型、配置、颜色、密度和类名合并。
+- `pnpm --filter client test:appearance:browser` 构建隔离的预览产物，检查实际颜色、键盘焦点、浮层、触摸和窄屏布局。
+- `pnpm --filter client test:app-host:theme` 和 `pnpm --filter client test:app-host:views:browser` 检查主题变量从宿主到应用及内嵌视图的同步。
+
+浏览器测试默认使用本机 Playwright 的 Chromium。可用 `MEWVIS_PLAYWRIGHT_MODULE` 指定已安装的 Playwright 模块路径，用 `MEWVIS_VIEW_TEST_BROWSERS=chromium,webkit` 同时验证两种引擎。
+
 ## 排版
 
-- 应用基础字号：15px，行高 1.5。
-- 页面标题：20–24px，600 字重。
-- 区块标题：16–18px，600 字重。
-- 正文与交互标签：14–15px，400/500 字重。
-- 辅助信息：12px；只用于状态、时间、计数，不承载关键操作说明。
+- 正文字号决定内容标题、标签和辅助说明的层级。正文每调整 1 px，其他层级随之调整，辅助说明最小为 12 px。保留根字号，避免整体缩放以 rem 定义的布局。
+- 工作台页头固定为 18 / 24 px，字重 600。内容标题默认 22 / 30 px，字重 600。区块标题通常为 16–18 px。
+- 正文字重 400，交互标签字重 500。辅助信息用于状态、时间和计数，关键操作说明用正文。
 - 中文使用系统无衬线回退；沉浸式故事正文可使用 `font-serif`。
 
 ## 间距、圆角和层级
 
 - 间距遵循 4px/8px 节奏，页面常用 16/24/32px。
-- 输入、按钮最小高度 36px；独立图标按钮的可点击区域不小于 36px，关键触摸操作不小于 44px。
-- 控件圆角 8–10px；卡片 12–14px；胶囊只用于标签、筛选和状态。
+- 紧凑、标准和宽松三档的常规控件高度依次为 32、36、40 px，分组间距为 12、16、20 px，面板内边距为 16、20、24 px。Button、Input、InputGroup、Select 和菜单项使用这些语义尺寸。保留显式的小号、大号和图标按钮规格。
+- 开关保留轨道比例并扩大命中范围。关键触摸操作至少预留 44 × 44 px，周边留出间距防止命中区域重叠。
+- 基准圆角默认为 10 px。标签、控件和面板分别取基准的 0.5、0.8 和 1.4 倍并四舍五入。原有通用圆角尺度继续可用。
 - 页面抬升卡片使用 `.app-panel`，可点击卡片使用 `.app-interactive-card`。
 - 空状态使用 `.app-empty-state`，必须包含标题、解释和可执行的下一步。
 
@@ -119,7 +186,7 @@ Mewvis 的宿主工作台承载应用、聊天和管理界面。界面采用“�
 - 表单弹窗使用“抬升头部 + 画布内容 + 固定操作栏”三段结构；内容过高时只滚动中段，头部和主操作保持可见。
 - 弹窗标题区可使用 40px 的强调图标底座，说明保持一到两行；关闭按钮位于右上角，异步提交期间可禁用关闭。
 - 模态遮罩统一使用约 45% 的深色 scrim，并只用轻微背景模糊隔离层级；确认框、表单弹窗和侧滑面板不得各自定义不同强度。
-- 下拉菜单、选择器和悬浮信息卡统一使用 12–14px 圆角、浮层阴影和语义边框；菜单项与选择项高度不小于 36px。
+- 下拉菜单和选择器使用面板圆角、浮层阴影和语义边框。菜单项与选择项的最小高度跟随控件密度。
 - 表单字段必须有持续可见且与控件关联的标签；可选字段在标签旁标注，不依赖 placeholder 充当标签。
 - 异步提交按钮同时禁用并展示加载图标，避免重复提交；长任务使用 `role="status"` 和 `aria-live="polite"`。
 - 错误使用语义化 `Alert` 或 `role="alert"`，不能只依赖红色；提示应说明发生了什么，并在可行时给出恢复路径。
@@ -132,8 +199,8 @@ Mewvis 的宿主工作台承载应用、聊天和管理界面。界面采用“�
 ## 交互与无障碍
 
 - 所有交互有 hover、pressed、focus-visible、disabled 状态。
-- 焦点使用 2–3px 的 `ring` 语义色，不移除键盘焦点。
-- 动效保持 150–250ms，并遵循 `prefers-reduced-motion`。
+- 焦点使用 `ring` 语义色。组合输入框由 `app-field-focus` 在外框显示焦点，输入元素可使用 `focus-visible:outline-none` 避免双层轮廓。
+- 快速反馈使用 `--motion-fast`（120 ms），常规过渡使用 `--motion-base`（180 ms）。启用 `prefers-reduced-motion` 后取消过渡并缩短动画。
 - 图标按钮必须提供 `aria-label`。
 - 普通正文对比度至少 4.5:1；状态不能只通过颜色表达。
 

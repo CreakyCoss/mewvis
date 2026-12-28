@@ -135,14 +135,26 @@ test("non-parent messages cannot replace theme; malformed tokens are ignored", (
 
 test("host exports only design-system properties and reads current values", () => {
   globalThis.document = { documentElement: { dataset: { theme: "dark" }, classList: { contains: () => false } } };
-  let primary = "#123456";
-  globalThis.getComputedStyle = () => ({ getPropertyValue: (key) => (key === "--primary" ? primary : "") });
+  const values = {
+    "--primary": "#123456",
+    "--control-height": "2.25rem",
+    "--radius-control": "0.5rem",
+    "--text-body-size": "0.9375rem",
+    "--focus-ring-width": "2px",
+    "--app-private": "private",
+  };
+  globalThis.getComputedStyle = () => ({ getPropertyValue: (key) => values[key] ?? "" });
   try {
-    assert.equal(readApplicationTheme().theme, "dark");
-    assert.equal(readApplicationTheme().themeTokens["--primary"], primary);
-    primary = "#abcdef";
-    assert.equal(readApplicationTheme().themeTokens["--primary"], primary);
-    assert.equal("--app-private" in readApplicationTheme().themeTokens, false);
+    const { theme, themeTokens } = readApplicationTheme();
+    assert.equal(theme, "dark");
+    for (const [key, value] of Object.entries(values)) {
+      if (key !== "--app-private") assert.equal(themeTokens[key], value, key);
+    }
+    assert.equal("--app-private" in themeTokens, false);
+    values["--primary"] = "#abcdef";
+    values["--control-height"] = "2.5rem";
+    assert.equal(readApplicationTheme().themeTokens["--primary"], "#abcdef");
+    assert.equal(readApplicationTheme().themeTokens["--control-height"], "2.5rem");
   } finally {
     delete globalThis.document;
     delete globalThis.getComputedStyle;

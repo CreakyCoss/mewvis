@@ -210,11 +210,11 @@ export const GroupDialog = ({
                 </span>
                 {isEditable ? (
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                    <div className="flex h-10 w-full max-w-[520px] min-w-[220px] flex-1 items-center rounded-xl border border-border/75 bg-card px-3 shadow-xs focus-within:ring-3 focus-within:ring-sidebar-primary/20">
+                    <div className="app-field-focus app-touch-target flex h-10 w-full max-w-[520px] min-w-[220px] flex-1 items-center rounded-xl border border-border/75 bg-card px-3 shadow-xs">
                       <Input
                         id="skill-group-name"
                         aria-label="分组名称"
-                        className="h-8 border-0 bg-transparent px-0 text-lg font-semibold tracking-normal shadow-none placeholder:text-muted-foreground/40 focus-visible:ring-0"
+                        className="h-8 border-0 bg-transparent px-0 text-lg font-semibold tracking-normal shadow-none placeholder:text-muted-foreground/40 focus-visible:outline-none focus-visible:bg-transparent"
                         value={groupName}
                         onChange={(event) => setGroupName(event.target.value)}
                         placeholder="输入分组名称"
@@ -283,10 +283,10 @@ export const GroupDialog = ({
                   已选 {selectedSkillNames.length} 个，共 {skills.length} 个
                 </span>
               </div>
-              <div className="flex h-9 w-full items-center gap-2 rounded-lg border border-border/75 bg-card px-3 shadow-xs sm:w-[260px]">
+              <div className="app-field-focus app-touch-target flex h-9 w-full items-center gap-2 rounded-lg border border-border/75 bg-card px-3 shadow-xs sm:w-[260px]">
                 <Search className="size-4 shrink-0 text-muted-foreground/45" />
                 <Input
-                  className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
+                  className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:outline-none focus-visible:bg-transparent"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="搜索技能"

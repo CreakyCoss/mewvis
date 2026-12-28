@@ -403,9 +403,9 @@ export const MySkillsTab = () => {
               </div>
 
               <div className="flex shrink-0 items-center gap-2">
-                <div className="flex h-10 w-[220px] items-center gap-2 rounded-xl border border-border/75 bg-card px-3 shadow-xs">
+                <div className="app-field-focus app-touch-target flex h-10 w-[220px] items-center gap-2 rounded-xl border border-border/75 bg-card px-3 shadow-xs">
                   <Input
-                    className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
+                    className="h-8 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:outline-none focus-visible:bg-transparent"
                     value={skillSearchQuery}
                     onChange={(event) => setSkillSearchQuery(event.target.value)}
                     placeholder="搜索 Skill"
