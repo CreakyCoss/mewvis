@@ -174,6 +174,12 @@ export function validate(
         if (!def) return;
         const problem = behaviorIssue(def, domain, component);
         if (problem) issue(problem.code, problem.message);
+        if (def.fields) {
+          for (const key of Object.keys(p.args)) {
+            if (!Object.hasOwn(def.fields, key))
+              issue("ARGUMENT_INVALID", def.label + " 未声明参数 · " + key);
+          }
+        }
         for (const [k, f] of Object.entries(def.fields ?? {})) {
           const value = p.args[k];
           if (f.required && value === undefined)

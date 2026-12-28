@@ -2,6 +2,7 @@ import test from "node:test";
 import {
   readFile,
   writeFile,
+  unlink,
   utimes,
   cp,
   mkdir,
@@ -53,7 +54,7 @@ test("project storage loads no UI, editor implementation, template factory or SD
     if (bytesInOutput)
       assert.doesNotMatch(file, /templates|renderer|editor\/kernel|\.tsx$/);
 });
-test("codec rejects invalid names, versions, IDs and paths without guessing at a legacy format", () => {
+test("codec rejects invalid names, versions, IDs and paths", () => {
   for (const bad of [
     "https://remote/path",
     "assets/../x",
@@ -74,11 +75,43 @@ test("codec rejects invalid names, versions, IDs and paths without guessing at a
     { ...sample, name: " " },
     { ...sample, formatVersion: 2 },
     { ...sample, old: true },
-    { editorId: "default", scene: {} },
+    { ...sample, game: null },
   ])
     assert.throws(() => decode(editor, JSON.stringify(a)));
   assert.deepEqual(JSON.parse(encode(editor, src)), sample);
 });
+test("project discovery ignores unrelated files and reports pending and missing main files", async () => {
+  const h = await createProjectHost();
+  try {
+    const repository = repo(h);
+    const dir = join(h.projectsPath, "其他目录");
+    await mkdir(dir);
+    const other = join(dir, "notes.json");
+    const bytes = encode(editor, src);
+    await writeFile(other, bytes);
+    const unrelated = await repository.registerExisting(dir);
+    await assert.rejects(repository.open(unrelated.id), { code: "NO_PROJECT" });
+    assert.deepEqual(await repository.list(), []);
+    assert.equal(await readFile(other, "utf8"), bytes);
+    assert.equal(await exists(workspaceFile(unrelated)), false);
+    const pending = await repository.reserve(h.projectsPath, "新项目");
+    const issues = async () =>
+      (await repository.list()).map((row) => [row.workspace.id, row.issue]);
+    assert.deepEqual(await issues(), [
+      [pending.workspace.id, "尚未完成首次保存"],
+    ]);
+    await repository.publish(pending, fixture(specs.blank));
+    assert.deepEqual(await issues(), [[pending.workspace.id, undefined]]);
+    await unlink(workspaceFile(pending.workspace));
+    assert.deepEqual(await issues(), [[pending.workspace.id, "项目文件缺失"]]);
+    await assert.rejects(repository.open(pending.workspace.id), {
+      code: "NO_PROJECT",
+    });
+  } finally {
+    await h.close();
+  }
+});
+
 test("project repository exercises the host's isolated workspaces and file commits", async () => {
   let h = await createProjectHost(),
     r = repo(h);

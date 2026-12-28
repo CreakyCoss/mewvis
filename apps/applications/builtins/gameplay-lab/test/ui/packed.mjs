@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, readFile, writeFile, stat, access } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  writeFile,
+  stat,
+  access,
+} from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -152,9 +159,10 @@ scenario("棋盘参数、原局、复测、保存、重开", async () => {
     JSON.stringify(saved),
     /templateId|runId|sessionId|data:image/,
   );
-  await assert.rejects(access(join(directory, "scene.json")), {
-    code: "ENOENT",
-  });
+  assert.deepEqual(
+    (await readdir(directory)).filter((name) => name.endsWith(".json")),
+    ["project.json"],
+  );
   await finish();
 });
 
@@ -466,10 +474,10 @@ scenario("首存中断重试、外部冲突与另存副本", async () => {
   await finish();
 });
 
-scenario("旧版目录不解析、不覆盖", async () => {
-  const directory = join(parent, "未启用的旧数据");
+scenario("非项目目录不读取无关文件，不创建项目", async () => {
+  const directory = join(parent, "其他目录");
   await mkdir(directory);
-  const file = join(directory, "scene.json");
+  const file = join(directory, "notes.json");
   await writeFile(file, "this file must stay unchanged");
   await go(1180, 800);
   const attempted = [];
@@ -478,10 +486,13 @@ scenario("旧版目录不解析、不覆盖", async () => {
     const req = r.postDataJSON();
     if (req.params?.filePath === file) attempted.push(req.method);
   });
-  await page.locator("#directory").selectOption("未启用的旧数据");
+  await page.locator("#directory").selectOption("其他目录");
   await click("打开目录");
   await click("选择目录");
-  await app.getByRole("alert").filter({ hasText: "旧版场景" }).waitFor();
+  await app
+    .getByRole("alert")
+    .filter({ hasText: "目录中没有 project.json" })
+    .waitFor();
   assert.deepEqual(attempted, []);
   assert.equal(await readFile(file, "utf8"), "this file must stay unchanged");
   await assert.rejects(access(join(directory, "project.json")), {

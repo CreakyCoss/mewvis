@@ -50,7 +50,7 @@ export const fields: Record<string, Record<string, FieldSpec>> = {
   signal: { name, scope: choice("来源", ["all", "actor"]) },
   compare: {
     left: expression("左值", 0),
-    op: choice("比较方式", ["eq", "ne", "lt", "lte", "gt", "gte", "neq"], true),
+    op: choice("比较方式", ["eq", "ne", "lt", "lte", "gt", "gte"], true),
     right: expression("右值", 1),
   },
   isPrototype: { subject, prototype },

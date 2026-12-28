@@ -6,7 +6,7 @@ import {
   type Workspace,
 } from "../host/workspaces";
 import type { StoragePort } from "../host/storage";
-import { commitContent, readContent } from "./disk";
+import { commitContent, isProjectFile, readContent } from "./disk";
 import {
   ProjectError,
   type Content,
@@ -49,23 +49,12 @@ export function createRepository(
       };
       try {
         const entries = await files.list(workspace.path);
-        if (
-          !entries.some((e) => e.name === "project.json" && e.type === "file")
-        ) {
+        if (!entries.some(isProjectFile)) {
           const creating = await storage
             .getItem(PENDING + workspace.id)
             .catch(() => null);
-          if (
-            !creating &&
-            !recent &&
-            !entries.some((e) => e.name === "scene.json")
-          )
-            continue;
-          row.issue = creating
-            ? "尚未完成首次保存"
-            : entries.some((e) => e.name === "scene.json")
-              ? "旧版场景"
-              : "项目文件缺失";
+          if (!creating && !recent) continue;
+          row.issue = creating ? "尚未完成首次保存" : "项目文件缺失";
         }
       } catch (e) {
         row.issue = message(e);

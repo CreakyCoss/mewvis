@@ -117,7 +117,7 @@ const definitions: Definition[] = [
     (c, a) =>
       c.write(a.target, c.number(a.delta), {
         add: true,
-        clamp: a.overflow === "clamp" || a.clamp === true,
+        clamp: a.overflow === "clamp",
       }),
     true,
   ),
@@ -126,7 +126,7 @@ const definitions: Definition[] = [
     "设置值",
     (c, a) =>
       c.write(a.target, c.read(a.value), {
-        clamp: a.overflow === "clamp" || a.clamp === true,
+        clamp: a.overflow === "clamp",
       }),
     true,
   ),

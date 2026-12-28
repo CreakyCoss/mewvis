@@ -104,6 +104,34 @@ test("a game event has no access to entities or scene effects, even inside an ex
   e.start(e.compile(g), { runId: "a", seed: 0 });
   assert.equal(called, 1);
 });
+test("comparison and overflow have a single spelling in rule data", () => {
+  const { definitions } = editor.describe();
+  const op = definitions.find(
+    (d) => d.kind === "condition" && d.type === "core.compare",
+  ).fields.op;
+  assert.deepEqual(op.choices, ["eq", "ne", "lt", "lte", "gt", "gte"]);
+  const game = doc();
+  const rule = game.scenes[0].rules[0];
+  rule.when.all[0].args.op = "ne";
+  rule.when.all[0].args.right = true;
+  const target = rule.then[0].args.target;
+  for (const action of [
+    { type: "core.add", args: { target, delta: 5, overflow: "clamp" } },
+    { type: "core.set", args: { target, value: 5, overflow: "reject" } },
+  ]) {
+    rule.then = [action];
+    assert.equal(editor.validate(game).playable, true);
+    action.args.clamp = true;
+    const result = editor.validate(game);
+    assert.equal(result.playable, false);
+    assert.ok(
+      result.diagnostics.some(
+        (d) => d.code === "ARGUMENT_INVALID" && d.message.includes("clamp"),
+      ),
+    );
+  }
+});
+
 test("invalid rule arguments fail before starting a run", () => {
   for (const action of [
     { type: "core.add", args: { target: "funds", delta: 1 } },

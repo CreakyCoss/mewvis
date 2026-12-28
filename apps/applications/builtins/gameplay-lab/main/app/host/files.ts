@@ -28,14 +28,3 @@ export function hasCode(error: unknown, ...codes: string[]) {
 export function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
-export async function ensureFolder(files: Files, path: string) {
-  try {
-    await files.mkdir(path);
-  } catch (e) {
-    if (
-      !hasCode(e, "FILE_EXISTS") ||
-      (await files.stat(path)).type !== "directory"
-    )
-      throw e;
-  }
-}

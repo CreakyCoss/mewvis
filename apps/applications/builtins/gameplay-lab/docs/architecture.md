@@ -64,7 +64,7 @@ const visible = editor.query(plan, opening.run);
 
 - [Game](../main/editor/protocol/model.ts) 定义入口场景、模块主版本、游戏参数、全局变量、公共属性、原型、整局规则和可选逻辑时钟。Scene 持有组件树、本关参数、局部属性、规则和可选作者提示。局部属性不能遮蔽公共属性。参数引用显式区分 game 和 scene。
 - [core](../main/editor/modules/core/index.ts) 提供根、容器、物品、值操作、信号、任务、原型实例、选择、结算与切关。[grid](../main/editor/modules/grid/index.ts) 提供地图、路线、格子、单位、位置和移动。[graph](../main/editor/modules/graph/index.ts) 管理流程、段落、选项与进入事件。收费、波次、奖励和结局由普通游戏规则组合。
-- [注册表](../main/editor/kernel/registry/index.ts) 核对模块版本、依赖、字段、读写权限和前置能力。按种类和完整类型名查找实现。校验器从实际使用处推导依赖。新的装配生成新的引擎，编译计划与运行快照不能跨引擎使用。
+- [注册表](../main/editor/kernel/registry/index.ts) 核对模块版本、依赖、字段、读写权限和前置能力。按种类和完整类型名查找实现。声明了 `fields` 的行为只接受其中列出的参数。比较中的“不等于”使用 `ne`，数值写入用 `overflow` 选择 `clamp` 或 `reject`。校验器从实际使用处推导依赖。新的装配生成新的引擎，编译计划与运行快照不能跨引擎使用。
 - [对象检查](../main/editor/kernel/inspection.ts) 将 `describe()` 提供的只读目录应用到选中对象。`inspect(game, target)` 返回合法子项、可用行为、引用、候选对象和诊断。规则归属和能力判断由菜单与提交校验共用。编辑会话在同一份只读快照中复用查询结果。
 - [编辑](../main/editor/kernel/editing/index.ts) 在工作副本上执行单条或整批命令。`planIds` 为同一版文档规划身份，[引用索引](../main/editor/kernel/references/index.ts) 区分节点、参数、属性、资源和作者提示。复制或导入时按类型改写引用。规则顺序、文案和信号名不会被当作对象 ID 批量替换。
 - [校验](../main/editor/kernel/validation/index.ts) 分别说明哪些问题阻止提交、保存或试玩。结构损坏的项目拒绝打开。未知模块或不能安全回写的提示保留原文件并按只读处理。缺少必要目标的草稿可以保存，在补齐前不能试玩。

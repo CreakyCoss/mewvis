@@ -93,8 +93,7 @@ export function ensure(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);
 }
 export function compare(a: Value, op: Value, b: Value) {
-  if (op === "eq" || op === "ne" || op === "neq")
-    return op === "eq" ? a === b : a !== b;
+  if (op === "eq" || op === "ne") return op === "eq" ? a === b : a !== b;
   ensure(typeof a === "number" && typeof b === "number", "比较对象必须是数值");
   switch (op) {
     case "lt":

@@ -30,7 +30,6 @@ type Option = { name: string; value: Value };
 const names: Record<string, string> = {
   eq: "等于",
   ne: "不等于",
-  neq: "不等于",
   lt: "小于",
   lte: "不大于",
   gt: "大于",

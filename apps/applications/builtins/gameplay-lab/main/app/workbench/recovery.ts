@@ -2,7 +2,7 @@ import type { Editor } from "../../editor";
 import { message, type Files } from "../host/files";
 import { child } from "../host/workspaces";
 import type { StoragePort } from "../host/storage";
-import { readContent, commitContent } from "../projects/disk";
+import { readContent, commitContent, isProjectFile } from "../projects/disk";
 import type { Content, DiskBase, DraftInfo } from "../projects/project";
 
 const prefix = "gameplay-v1/drafts/";
@@ -75,8 +75,8 @@ export function createRecoveryStore(
         }
         await files.remove(child(path, "assets"));
       }
-      if (entries.some((x) => x.name === "project.json" && x.type === "file"))
-        await files.remove(child(path, "project.json"));
+      const project = entries.find(isProjectFile);
+      if (project) await files.remove(child(path, project.name));
       await files.remove(path);
     } catch {
       /* A stale private file does not invalidate a successful manual save. */

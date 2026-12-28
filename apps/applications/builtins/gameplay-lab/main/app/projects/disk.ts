@@ -1,5 +1,5 @@
 import type { Editor } from "../../editor";
-import { hasCode, type Files } from "../host/files";
+import { hasCode, type FileInfo, type Files } from "../host/files";
 import { child } from "../host/workspaces";
 import { assetIssues, sameBytes } from "./assets";
 import { decode, encode, PROJECT_FILE } from "./codec";
@@ -16,16 +16,13 @@ export const changed = () =>
   new ProjectError("FILE_CHANGED", "磁盘内容已更改。请重新打开或另存副本。");
 const invalidLink = () =>
   new ProjectError("UNSAFE_PATH", "只可使用项目目录内的普通文件。");
-export async function readMain(files: Files, path: string) {
-  const list = await files.list(path);
-  const before = list.find((x) => x.name === PROJECT_FILE && x.type === "file");
-  if (!before) {
-    const legacy = list.some((x) => x.name === "scene.json");
-    throw new ProjectError(
-      legacy ? "OLD_FORMAT" : "NO_PROJECT",
-      legacy ? "此目录为旧版场景，已保留原文件。" : "目录中没有 project.json",
-    );
-  }
+export function isProjectFile(entry: FileInfo) {
+  return entry.type === "file" && entry.name === PROJECT_FILE;
+}
+async function readMain(files: Files, path: string) {
+  const before = (await files.list(path)).find(isProjectFile);
+  if (!before)
+    throw new ProjectError("NO_PROJECT", "目录中没有 " + PROJECT_FILE);
   const file = child(path, PROJECT_FILE);
   const raw = await files.readText(file, { maxBytes: MAX_DOCUMENT });
   const after = await files.stat(file);

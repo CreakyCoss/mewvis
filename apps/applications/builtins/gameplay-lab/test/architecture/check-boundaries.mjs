@@ -222,7 +222,7 @@ function transitive(graph) {
   }
   return problems;
 }
-function scan(root, final) {
+function scan(root) {
   if (!existsSync(root) || !statSync(root).isDirectory())
     throw Error("Missing source directory: " + root);
   const config = ts.findConfigFile(root, ts.sys.fileExists);
@@ -292,28 +292,26 @@ function scan(root, final) {
     graph.set(moduleId(rel), deps);
   }
   if (!files) problems.push("no source files");
-  if (final) {
-    for (const entry of [
-      "editor/index.ts",
-      "editor/extension.ts",
-      "editor/protocol/index.ts",
-      "editor/modules/core/index.ts",
-      "editor/modules/grid/index.ts",
-      "editor/modules/graph/index.ts",
-      "templates/index.ts",
-      "renderer/index.ts",
-      "renderer/contracts.ts",
-      "renderer/player.ts",
-      "app/App.tsx",
-      "app/bootstrap",
-      "app/projects/repository.ts",
-      "app/workbench/edit-session.ts",
-      "app/play/run-session.ts",
-      "app/host",
-    ]) {
-      if (!existsSync(path.resolve(root, entry)))
-        problems.push("missing: " + entry);
-    }
+  for (const entry of [
+    "editor/index.ts",
+    "editor/extension.ts",
+    "editor/protocol/index.ts",
+    "editor/modules/core/index.ts",
+    "editor/modules/grid/index.ts",
+    "editor/modules/graph/index.ts",
+    "templates/index.ts",
+    "renderer/index.ts",
+    "renderer/contracts.ts",
+    "renderer/player.ts",
+    "app/App.tsx",
+    "app/bootstrap",
+    "app/projects/repository.ts",
+    "app/workbench/edit-session.ts",
+    "app/play/run-session.ts",
+    "app/host",
+  ]) {
+    if (!existsSync(path.resolve(root, entry)))
+      problems.push("missing: " + entry);
   }
   problems.push(...transitive(graph));
   console.log(
@@ -410,12 +408,7 @@ function selfTest() {
 }
 const args = process.argv.slice(2);
 if (args.length === 1 && args[0] === "--self-test") selfTest();
-else if (
-  (args.length === 1 && !args[0].startsWith("--")) ||
-  (args.length === 2 && args[1] === "--final")
-)
-  scan(path.resolve(args[0]), args.includes("--final"));
+else if (args.length === 1 && !args[0].startsWith("--"))
+  scan(path.resolve(args[0]));
 else
-  throw Error(
-    "Usage: node check-boundaries.mjs --self-test | <source-root> [--final]",
-  );
+  throw Error("Usage: node check-boundaries.mjs --self-test | <source-root>");
