@@ -25,6 +25,7 @@
   },
   "include": [
     "components",
+    "contracts",
     "hooks",
     "lib",
     "preview"

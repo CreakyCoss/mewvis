@@ -17,11 +17,11 @@
     "test:interop": "pnpm build && node scripts/test-interop.mjs"
   },
   "dependencies": {
-    "@mewvis/appearance-contracts": "workspace:*",
     "@mewvis/chat-contracts": "workspace:*",
     "@mewvis/extension-host": "workspace:*",
     "@mewvis/knowledge-app": "workspace:*",
     "ajv": "^8.20.0",
+    "design-system": "workspace:*",
     "fs-native-extensions": "1.5.1",
     "yaml": "2.9.0",
     "yauzl": "^3.4.0",

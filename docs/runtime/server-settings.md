@@ -64,7 +64,7 @@
 
 `user_preferences` 表中键名为 `appearance` 的记录保存[外观配置](../architecture/design-system.md#设置与全局保存)。首次读取没有记录时返回 `null`，工作台可以用 `ifAbsent: true` 导入旧版本机偏好。若其他窗口已先写入，服务端会返回已有记录。日常应用样式和恢复默认都使用普通保存，恢复默认会保留一条明确的默认记录，防止其他窗口再次导入旧设置。
 
-`@mewvis/appearance-contracts` 为服务端和设计系统提供同一套预设、字段校验与规范化逻辑。例如，保存海蓝预设、跟随系统明暗并使用 6 px 圆角时，请求体为
+服务端通过 `design-system/contracts/appearance` 与前端共用外观预设、字段校验和规范化逻辑。例如，保存海蓝预设、跟随系统明暗并使用 6 px 圆角时，请求体为
 
 ```json
 {

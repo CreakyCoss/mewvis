@@ -5,9 +5,9 @@ import {
   type AppearanceMode,
   type AppearanceSettings,
   type AppearanceValues,
-} from "@mewvis/appearance-contracts";
+} from "../contracts/appearance.js";
 
-export * from "@mewvis/appearance-contracts";
+export * from "../contracts/appearance.js";
 
 // The cool palette lives in tokens.css. Its two reference surfaces are checked
 // against the stylesheet in tests. Pairs are [light, dark].

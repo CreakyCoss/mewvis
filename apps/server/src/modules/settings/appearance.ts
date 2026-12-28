@@ -2,7 +2,7 @@ import {
   isAppearanceSettings,
   normalizeAppearance,
   type AppearanceSnapshot,
-} from "@mewvis/appearance-contracts";
+} from "design-system/contracts/appearance";
 import type { ConfigDatabase } from "../../storage/config/database.js";
 import { invalid } from "../../shared/validation.js";
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import * as contract from "design-system/contracts/appearance";
 import {
   appearancePresets,
   contrastRatio,
@@ -10,13 +11,20 @@ import {
   normalizeAppearance,
   primaryScale,
   resolveAppearance,
-} from "../lib/appearance.ts";
+} from "design-system/lib/appearance";
 import { cn } from "../lib/utils.ts";
 
 const css = await readFile(new URL("../tokens.css", import.meta.url), "utf8");
 const [light, dark] = css.split(".dark,");
 const declarations = (rule) =>
   Object.fromEntries([...rule.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, k, v]) => [k, v]));
+
+test("the UI and server entry points share appearance presets and validation", () => {
+  assert.equal(appearancePresets, contract.appearancePresets);
+  assert.equal(defaultAppearance, contract.defaultAppearance);
+  assert.equal(isAppearanceSettings, contract.isAppearanceSettings);
+  assert.equal(normalizeAppearance, contract.normalizeAppearance);
+});
 
 test("standalone defaults match both CSS modes, including the two contrast reference surfaces", () => {
   assert.doesNotMatch(css, /@import/);

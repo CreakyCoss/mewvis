@@ -66,7 +66,9 @@ Mewvis 的宿主工作台承载应用、聊天和管理界面。界面采用“�
 
 ### 预设、模式与局部试调
 
-`design-system/lib/appearance` 提供六套预设和纯函数。外观配置由 `version: 1`、`preset`、`scheme` 和可选的 `overrides` 组成。切换预设保留明暗模式。模式可设为 `system`、`light` 或 `dark`。选用 `system` 时，调用方把当前系统模式作为第二个参数传给 `resolveAppearance`，省略时以浅色解析。
+`design-system/contracts/appearance` 定义外观配置、六套预设和校验规则。服务端直接使用这个纯 JavaScript 入口，无需加载 React 或样式表。前端继续从 `design-system/lib/appearance` 导入相同的配置和生成主题变量的函数。
+
+外观配置由 `version: 1`、`preset`、`scheme` 和可选的 `overrides` 组成。切换预设保留明暗模式。模式可设为 `system`、`light` 或 `dark`。选用 `system` 时，调用方把当前系统模式作为第二个参数传给 `resolveAppearance`，省略时以浅色解析。
 
 | 可调项                                   | 支持的值                                                                             |
 | ---------------------------------------- | ------------------------------------------------------------------------------------ |
