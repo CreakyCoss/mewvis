@@ -15,7 +15,7 @@ export default defineConfig({
     process: { execute: false },
   },
   ui: {
-    entry: "./main/App.tsx",
+    entry: "./main/app/App.tsx",
     title: "游戏沙盘",
     layout: "fullscreen",
     immersive: true,

@@ -1,0 +1,172 @@
+{
+  "format": "mewvis.game",
+  "version": 1,
+  "title": "跨场景建造",
+  "entrySceneId": "town",
+  "requires": { "core": 1, "grid": 1, "area": 1, "travel": 1 },
+  "clock": { "ticksPerSecond": 20 },
+  "parameters": [],
+  "globals": [
+    { "id": "started", "label": "已开工", "type": "boolean", "initial": false },
+    { "id": "built", "label": "建筑完工", "type": "boolean", "initial": false }
+  ],
+  "attributes": [],
+  "prototypes": [],
+  "rules": [
+    {
+      "id": "complete-building",
+      "on": { "type": "core.timer", "args": { "scope": "game", "key": "complete" } },
+      "then": [{ "type": "core.set", "args": { "target": { "ref": "global", "id": "built" }, "value": true } }]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "town",
+      "name": "主城",
+      "parameters": [],
+      "attributes": [
+        { "id": "trained", "label": "训练完成", "type": "boolean" },
+        { "id": "moved", "label": "已传送", "type": "boolean" }
+      ],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "场景",
+        "children": [
+          {
+            "id": "map",
+            "type": "grid.map",
+            "name": "主城地图",
+            "props": { "width": 6, "height": 5 },
+            "children": [
+              {
+                "id": "yard",
+                "type": "area.rect",
+                "name": "工地",
+                "props": { "x": 3, "y": 1, "width": 2, "height": 2 }
+              },
+              {
+                "id": "worker",
+                "type": "grid.actor",
+                "name": "工匠",
+                "props": { "x": 0, "y": 1 },
+                "initial": { "trained": false, "moved": false }
+              }
+            ]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "goto-yard",
+          "ownerId": "worker",
+          "on": { "type": "core.command", "args": { "label": "传送到工地" } },
+          "then": [{ "type": "travel.blink", "args": { "destination": { "ref": "node", "id": "yard" } } }]
+        },
+        {
+          "id": "record-arrival",
+          "ownerId": "worker",
+          "on": { "type": "travel.blinked", "args": { "scope": "actor" } },
+          "then": [
+            {
+              "type": "core.set",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "moved" }, "value": true }
+            }
+          ]
+        },
+        {
+          "id": "start",
+          "ownerId": "worker",
+          "on": { "type": "core.command", "args": { "label": "开工并训练" } },
+          "when": {
+            "all": [
+              {
+                "type": "area.contains",
+                "args": { "region": { "ref": "node", "id": "yard" }, "subject": "self" }
+              },
+              {
+                "type": "core.compare",
+                "args": { "left": { "ref": "global", "id": "started" }, "op": "eq", "right": false }
+              }
+            ]
+          },
+          "then": [
+            { "type": "core.set", "args": { "target": { "ref": "global", "id": "started" }, "value": true } },
+            {
+              "type": "core.schedule",
+              "args": {
+                "scope": "game",
+                "key": "complete",
+                "trigger": { "type": "ticks", "after": 1200 },
+                "times": 1,
+                "policy": "keep"
+              }
+            },
+            {
+              "type": "core.schedule",
+              "args": {
+                "scope": "scene",
+                "subject": "self",
+                "key": "complete",
+                "trigger": { "type": "ticks", "after": 1200 },
+                "times": 1,
+                "policy": "keep"
+              }
+            }
+          ]
+        },
+        {
+          "id": "complete-training",
+          "ownerId": "worker",
+          "on": { "type": "core.timer", "args": { "scope": "scene", "key": "complete" } },
+          "then": [
+            {
+              "type": "core.set",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "trained" }, "value": true }
+            }
+          ]
+        },
+        {
+          "id": "leave",
+          "ownerId": "worker",
+          "on": { "type": "core.command", "args": { "label": "进入战场" } },
+          "then": [
+            {
+              "type": "core.enterScene",
+              "args": { "scene": { "ref": "scene", "id": "battle" }, "mode": "reset" }
+            }
+          ]
+        }
+      ],
+      "authoring": {
+        "fields": [
+          {
+            "id": "workWidth",
+            "label": "工地宽度",
+            "target": { "kind": "prop", "nodeId": "yard", "key": "width" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "battle",
+      "name": "战场",
+      "parameters": [],
+      "attributes": [],
+      "root": { "id": "root", "type": "core.root", "name": "场景" },
+      "rules": [
+        {
+          "id": "return",
+          "ownerId": "root",
+          "on": { "type": "core.command", "args": { "label": "返回主城" } },
+          "then": [
+            {
+              "type": "core.enterScene",
+              "args": { "scene": { "ref": "scene", "id": "town" }, "mode": "resume" }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

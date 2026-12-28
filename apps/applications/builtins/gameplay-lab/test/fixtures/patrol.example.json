@@ -1,0 +1,225 @@
+{
+  "format": "mewvis.game",
+  "version": 1,
+  "title": "巡灯值班",
+  "requires": { "core": 1, "grid": 1, "graph": 1 },
+  "entrySceneId": "harbor",
+  "parameters": [],
+  "globals": [],
+  "attributes": [],
+  "prototypes": [],
+  "scenes": [
+    {
+      "id": "harbor",
+      "name": "夜巡港口",
+      "parameters": [{ "id": "goal", "label": "目标圈数", "type": "integer", "min": 1, "max": 30, "value": 3 }],
+      "attributes": [
+        { "id": "roll", "label": "骰点", "type": "integer", "min": 0, "max": 6 },
+        { "id": "pending", "label": "待领圈数", "type": "integer", "min": 0, "max": 2 },
+        { "id": "paid", "label": "累计已领", "type": "integer", "min": 0, "max": 31 },
+        { "id": "landings", "label": "停在码头的次数", "type": "integer", "min": 0, "max": 31 }
+      ],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "港口",
+        "children": [
+          {
+            "id": "map",
+            "type": "grid.map",
+            "name": "巡逻区",
+            "props": { "width": 2, "height": 2 },
+            "children": [
+              {
+                "id": "route",
+                "type": "grid.route",
+                "name": "环线",
+                "children": [
+                  { "id": "pier", "type": "grid.tile", "name": "码头", "props": { "x": 0, "y": 0 } },
+                  { "id": "east", "type": "grid.tile", "name": "东岸", "props": { "x": 1, "y": 0 } },
+                  { "id": "hill", "type": "grid.tile", "name": "山岗", "props": { "x": 1, "y": 1 } },
+                  { "id": "west", "type": "grid.tile", "name": "西岸", "props": { "x": 0, "y": 1 } }
+                ]
+              },
+              {
+                "id": "guard",
+                "type": "grid.actor",
+                "name": "巡灯人",
+                "props": { "startRoute": { "ref": "node", "id": "route" } },
+                "initial": { "roll": 0, "pending": 0, "paid": 0, "landings": 0 }
+              }
+            ]
+          },
+          {
+            "id": "flow",
+            "type": "graph.flow",
+            "name": "值班流程",
+            "props": { "entry": { "ref": "node", "id": "patrol" } },
+            "children": [
+              {
+                "id": "patrol",
+                "type": "graph.passage",
+                "name": "巡逻中",
+                "props": { "body": "沿环线前进，前进时若绕完一圈或多圈，到窗口统一结算。" }
+              },
+              {
+                "id": "desk",
+                "type": "graph.passage",
+                "name": "结算窗口",
+                "props": { "body": "领取本次完成的全部圈数，再继续巡逻。" },
+                "children": [
+                  {
+                    "id": "collect",
+                    "type": "graph.choice",
+                    "name": "领取记录",
+                    "props": { "target": { "ref": "node", "id": "patrol" } }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "patrol-step",
+          "ownerId": "guard",
+          "on": { "type": "core.command", "args": { "label": "掷骰巡逻" } },
+          "when": {
+            "type": "graph.isCurrent",
+            "args": { "graph": { "ref": "node", "id": "flow" }, "target": { "ref": "node", "id": "patrol" } }
+          },
+          "then": [
+            {
+              "type": "core.randomInt",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "roll" }, "min": 1, "max": 6 }
+            },
+            {
+              "type": "grid.move",
+              "args": {
+                "route": { "ref": "node", "id": "route" },
+                "steps": { "ref": "attr", "of": "self", "id": "roll" },
+                "boundary": "wrap"
+              }
+            },
+            {
+              "type": "core.report",
+              "args": {
+                "message": { "text": ["本次前进 ", { "ref": "attr", "of": "self", "id": "roll" }, " 格"] }
+              }
+            }
+          ]
+        },
+        {
+          "id": "finish-laps",
+          "ownerId": "guard",
+          "on": { "type": "grid.arrived", "args": { "scope": "actor" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "event", "key": "wraps" }, "op": "gt", "right": 0 }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "self", "id": "pending" },
+                "delta": { "ref": "event", "key": "wraps" }
+              }
+            },
+            {
+              "type": "graph.select",
+              "args": { "graph": { "ref": "node", "id": "flow" }, "target": { "ref": "node", "id": "desk" } }
+            }
+          ]
+        },
+        {
+          "id": "land-at-pier",
+          "ownerId": "pier",
+          "on": { "type": "grid.arrived", "args": { "scope": "target" } },
+          "then": [
+            {
+              "type": "core.add",
+              "args": { "target": { "ref": "attr", "of": "actor", "id": "landings" }, "delta": 1 }
+            }
+          ]
+        },
+        {
+          "id": "receipt",
+          "ownerId": "desk",
+          "on": { "type": "graph.entered", "args": { "scope": "target" } },
+          "then": [
+            {
+              "type": "core.report",
+              "args": {
+                "message": {
+                  "text": [
+                    "本次可领取 ",
+                    { "ref": "attr", "of": { "ref": "node", "id": "guard" }, "id": "pending" },
+                    " 圈"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "collect-record",
+          "ownerId": "collect",
+          "on": { "type": "core.command", "args": { "label": "领取并继续" } },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "guard" }, "id": "paid" },
+                "delta": { "ref": "attr", "of": { "ref": "node", "id": "guard" }, "id": "pending" }
+              }
+            },
+            {
+              "type": "core.set",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "guard" }, "id": "pending" },
+                "value": 0
+              }
+            },
+            {
+              "type": "graph.select",
+              "args": {
+                "graph": { "ref": "node", "id": "flow" },
+                "target": { "ref": "prop", "of": "self", "key": "target" }
+              }
+            }
+          ]
+        },
+        {
+          "id": "complete",
+          "ownerId": "guard",
+          "on": { "type": "core.settled", "args": {} },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": "self", "id": "paid" },
+              "op": "gte",
+              "right": { "ref": "param", "scope": "scene", "id": "goal" }
+            }
+          },
+          "then": [
+            {
+              "type": "core.finish",
+              "args": {
+                "outcome": "success",
+                "message": {
+                  "text": ["已领取 ", { "ref": "attr", "of": "self", "id": "paid" }, " 圈，完成巡逻。"]
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "authoring": {
+        "fields": [
+          { "id": "goal", "label": "目标圈数", "target": { "kind": "param", "scope": "scene", "id": "goal" } }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "modules": [
+    {
+      "id": "core",
+      "major": 1,
+      "requires": {},
+      "definitions": [
+        { "kind": "capability", "name": "ordered", "access": "read" },
+        { "kind": "capability", "name": "transferable", "access": "write" },
+        { "kind": "component", "name": "root", "creation": "fixed", "provides": [] },
+        { "kind": "component", "name": "container", "creation": "fixed", "provides": ["core.ordered"] },
+        { "kind": "component", "name": "item", "creation": "instance", "provides": ["core.transferable"] },
+        { "kind": "event", "name": "command", "domain": "scene" },
+        { "kind": "event", "name": "sceneEntered", "domain": "scene" },
+        { "kind": "event", "name": "batch", "domain": "scene" },
+        { "kind": "event", "name": "settled", "domain": "scene" },
+        { "kind": "event", "name": "signal", "domain": "both" },
+        { "kind": "event", "name": "timer", "domain": "both" },
+        { "kind": "condition", "name": "compare", "domain": "both" },
+        { "kind": "condition", "name": "isPrototype", "domain": "scene" },
+        { "kind": "condition", "name": "hasAttribute", "domain": "scene" },
+        { "kind": "query", "name": "value", "domain": "scene" },
+        { "kind": "action", "name": "set", "domain": "both" },
+        { "kind": "action", "name": "add", "domain": "both" },
+        { "kind": "action", "name": "randomInt", "domain": "both" },
+        { "kind": "action", "name": "report", "domain": "both" },
+        { "kind": "action", "name": "emit", "domain": "both" },
+        { "kind": "action", "name": "schedule", "domain": "both" },
+        { "kind": "action", "name": "cancel", "domain": "both" },
+        { "kind": "action", "name": "spawn", "domain": "scene" },
+        { "kind": "action", "name": "transfer", "domain": "scene" },
+        { "kind": "action", "name": "destroy", "domain": "scene" },
+        { "kind": "action", "name": "each", "domain": "scene" },
+        { "kind": "action", "name": "emitBatch", "domain": "scene" },
+        { "kind": "action", "name": "enterScene", "domain": "scene" },
+        { "kind": "action", "name": "finish", "domain": "scene" }
+      ]
+    },
+    {
+      "id": "grid",
+      "major": 1,
+      "requires": { "core": 1 },
+      "definitions": [
+        { "kind": "capability", "name": "located", "access": "read" },
+        { "kind": "capability", "name": "movable", "access": "write" },
+        { "kind": "component", "name": "map", "creation": "fixed", "provides": [] },
+        { "kind": "component", "name": "route", "creation": "fixed", "provides": [] },
+        { "kind": "component", "name": "tile", "creation": "fixed", "provides": ["grid.located"] },
+        {
+          "kind": "component",
+          "name": "actor",
+          "creation": "fixedOrInstance",
+          "provides": ["grid.located", "grid.movable"]
+        },
+        { "kind": "event", "name": "arrived", "domain": "scene" },
+        { "kind": "event", "name": "stepped", "domain": "scene" },
+        { "kind": "condition", "name": "distance", "domain": "scene" },
+        { "kind": "condition", "name": "atEnd", "domain": "scene" },
+        { "kind": "query", "name": "distance", "domain": "scene" },
+        { "kind": "action", "name": "move", "domain": "scene" },
+        { "kind": "action", "name": "step", "domain": "scene" }
+      ]
+    },
+    {
+      "id": "graph",
+      "major": 1,
+      "requires": { "core": 1 },
+      "definitions": [
+        { "kind": "capability", "name": "current", "access": "read" },
+        { "kind": "component", "name": "flow", "creation": "fixed", "provides": ["graph.current"] },
+        { "kind": "component", "name": "passage", "creation": "fixed", "provides": [] },
+        { "kind": "component", "name": "choice", "creation": "fixed", "provides": [] },
+        { "kind": "event", "name": "entered", "domain": "scene" },
+        { "kind": "condition", "name": "isCurrent", "domain": "scene" },
+        { "kind": "action", "name": "select", "domain": "scene" }
+      ]
+    }
+  ]
+}

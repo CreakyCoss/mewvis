@@ -1,0 +1,1142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "游戏文档结构 v1",
+  "description": "仅检查结构。跨字段、注册能力、引用与可运行性需语义校验。可选 authoring 有错时，加载器应单独报告并允许忽略。",
+  "$ref": "#/$defs/Game",
+  "$defs": {
+    "Id": { "type": "string", "minLength": 1 },
+    "TypeName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*\\.[A-Za-z][A-Za-z0-9.-]*$"
+    },
+    "Scalar": { "type": ["number", "boolean", "string"] },
+    "ParamRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "param" },
+        "scope": { "enum": ["scene", "game"] },
+        "id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "scope", "id"],
+      "additionalProperties": false
+    },
+    "NodeRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "node" },
+        "id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "id"],
+      "additionalProperties": false
+    },
+    "SceneRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "scene" },
+        "id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "id"],
+      "additionalProperties": false
+    },
+    "AssetRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "asset" },
+        "id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "id"],
+      "additionalProperties": false
+    },
+    "Subject": {
+      "anyOf": [
+        { "enum": ["self", "actor", "target", "candidate", "item"] },
+        { "$ref": "#/$defs/NodeRef" }
+      ]
+    },
+    "AttrRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "attr" },
+        "of": { "$ref": "#/$defs/Subject" },
+        "id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "of", "id"],
+      "additionalProperties": false
+    },
+    "GlobalRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "global" },
+        "id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "id"],
+      "additionalProperties": false
+    },
+    "PropRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "prop" },
+        "of": { "$ref": "#/$defs/Subject" },
+        "key": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "of", "key"],
+      "additionalProperties": false
+    },
+    "EventRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "event" },
+        "key": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "key"],
+      "additionalProperties": false
+    },
+    "Static": {
+      "anyOf": [
+        { "$ref": "#/$defs/Scalar" },
+        { "$ref": "#/$defs/ParamRef" },
+        { "$ref": "#/$defs/NodeRef" },
+        { "$ref": "#/$defs/SceneRef" },
+        { "$ref": "#/$defs/AssetRef" }
+      ]
+    },
+    "StaticValue": {
+      "anyOf": [
+        { "$ref": "#/$defs/Static" },
+        { "type": "array", "items": { "$ref": "#/$defs/Static" } }
+      ]
+    },
+    "Term": {
+      "anyOf": [
+        { "$ref": "#/$defs/Static" },
+        { "$ref": "#/$defs/AttrRef" },
+        { "$ref": "#/$defs/GlobalRef" },
+        { "$ref": "#/$defs/PropRef" },
+        { "$ref": "#/$defs/EventRef" },
+        { "$ref": "#/$defs/PrototypeRef" },
+        { "$ref": "#/$defs/CountRef" }
+      ]
+    },
+    "Expr": {
+      "anyOf": [
+        { "$ref": "#/$defs/Term" },
+        {
+          "type": "object",
+          "properties": { "neg": { "$ref": "#/$defs/Term" } },
+          "required": ["neg"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Term" },
+              "minItems": 1
+            }
+          },
+          "required": ["text"],
+          "additionalProperties": false
+        },
+        { "type": "array", "items": { "$ref": "#/$defs/Term" } }
+      ]
+    },
+    "Parameter": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "integer" },
+            "min": { "type": "integer" },
+            "max": { "type": "integer" },
+            "value": { "type": "integer" }
+          },
+          "required": ["id", "label", "type", "value"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "number" },
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "value": { "type": "number" }
+          },
+          "required": ["id", "label", "type", "value"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "boolean" },
+            "value": { "type": "boolean" }
+          },
+          "required": ["id", "label", "type", "value"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "string" },
+            "value": { "type": "string" }
+          },
+          "required": ["id", "label", "type", "value"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "enum" },
+            "choices": {
+              "type": "array",
+              "items": { "type": "string" },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "value": { "type": "string" }
+          },
+          "required": ["id", "label", "type", "choices", "value"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Global": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "integer" },
+            "min": { "type": "integer" },
+            "max": { "type": "integer" },
+            "initial": {
+              "anyOf": [{ "type": "integer" }, { "$ref": "#/$defs/ParamRef" }]
+            }
+          },
+          "required": ["id", "label", "type", "initial"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "number" },
+            "min": { "type": "number" },
+            "max": { "type": "number" },
+            "initial": {
+              "anyOf": [{ "type": "number" }, { "$ref": "#/$defs/ParamRef" }]
+            }
+          },
+          "required": ["id", "label", "type", "initial"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "boolean" },
+            "initial": {
+              "anyOf": [{ "type": "boolean" }, { "$ref": "#/$defs/ParamRef" }]
+            }
+          },
+          "required": ["id", "label", "type", "initial"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "string" },
+            "initial": {
+              "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/ParamRef" }]
+            }
+          },
+          "required": ["id", "label", "type", "initial"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "enum" },
+            "choices": {
+              "type": "array",
+              "items": { "type": "string" },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "initial": {
+              "anyOf": [{ "type": "string" }, { "$ref": "#/$defs/ParamRef" }]
+            }
+          },
+          "required": ["id", "label", "type", "choices", "initial"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Attribute": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "integer" },
+            "min": { "type": "integer" },
+            "max": { "type": "integer" }
+          },
+          "required": ["id", "label", "type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "number" },
+            "min": { "type": "number" },
+            "max": { "type": "number" }
+          },
+          "required": ["id", "label", "type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "boolean" }
+          },
+          "required": ["id", "label", "type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "string" }
+          },
+          "required": ["id", "label", "type"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": { "$ref": "#/$defs/Id" },
+            "label": { "type": "string" },
+            "type": { "const": "enum" },
+            "choices": {
+              "type": "array",
+              "items": { "type": "string" },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          },
+          "required": ["id", "label", "type", "choices"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Node": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "type": "string" },
+        "type": { "$ref": "#/$defs/TypeName" },
+        "props": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Id" },
+          "additionalProperties": { "$ref": "#/$defs/StaticValue" }
+        },
+        "initial": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Id" },
+          "additionalProperties": {
+            "anyOf": [
+              { "$ref": "#/$defs/Scalar" },
+              { "$ref": "#/$defs/ParamRef" }
+            ]
+          }
+        },
+        "children": { "type": "array", "items": { "$ref": "#/$defs/Node" } }
+      },
+      "required": ["id", "type", "name"],
+      "additionalProperties": false
+    },
+    "Part": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "allOf": [
+            { "$ref": "#/$defs/TypeName" },
+            {
+              "not": {
+                "enum": [
+                  "core.spawn",
+                  "core.each",
+                  "core.schedule",
+                  "core.cancel",
+                  "core.emitBatch",
+                  "core.timer"
+                ]
+              }
+            }
+          ]
+        },
+        "args": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Id" },
+          "additionalProperties": { "$ref": "#/$defs/Expr" }
+        }
+      },
+      "required": ["type", "args"],
+      "additionalProperties": false
+    },
+    "Predicate": {
+      "anyOf": [
+        { "$ref": "#/$defs/Part" },
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Predicate" },
+              "minItems": 1
+            }
+          },
+          "required": ["all"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Predicate" },
+              "minItems": 1
+            }
+          },
+          "required": ["any"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": { "not": { "$ref": "#/$defs/Predicate" } },
+          "required": ["not"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Rule": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "ownerId": { "$ref": "#/$defs/Id" },
+        "ownerPrototypeId": { "$ref": "#/$defs/Id" },
+        "on": {
+          "anyOf": [
+            { "$ref": "#/$defs/Part" },
+            { "$ref": "#/$defs/SceneTimer" }
+          ]
+        },
+        "when": { "$ref": "#/$defs/Predicate" },
+        "select": { "$ref": "#/$defs/Selection" },
+        "then": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              { "$ref": "#/$defs/BasicAction" },
+              { "$ref": "#/$defs/Each" }
+            ]
+          },
+          "minItems": 1
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      },
+      "required": ["id", "on", "then"],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "properties": { "ownerId": { "$ref": "#/$defs/Id" } },
+          "required": ["ownerId"]
+        },
+        {
+          "properties": { "ownerPrototypeId": { "$ref": "#/$defs/Id" } },
+          "required": ["ownerPrototypeId"]
+        }
+      ]
+    },
+    "Binding": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "param" },
+            "scope": { "enum": ["scene", "game"] },
+            "id": { "$ref": "#/$defs/Id" }
+          },
+          "required": ["kind", "scope", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "globalInitial" },
+            "id": { "$ref": "#/$defs/Id" }
+          },
+          "required": ["kind", "id"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "initial" },
+            "nodeId": { "$ref": "#/$defs/Id" },
+            "attributeId": { "$ref": "#/$defs/Id" }
+          },
+          "required": ["kind", "nodeId", "attributeId"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": { "const": "prop" },
+            "nodeId": { "$ref": "#/$defs/Id" },
+            "key": { "$ref": "#/$defs/Id" }
+          },
+          "required": ["kind", "nodeId", "key"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Authoring": {
+      "type": "object",
+      "properties": {
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "$ref": "#/$defs/Id" },
+              "label": { "type": "string" },
+              "group": { "type": "string" },
+              "help": { "type": "string" },
+              "target": { "$ref": "#/$defs/Binding" }
+            },
+            "required": ["id", "label", "target"],
+            "additionalProperties": false
+          }
+        },
+        "positions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "nodeId": { "$ref": "#/$defs/Id" },
+              "x": { "type": "number" },
+              "y": { "type": "number" }
+            },
+            "required": ["nodeId", "x", "y"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Scene": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "type": "string" },
+        "parameters": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Parameter" }
+        },
+        "attributes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Attribute" }
+        },
+        "root": { "$ref": "#/$defs/Node" },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/Rule" } },
+        "authoring": { "$ref": "#/$defs/Authoring" }
+      },
+      "required": ["id", "name", "parameters", "attributes", "root", "rules"],
+      "additionalProperties": false
+    },
+    "Game": {
+      "type": "object",
+      "properties": {
+        "format": { "const": "mewvis.game" },
+        "version": { "const": 1 },
+        "title": { "type": "string" },
+        "requires": {
+          "type": "object",
+          "properties": { "core": { "const": 1 } },
+          "required": ["core"],
+          "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+          "additionalProperties": { "type": "integer", "minimum": 1 }
+        },
+        "entrySceneId": { "$ref": "#/$defs/Id" },
+        "parameters": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Parameter" }
+        },
+        "globals": { "type": "array", "items": { "$ref": "#/$defs/Global" } },
+        "attributes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Attribute" }
+        },
+        "prototypes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Prototype" }
+        },
+        "clock": {
+          "type": "object",
+          "properties": {
+            "ticksPerSecond": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          },
+          "required": ["ticksPerSecond"],
+          "additionalProperties": false
+        },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/GameRule" } },
+        "scenes": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Scene" },
+          "minItems": 1
+        },
+        "authoring": { "$ref": "#/$defs/Authoring" }
+      },
+      "required": [
+        "format",
+        "version",
+        "title",
+        "requires",
+        "entrySceneId",
+        "parameters",
+        "globals",
+        "attributes",
+        "prototypes",
+        "scenes"
+      ],
+      "additionalProperties": false
+    },
+    "PrototypeRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "prototype" },
+        "id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["ref", "id"],
+      "additionalProperties": false
+    },
+    "CountRef": {
+      "type": "object",
+      "properties": {
+        "ref": { "const": "count" },
+        "prototypeId": { "$ref": "#/$defs/Id" },
+        "parent": { "$ref": "#/$defs/NodeRef" }
+      },
+      "required": ["ref", "prototypeId"],
+      "additionalProperties": false
+    },
+    "Prototype": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "name": { "type": "string" },
+        "type": { "$ref": "#/$defs/TypeName" },
+        "props": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Id" },
+          "additionalProperties": { "$ref": "#/$defs/StaticValue" }
+        },
+        "initial": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Id" },
+          "additionalProperties": {
+            "anyOf": [
+              { "$ref": "#/$defs/Scalar" },
+              { "$ref": "#/$defs/ParamRef" }
+            ]
+          }
+        },
+        "rules": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/PrototypeRule" }
+        }
+      },
+      "required": ["id", "type", "name", "rules"],
+      "additionalProperties": false
+    },
+    "Spawn": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "core.spawn" },
+        "args": {
+          "type": "object",
+          "properties": {
+            "prototype": { "$ref": "#/$defs/PrototypeRef" },
+            "parent": { "$ref": "#/$defs/NodeRef" },
+            "props": {
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/Id" },
+              "additionalProperties": { "$ref": "#/$defs/StaticValue" }
+            },
+            "initial": {
+              "type": "object",
+              "propertyNames": { "$ref": "#/$defs/Id" },
+              "additionalProperties": {
+                "anyOf": [
+                  { "$ref": "#/$defs/Scalar" },
+                  { "$ref": "#/$defs/ParamRef" }
+                ]
+              }
+            }
+          },
+          "required": ["prototype", "parent"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "args"],
+      "additionalProperties": false
+    },
+    "Source": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "instances" },
+            "prototypeId": { "$ref": "#/$defs/Id" },
+            "parent": { "$ref": "#/$defs/NodeRef" }
+          },
+          "required": ["type", "prototypeId"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "children" },
+            "parent": { "$ref": "#/$defs/NodeRef" }
+          },
+          "required": ["type", "parent"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": { "const": "nodes" },
+            "component": { "$ref": "#/$defs/TypeName" }
+          },
+          "required": ["type", "component"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "SortKey": {
+      "type": "object",
+      "properties": {
+        "type": { "$ref": "#/$defs/TypeName" },
+        "args": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Id" },
+          "additionalProperties": { "$ref": "#/$defs/Expr" }
+        },
+        "direction": { "enum": ["asc", "desc"] }
+      },
+      "required": ["type", "args", "direction"],
+      "additionalProperties": false
+    },
+    "Pick": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": { "mode": { "const": "all" } },
+          "required": ["mode"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": { "enum": ["first", "random"] },
+            "count": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["mode", "count"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "mode": { "const": "player" },
+            "min": { "type": "integer", "minimum": 1 },
+            "max": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["mode", "min", "max"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Selection": {
+      "type": "object",
+      "properties": {
+        "from": { "$ref": "#/$defs/Source" },
+        "where": { "$ref": "#/$defs/Predicate" },
+        "orderBy": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SortKey" },
+          "minItems": 1
+        },
+        "pick": { "$ref": "#/$defs/Pick" }
+      },
+      "required": ["from", "pick"],
+      "additionalProperties": false
+    },
+    "BasicAction": {
+      "anyOf": [
+        { "$ref": "#/$defs/Part" },
+        { "$ref": "#/$defs/Spawn" },
+        { "$ref": "#/$defs/Schedule" },
+        { "$ref": "#/$defs/Cancel" },
+        { "$ref": "#/$defs/EmitBatch" }
+      ]
+    },
+    "Each": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "core.each" },
+        "args": {
+          "type": "object",
+          "properties": {
+            "actions": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/BasicAction" },
+              "minItems": 1
+            }
+          },
+          "required": ["actions"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "args"],
+      "additionalProperties": false
+    },
+    "PrototypeRule": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "on": {
+          "anyOf": [
+            { "$ref": "#/$defs/Part" },
+            { "$ref": "#/$defs/SceneTimer" }
+          ]
+        },
+        "when": { "$ref": "#/$defs/Predicate" },
+        "select": { "$ref": "#/$defs/Selection" },
+        "then": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              { "$ref": "#/$defs/BasicAction" },
+              { "$ref": "#/$defs/Each" }
+            ]
+          },
+          "minItems": 1
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      },
+      "required": ["id", "on", "then"],
+      "additionalProperties": false
+    },
+    "Schedule": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "core.schedule" },
+        "args": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "scope": { "enum": ["game", "scene"] },
+                "subject": { "$ref": "#/$defs/Subject" },
+                "key": { "$ref": "#/$defs/Id" },
+                "trigger": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "const": "ticks" },
+                    "after": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "interval": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["type", "after"],
+                  "additionalProperties": false
+                },
+                "times": { "const": 1 },
+                "policy": { "enum": ["replace", "keep"] }
+              },
+              "required": ["scope", "key", "trigger", "times", "policy"],
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "properties": { "scope": { "const": "game" } },
+                  "not": {
+                    "properties": { "subject": {} },
+                    "required": ["subject"]
+                  }
+                },
+                {
+                  "properties": {
+                    "scope": { "const": "scene" },
+                    "subject": { "$ref": "#/$defs/Subject" }
+                  },
+                  "required": ["subject"]
+                }
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "scope": { "enum": ["game", "scene"] },
+                "subject": { "$ref": "#/$defs/Subject" },
+                "key": { "$ref": "#/$defs/Id" },
+                "trigger": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "const": "ticks" },
+                    "after": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    "interval": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": ["type", "after", "interval"],
+                  "additionalProperties": false
+                },
+                "times": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 2,
+                      "maximum": 9007199254740991
+                    },
+                    { "const": "forever" }
+                  ]
+                },
+                "policy": { "enum": ["replace", "keep"] }
+              },
+              "required": ["scope", "key", "trigger", "times", "policy"],
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "properties": { "scope": { "const": "game" } },
+                  "not": {
+                    "properties": { "subject": {} },
+                    "required": ["subject"]
+                  }
+                },
+                {
+                  "properties": {
+                    "scope": { "const": "scene" },
+                    "subject": { "$ref": "#/$defs/Subject" }
+                  },
+                  "required": ["subject"]
+                }
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "scope": { "enum": ["game", "scene"] },
+                "subject": { "$ref": "#/$defs/Subject" },
+                "key": { "$ref": "#/$defs/Id" },
+                "trigger": {
+                  "type": "object",
+                  "properties": {
+                    "type": { "const": "event" },
+                    "on": { "$ref": "#/$defs/Part" }
+                  },
+                  "required": ["type", "on"],
+                  "additionalProperties": false
+                },
+                "times": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991
+                    },
+                    { "const": "forever" }
+                  ]
+                },
+                "policy": { "enum": ["replace", "keep"] }
+              },
+              "required": ["scope", "key", "trigger", "times", "policy"],
+              "additionalProperties": false,
+              "oneOf": [
+                {
+                  "properties": { "scope": { "const": "game" } },
+                  "not": {
+                    "properties": { "subject": {} },
+                    "required": ["subject"]
+                  }
+                },
+                {
+                  "properties": {
+                    "scope": { "const": "scene" },
+                    "subject": { "$ref": "#/$defs/Subject" }
+                  },
+                  "required": ["subject"]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "required": ["type", "args"],
+      "additionalProperties": false
+    },
+    "Cancel": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "core.cancel" },
+        "args": {
+          "type": "object",
+          "properties": {
+            "scope": { "enum": ["game", "scene"] },
+            "subject": { "$ref": "#/$defs/Subject" },
+            "key": { "$ref": "#/$defs/Id" }
+          },
+          "required": ["scope", "key"],
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "properties": { "scope": { "const": "game" } },
+              "not": {
+                "properties": { "subject": {} },
+                "required": ["subject"]
+              }
+            },
+            {
+              "properties": {
+                "scope": { "const": "scene" },
+                "subject": { "$ref": "#/$defs/Subject" }
+              },
+              "required": ["subject"]
+            }
+          ]
+        }
+      },
+      "required": ["type", "args"],
+      "additionalProperties": false
+    },
+    "EmitBatch": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "core.emitBatch" },
+        "args": {
+          "type": "object",
+          "properties": { "name": { "$ref": "#/$defs/Id" } },
+          "required": ["name"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "args"],
+      "additionalProperties": false
+    },
+    "SceneTimer": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "core.timer" },
+        "args": {
+          "type": "object",
+          "properties": {
+            "scope": { "const": "scene" },
+            "key": { "$ref": "#/$defs/Id" }
+          },
+          "required": ["scope", "key"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "args"],
+      "additionalProperties": false
+    },
+    "GameTimer": {
+      "type": "object",
+      "properties": {
+        "type": { "const": "core.timer" },
+        "args": {
+          "type": "object",
+          "properties": {
+            "scope": { "const": "game" },
+            "key": { "$ref": "#/$defs/Id" }
+          },
+          "required": ["scope", "key"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["type", "args"],
+      "additionalProperties": false
+    },
+    "GameRule": {
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "priority": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "on": {
+          "anyOf": [{ "$ref": "#/$defs/Part" }, { "$ref": "#/$defs/GameTimer" }]
+        },
+        "when": { "$ref": "#/$defs/Predicate" },
+        "then": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/BasicAction" }
+        }
+      },
+      "required": ["id", "on", "then"],
+      "additionalProperties": false
+    }
+  }
+}

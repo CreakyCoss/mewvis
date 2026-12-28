@@ -1,0 +1,108 @@
+{
+  "format": "mewvis.game",
+  "version": 1,
+  "title": "优先分拣",
+  "requires": { "core": 1 },
+  "entrySceneId": "room",
+  "parameters": [],
+  "globals": [],
+  "attributes": [{ "id": "rank", "label": "顺序号", "type": "integer", "min": 0, "max": 99 }],
+  "prototypes": [
+    { "id": "order", "type": "core.item", "name": "委托", "initial": { "rank": 1 }, "rules": [] },
+    { "id": "tag", "type": "core.item", "name": "说明卡", "rules": [] }
+  ],
+  "scenes": [
+    {
+      "id": "room",
+      "name": "分拣室",
+      "parameters": [],
+      "attributes": [],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "场景",
+        "children": [
+          { "id": "inbox", "type": "core.container", "name": "待办" },
+          { "id": "outbox", "type": "core.container", "name": "办结", "props": { "capacity": 3 } }
+        ]
+      },
+      "rules": [
+        {
+          "id": "fill",
+          "ownerId": "root",
+          "on": { "type": "core.sceneEntered", "args": { "mode": "reset" } },
+          "then": [
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "order" },
+                "parent": { "ref": "node", "id": "inbox" },
+                "initial": { "rank": 5 }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "tag" },
+                "parent": { "ref": "node", "id": "inbox" }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "order" },
+                "parent": { "ref": "node", "id": "inbox" },
+                "initial": { "rank": 0 }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "order" },
+                "parent": { "ref": "node", "id": "inbox" },
+                "initial": { "rank": 0 }
+              }
+            }
+          ]
+        },
+        {
+          "id": "process",
+          "ownerId": "inbox",
+          "on": { "type": "core.command", "args": { "label": "处理顺序号最小的一件" } },
+          "select": {
+            "from": { "type": "children", "parent": { "ref": "node", "id": "inbox" } },
+            "where": {
+              "type": "core.hasAttribute",
+              "args": { "attribute": { "ref": "attr", "of": "candidate", "id": "rank" } }
+            },
+            "orderBy": [
+              {
+                "type": "core.value",
+                "args": { "value": { "ref": "attr", "of": "candidate", "id": "rank" } },
+                "direction": "asc"
+              }
+            ],
+            "pick": { "mode": "first", "count": 1 }
+          },
+          "then": [
+            {
+              "type": "core.each",
+              "args": {
+                "actions": [
+                  {
+                    "type": "core.transfer",
+                    "args": {
+                      "subject": "item",
+                      "from": { "ref": "node", "id": "inbox" },
+                      "to": { "ref": "node", "id": "outbox" }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

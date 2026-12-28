@@ -1,69 +1,118 @@
-# 游戏沙盘代码结构
+# 游戏沙盘 v1 架构
 
-> 这份文档记录已退役的玩法工作区。当前实现见[应用 README](../README.md)。
+[使用说明](../README.md) · [重构验收](./roadmap.md) · [应用入口](../main/app/App.tsx)
 
-游戏沙盘按项目管理、编辑与试玩、玩法设计三层组织。棋盘经济、分支剧情、组合计分和资源发展共用方案格式，支持预设试玩、创建、编辑、保存和导出。
+项目长期保存的是游戏文档和自有资源。打开和运行一个已保存项目，只需要项目仓库、对应的逻辑模块和消费公开接口的界面。项目不记录曾经使用的模板、预设、编辑器实现或玩家画面。
+
+## 目录和依赖
+
+| 模块                                    | 负责                                                   | 允许依赖                                           |
+| --------------------------------------- | ------------------------------------------------------ | -------------------------------------------------- |
+| [editor](../main/editor/index.ts)       | 文档、引用、编辑命令、编译、查询、逻辑时间、执行和事务 | 内核依赖协议和扩展接口。各逻辑模块只使用公开接口   |
+| [templates](../main/templates/index.ts) | 模板清单、创建输入、游戏工厂、场景工厂和资源来源       | editor 公开协议与自身的构造函数                    |
+| [renderer](../main/renderer/index.ts)   | 简易和高级编辑、玩家视图、规则库、试算面板             | editor 数据协议、自己的接入契约与视图库            |
+| [app](../main/app/App.tsx)              | 页面、项目库、创建流程、存储、会话、历史和资源版本     | 按职责使用前三者的公开入口。只有 host 访问宿主 SDK |
 
 ```text
 main/
+  editor/
+    protocol/                 Game、命令、诊断、运行类型、JSON Schema
+    extension.ts              模块、组件和行为的扩展接口
+    kernel/                   document、registry、validation、references
+                              editing、compile、runtime
+    modules/                  core、grid、graph
+    index.ts                  createEditor
+  templates/
+    contracts.ts              清单及两类请求与产物
+    catalog.ts                校验目录、输入和返回值
+    presets/                  仅供模板复用
+    board/  tower-defense/  story/
+  renderer/
+    contracts.ts              EditHost、PlayHost、TrialHost、ActiveEditor
+    registry/                 编辑字段、属性面板、画布、玩家区域
+    views/                    simple、advanced、player、grid、graph、shared
+    rule-library/             纯数据和命令生成
+    tools/  theme/            试算与视图样式
+    player.ts  index.ts       独立玩家与完整界面
   app/
-    App.tsx                  # 首页导航和项目入口
-    projects/                # 创建、文件存取、版本及对局记录
-    playground/              # 预设大厅和独立试玩页面
-    workspaces/              # 数值玩法与斗地主项目流程
-  game-editor/
-    GameEditor.tsx           # 棋盘、剧情和组合计分的编辑入口
-    GamePlayer.tsx           # 四种方案共用的试玩入口
-    workbench/               # 三栏布局、画布和撤销重做
-    fields/                  # 根据字段描述渲染可复用控件
-    tools/                   # 地图、剧情关系图、卡片网格、回合规则
-    scenes/                  # 棋盘、牌桌和剧情阅读界面
-    extensions/              # 玩法模块的编辑组件和试玩面板
-  game-design/
-    registry.ts              # 玩法、空白创建方式和可玩预设登记
-    document.ts              # 方案结构、版本和导出校验
-    structures/              # JSON Schema 注册、引用与校验
-    gameplays/               # 独立玩法模型、预设、校验与执行
-    shared/                  # 卡牌、回合、装配等共享逻辑
+    bootstrap/                选择模块、模板和界面，注入服务
+    host/                     SDK 与目录、文件、存储接口
+    projects/                 项目库、模板入口、创建、登记、编解码、读写
+    workbench/                工作台、编辑会话、恢复与编辑适配
+    play/                     运行会话、复测、对照、玩家与试算适配
+    App.tsx                   页面组合和会话切换
 ```
 
-## 依赖与运行
+边界检查覆盖静态与动态导入、类型导入、转出和传递路径。另有独立打包试验，同时检查构建所触达的模块和最终保留的代码。详见[依赖检查](../test/architecture/check-boundaries.mjs)、[六个打包入口](../test/architecture/bundles.test.mjs)和[接口类型反例](../test/architecture/ports.ts)。
 
-`app/` 装配项目和试玩入口。`game-editor/` 使用方案、状态和回调，`game-design/` 提供纯数据与执行逻辑。棋盘工作台从玩法定义读取地块类型、价格、租金和全局数值字段，数值编辑与规则校验使用同一组上下限。分支剧情的初始变量值、条件和后果复用整数输入控件。两种玩法共用三栏工作台、画布和撤销重做，剧情跳转使用关系图工具。
+## 无界面引擎
 
-`game-design/registry.ts` 是预设的来源。同一预设可以在大厅直接开局，或深拷贝为自己项目的方案。「港湾地产」、「雾港来信」、「组合计分」和「回合资源发展」分别存放在对应玩法的 `presets/` 中，均使用可导出的方案格式。
+[注册入口](../main/app/bootstrap/index.ts)显式装配逻辑模块。仅使用 core 时也可以创建、校验、编译和启动空白游戏。
 
-四种方案项目从当前模型创建冻结的对局快照，由应用协调记录写入。大厅和导入文件的临时对局保存于页面内存。项目和临时会话共用试玩入口，各自加载对应的试玩界面与执行器。数值项目的实验和历史回放沿用既有记录格式。回放使用冻结规则和命令，动画在保存成功后显示确定的掷骰、移动和收支。棋盘自动实验的纯计算在玩法目录的 `experiments/`，调度、续跑和文件操作在 `app/projects/board-economy/experiments/`。
+```ts
+import { createEditor } from "./editor";
+import { core } from "./editor/modules/core";
 
-## 项目方案和导出
-
-```text
-棋盘、剧情、组合计分或资源发展项目/
-  project.json               # 项目标识、方案标识、预设来源、策划备注和命名版本
-  design.json                # 名称、玩法内容、数值与规则版本
-  runs/                      # 项目试玩记录
-  configs/playtest.json      # 数值玩法场景与策略
-  experiments/               # 棋盘与数值玩法的实验记录
-  exports/<时间与标识>/design.json
+const editor = createEditor({ modules: [core] });
+const game = editor.createBlank({ title: "练习" });
+const parsed = editor.parse(editor.serialize(game));
+if (!parsed.ok || parsed.readOnly) throw new Error("无法编辑");
+const plan = editor.compile(parsed.game);
+const opening = editor.start(plan, { runId: "demo", seed: 42 });
+const visible = editor.query(plan, opening.run);
 ```
 
-`design.json` 的 `format` 为 `gameplay-design`，包含 `schemaVersion`、`gameplayId`、`rulesVersion` 和 `model`。项目保存允许未达试玩门槛的草稿。导出要求方案通过与开局一致的就绪校验。正式开发可以读取棋盘地块与租金、剧情节点与条件、组合计分的牌库与得分规则，以及资源发展的成本、产出和目标。独立试玩页面用同一个方案解析器打开导出的文件。
+- [Game](../main/editor/protocol/model.ts) 定义入口场景、模块主版本、游戏参数、全局变量、公共属性、原型、整局规则和可选逻辑时钟。Scene 持有组件树、本关参数、局部属性、规则和可选作者提示。局部属性不能遮蔽公共属性。参数引用显式区分 game 和 scene。
+- [core](../main/editor/modules/core/index.ts) 提供根、容器、物品、值操作、信号、任务、原型实例、选择、结算与切关。[grid](../main/editor/modules/grid/index.ts) 提供地图、路线、格子、单位、位置和移动。[graph](../main/editor/modules/graph/index.ts) 管理流程、段落、选项与进入事件。收费、波次、奖励和结局由普通游戏规则组合。
+- [注册表](../main/editor/kernel/registry/index.ts) 核对模块版本、依赖、字段、读写权限和前置能力。按种类和完整类型名查找实现。校验器从实际使用处推导依赖。新的装配生成新的引擎，编译计划与运行快照不能跨引擎使用。
+- [对象检查](../main/editor/kernel/inspection.ts) 将 `describe()` 提供的只读目录应用到选中对象。`inspect(game, target)` 返回合法子项、可用行为、引用、候选对象和诊断。规则归属和能力判断由菜单与提交校验共用。编辑会话在同一份只读快照中复用查询结果。
+- [编辑](../main/editor/kernel/editing/index.ts) 在工作副本上执行单条或整批命令。`planIds` 为同一版文档规划身份，[引用索引](../main/editor/kernel/references/index.ts) 区分节点、参数、属性、资源和作者提示。复制或导入时按类型改写引用。规则顺序、文案和信号名不会被当作对象 ID 批量替换。
+- [校验](../main/editor/kernel/validation/index.ts) 分别说明哪些问题阻止提交、保存或试玩。结构损坏的项目拒绝打开。未知模块或不能安全回写的提示保留原文件并按只读处理。缺少必要目标的草稿可以保存，在补齐前不能试玩。
 
-斗地主通过 `models/core.json` 读写项目模型。应用通过文件修改时间和快照检查外部写入，现有文件在发现格式冲突时可在项目库查看。
+## 从创建到保存
 
-## 结构声明
+[模板契约](../main/templates/contracts.ts) 将整局工厂和场景工厂分开。清单给出两类入口、输入限制、封面、依赖及资源来源。编辑副本、立即试玩和新建项目共用 [creation](../main/app/projects/creation.ts)。保存与复测读取已接收的内容，打开目录不调用模板工厂。
 
-`game-design/structures/` 支持按 `id` 和 `version` 登记 `dataSchema`、可选 `uiSchema` 和初始数据。结构校验使用 JSON Pointer 返回问题位置。棋盘工作台当前通过玩法定义的整数参数描述渲染输入框，`uiSchema` 可以作为独立的界面描述登记。
+插入场景时，工作台取得编辑版本，规划场景 ID，创建服务读取片段与图片，分配本项目资源身份。引擎通过 `importScene` 一次性重连引用。工作台保存这次生成的候选和相同的资源版本，确认后合为一条历史。取消或过期的确认不会重新执行生成。普通界面提交不能绕开带资源的导入流程。
 
-## 验证入口
+[项目格式](../main/app/projects/project.schema.json) 只包含 `formatVersion: 1`、`name`、`assets` 和 `game`。`name` 用于项目库，`game.title` 用于游戏。物理目录属于宿主工作区，改名不会自动搬移目录。参见[空白样例](../test/fixtures/blank-project/project.json)和[含图片样例](../test/fixtures/template-project/project.json)。
 
-```sh
-pnpm --filter @mewvis/gameplay-lab check
-pnpm --filter @mewvis/gameplay-lab test
-pnpm --filter @mewvis/gameplay-lab test:projects
-pnpm --filter @mewvis/gameplay-lab build
-pnpm --filter @mewvis/gameplay-lab preview:packed
-pnpm --filter @mewvis/gameplay-lab playground
-```
+[仓库](../main/app/projects/repository.ts) 将登记现有目录与独占创建分开。首次保存使用 `reserve → publish`，已有项目使用 `open → save`。打开时 [codec](../main/app/projects/codec.ts) 解析项目封装，引擎校验其中的游戏值。使用 [disk](../main/app/projects/disk.ts) 核对原文、文件状态和资源内容，先写新资源，再以预期修改时间提交主文件。写入回执丢失时先读取核对。不能证明是否成功时提示核实，禁止盲目覆盖。最近列表更新失败不会抹掉已成功的保存。
 
-打包预览使用隔离项目目录和生产 SDK。独立试玩入口使用内存状态，也可以用「打开方案文件」试玩已导出的方案。
+## 编辑与显示
+
+[编辑会话](../main/app/workbench/edit-session.ts) 持有项目内容、绑定、编辑版本、选中目标、历史、待确认候选和保存基线。引擎只计算候选。界面只提交命令。简单和高级视图切换不会启动另一份编辑历史。
+
+| 接口                                 | 约定                                                                         |
+| ------------------------------------ | ---------------------------------------------------------------------------- |
+| `EditHost.read / subscribe`          | 读取当前文档、诊断、资源和绑定到这一版本的只读查询                           |
+| `submit / preview / accept / cancel` | 按会话、修订号和目标代次核对请求。确认只接受已预览的候选                     |
+| `focus / reveal / endGroup`          | 工作台切换目标和模式，连续输入共用一次撤销                                   |
+| `ActiveEditor.finishInput`           | 组合输入尚未结束、正在拖动或字段无效时先中止页面切换                         |
+| `AssetReader.acquire`                | 用逻辑 ID 取得当前版本的临时 URL。取消或卸载时释放，旧局仍持有自己的图片版本 |
+| `PlayHost.read / subscribe / send`   | 只发布可见状态、命令、合法手选候选和操作回执。玩家无法读取完整文档或触发编辑 |
+| `TrialHost`                          | 在独立运行会话中记录观察值、对照操作和回退。关闭试算不会写回主局             |
+
+[简易视图](../main/renderer/views/simple/SimpleEditor.tsx) 读取作者公开的参数、初值和配置。直接绑定参数时编辑参数源。高级编辑支持单独解除某个引用。流程图排版存入 `authoring.positions`，地图实际位置通过游戏命令修改。视图按精确类型、声明能力和通用回退匹配，冲突由显式偏好或通用视图处理。
+
+[高级规则库](../main/renderer/rule-library/index.ts) 和 [模板构造函数](../main/templates/presets/index.ts) 互不导入。应用预设后写入可独立编辑的普通规则。规则库会识别已经存在的等价规则，遇到不同实现时可以先比较再添加。
+
+编辑与图片使用同一套最多 150 步的撤销历史。撤销和重做递增修订号。脏状态按当前内容与基线比较。首存保留历史，另存成功后切换到新的项目身份，清空原项目的编辑历史和运行进度。保存期间发生的后续编辑保留在工作台。[私有恢复队列](../main/app/workbench/recovery.ts) 在最后一次有效修改后延迟约 700 毫秒写入。恢复时以独立草稿打开。
+
+## 运行与复测
+
+[运行内核](../main/editor/kernel/runtime/index.ts) 接受外部命令或明确的逻辑刻数。一次命令或一刻对应一笔事务。动作只能通过受控写接口更改状态。失败时丢弃本次状态、任务、实例身份和随机进度。多刻推进只保留已成功的前缀。
+
+整局和场景各有任务队列。整局任务只使用全局数据。场景任务跟随本关进度，离开时暂停，重置时清除。首次进入和重置时依次处理进入事件与组件初始事件，恢复场景时不重建实例。目标选择区分固定节点、原型实例和容器成员。手选在提交时重新检查，按候选顺序结算。批量结算先汇总整数增减，再统一处理边界。
+
+[运行会话](../main/app/play/run-session.ts) 冻结本局内容，负责计时、暂停、自动操作、命令历史与检查点。退一步从旧状态派生新运行身份。相邻逻辑刻可共享状态检查点，变化和抽样仍按发生顺序保留。
+
+[复测](../main/app/play/replay.ts) 从原始种子启动当前版本，按规则来源、场景代次、对象身份和可验证的实例来源重新匹配。比较候选、选择方式、数量、顺序及随机抽样。遇到命令缺失、不可用或抽样分歧时停在首个差异，保留旧局和已经通过的步骤。收支记录按来源、对象、字段与出现次序对照。
+
+## 扩展入口
+
+- 新增一种能用现有逻辑表达的玩法，增加模板目录与测试，在模板导出和应用装配中登记。
+- 新增通用组件或行为，实现 [LogicModule](../main/editor/extension.ts) 并在装配时显式启用。示例见[区域和传送扩展](../test/fixtures/extensions.ts)。
+- 新增专用画布、属性面板、控件或玩家区域，在 [renderer 注册表](../main/renderer/registry/index.ts) 提供对应位置、类型或能力。也可以在装配时直接替换完整 renderer。参考[换装测试](../test/renderer/replace.test.mjs)。
+- 新增一键规则，仅修改规则库及对应测试。模板中已生成的规则不会跟着变化。
+- 替换项目目录或存储介质，集中处理宿主接口、仓库和一致性试验。逻辑模块仍只处理游戏值。

@@ -1,0 +1,221 @@
+{
+  "title": "高级编辑器规则库",
+  "blank": {
+    "format": "mewvis.game",
+    "version": 1,
+    "title": "移动练习",
+    "requires": { "core": 1, "grid": 1 },
+    "globals": [],
+    "parameters": [],
+    "attributes": [],
+    "prototypes": [],
+    "entrySceneId": "lab",
+    "scenes": [
+      {
+        "id": "lab",
+        "name": "练习场",
+        "parameters": [],
+        "attributes": [{ "id": "points", "label": "行动点", "type": "integer", "min": 0, "max": 50 }],
+        "root": {
+          "id": "r",
+          "type": "core.root",
+          "name": "场景",
+          "children": [
+            {
+              "id": "m",
+              "type": "grid.map",
+              "name": "地图",
+              "props": { "width": 3, "height": 3 },
+              "children": [
+                {
+                  "id": "unit9",
+                  "type": "grid.actor",
+                  "name": "角色",
+                  "props": { "x": 1, "y": 1 },
+                  "initial": { "points": 6 }
+                },
+                { "id": "point", "type": "grid.tile", "name": "标记", "props": { "x": 0, "y": 0 } }
+              ]
+            }
+          ]
+        },
+        "rules": []
+      }
+    ]
+  },
+  "paidRule": {
+    "id": "another-id",
+    "ownerId": "unit9",
+    "on": { "type": "core.command", "args": { "label": "向右" } },
+    "when": {
+      "type": "core.compare",
+      "args": { "left": { "ref": "attr", "of": "self", "id": "points" }, "op": "gte", "right": 2 }
+    },
+    "then": [
+      {
+        "type": "core.add",
+        "args": { "target": { "ref": "attr", "of": "self", "id": "points" }, "delta": -2 }
+      },
+      { "type": "grid.step", "args": { "direction": "right" } }
+    ]
+  },
+  "routes": [
+    {
+      "id": "a",
+      "type": "grid.route",
+      "name": "东线",
+      "children": [
+        { "id": "a1", "type": "grid.tile", "name": "起点", "props": { "x": 1, "y": 1 } },
+        { "id": "a2", "type": "grid.tile", "name": "终点", "props": { "x": 2, "y": 1 } }
+      ]
+    },
+    {
+      "id": "b",
+      "type": "grid.route",
+      "name": "北线",
+      "children": [
+        { "id": "b1", "type": "grid.tile", "name": "起点", "props": { "x": 1, "y": 1 } },
+        { "id": "b2", "type": "grid.tile", "name": "终点", "props": { "x": 1, "y": 0 } }
+      ]
+    }
+  ],
+  "batch": {
+    "type": "batch",
+    "commands": [
+      {
+        "type": "insertRule",
+        "scope": "scene",
+        "sceneId": "lab",
+        "rule": {
+          "id": "r1",
+          "ownerId": "unit9",
+          "on": { "type": "core.command", "args": { "label": "向上" } },
+          "then": [{ "type": "grid.step", "args": { "direction": "up" } }]
+        }
+      },
+      {
+        "type": "insertRule",
+        "scope": "scene",
+        "sceneId": "lab",
+        "rule": {
+          "id": "r2",
+          "ownerId": "unit9",
+          "on": { "type": "core.command", "args": { "label": "向下" } },
+          "then": [{ "type": "grid.step", "args": { "direction": "down" } }]
+        }
+      },
+      {
+        "type": "insertRule",
+        "scope": "scene",
+        "sceneId": "lab",
+        "rule": {
+          "id": "r3",
+          "ownerId": "unit9",
+          "on": { "type": "core.command", "args": { "label": "向左" } },
+          "then": [{ "type": "grid.step", "args": { "direction": "left" } }]
+        }
+      },
+      {
+        "type": "insertRule",
+        "scope": "scene",
+        "sceneId": "lab",
+        "rule": {
+          "id": "r4",
+          "ownerId": "unit9",
+          "on": { "type": "core.command", "args": { "label": "向右" } },
+          "then": [{ "type": "grid.step", "args": { "direction": "right" } }]
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "item": "free-step",
+      "name": "空白项目一键插入",
+      "base": "blank",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "expect": { "state": "ready", "added": 4, "history": 1 }
+    },
+    {
+      "item": "free-step",
+      "name": "同一对象已存在四条规则",
+      "base": "applied",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "expect": { "state": "existing", "added": 0, "history": 0 }
+    },
+    {
+      "item": "free-step",
+      "name": "只有向右操作，避免重复插入",
+      "base": "right-only",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "expect": { "state": "review", "added": 0, "history": 0 }
+    },
+    {
+      "item": "free-step",
+      "name": "已有带扣费和条件的移动命令",
+      "base": "paid",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "expect": { "state": "review", "added": 0, "history": 0 }
+    },
+    {
+      "item": "free-step",
+      "name": "当前选中的是固定格子",
+      "base": "blank",
+      "target": { "sceneId": "lab", "ownerId": "point" },
+      "expect": { "state": "unavailable", "added": 0, "history": 0 }
+    },
+    {
+      "item": "free-step",
+      "name": "预览后切换选中对象",
+      "base": "blank",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "afterPreview": { "selection": { "sceneId": "lab", "ownerId": "point" } },
+      "expect": { "state": "stale", "added": 0, "history": 0 }
+    },
+    {
+      "item": "free-step",
+      "name": "预览后文档版本变化",
+      "base": "blank",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "afterPreview": { "revisionDelta": 1 },
+      "expect": { "state": "stale", "added": 0, "history": 0 }
+    },
+    {
+      "item": "free-step",
+      "name": "批次末尾的规则 ID 重复",
+      "base": "blank",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "invalidLastId": "r1",
+      "expect": { "state": "rejected", "added": 0, "history": 0 }
+    },
+    {
+      "name": "缺少路线，说明原因",
+      "item": "advance",
+      "base": "blank",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "expect": { "state": "unavailable", "added": 0, "history": 0 }
+    },
+    {
+      "name": "只有一条合法路线，直接添加",
+      "item": "advance",
+      "base": "one-route",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "expect": { "state": "ready", "added": 1, "history": 1, "route": "a" }
+    },
+    {
+      "name": "两条路线，只询问走哪条",
+      "item": "advance",
+      "base": "two-routes",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "expect": { "state": "input", "added": 0, "history": 0 }
+    },
+    {
+      "name": "指定北线，添加单条规则",
+      "item": "advance",
+      "base": "two-routes",
+      "target": { "sceneId": "lab", "ownerId": "unit9" },
+      "input": { "route": "b" },
+      "expect": { "state": "ready", "added": 1, "history": 1, "route": "b" }
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "id": "river-mail",
+  "version": "1.0.0",
+  "title": "河岸送信",
+  "summary": "用有限体力走到投递点。",
+  "tags": ["格子地图", "自由移动"],
+  "cover": "trade-stops.webp",
+  "requires": { "core": 1, "grid": 1 },
+  "inputs": [
+    {
+      "id": "layout",
+      "label": "地图尺寸",
+      "type": "enum",
+      "choices": [
+        { "value": "short", "label": "短途 4 × 3" },
+        { "value": "long", "label": "长途 6 × 3" }
+      ],
+      "default": "short"
+    },
+    { "id": "energy", "label": "起始体力", "type": "integer", "min": 1, "max": 99, "default": 12 },
+    { "id": "cost", "label": "每步消耗", "type": "integer", "min": 1, "max": 3, "default": 2 }
+  ],
+  "entries": {
+    "game": { "label": "创建独立游戏" },
+    "scene": {
+      "label": "添加送信关卡",
+      "bindings": [{ "id": "returnTo", "label": "关卡结束后返回", "kind": "scene", "required": true }]
+    }
+  },
+  "assets": [{ "id": "bank", "type": "image/webp", "source": "riverbank-map.webp", "required": false }]
+}

@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "游戏沙盘项目文件 v1",
+  "description": "校验 project.json 的结构。游戏规则使用 game.schema.json。资源身份唯一性、引用完整性、文件可读性与是否可试玩须另行检查。",
+  "type": "object",
+  "properties": {
+    "formatVersion": { "const": 1 },
+    "name": { "type": "string", "pattern": "\\S" },
+    "assets": { "type": "array", "items": { "$ref": "#/$defs/Asset" } },
+    "game": { "$ref": "../../editor/protocol/game.schema.json" }
+  },
+  "required": ["formatVersion", "name", "assets", "game"],
+  "additionalProperties": false,
+  "$defs": {
+    "Asset": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "\\S" },
+        "type": { "type": "string", "pattern": "^[^\\s/]+/[^\\s/]+$" },
+        "path": {
+          "type": "string",
+          "pattern": "^assets/[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9]+)?$"
+        }
+      },
+      "required": ["id", "type", "path"],
+      "additionalProperties": false
+    }
+  }
+}

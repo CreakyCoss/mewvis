@@ -1,0 +1,126 @@
+{
+  "manifest": "templates.manifest.json",
+  "game": "courier.example.json",
+  "project": "template-project/project.json",
+  "cases": [
+    {
+      "name": "按默认配置生成并送达",
+      "entry": "game",
+      "inputs": {},
+      "commands": ["go-right", "go-right", "go-right"],
+      "expect": { "scene": "delivery", "energy": 6, "x": 3, "y": 1, "steps": 3, "result": "success" }
+    },
+    {
+      "name": "最后一点体力到达时优先判成功",
+      "entry": "game",
+      "inputs": { "energy": 6 },
+      "commands": ["go-right", "go-right", "go-right"],
+      "expect": { "scene": "delivery", "energy": 0, "x": 3, "y": 1, "steps": 3, "result": "success" }
+    },
+    {
+      "name": "四向移动后不足再走一步",
+      "entry": "game",
+      "inputs": { "energy": 9 },
+      "commands": ["go-up", "go-right", "go-left", "go-down"],
+      "expect": { "scene": "delivery", "energy": 1, "x": 0, "y": 1, "steps": 4, "result": "failure" }
+    },
+    {
+      "name": "左边界不能越界，整次撤回",
+      "entry": "game",
+      "inputs": {},
+      "commands": ["go-left"],
+      "expect": { "scene": "delivery", "energy": 12, "x": 0, "y": 1, "steps": 0, "blocked": "OUT_OF_MAP" }
+    },
+    {
+      "name": "上边界不能越界，保留第一步",
+      "entry": "game",
+      "inputs": {},
+      "commands": ["go-up", "go-up"],
+      "expect": { "scene": "delivery", "energy": 10, "x": 0, "y": 0, "steps": 1, "blocked": "OUT_OF_MAP" }
+    },
+    {
+      "name": "长途和独立费用",
+      "entry": "game",
+      "inputs": { "layout": "long", "energy": 15, "cost": 3 },
+      "commands": ["go-right", "go-right", "go-right", "go-right", "go-right"],
+      "expect": { "scene": "delivery", "energy": 0, "x": 5, "y": 1, "steps": 5, "result": "success" }
+    },
+    {
+      "name": "枚举值非法",
+      "entry": "game",
+      "inputs": { "layout": "unknown" },
+      "expect": { "error": "BAD_INPUT:layout" }
+    },
+    {
+      "name": "费用低于允许值",
+      "entry": "game",
+      "inputs": { "cost": 0 },
+      "expect": { "error": "BAD_INPUT:cost" }
+    },
+    {
+      "name": "默认关卡的最短路也走不完",
+      "entry": "game",
+      "inputs": { "layout": "long", "energy": 14, "cost": 3 },
+      "expect": { "error": "TOO_LITTLE_ENERGY" }
+    },
+    {
+      "name": "未知创建字段",
+      "entry": "game",
+      "inputs": { "fuel": 4 },
+      "expect": { "error": "UNKNOWN_INPUT" }
+    },
+    { "name": "场景缺少返回目标", "entry": "scene", "inputs": {}, "expect": { "error": "RETURN_REQUIRED" } },
+    {
+      "name": "场景不能用自身代替外部绑定",
+      "entry": "scene",
+      "inputs": {},
+      "bindings": { "returnTo": { "ref": "scene", "id": "new-leg" } },
+      "expect": { "error": "RETURN_REQUIRED" }
+    },
+    {
+      "name": "从驿站进入短途，送达后返回",
+      "entry": "project",
+      "commands": ["enter-near", "go-right", "go-right", "go-right"],
+      "expect": { "scene": "station", "steps": 3, "report": "信件已送达。", "energyByScene": { "near": 6 } }
+    },
+    {
+      "name": "两关独立定价，连续进入并返回",
+      "entry": "project",
+      "commands": [
+        "enter-near",
+        "go-right",
+        "go-right",
+        "go-right",
+        "enter-far",
+        "go-right",
+        "go-right",
+        "go-right",
+        "go-right",
+        "go-right"
+      ],
+      "expect": {
+        "scene": "station",
+        "steps": 8,
+        "report": "信件已送达。",
+        "energyByScene": { "near": 6, "far": 7 }
+      }
+    },
+    {
+      "name": "失败也返回驿站，不结束宿主游戏",
+      "entry": "project",
+      "commands": ["enter-near", "go-up", "go-right", "go-left", "go-down", "go-up", "go-down"],
+      "expect": {
+        "scene": "station",
+        "steps": 6,
+        "report": "体力不足，未能送达。",
+        "energyByScene": { "near": 0 }
+      }
+    },
+    {
+      "name": "再次进短途按 reset 重建状态",
+      "entry": "project",
+      "commands": ["enter-near", "go-right", "go-right", "go-right", "enter-near", "go-right"],
+      "expect": { "scene": "near", "steps": 4, "energyByScene": { "near": 10 } }
+    }
+  ]
+}

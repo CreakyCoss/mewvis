@@ -1,0 +1,292 @@
+{
+  "format": "mewvis.game",
+  "version": 1,
+  "title": "目标选择练习",
+  "requires": { "core": 1, "grid": 1 },
+  "entrySceneId": "practice",
+  "parameters": [],
+  "globals": [],
+  "attributes": [{ "id": "life", "label": "生命", "type": "integer", "min": 0, "max": 99 }],
+  "prototypes": [
+    { "id": "unit", "type": "grid.actor", "name": "靶标", "initial": { "life": 2 }, "rules": [] },
+    { "id": "card", "type": "core.item", "name": "手牌", "rules": [] }
+  ],
+  "scenes": [
+    {
+      "id": "practice",
+      "name": "选敌与弃牌",
+      "parameters": [{ "id": "range", "label": "射程", "type": "integer", "min": 0, "max": 10, "value": 2 }],
+      "attributes": [{ "id": "energy", "label": "能量", "type": "integer", "min": 0, "max": 99 }],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "场景",
+        "children": [
+          {
+            "id": "map",
+            "type": "grid.map",
+            "name": "练习场",
+            "props": { "width": 6, "height": 6 },
+            "children": [
+              {
+                "id": "tower",
+                "type": "grid.actor",
+                "name": "防塔",
+                "props": { "x": 2, "y": 2 },
+                "initial": { "energy": 4 }
+              }
+            ]
+          },
+          { "id": "hand", "type": "core.container", "name": "己方手牌" },
+          { "id": "other", "type": "core.container", "name": "其他牌区" },
+          { "id": "discard", "type": "core.container", "name": "弃牌堆" }
+        ]
+      },
+      "rules": [
+        {
+          "id": "setup",
+          "ownerId": "root",
+          "on": { "type": "core.sceneEntered", "args": { "mode": "reset" } },
+          "then": [
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "unit" },
+                "parent": { "ref": "node", "id": "map" },
+                "props": { "x": 2, "y": 4 }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "unit" },
+                "parent": { "ref": "node", "id": "map" },
+                "props": { "x": 1, "y": 2 }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "unit" },
+                "parent": { "ref": "node", "id": "map" },
+                "props": { "x": 2, "y": 1 }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "unit" },
+                "parent": { "ref": "node", "id": "map" },
+                "props": { "x": 5, "y": 5 }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "card" },
+                "parent": { "ref": "node", "id": "hand" }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "card" },
+                "parent": { "ref": "node", "id": "hand" }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "card" },
+                "parent": { "ref": "node", "id": "hand" }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "card" },
+                "parent": { "ref": "node", "id": "other" }
+              }
+            }
+          ]
+        },
+        {
+          "id": "nearest",
+          "ownerId": "tower",
+          "on": { "type": "core.command", "args": { "label": "攻击最近的靶标" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "energy" }, "op": "gte", "right": 1 }
+          },
+          "select": {
+            "from": { "type": "instances", "prototypeId": "unit", "parent": { "ref": "node", "id": "map" } },
+            "where": {
+              "all": [
+                {
+                  "type": "core.compare",
+                  "args": { "left": { "ref": "attr", "of": "candidate", "id": "life" }, "op": "gt", "right": 0 }
+                },
+                {
+                  "type": "grid.distance",
+                  "args": {
+                    "subject": "candidate",
+                    "op": "lte",
+                    "value": { "ref": "param", "scope": "scene", "id": "range" }
+                  }
+                }
+              ]
+            },
+            "orderBy": [{ "type": "grid.distance", "args": { "subject": "candidate" }, "direction": "asc" }],
+            "pick": { "mode": "first", "count": 1 }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "energy" }, "delta": -1 }
+            },
+            {
+              "type": "core.each",
+              "args": {
+                "actions": [
+                  {
+                    "type": "core.add",
+                    "args": { "target": { "ref": "attr", "of": "item", "id": "life" }, "delta": -1 }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "area",
+          "ownerId": "tower",
+          "on": { "type": "core.command", "args": { "label": "攻击范围内的全部靶标" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "energy" }, "op": "gte", "right": 1 }
+          },
+          "select": {
+            "from": { "type": "instances", "prototypeId": "unit", "parent": { "ref": "node", "id": "map" } },
+            "where": {
+              "all": [
+                {
+                  "type": "core.compare",
+                  "args": { "left": { "ref": "attr", "of": "candidate", "id": "life" }, "op": "gt", "right": 0 }
+                },
+                {
+                  "type": "grid.distance",
+                  "args": {
+                    "subject": "candidate",
+                    "op": "lte",
+                    "value": { "ref": "param", "scope": "scene", "id": "range" }
+                  }
+                }
+              ]
+            },
+            "orderBy": [{ "type": "grid.distance", "args": { "subject": "candidate" }, "direction": "asc" }],
+            "pick": { "mode": "all" }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "energy" }, "delta": -1 }
+            },
+            {
+              "type": "core.each",
+              "args": {
+                "actions": [
+                  {
+                    "type": "core.add",
+                    "args": { "target": { "ref": "attr", "of": "item", "id": "life" }, "delta": -1 }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "random",
+          "ownerId": "tower",
+          "on": { "type": "core.command", "args": { "label": "随机攻击两个靶标" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "energy" }, "op": "gte", "right": 1 }
+          },
+          "select": {
+            "from": { "type": "instances", "prototypeId": "unit", "parent": { "ref": "node", "id": "map" } },
+            "where": {
+              "all": [
+                {
+                  "type": "core.compare",
+                  "args": { "left": { "ref": "attr", "of": "candidate", "id": "life" }, "op": "gt", "right": 0 }
+                },
+                {
+                  "type": "grid.distance",
+                  "args": {
+                    "subject": "candidate",
+                    "op": "lte",
+                    "value": { "ref": "param", "scope": "scene", "id": "range" }
+                  }
+                }
+              ]
+            },
+            "orderBy": [{ "type": "grid.distance", "args": { "subject": "candidate" }, "direction": "asc" }],
+            "pick": { "mode": "random", "count": 2 }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "energy" }, "delta": -1 }
+            },
+            {
+              "type": "core.each",
+              "args": {
+                "actions": [
+                  {
+                    "type": "core.add",
+                    "args": { "target": { "ref": "attr", "of": "item", "id": "life" }, "delta": -1 }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "discard-two",
+          "ownerId": "hand",
+          "on": { "type": "core.command", "args": { "label": "选择两张手牌弃置" } },
+          "select": {
+            "from": { "type": "children", "parent": { "ref": "node", "id": "hand" } },
+            "where": {
+              "type": "core.isPrototype",
+              "args": { "subject": "candidate", "prototype": { "ref": "prototype", "id": "card" } }
+            },
+            "pick": { "mode": "player", "min": 2, "max": 2 }
+          },
+          "then": [
+            {
+              "type": "core.each",
+              "args": {
+                "actions": [
+                  {
+                    "type": "core.transfer",
+                    "args": {
+                      "subject": "item",
+                      "from": { "ref": "node", "id": "hand" },
+                      "to": { "ref": "node", "id": "discard" }
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "authoring": {
+        "fields": [
+          { "id": "radius", "label": "射程", "target": { "kind": "param", "scope": "scene", "id": "range" } }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,211 @@
+{
+  "cases": [
+    {
+      "name": "只改码头稳走费用",
+      "base": "game.example.json",
+      "command": { "type": "setParameter", "scope": "scene", "sceneId": "quay", "id": "fee", "value": 3 },
+      "expect": {
+        "status": "ready",
+        "changedDefinitions": 1,
+        "gameUses": 3,
+        "authoringUses": 1,
+        "fees": [3, 4, 2],
+        "fundsAfterWalk": 45
+      }
+    },
+    {
+      "name": "原值不记历史",
+      "base": "game.example.json",
+      "command": { "type": "setParameter", "scope": "scene", "sceneId": "quay", "id": "fee", "value": 7 },
+      "expect": { "status": "unchanged" }
+    },
+    {
+      "name": "费用低于自身下限",
+      "base": "game.example.json",
+      "command": { "type": "setParameter", "scope": "scene", "sceneId": "quay", "id": "fee", "value": -1 },
+      "expect": { "status": "rejected", "code": "VALUE_OUT_OF_RANGE" }
+    },
+    {
+      "name": "单独删除塔顶",
+      "base": "game.example.json",
+      "command": { "type": "removeNode", "sceneId": "ferry", "nodeId": "beacon" },
+      "expect": {
+        "status": "needsResolution",
+        "code": "REFERENCE_IN_USE",
+        "ownerRules": ["win"],
+        "blockingNodes": ["climb"],
+        "positionCount": 1
+      }
+    },
+    {
+      "name": "瞭望台接替塔顶并保留结局",
+      "base": "game.example.json",
+      "command": {
+        "type": "batch",
+        "commands": [
+          {
+            "type": "insertNode",
+            "sceneId": "ferry",
+            "parentId": "flow",
+            "node": {
+              "id": "lookout",
+              "type": "graph.passage",
+              "name": "瞭望台",
+              "props": { "body": "新灯照亮了航道。" }
+            }
+          },
+          {
+            "type": "setProperty",
+            "sceneId": "ferry",
+            "nodeId": "climb",
+            "key": "target",
+            "value": { "ref": "node", "id": "lookout" }
+          },
+          { "type": "setRuleOwner", "sceneId": "ferry", "ruleId": "win", "ownerId": "lookout" },
+          { "type": "removeNode", "sceneId": "ferry", "nodeId": "beacon" }
+        ]
+      },
+      "expect": {
+        "status": "ready",
+        "target": "lookout",
+        "winOwner": "lookout",
+        "outcome": "success",
+        "undoSteps": 1
+      }
+    },
+    {
+      "name": "新目的地误选成选项，整批撤回",
+      "base": "game.example.json",
+      "command": {
+        "type": "batch",
+        "commands": [
+          {
+            "type": "insertNode",
+            "sceneId": "ferry",
+            "parentId": "flow",
+            "node": {
+              "id": "lookout",
+              "type": "graph.passage",
+              "name": "瞭望台",
+              "props": { "body": "新灯照亮了航道。" }
+            }
+          },
+          {
+            "type": "setProperty",
+            "sceneId": "ferry",
+            "nodeId": "climb",
+            "key": "target",
+            "value": { "ref": "node", "id": "climb" }
+          },
+          { "type": "setRuleOwner", "sceneId": "ferry", "ruleId": "win", "ownerId": "lookout" },
+          { "type": "removeNode", "sceneId": "ferry", "nodeId": "beacon" }
+        ]
+      },
+      "expect": { "status": "rejected", "code": "TARGET_TYPE_MISMATCH" }
+    },
+    {
+      "name": "明确暂时断开登塔目标",
+      "base": "game.example.json",
+      "command": { "type": "unbindProperty", "sceneId": "ferry", "nodeId": "climb", "key": "target" },
+      "expect": { "status": "ready", "playable": false, "code": "UNBOUND_TARGET" }
+    },
+    {
+      "name": "同场景复制整棵剧情树",
+      "base": "game.example.json",
+      "command": { "type": "copySubtree", "sceneId": "ferry", "nodeId": "flow", "parentId": "root" },
+      "expect": {
+        "status": "ready",
+        "newNodes": 4,
+        "newRules": 2,
+        "newPositions": 2,
+        "newAuthoringFields": 0,
+        "sharedParam": "fee",
+        "sharedGlobal": "deliveries"
+      }
+    },
+    {
+      "name": "复制码头并独立定价",
+      "base": "game.example.json",
+      "command": {
+        "type": "batch",
+        "commands": [
+          { "type": "copyScene", "sceneId": "quay", "newSceneId": "quay-copy" },
+          { "type": "setParameter", "scope": "scene", "sceneId": "quay-copy", "id": "fee", "value": 3 }
+        ]
+      },
+      "expect": {
+        "status": "ready",
+        "originalFee": 7,
+        "copyFee": 3,
+        "copyExit": "gorge",
+        "entrySceneId": "quay"
+      }
+    },
+    {
+      "name": "禁止把父节点移到后代下",
+      "base": "game.example.json",
+      "command": { "type": "moveNode", "sceneId": "ferry", "nodeId": "flow", "parentId": "dock" },
+      "expect": { "status": "rejected", "code": "PARENT_CYCLE" }
+    },
+    {
+      "name": "收紧生命上限影响南路生成",
+      "base": "objects.example.json",
+      "command": { "type": "updateAttribute", "scope": "game", "id": "life", "changes": { "max": 1 } },
+      "expect": {
+        "status": "needsResolution",
+        "code": "DEPENDENT_VALUE_OUT_OF_RANGE",
+        "parameter": "southLife",
+        "currentValue": 2
+      }
+    },
+    {
+      "name": "收紧生命上限并明确修改生成参数",
+      "base": "objects.example.json",
+      "command": {
+        "type": "batch",
+        "commands": [
+          { "type": "updateAttribute", "scope": "game", "id": "life", "changes": { "max": 1 } },
+          { "type": "setParameter", "scope": "scene", "sceneId": "defense", "id": "southLife", "value": 1 }
+        ]
+      },
+      "expect": { "status": "ready", "lifeMax": 1, "northLife": 1, "southLife": 1 }
+    },
+    {
+      "name": "删除仍在使用的原型",
+      "base": "objects.example.json",
+      "command": { "type": "removePrototype", "id": "runner" },
+      "expect": {
+        "status": "needsResolution",
+        "code": "REFERENCE_IN_USE",
+        "spawnUses": 2,
+        "countUses": 1,
+        "conditionUses": 1,
+        "sceneOwnerUses": 2
+      }
+    },
+    {
+      "name": "区域宽度超出地图右边界",
+      "base": "registration.example.json",
+      "command": { "type": "setProperty", "sceneId": "town", "nodeId": "yard", "key": "width", "value": 4 },
+      "expect": { "status": "rejected", "code": "OUTSIDE_PARENT" }
+    },
+    {
+      "name": "改入口并删除旧入口场景",
+      "base": "game.example.json",
+      "command": {
+        "type": "batch",
+        "commands": [
+          { "type": "setEntryScene", "sceneId": "gorge" },
+          { "type": "removeScene", "sceneId": "quay" }
+        ]
+      },
+      "expect": { "status": "ready", "entrySceneId": "gorge", "sceneCount": 2 }
+    },
+    {
+      "name": "删除入口场景须安排新入口",
+      "base": "game.example.json",
+      "command": { "type": "removeScene", "sceneId": "quay" },
+      "expect": { "status": "needsResolution", "code": "ENTRY_IN_USE" }
+    }
+  ]
+}

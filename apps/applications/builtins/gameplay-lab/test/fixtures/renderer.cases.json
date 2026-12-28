@@ -1,0 +1,196 @@
+{
+  "views": [
+    { "id": "form", "slot": "field", "fallback": true },
+    { "id": "number", "slot": "field", "type": "integer" },
+    { "id": "node-link", "slot": "field", "type": "nodeRef" },
+    { "id": "outline", "slot": "canvas", "fallback": true },
+    { "id": "pin", "slot": "canvas", "capability": "grid.located" },
+    { "id": "square", "slot": "canvas", "type": "area.rect" },
+    { "id": "inspect", "slot": "panel", "fallback": true },
+    { "id": "route-properties", "slot": "panel", "type": "grid.route" },
+    { "id": "text", "slot": "player", "fallback": true },
+    { "id": "map", "slot": "player", "type": "grid.map" },
+    { "id": "story", "slot": "player", "type": "graph.flow" },
+    { "id": "collection", "slot": "player", "type": "core.container" }
+  ],
+  "cases": [
+    {
+      "name": "地图精确视图覆盖定位标记",
+      "kind": "match",
+      "file": "registration.example.json",
+      "sceneId": "town",
+      "nodeId": "yard",
+      "slot": "canvas",
+      "expect": "square"
+    },
+    {
+      "name": "移除区域画布，回退定位标记",
+      "kind": "match",
+      "file": "registration.example.json",
+      "sceneId": "town",
+      "nodeId": "yard",
+      "slot": "canvas",
+      "without": ["square"],
+      "expect": "pin"
+    },
+    {
+      "name": "无区域与定位视图，回退结构树",
+      "kind": "match",
+      "file": "registration.example.json",
+      "sceneId": "town",
+      "nodeId": "yard",
+      "slot": "canvas",
+      "without": ["square", "pin"],
+      "expect": "outline"
+    },
+    {
+      "name": "画布和玩家视图分别决定",
+      "kind": "match",
+      "file": "registration.example.json",
+      "sceneId": "town",
+      "nodeId": "yard",
+      "slot": "player",
+      "expect": "text"
+    },
+    {
+      "name": "同一层出现两个候选，需显式选择",
+      "kind": "match",
+      "file": "registration.example.json",
+      "sceneId": "town",
+      "nodeId": "yard",
+      "slot": "canvas",
+      "add": { "id": "extent", "slot": "canvas", "capability": "area.bounds" },
+      "without": ["square"],
+      "expect": "ambiguous"
+    },
+    {
+      "name": "明确指定后不受注册顺序影响",
+      "kind": "match",
+      "file": "registration.example.json",
+      "sceneId": "town",
+      "nodeId": "yard",
+      "slot": "canvas",
+      "add": { "id": "extent", "slot": "canvas", "capability": "area.bounds" },
+      "without": ["square"],
+      "choose": "extent",
+      "expect": "extent"
+    },
+    {
+      "name": "同场景地图与多个容器分别显示",
+      "kind": "regions",
+      "file": "selection.example.json",
+      "sceneId": "practice",
+      "expect": ["map", "collection", "collection", "collection"]
+    },
+    {
+      "name": "相同简易字段名绑定到各自场景",
+      "kind": "fields",
+      "file": "game.example.json",
+      "fieldId": "price",
+      "expect": [
+        ["quay", "fee", 7],
+        ["gorge", "fee", 4],
+        ["ferry", "fee", 2]
+      ]
+    },
+    {
+      "name": "简易与高级修改同一个参数，撤销一步",
+      "kind": "edit",
+      "file": "game.example.json",
+      "sceneId": "quay",
+      "fieldId": "price",
+      "value": 3,
+      "expect": {
+        "command": { "type": "setParameter", "scope": "scene", "sceneId": "quay", "id": "fee", "value": 3 },
+        "uses": 3,
+        "fees": [3, 4, 2],
+        "history": 1,
+        "afterUndo": [7, 4, 2]
+      }
+    },
+    {
+      "name": "无简易声明仍能从结构与规则编辑",
+      "kind": "bare",
+      "file": "game.example.json",
+      "expect": { "basicFields": 0, "scenes": 3, "rules": 7, "outcome": "success" }
+    },
+    {
+      "name": "简易字段失效不改绑同名参数",
+      "kind": "badField",
+      "file": "game.example.json",
+      "sceneId": "quay",
+      "fieldId": "price",
+      "missing": "invalid",
+      "expect": { "invalid": ["price"], "valid": ["load", "capital"], "outcome": "success" }
+    },
+    {
+      "name": "改对象标识后按真实绑定读取初值",
+      "kind": "rename",
+      "file": "game.example.json",
+      "sceneId": "quay",
+      "fieldId": "capital",
+      "newId": "actor-377",
+      "expect": { "id": "actor-377", "value": 60, "outcome": "success" }
+    },
+    {
+      "name": "修改后保留旧局，用新文档复测",
+      "kind": "replay",
+      "file": "game.example.json",
+      "edit": { "type": "setParameter", "scope": "scene", "sceneId": "quay", "id": "fee", "value": 3 },
+      "input": "walk",
+      "expect": { "before": 41, "oldRun": 41, "newRun": 45 }
+    },
+    {
+      "name": "编辑过程中预览过期，即使撤销也需重算",
+      "kind": "staleEdit",
+      "file": "game.example.json",
+      "sceneId": "quay",
+      "fieldId": "price",
+      "value": 3,
+      "expect": { "status": "STALE", "fee": 7, "history": 0 }
+    },
+    {
+      "name": "专用视图与文字视图执行同一组输入",
+      "kind": "play",
+      "file": "game.example.json",
+      "inputs": ["walk", "depart", "build", "depart", "climb"],
+      "expect": {
+        "views": ["map", "map", "map", "map", "story"],
+        "funds": 41,
+        "supplies": 1,
+        "tide": 3,
+        "outcome": "success"
+      }
+    },
+    {
+      "name": "途中移除地图视图，继续原来的局",
+      "kind": "swap",
+      "file": "game.example.json",
+      "inputs": ["walk", "depart", "build", "depart", "climb"],
+      "after": 1,
+      "expect": {
+        "views": ["map", "text", "text", "text", "story"],
+        "funds": 41,
+        "supplies": 1,
+        "tide": 3,
+        "outcome": "success"
+      }
+    },
+    {
+      "name": "交货切场景后相同命令名不能复用旧输入",
+      "kind": "staleInput",
+      "file": "game.example.json",
+      "inputs": ["walk", "depart", "build"],
+      "staleAt": 1,
+      "expect": { "status": "STALE", "scene": "gorge", "spent": 4 }
+    },
+    {
+      "name": "不能支付时，文字与地图操作都被拒绝",
+      "kind": "blocked",
+      "file": "game.example.json",
+      "edit": { "type": "setParameter", "scope": "scene", "sceneId": "quay", "id": "fee", "value": 61 },
+      "input": "walk",
+      "expect": { "status": "blocked", "balance": 60, "scene": "quay" }
+    }
+  ]
+}

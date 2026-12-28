@@ -1,239 +1,272 @@
-import type { EditorConfig } from "../../editor/core/definition";
-import type { Scene, SceneNode } from "../../editor/core/scene/model";
-import { templateRules } from "../rules";
+import type { Rule, Scene } from "../../editor/protocol";
+import {
+  all,
+  attr,
+  change,
+  check,
+  command,
+  expose,
+  finish,
+  integer,
+  node,
+  numberParam,
+  param,
+  part,
+  ref,
+  report,
+  rule,
+  set,
+  single,
+  text,
+} from "../presets";
+import { contracts, stops } from "./route";
+import background from "../../../assets/riverbank-map.webp?inline";
+import landmarks from "../../../assets/trade-stops.webp?inline";
 
-const startingFunds = 60;
-const startingTurns = 10;
-const goalFunds = 85;
-
-const contracts = [
+export const board = single(
   {
-    cargo: "fruit",
-    name: "果箱",
-    receipt: "pier-order",
-    order: "码头运单",
-    pickup: "park",
-    delivery: "pier",
-    cost: 12,
-    reward: 34,
-  },
-  {
-    cargo: "wood",
-    name: "木料",
-    receipt: "guild-order",
-    order: "商会运单",
-    pickup: "road-2",
-    delivery: "square",
-    cost: 16,
-    reward: 40,
-  },
-] as const;
-
-const stops = [
-  { id: "start", name: "行会驿站", x: 2, y: 2, marker: "驿站", funds: 10 },
-  { id: "park", name: "果园货站", x: 3, y: 2, marker: "果园" },
-  { id: "market", name: "集市摊位", x: 4, y: 2, marker: "集市", funds: -10 },
-  { id: "lodge", name: "河岸旅店", x: 5, y: 2, marker: "旅店", funds: -6 },
-  { id: "station", name: "行会车站", x: 6, y: 2, marker: "车站", funds: 16 },
-  { id: "pier", name: "河岸码头", x: 7, y: 2, marker: "码头" },
-  { id: "road-1", name: "积水路段", x: 7, y: 3, marker: "积水", funds: -7 },
-  { id: "road-2", name: "桥头木场", x: 7, y: 4, marker: "木场" },
-  { id: "road-3", name: "河岸关卡", x: 7, y: 5, marker: "关卡", funds: -10 },
-  { id: "square", name: "广场商会", x: 6, y: 5, marker: "商会" },
-  { id: "garden", name: "花园货摊", x: 5, y: 5, marker: "货摊", funds: 10 },
-  { id: "mill", name: "河湾磨坊", x: 4, y: 5, marker: "磨坊", funds: -6 },
-  { id: "road-4", name: "石板工坊", x: 3, y: 5, marker: "工坊", funds: 12 },
-  { id: "road-5", name: "林间道", x: 2, y: 5, marker: "林道" },
-  { id: "road-6", name: "茶棚歇脚", x: 2, y: 4, marker: "茶棚", funds: 6 },
-  { id: "road-7", name: "城门", x: 2, y: 3, marker: "城门", funds: -4 },
-];
-const paidMoves = [
-  { id: "walk", label: "稳走 1 格", steps: 1, cost: 3 },
-  { id: "hurry", label: "赶路 2 格", steps: 2, cost: 5 },
-];
-
-export function createBoard(
-  { createNode, createScene, behaviors }: EditorConfig,
-  name = "河岸棋盘",
-): Scene {
-  const {
-    rule,
-    command,
-    arrived,
-    signal,
-    emit,
-    compare,
-    adjust,
-    move,
-    finish,
-  } = templateRules(behaviors);
-  const land = arrived();
-  const completeTurn = signal("board.turn", "source");
-  const settled = signal("board.settled", "source");
-
-  const tiles = stops.map(({ id, name, x, y, marker, funds }) => {
-    const pickup = contracts.find((contract) => contract.pickup === id);
-    const delivery = contracts.find((contract) => contract.delivery === id);
-    const rules: SceneNode["behaviors"] = [];
-    let description = "停靠无收支。";
-
-    if (funds !== undefined) {
-      rules.push(
-        rule("adjust-on-arrival", land, adjust("funds", funds, "actor")),
-      );
-      description =
-        funds > 0 ? `停靠收入 ${funds} 资金。` : `停靠支付 ${-funds} 资金。`;
-    }
-    if (pickup) {
-      const { cargo, name, receipt, cost } = pickup;
-      const transaction = `board.load.${cargo}`;
-      const loading = signal(transaction);
-      rules.push(
-        rule("load", land, emit(transaction), [
-          ...contracts.map(({ cargo }) => compare(cargo, "eq", 0, "actor")),
-          compare(receipt, "eq", 0, "actor"),
-          compare("funds", "gte", cost, "actor"),
-        ]),
-        rule("pay", loading, adjust("funds", -cost, "actor")),
-        rule("receive-cargo", loading, adjust(cargo, 1, "actor")),
-      );
-      description = `空货位且资金充足时，花 ${cost} 资金装入${name}。运单完成后这里停止装货。`;
-    }
-    if (delivery) {
-      const { cargo, name, receipt, order, reward } = delivery;
-      const transaction = `board.deliver.${cargo}`;
-      const unloading = signal(transaction);
-      rules.push(
-        rule("deliver", land, emit(transaction), [
-          compare(cargo, "eq", 1, "actor"),
-          compare(receipt, "eq", 0, "actor"),
-        ]),
-        rule("unload", unloading, adjust(cargo, -1, "actor")),
-        rule("earn", unloading, adjust("funds", reward, "actor")),
-        rule("receive-order", unloading, adjust(receipt, 1, "actor")),
-      );
-      description = `携带${name}时，停靠可完成交付并领取${order}和 ${reward} 资金。`;
-    }
-    return createNode("tile", {
-      id,
-      name,
-      props: { x, y, marker, description },
-      behaviors: rules,
-    });
-  });
-
-  return createScene(
-    name,
-    [
-      createNode("grid", {
-        id: "board",
-        name: "河岸地图",
-        props: {
-          width: 10,
-          height: 8,
-          background: "riverbank",
-          instructions: `在 ${startingTurns} 回合内拿齐码头和商会两张运单，并留下至少 ${goalFunds} 资金。果园装果箱送到码头，木场装木料送到商会。货位只有一个，停在地块才会装卸或结算。掷骰免费，付费可准确走 1 或 2 格。`,
-        },
-        children: [
-          createNode("route", {
-            id: "circuit",
-            name: "环形商路",
-            children: tiles,
-          }),
-          createNode("actor", {
-            id: "pawn",
-            name: "行商",
-            props: { x: 2, y: 2 },
-            attributes: {
-              funds: startingFunds,
-              turns: startingTurns,
-              ...Object.fromEntries(
-                contracts.flatMap(({ cargo, receipt }) => [
-                  [cargo, 0],
-                  [receipt, 0],
-                ]),
-              ),
-            },
-            behaviors: [
-              rule(
-                "roll",
-                command("掷骰 · 1–6 格"),
-                move("circuit", 1, 6, "wrap"),
-              ),
-              ...paidMoves.flatMap(({ id, label, steps, cost }) => {
-                const transaction = `board.${id}`;
-                const walking = signal(transaction, "source");
-                return [
-                  rule(
-                    id,
-                    command(`${label} · ${cost} 资金`),
-                    emit(transaction),
-                    [compare("funds", "gte", cost)],
-                  ),
-                  rule(`${id}-cost`, walking, adjust("funds", -cost)),
-                  rule(
-                    `${id}-move`,
-                    walking,
-                    move("circuit", steps, steps, "wrap"),
-                  ),
-                ];
-              }),
-              // Queue the end checks after any trade signals from the landing.
-              rule("turn", arrived("source"), emit("board.turn")),
-              rule(
-                "spend-turn",
-                completeTurn,
-                adjust("turns", -1, "self", "silent"),
-              ),
-              rule("settle", completeTurn, emit("board.settled")),
-              rule(
-                "bankrupt",
-                settled,
-                finish("failure", "资金耗尽，商队暂停营业。"),
-                [compare("funds", "eq", 0)],
-              ),
-              rule(
-                "complete",
-                settled,
-                finish(
-                  "success",
-                  "两张运单已交齐，资金达标。商队取得下一季的商路许可。",
-                ),
-                [
-                  ...contracts.map(({ receipt }) => compare(receipt, "eq", 1)),
-                  compare("funds", "gte", goalFunds),
-                ],
-              ),
-              rule(
-                "out-of-turns",
-                settled,
-                finish("failure", "商期结束。须交齐两张运单并达到资金目标。"),
-                [compare("turns", "eq", 0)],
-              ),
-            ],
-          }),
-        ],
-      }),
-    ],
-    [
-      {
-        id: "funds",
-        label: "资金",
-        initial: startingFunds,
-        min: 0,
-        max: 99999,
-      },
+    id: "board",
+    title: "河岸棋盘",
+    tags: ["棋盘", "经营"],
+    summary: "沿河运货，交齐两张运单，在商期结束前攒够资金。",
+    version: "1.0.0",
+    cover: background,
+    coverSprites: {
+      asset: "landmarks",
+      columns: 4,
+      rows: 4,
+      frames: [1, 2, 0, 5],
+    },
+    requires: { core: 1, grid: 1 },
+    entries: { game: { label: "创建游戏" }, scene: { label: "添加商路" } },
+    inputs: [
       {
         id: "turns",
-        label: "剩余回合",
-        initial: startingTurns,
-        min: 0,
+        label: "商期回合",
+        type: "integer",
+        min: 1,
         max: 999,
+        default: 10,
       },
-      ...contracts.flatMap(({ cargo, name, receipt, order }) => [
-        { id: cargo, label: name, initial: 0, min: 0, max: 1 },
-        { id: receipt, label: order, initial: 0, min: 0, max: 1 },
-      ]),
+      {
+        id: "goal",
+        label: "资金目标",
+        type: "integer",
+        min: 1,
+        max: 99999,
+        default: 85,
+      },
+      {
+        id: "funds",
+        label: "初始资金",
+        type: "integer",
+        min: 1,
+        max: 99999,
+        default: 60,
+      },
     ],
-  );
-}
+    assets: [
+      {
+        id: "riverbank",
+        type: "image/webp",
+        source: background,
+        required: false,
+      },
+      {
+        id: "landmarks",
+        type: "image/webp",
+        source: landmarks,
+        required: false,
+      },
+    ],
+  },
+  (id, input) => {
+    const parameters = [
+      numberParam("turns", "回合上限", Number(input.turns), 999, 1),
+      numberParam("goal", "资金目标", Number(input.goal), 99999, 1),
+      numberParam("funds", "初始资金", Number(input.funds), 99999, 1),
+      numberParam("fee", "稳走费用", 3),
+      numberParam("hurryFee", "赶路费用", 5),
+      ...contracts.flatMap((c) => [
+        numberParam(c.cargo + "-cost", c.name + "进价", c.cost),
+        numberParam(c.cargo + "-reward", c.name + "交付收入", c.reward),
+      ]),
+    ];
+    const route = ref("circuit");
+    const move = (steps: number) =>
+      part("grid.move", { steps, route, boundary: "wrap" });
+    const rules: Rule[] = [
+      rule("pawn", "roll", command("掷骰 · 1–6 格"), [
+        part("grid.move", {
+          minSteps: 1,
+          maxSteps: 6,
+          route,
+          boundary: "wrap",
+        }),
+      ]),
+      ...[
+        ["walk", "稳走 1 格", "fee", 1],
+        ["hurry", "赶路 2 格", "hurryFee", 2],
+      ].map(([key, label, price, steps]) => {
+        const cost = param(String(price));
+        return rule(
+          "pawn",
+          String(key),
+          command(text(String(label), " · ", cost, " 资金"), "资金不足"),
+          [change(attr("funds"), { neg: cost }), move(Number(steps))],
+          check(attr("funds"), "gte", cost),
+        );
+      }),
+      rule("pawn", "turn", part("grid.arrived", { scope: "actor" }), [
+        change(attr("turns"), -1),
+      ]),
+    ];
+    const tiles = stops.map((stop, i) => {
+      const { id, name, x, y, marker, funds } = stop;
+      const land = part("grid.arrived", { scope: "target" });
+      const money = attr("funds", "actor");
+      if (funds !== undefined) {
+        const key = "stop-" + id;
+        parameters.push(numberParam(key, name + "收支", funds, 99999, -99999));
+        rules.push(
+          rule(id, key, land, [
+            change(money, param(key)),
+            report(text(name, " · 资金变化 ", param(key))),
+          ]),
+        );
+      }
+      for (const c of contracts) {
+        const receipt = attr(c.receipt, "actor"),
+          cargo = attr(c.cargo, "actor"),
+          cost = param(c.cargo + "-cost"),
+          reward = param(c.cargo + "-reward");
+        if (c.pickup === id)
+          rules.push(
+            rule(
+              id,
+              "load-" + c.cargo,
+              land,
+              [
+                change(money, { neg: cost }),
+                set(cargo, 1),
+                report(text("装入", c.name, "，支付 ", cost, " 资金")),
+              ],
+              all(
+                ...contracts.map((x) => check(attr(x.cargo, "actor"), "eq", 0)),
+                check(receipt, "eq", 0),
+                check(money, "gte", cost),
+              ),
+            ),
+          );
+        if (c.delivery === id)
+          rules.push(
+            rule(
+              id,
+              "deliver-" + c.cargo,
+              land,
+              [
+                set(cargo, 0),
+                change(money, reward),
+                set(receipt, 1),
+                report(text("取得", c.order, "，收入 ", reward, " 资金")),
+              ],
+              all(check(cargo, "eq", 1), check(receipt, "eq", 0)),
+            ),
+          );
+      }
+      return node("grid.tile", id, name, {
+        x,
+        y,
+        marker,
+        image: { ref: "asset", id: "landmarks" },
+        frame: i,
+        columns: 4,
+        rows: 4,
+      });
+    });
+    const settled = part("core.settled");
+    rules.push(
+      rule(
+        "pawn",
+        "bankrupt",
+        settled,
+        [finish("failure", "资金耗尽，商队暂停营业。")],
+        check(attr("funds"), "eq", 0),
+        30,
+      ),
+      rule(
+        "pawn",
+        "complete",
+        settled,
+        [finish("success", "两张运单已交齐，商队取得下一季的商路许可。")],
+        all(
+          ...contracts.map((c) => check(attr(c.receipt), "eq", 1)),
+          check(attr("funds"), "gte", param("goal")),
+        ),
+        20,
+      ),
+      rule(
+        "pawn",
+        "out-of-turns",
+        settled,
+        [finish("failure", "商期结束。须交齐两张运单并达到资金目标。")],
+        check(attr("turns"), "eq", 0),
+        10,
+      ),
+    );
+    const pawn = {
+      ...node("grid.actor", "pawn", "行商", {
+        startRoute: route,
+        marker: "商",
+      }),
+      initial: {
+        funds: param("funds"),
+        turns: param("turns"),
+        ...Object.fromEntries(
+          contracts.flatMap((c) => [
+            [c.cargo, 0],
+            [c.receipt, 0],
+          ]),
+        ),
+      },
+    };
+    const map = node(
+      "grid.map",
+      "board",
+      "环河商路",
+      {
+        width: 10,
+        height: 8,
+        background: { ref: "asset", id: "riverbank" },
+        instructions:
+          "果园装果箱送到码头，木场装木料送到商会。货位只有一个，停靠才会交易。交齐运单并达到资金目标即可获胜。",
+      },
+      [node("grid.route", "circuit", "环形商路", {}, tiles), pawn],
+    );
+    const scene: Scene = {
+      id,
+      name: "河岸棋盘",
+      root: node("core.root", "root", "场景", {}, [map]),
+      parameters,
+      attributes: [
+        integer("funds", "资金"),
+        integer("turns", "剩余回合", 999),
+        ...contracts.flatMap((c) => [
+          integer(c.cargo, c.name, 1),
+          integer(c.receipt, c.order, 1),
+        ]),
+      ],
+      rules,
+      authoring: {
+        fields: expose(parameters, (p) =>
+          p.id.startsWith("stop-")
+            ? "站点收支"
+            : p.id.includes("-")
+              ? "货物交易"
+              : "商路规则",
+        ),
+      },
+    };
+    return { scene };
+  },
+);

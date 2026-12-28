@@ -1,0 +1,320 @@
+{
+  "format": "mewvis.game",
+  "version": 1,
+  "title": "回合与时钟练习",
+  "requires": { "core": 1, "grid": 1 },
+  "clock": { "ticksPerSecond": 20 },
+  "entrySceneId": "arena",
+  "parameters": [],
+  "globals": [],
+  "attributes": [{ "id": "life", "label": "生命", "type": "integer", "min": 0, "max": 6 }],
+  "prototypes": [],
+  "scenes": [
+    {
+      "id": "arena",
+      "name": "对决",
+      "parameters": [],
+      "attributes": [
+        { "id": "active", "label": "当前行动方", "type": "enum", "choices": ["a", "b"] },
+        { "id": "bells", "label": "钟声次数", "type": "integer", "min": 0, "max": 3 }
+      ],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "场景",
+        "children": [
+          {
+            "id": "field",
+            "type": "grid.map",
+            "name": "演练场",
+            "props": { "width": 3, "height": 3 },
+            "initial": { "active": "a", "bells": 0 },
+            "children": [
+              {
+                "id": "a",
+                "type": "grid.actor",
+                "name": "甲",
+                "props": { "x": 0, "y": 1 },
+                "initial": { "life": 6 }
+              },
+              {
+                "id": "b",
+                "type": "grid.actor",
+                "name": "乙",
+                "props": { "x": 2, "y": 1 },
+                "initial": { "life": 6 }
+              }
+            ]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "start-bell",
+          "ownerId": "field",
+          "on": { "type": "core.sceneEntered", "args": { "mode": "reset" } },
+          "then": [
+            {
+              "type": "core.schedule",
+              "args": {
+                "scope": "scene",
+                "subject": "self",
+                "key": "bell",
+                "trigger": { "type": "ticks", "after": 20, "interval": 20 },
+                "times": 3,
+                "policy": "replace"
+              }
+            }
+          ]
+        },
+        {
+          "id": "ring",
+          "ownerId": "field",
+          "on": { "type": "core.timer", "args": { "scope": "scene", "key": "bell" } },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "self", "id": "bells" },
+                "delta": 1,
+                "overflow": "clamp"
+              }
+            }
+          ]
+        },
+        {
+          "id": "stop-bell",
+          "ownerId": "field",
+          "on": { "type": "core.command", "args": { "label": "取消后续钟声" } },
+          "then": [{ "type": "core.cancel", "args": { "scope": "scene", "subject": "self", "key": "bell" } }]
+        },
+        {
+          "id": "poison",
+          "ownerId": "a",
+          "on": { "type": "core.command", "args": { "label": "给甲施加或刷新中毒" } },
+          "then": [
+            {
+              "type": "core.schedule",
+              "args": {
+                "scope": "scene",
+                "subject": "self",
+                "key": "poison",
+                "trigger": {
+                  "type": "event",
+                  "on": { "type": "core.signal", "args": { "name": "turn.ended", "scope": "actor" } }
+                },
+                "times": 3,
+                "policy": "replace"
+              }
+            }
+          ]
+        },
+        {
+          "id": "damage",
+          "ownerId": "a",
+          "on": { "type": "core.timer", "args": { "scope": "scene", "key": "poison" } },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "self", "id": "life" },
+                "delta": -1,
+                "overflow": "clamp"
+              }
+            }
+          ]
+        },
+        {
+          "id": "end-a",
+          "ownerId": "a",
+          "on": { "type": "core.command", "args": { "label": "甲结束回合" } },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": { "ref": "node", "id": "field" }, "id": "active" },
+              "op": "eq",
+              "right": "a"
+            }
+          },
+          "then": [
+            {
+              "type": "core.set",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "field" }, "id": "active" },
+                "value": "b"
+              }
+            },
+            { "type": "core.emit", "args": { "name": "turn.ended" } }
+          ]
+        },
+        {
+          "id": "end-b",
+          "ownerId": "b",
+          "on": { "type": "core.command", "args": { "label": "乙结束回合" } },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": { "ref": "node", "id": "field" }, "id": "active" },
+              "op": "eq",
+              "right": "b"
+            }
+          },
+          "then": [
+            {
+              "type": "core.set",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "field" }, "id": "active" },
+                "value": "a"
+              }
+            },
+            { "type": "core.emit", "args": { "name": "turn.ended" } }
+          ]
+        },
+        {
+          "id": "serial",
+          "ownerId": "field",
+          "on": { "type": "core.command", "args": { "label": "按顺序出手" } },
+          "then": [{ "type": "core.emit", "args": { "name": "sequential" } }]
+        },
+        {
+          "id": "together",
+          "ownerId": "field",
+          "on": { "type": "core.command", "args": { "label": "同时出手" } },
+          "then": [{ "type": "core.emitBatch", "args": { "name": "exchange" } }]
+        },
+        {
+          "id": "serial-a",
+          "ownerId": "a",
+          "on": { "type": "core.signal", "args": { "name": "sequential" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "life" }, "op": "gt", "right": 0 }
+          },
+          "priority": 10,
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "b" }, "id": "life" },
+                "delta": -6,
+                "overflow": "clamp"
+              }
+            }
+          ]
+        },
+        {
+          "id": "serial-b",
+          "ownerId": "b",
+          "on": { "type": "core.signal", "args": { "name": "sequential" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "life" }, "op": "gt", "right": 0 }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "a" }, "id": "life" },
+                "delta": -6,
+                "overflow": "clamp"
+              }
+            }
+          ]
+        },
+        {
+          "id": "batch-a",
+          "ownerId": "a",
+          "on": { "type": "core.batch", "args": { "name": "exchange" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "life" }, "op": "gt", "right": 0 }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "b" }, "id": "life" },
+                "delta": -6,
+                "overflow": "clamp"
+              }
+            }
+          ]
+        },
+        {
+          "id": "batch-b",
+          "ownerId": "b",
+          "on": { "type": "core.batch", "args": { "name": "exchange" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "life" }, "op": "gt", "right": 0 }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "a" }, "id": "life" },
+                "delta": -6,
+                "overflow": "clamp"
+              }
+            }
+          ]
+        },
+        {
+          "id": "a-wins",
+          "ownerId": "field",
+          "on": { "type": "core.settled", "args": {} },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": { "ref": "node", "id": "b" }, "id": "life" },
+              "op": "eq",
+              "right": 0
+            }
+          },
+          "then": [{ "type": "core.finish", "args": { "outcome": "success", "message": "甲获胜" } }]
+        },
+        {
+          "id": "b-wins",
+          "ownerId": "field",
+          "on": { "type": "core.settled", "args": {} },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": { "ref": "node", "id": "a" }, "id": "life" },
+              "op": "eq",
+              "right": 0
+            }
+          },
+          "then": [{ "type": "core.finish", "args": { "outcome": "failure", "message": "乙获胜" } }]
+        },
+        {
+          "id": "tie",
+          "ownerId": "field",
+          "on": { "type": "core.settled", "args": {} },
+          "when": {
+            "all": [
+              {
+                "type": "core.compare",
+                "args": {
+                  "left": { "ref": "attr", "of": { "ref": "node", "id": "a" }, "id": "life" },
+                  "op": "eq",
+                  "right": 0
+                }
+              },
+              {
+                "type": "core.compare",
+                "args": {
+                  "left": { "ref": "attr", "of": { "ref": "node", "id": "b" }, "id": "life" },
+                  "op": "eq",
+                  "right": 0
+                }
+              }
+            ]
+          },
+          "priority": 100,
+          "then": [{ "type": "core.finish", "args": { "outcome": "draw", "message": "双方同时倒下" } }]
+        }
+      ]
+    }
+  ]
+}

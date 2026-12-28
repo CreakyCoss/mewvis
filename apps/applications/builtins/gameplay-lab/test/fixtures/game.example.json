@@ -1,0 +1,371 @@
+{
+  "format": "mewvis.game",
+  "version": 1,
+  "title": "过峡送信",
+  "requires": { "core": 1, "grid": 1, "graph": 1 },
+  "entrySceneId": "quay",
+  "parameters": [],
+  "globals": [
+    { "id": "deliveries", "label": "运送次数", "type": "integer", "min": 0, "max": 999, "initial": 0 }
+  ],
+  "attributes": [],
+  "prototypes": [],
+  "scenes": [
+    {
+      "id": "quay",
+      "name": "码头取货",
+      "parameters": [
+        { "id": "fee", "label": "稳走费用", "type": "integer", "min": 0, "max": 999, "value": 7 },
+        { "id": "loadFee", "label": "果园装货费", "type": "integer", "min": 0, "max": 999, "value": 12 }
+      ],
+      "attributes": [
+        { "id": "funds", "label": "资金", "type": "integer", "min": 0, "max": 99999 },
+        { "id": "loaded", "label": "持有货物", "type": "boolean" }
+      ],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "场景",
+        "children": [
+          {
+            "id": "map",
+            "type": "grid.map",
+            "name": "河岸",
+            "props": { "width": 3, "height": 3 },
+            "children": [
+              {
+                "id": "lane",
+                "type": "grid.route",
+                "name": "岸边小路",
+                "children": [
+                  { "id": "depot", "type": "grid.tile", "name": "驿站", "props": { "x": 0, "y": 1 } },
+                  { "id": "orchard", "type": "grid.tile", "name": "果园", "props": { "x": 1, "y": 1 } }
+                ]
+              },
+              {
+                "id": "merchant-01",
+                "type": "grid.actor",
+                "name": "行商",
+                "props": { "x": 0, "y": 1 },
+                "initial": { "funds": 60, "loaded": false }
+              }
+            ]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "walk",
+          "ownerId": "merchant-01",
+          "on": {
+            "type": "core.command",
+            "args": {
+              "label": { "text": ["稳走一格 · ", { "ref": "param", "scope": "scene", "id": "fee" }, " 资金"] }
+            }
+          },
+          "when": {
+            "all": [
+              {
+                "type": "core.compare",
+                "args": { "left": { "ref": "attr", "of": "self", "id": "loaded" }, "op": "eq", "right": false }
+              },
+              {
+                "type": "core.compare",
+                "args": {
+                  "left": { "ref": "attr", "of": "self", "id": "funds" },
+                  "op": "gte",
+                  "right": { "ref": "param", "scope": "scene", "id": "fee" }
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "self", "id": "funds" },
+                "delta": { "neg": { "ref": "param", "scope": "scene", "id": "fee" } }
+              }
+            },
+            {
+              "type": "grid.move",
+              "args": { "route": { "ref": "node", "id": "lane" }, "steps": 1, "boundary": "wrap" }
+            }
+          ]
+        },
+        {
+          "id": "pickup",
+          "ownerId": "orchard",
+          "on": { "type": "grid.arrived", "args": { "scope": "target" } },
+          "when": {
+            "all": [
+              {
+                "type": "core.compare",
+                "args": { "left": { "ref": "attr", "of": "actor", "id": "loaded" }, "op": "eq", "right": false }
+              },
+              {
+                "type": "core.compare",
+                "args": {
+                  "left": { "ref": "attr", "of": "actor", "id": "funds" },
+                  "op": "gte",
+                  "right": { "ref": "param", "scope": "scene", "id": "loadFee" }
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "actor", "id": "funds" },
+                "delta": { "neg": { "ref": "param", "scope": "scene", "id": "loadFee" } }
+              }
+            },
+            {
+              "type": "core.set",
+              "args": { "target": { "ref": "attr", "of": "actor", "id": "loaded" }, "value": true }
+            }
+          ]
+        },
+        {
+          "id": "depart",
+          "ownerId": "merchant-01",
+          "on": { "type": "core.command", "args": { "label": "交货，前往峡谷" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "loaded" }, "op": "eq", "right": true }
+          },
+          "then": [
+            {
+              "type": "core.set",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "loaded" }, "value": false }
+            },
+            { "type": "core.add", "args": { "target": { "ref": "global", "id": "deliveries" }, "delta": 1 } },
+            {
+              "type": "core.enterScene",
+              "args": { "scene": { "ref": "scene", "id": "gorge" }, "mode": "reset" }
+            }
+          ]
+        }
+      ],
+      "authoring": {
+        "fields": [
+          { "id": "price", "label": "稳走费用", "target": { "kind": "param", "scope": "scene", "id": "fee" } },
+          {
+            "id": "load",
+            "label": "果园装货费",
+            "target": { "kind": "param", "scope": "scene", "id": "loadFee" }
+          },
+          {
+            "id": "capital",
+            "label": "起始资金",
+            "target": { "kind": "initial", "nodeId": "merchant-01", "attributeId": "funds" }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gorge",
+      "name": "峡谷建塔",
+      "parameters": [{ "id": "fee", "label": "建塔费用", "type": "integer", "min": 0, "max": 999, "value": 4 }],
+      "attributes": [
+        { "id": "supplies", "label": "补给", "type": "integer", "min": 0, "max": 999 },
+        { "id": "built", "label": "已建造", "type": "boolean" }
+      ],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "场景",
+        "children": [
+          {
+            "id": "keep",
+            "type": "grid.map",
+            "name": "峡谷",
+            "props": { "width": 3, "height": 3 },
+            "initial": { "supplies": 5 },
+            "children": [
+              {
+                "id": "post",
+                "type": "grid.actor",
+                "name": "北岸弩塔",
+                "props": { "x": 1, "y": 1 },
+                "initial": { "built": false }
+              }
+            ]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "build",
+          "ownerId": "post",
+          "on": {
+            "type": "core.command",
+            "args": {
+              "label": { "text": ["建造弩塔 · ", { "ref": "param", "scope": "scene", "id": "fee" }, " 补给"] }
+            }
+          },
+          "when": {
+            "all": [
+              {
+                "type": "core.compare",
+                "args": { "left": { "ref": "attr", "of": "self", "id": "built" }, "op": "eq", "right": false }
+              },
+              {
+                "type": "core.compare",
+                "args": {
+                  "left": { "ref": "attr", "of": { "ref": "node", "id": "keep" }, "id": "supplies" },
+                  "op": "gte",
+                  "right": { "ref": "param", "scope": "scene", "id": "fee" }
+                }
+              }
+            ]
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "keep" }, "id": "supplies" },
+                "delta": { "neg": { "ref": "param", "scope": "scene", "id": "fee" } }
+              }
+            },
+            {
+              "type": "core.set",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "built" }, "value": true }
+            }
+          ]
+        },
+        {
+          "id": "depart",
+          "ownerId": "post",
+          "on": { "type": "core.command", "args": { "label": "前往灯塔" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "built" }, "op": "eq", "right": true }
+          },
+          "then": [
+            {
+              "type": "core.enterScene",
+              "args": { "scene": { "ref": "scene", "id": "ferry" }, "mode": "reset" }
+            }
+          ]
+        }
+      ],
+      "authoring": {
+        "fields": [
+          { "id": "price", "label": "建塔费用", "target": { "kind": "param", "scope": "scene", "id": "fee" } }
+        ]
+      }
+    },
+    {
+      "id": "ferry",
+      "name": "渡口指路",
+      "parameters": [{ "id": "fee", "label": "登塔消耗", "type": "integer", "min": 0, "max": 999, "value": 2 }],
+      "attributes": [{ "id": "tide", "label": "潮汐余量", "type": "integer", "min": 0, "max": 5 }],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "场景",
+        "children": [
+          {
+            "id": "flow",
+            "type": "graph.flow",
+            "name": "雾灯渡口",
+            "props": { "entry": { "ref": "node", "id": "dock" } },
+            "initial": { "tide": 5 },
+            "children": [
+              {
+                "id": "dock",
+                "type": "graph.passage",
+                "name": "渡口",
+                "props": { "body": "雾里看不清航标。石阶尽头是灯塔。" },
+                "children": [
+                  {
+                    "id": "climb",
+                    "type": "graph.choice",
+                    "name": "登塔",
+                    "props": { "target": { "ref": "node", "id": "beacon" } }
+                  }
+                ]
+              },
+              {
+                "id": "beacon",
+                "type": "graph.passage",
+                "name": "塔顶",
+                "props": { "body": "灯火穿过雾气，渡船看见了航道。" }
+              }
+            ]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "climb",
+          "ownerId": "climb",
+          "on": {
+            "type": "core.command",
+            "args": {
+              "label": {
+                "text": ["沿石阶去塔楼 · ", { "ref": "param", "scope": "scene", "id": "fee" }, " 潮汐"]
+              }
+            }
+          },
+          "when": {
+            "all": [
+              {
+                "type": "core.compare",
+                "args": {
+                  "left": { "ref": "attr", "of": { "ref": "node", "id": "flow" }, "id": "tide" },
+                  "op": "gte",
+                  "right": { "ref": "param", "scope": "scene", "id": "fee" }
+                }
+              },
+              {
+                "type": "core.compare",
+                "args": { "left": { "ref": "global", "id": "deliveries" }, "op": "gte", "right": 1 }
+              }
+            ]
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "flow" }, "id": "tide" },
+                "delta": { "neg": { "ref": "param", "scope": "scene", "id": "fee" } }
+              }
+            },
+            {
+              "type": "graph.select",
+              "args": {
+                "graph": { "ref": "node", "id": "flow" },
+                "target": { "ref": "prop", "of": "self", "key": "target" }
+              }
+            }
+          ]
+        },
+        {
+          "id": "win",
+          "ownerId": "beacon",
+          "on": { "type": "graph.entered", "args": { "scope": "target" } },
+          "then": [
+            { "type": "core.finish", "args": { "outcome": "success", "message": "货已送达，航道重开。" } }
+          ]
+        }
+      ],
+      "authoring": {
+        "fields": [
+          { "id": "price", "label": "登塔消耗", "target": { "kind": "param", "scope": "scene", "id": "fee" } },
+          {
+            "id": "destination",
+            "label": "登塔后前往",
+            "target": { "kind": "prop", "nodeId": "climb", "key": "target" }
+          }
+        ],
+        "positions": [
+          { "nodeId": "dock", "x": 10, "y": 50 },
+          { "nodeId": "beacon", "x": 300, "y": 50 }
+        ]
+      }
+    }
+  ]
+}

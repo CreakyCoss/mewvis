@@ -1,0 +1,41 @@
+export const contracts = [
+  {
+    cargo: "fruit",
+    name: "果箱",
+    receipt: "pier-order",
+    order: "码头运单",
+    pickup: "park",
+    delivery: "pier",
+    cost: 12,
+    reward: 34,
+  },
+  {
+    cargo: "wood",
+    name: "木料",
+    receipt: "guild-order",
+    order: "商会运单",
+    pickup: "road-2",
+    delivery: "square",
+    cost: 16,
+    reward: 40,
+  },
+] as const;
+
+export const stops = [
+  { id: "start", name: "行会驿站", x: 2, y: 2, marker: "驿站", funds: 10 },
+  { id: "park", name: "果园货站", x: 3, y: 2, marker: "果园" },
+  { id: "market", name: "集市摊位", x: 4, y: 2, marker: "集市", funds: -10 },
+  { id: "lodge", name: "河岸旅店", x: 5, y: 2, marker: "旅店", funds: -6 },
+  { id: "station", name: "行会车站", x: 6, y: 2, marker: "车站", funds: 16 },
+  { id: "pier", name: "河岸码头", x: 7, y: 2, marker: "码头" },
+  { id: "road-1", name: "积水路段", x: 7, y: 3, marker: "积水", funds: -7 },
+  { id: "road-2", name: "桥头木场", x: 7, y: 4, marker: "木场" },
+  { id: "road-3", name: "河岸关卡", x: 7, y: 5, marker: "关卡", funds: -10 },
+  { id: "square", name: "广场商会", x: 6, y: 5, marker: "商会" },
+  { id: "garden", name: "花园货摊", x: 5, y: 5, marker: "货摊", funds: 10 },
+  { id: "mill", name: "河湾磨坊", x: 4, y: 5, marker: "磨坊", funds: -6 },
+  { id: "road-4", name: "石板工坊", x: 3, y: 5, marker: "工坊", funds: 12 },
+  { id: "road-5", name: "林间道", x: 2, y: 5, marker: "林道" },
+  { id: "road-6", name: "茶棚歇脚", x: 2, y: 4, marker: "茶棚", funds: 6 },
+  { id: "road-7", name: "城门", x: 2, y: 3, marker: "城门", funds: -4 },
+];

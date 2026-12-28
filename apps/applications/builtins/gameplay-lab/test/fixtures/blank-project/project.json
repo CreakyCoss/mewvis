@@ -1,0 +1,26 @@
+{
+  "formatVersion": 1,
+  "name": "空白练习",
+  "assets": [],
+  "game": {
+    "format": "mewvis.game",
+    "version": 1,
+    "title": "我的游戏",
+    "requires": { "core": 1 },
+    "entrySceneId": "start",
+    "parameters": [],
+    "globals": [],
+    "attributes": [],
+    "prototypes": [],
+    "scenes": [
+      {
+        "id": "start",
+        "name": "第一关",
+        "parameters": [],
+        "attributes": [],
+        "root": { "id": "root", "type": "core.root", "name": "场景" },
+        "rules": []
+      }
+    ]
+  }
+}

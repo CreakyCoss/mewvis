@@ -1,80 +1,72 @@
-import { createElement } from "react";
-import { editorRegistry, type EditorRegistry } from "./editors/registry";
-import type { Scene } from "./core/scene/model";
-import type { SceneFile } from "./scene-file";
-import { EditorShell } from "./shell/EditorShell";
-import { ScenePlayback } from "./shell/preview/ScenePlayback";
-import "./shell/styles.css";
+import { runtime } from "./kernel/runtime";
+import { compile } from "./kernel/compile";
+import { apply } from "./kernel/editing";
+import type { LogicModule } from "./extension";
+import {
+  freeze,
+  type Game,
+  type EditCommand,
+  type EditTarget,
+  type ParseResult,
+} from "./protocol";
+import { register } from "./kernel/registry";
+import { createBlank, problemOf, readDocument } from "./kernel/document";
+import { planIds } from "./kernel/references";
+import { inspect, referenceReport } from "./kernel/inspection";
+import { validate } from "./kernel/validation";
+export * from "./protocol";
 
-export { createEditorConfig, type EditorDefinition } from "./core/definition";
-export type { BehaviorItem } from "./core/behaviors/contracts";
-export type { ComponentEntry } from "./core/components/registry";
-export type {
-  ComponentDefinition,
-  ComponentEditor,
-  ComponentEditorProps,
-  ComponentPreview,
-} from "./core/components/types";
-export type { Scene } from "./core/scene/model";
-export { parseScene } from "./core/scene/parse";
-export {
-  readSceneFile,
-  serializeSceneFile,
-  type SceneFile,
-} from "./scene-file";
-export {
-  createEditorRegistry,
-  editorRegistry,
-  type EditorRegistry,
-} from "./editors/registry";
-export type { EditorRegistration, RulePresetOption } from "./editors/types";
-
-interface EditorSelection {
-  editorId?: string;
-  registry?: EditorRegistry;
+export function createEditor({ modules }: { modules: LogicModule[] }) {
+  const registry = register(modules);
+  const plans = new WeakSet<ReturnType<typeof compile>>();
+  const service = runtime(registry);
+  return {
+    createBlank,
+    ...service,
+    compile(game: Game) {
+      const plan = compile(registry, game);
+      plans.add(plan);
+      return plan;
+    },
+    start(...args: Parameters<typeof service.start>) {
+      if (!plans.has(args[0]))
+        throw Error("编译结果属于其他引擎，请在当前引擎重新编译");
+      return service.start(...args);
+    },
+    describe: () => registry.catalog,
+    parse(value: unknown): ParseResult {
+      try {
+        const { game, notes } = readDocument(value);
+        const checked = validate(registry, game);
+        const diagnostics = [...notes, ...checked.diagnostics];
+        if (!checked.saveable) return { ok: false, diagnostics };
+        return {
+          ok: true,
+          game: freeze(game),
+          diagnostics,
+          readOnly:
+            notes.length > 0 ||
+            diagnostics.some(
+              (d) =>
+                d.code === "UNKNOWN_DEFINITION" || d.code === "MODULE_MISSING",
+            ),
+        };
+      } catch (e) {
+        return { ok: false, diagnostics: [problemOf(e)] };
+      }
+    },
+    serialize(game: Game) {
+      const result = validate(registry, game);
+      if (!result.saveable) throw new Error(result.diagnostics[0].message);
+      return structuredClone(game);
+    },
+    validate: (game: Game, mode?: "draft" | "run") =>
+      validate(registry, game, mode),
+    planIds,
+    references: (game: Game, t: EditTarget) =>
+      referenceReport(registry, game, t),
+    apply: (game: Game, command: EditCommand) => apply(registry, game, command),
+    inspect: (game: Game, t: EditTarget) => inspect(registry, game, t),
+  };
 }
-
-export function SceneEditor({
-  editorId,
-  registry = editorRegistry,
-  close,
-  copyText,
-  initialScene,
-  onSave,
-}: EditorSelection & {
-  close(): void;
-  copyText?(text: string): Promise<void>;
-  initialScene?: Scene;
-  onSave?(file: SceneFile): Promise<void>;
-}) {
-  const editor = registry.resolve(editorId);
-  return createElement(EditorShell, {
-    initialEditor: editor,
-    key: editor.id,
-    registry,
-    close,
-    copyText,
-    initialScene,
-    onSave,
-  });
-}
-
-export function ScenePreview({
-  editorId,
-  registry = editorRegistry,
-  scene,
-  initialView,
-}: EditorSelection & { scene: unknown; initialView?: string }) {
-  const editor = registry.resolve(editorId);
-  return createElement(
-    "div",
-    { className: "scene-editor-root editor" },
-    createElement(ScenePlayback, {
-      key: editor.id,
-      scene,
-      initialView,
-      registry: editor.config.components,
-      behaviors: editor.config.behaviors,
-    }),
-  );
-}
+export type Editor = ReturnType<typeof createEditor>;

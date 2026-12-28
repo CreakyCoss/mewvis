@@ -1,5 +1,5 @@
 import { mkdtemp, mkdir, realpath, rm } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { ApplicationData } from "../../../../server/dist/modules/applications/data.js";
 import { ApplicationFiles } from "../../../../server/dist/modules/files/application-files.js";
@@ -11,7 +11,10 @@ import { createApplicationFileClient } from "../../../../../packages/app/sdk/fil
 
 // The application registry/picker are isolated fixtures; data, workspace registration,
 // SQLite, file authorization, atomic writes and SDK clients use production code.
-export async function createProjectHost(existingRoot) {
+export async function createProjectHost(
+  existingRoot,
+  { confirmSelectedShare = false } = {},
+) {
   const root =
     existingRoot ??
     (await realpath(await mkdtemp(join(tmpdir(), "gameplay-projects-"))));
@@ -45,7 +48,16 @@ export async function createProjectHost(existingRoot) {
     if (event.name !== "application-workspace:interaction") return;
     if (event.payload.kind === "pick-directory")
       data.answer({ requestId: event.payload.requestId, value: choice });
-    else data.answer({ requestId: event.payload.requestId, value: false });
+    else {
+      // Preview-only answer for re-registering the explicitly selected isolated child.
+      const permit =
+        confirmSelectedShare &&
+        event.payload.kind === "confirm-share" &&
+        event.payload.path === choice &&
+        typeof choice === "string" &&
+        dirname(choice) === projectsPath;
+      data.answer({ requestId: event.payload.requestId, value: permit });
+    }
   });
   const dataConnection = await data.connect(applicationId);
   const files = new ApplicationFiles(async (id) => {

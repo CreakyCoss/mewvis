@@ -1,0 +1,75 @@
+{
+  "game": "timing.example.json",
+  "cases": [
+    {
+      "name": "钟声按逻辑时间",
+      "inputs": [{ "ticks": 19 }, { "ticks": 1 }, { "ticks": 20 }, { "ticks": 20 }, { "ticks": 60 }],
+      "expect": [{ "bells": 0 }, { "bells": 1 }, { "bells": 2 }, { "bells": 3 }, { "bells": 3 }]
+    },
+    {
+      "name": "同一个任务取消后停止",
+      "inputs": [{ "ticks": 20 }, { "command": "stop-bell" }, { "ticks": 40 }],
+      "expect": [{ "bells": 1 }, { "bells": 1 }, { "bells": 1 }]
+    },
+    {
+      "name": "中毒只数甲自己的回合",
+      "inputs": [
+        { "command": "poison" },
+        { "ticks": 60 },
+        { "command": "end-a" },
+        { "command": "end-b" },
+        { "command": "end-a" },
+        { "command": "end-b" },
+        { "command": "end-a" },
+        { "command": "end-b" },
+        { "command": "end-a" }
+      ],
+      "expect": [
+        { "a": 6 },
+        { "a": 6 },
+        { "a": 5 },
+        { "a": 5 },
+        { "a": 4 },
+        { "a": 4 },
+        { "a": 3 },
+        { "a": 3 },
+        { "a": 3 }
+      ]
+    },
+    {
+      "name": "重新施加从三次重新计数",
+      "inputs": [
+        { "command": "poison" },
+        { "command": "end-a" },
+        { "command": "poison" },
+        { "command": "end-b" },
+        { "command": "end-a" },
+        { "command": "end-b" },
+        { "command": "end-a" },
+        { "command": "end-b" },
+        { "command": "end-a" }
+      ],
+      "expect": [
+        { "a": 6 },
+        { "a": 5 },
+        { "a": 5 },
+        { "a": 5 },
+        { "a": 4 },
+        { "a": 4 },
+        { "a": 3 },
+        { "a": 3 },
+        { "a": 2 }
+      ]
+    },
+    {
+      "name": "顺序攻击",
+      "inputs": [{ "command": "serial" }],
+      "expect": [{ "a": 6, "b": 0, "outcome": "success" }]
+    },
+    {
+      "name": "同时攻击",
+      "inputs": [{ "command": "together" }],
+      "expect": [{ "a": 0, "b": 0, "outcome": "draw" }]
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+{
+  "blank": "blank-project/project.json",
+  "composed": "template-project/project.json",
+  "host": [
+    {
+      "id": "host-layout",
+      "name": "只登记目录时，宿主元数据不构成已保存项目",
+      "expect": { "marker": true, "database": true, "published": false }
+    },
+    {
+      "id": "blank",
+      "name": "保存空白项目，未添加资源时不创建资源目录",
+      "expect": { "name": "空白练习", "assetCount": 0, "folder": false }
+    },
+    {
+      "id": "exclusive",
+      "name": "新建与已有目录同名",
+      "expect": { "status": "WORKSPACE_UNAVAILABLE", "unchanged": true }
+    },
+    {
+      "id": "assets-first",
+      "name": "主文件首次提交前失败，使用同一目录重试",
+      "expect": { "before": false, "after": true, "files": 1 }
+    },
+    {
+      "id": "restart",
+      "name": "重建宿主连接，只从目录重开多关卡项目",
+      "expect": { "scenes": 3, "assets": 1, "sameGame": true, "sameBytes": true }
+    },
+    {
+      "id": "local-recovery",
+      "name": "应用私有恢复副本与最近列表跨重启可读，未向项目写入未保存内容",
+      "expect": { "indexed": true, "recovered": true, "asset": true, "originalUnchanged": true }
+    },
+    {
+      "id": "asset-clash",
+      "name": "已有路径的内容不同，重试不能把已有资源覆盖",
+      "expect": { "status": "FILE_EXISTS", "unchanged": true }
+    },
+    {
+      "id": "save-as",
+      "name": "未保存的短途改价另存为新工作区",
+      "expect": { "sourceFee": 2, "copyFee": 3, "ownResource": true, "differentWorkspace": true }
+    },
+    {
+      "id": "asset-failure",
+      "name": "新背景就绪后、主文件提交前中断",
+      "expect": { "oldManifest": true, "oldAsset": true, "stagedUnused": true }
+    },
+    {
+      "id": "asset-replace",
+      "name": "换背景后再恢复旧清单，两个版本都能读取",
+      "expect": { "switched": true, "reverted": true, "originalIntact": true }
+    },
+    {
+      "id": "stale-disk",
+      "name": "两个读者依次保存同一文件，后提交者仍使用旧版本",
+      "expect": { "status": "FILE_CHANGED", "savedName": "外部编辑" }
+    },
+    {
+      "id": "same-stat",
+      "name": "外部替换内容但恢复相同文件长度与修改时间",
+      "expect": { "sameStat": true, "contentConflict": true }
+    },
+    {
+      "id": "lost-ack",
+      "name": "主文件已写入，模拟调用方未收到成功响应",
+      "expect": { "outcome": "verified", "timesWritten": 1 }
+    },
+    {
+      "id": "move-content",
+      "name": "只复制清单和引用的资源到新目录，通过宿主登记并重开",
+      "expect": { "newIdentity": true, "sameProject": true, "sameBytes": true }
+    },
+    {
+      "id": "clone-marker",
+      "name": "把已登记的宿主标记一并复制到新路径，宿主拒绝重复身份",
+      "expect": { "status": "WORKSPACE_MARKER_INVALID" }
+    },
+    {
+      "id": "detach",
+      "name": "从项目库移除登记，保留用户目录和内容",
+      "expect": { "registered": false, "projectStillOnDisk": true, "assetStillOnDisk": true }
+    }
+  ],
+  "sessions": [
+    {
+      "id": "preview-save",
+      "name": "试玩后编辑并首次保存，保存本次编辑后的初始数据",
+      "expect": {
+        "factoryCalls": 1,
+        "initial": 12,
+        "afterStep": 10,
+        "editedCost": 3,
+        "savedCost": 3,
+        "savedInitial": 12
+      }
+    },
+    {
+      "id": "undo-saved",
+      "name": "编辑后保存，再撤销和重做",
+      "expect": { "revisionIncreases": true, "dirtyAfterUndo": true, "dirtyAfterRedo": false }
+    },
+    {
+      "id": "save-while-editing",
+      "name": "保存费用 3 时继续编辑为 5",
+      "expect": { "disk": 3, "live": 5, "dirty": true }
+    },
+    {
+      "id": "undo-before-ack",
+      "name": "保存费用 3 尚未返回时撤销至 7",
+      "expect": { "disk": 3, "live": 7, "dirty": true }
+    },
+    {
+      "id": "late-save",
+      "name": "项目 A 的保存结果晚于工作区切到项目 B",
+      "expect": { "active": "B", "bFee": 4, "bDirty": true }
+    },
+    {
+      "id": "failed-save",
+      "name": "保存失败仍能继续编辑与撤销",
+      "expect": { "before": 7, "after": 3, "dirty": true, "undoSteps": 1 }
+    },
+    {
+      "id": "stale-candidate",
+      "name": "切换目标后拒绝过去的确认请求",
+      "expect": { "status": "STALE", "undoSteps": 0 }
+    },
+    {
+      "id": "asset-undo",
+      "name": "一次变更同时修改游戏与资源清单，撤销后完整恢复",
+      "expect": { "restored": true, "history": 0 }
+    },
+    {
+      "id": "save-incomplete",
+      "name": "有待补目标的草稿允许保存，正式试玩被阻止",
+      "expect": { "canSave": true, "canRun": false }
+    },
+    {
+      "id": "two-histories",
+      "name": "试玩后修改费用，再按原操作复测，编辑撤销与运行回退隔离",
+      "expect": { "oldFunds": 41, "newFunds": 45, "afterRunBack": 60, "editedFee": 3, "afterEditUndo": 7 }
+    },
+    {
+      "id": "blocked-replay",
+      "name": "费用从 7 改成 61，复测第一步不可用",
+      "expect": { "firstUnavailable": 1, "funds": 60, "oldFunds": 41 }
+    },
+    {
+      "id": "stale-run",
+      "name": "退一步后旧分支同版本号的玩家操作过期",
+      "expect": { "status": "STALE", "funds": 60 }
+    }
+  ]
+}

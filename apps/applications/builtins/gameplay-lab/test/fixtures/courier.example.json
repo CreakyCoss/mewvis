@@ -1,0 +1,232 @@
+{
+  "format": "mewvis.game",
+  "version": 1,
+  "title": "河岸送信",
+  "requires": { "core": 1, "grid": 1 },
+  "globals": [],
+  "parameters": [],
+  "attributes": [],
+  "prototypes": [],
+  "entrySceneId": "delivery",
+  "scenes": [
+    {
+      "id": "delivery",
+      "name": "短途送信",
+      "parameters": [{ "id": "cost", "type": "integer", "label": "每步消耗", "min": 1, "max": 3, "value": 2 }],
+      "attributes": [{ "id": "energy", "label": "体力", "type": "integer", "min": 0, "max": 99 }],
+      "root": {
+        "id": "root",
+        "name": "河岸",
+        "type": "core.root",
+        "children": [
+          {
+            "id": "map",
+            "name": "河岸地图",
+            "type": "grid.map",
+            "props": { "width": 4, "height": 3, "background": { "ref": "asset", "id": "bank" } },
+            "children": [
+              { "id": "gate", "type": "grid.tile", "name": "投递点", "props": { "x": 3, "y": 1 } },
+              {
+                "id": "courier",
+                "type": "grid.actor",
+                "name": "信使",
+                "props": { "x": 0, "y": 1 },
+                "initial": { "energy": 12 }
+              }
+            ]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "go-up",
+          "ownerId": "courier",
+          "on": {
+            "type": "core.command",
+            "args": {
+              "label": { "text": ["向上走 · ", { "ref": "param", "scope": "scene", "id": "cost" }, " 体力"] }
+            }
+          },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": "self", "id": "energy" },
+              "op": "gte",
+              "right": { "ref": "param", "scope": "scene", "id": "cost" }
+            }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "self", "id": "energy" },
+                "delta": { "neg": { "ref": "param", "scope": "scene", "id": "cost" } }
+              }
+            },
+            { "type": "grid.step", "args": { "direction": "up" } }
+          ]
+        },
+        {
+          "id": "go-down",
+          "ownerId": "courier",
+          "on": {
+            "type": "core.command",
+            "args": {
+              "label": { "text": ["向下走 · ", { "ref": "param", "scope": "scene", "id": "cost" }, " 体力"] }
+            }
+          },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": "self", "id": "energy" },
+              "op": "gte",
+              "right": { "ref": "param", "scope": "scene", "id": "cost" }
+            }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "self", "id": "energy" },
+                "delta": { "neg": { "ref": "param", "scope": "scene", "id": "cost" } }
+              }
+            },
+            { "type": "grid.step", "args": { "direction": "down" } }
+          ]
+        },
+        {
+          "id": "go-left",
+          "ownerId": "courier",
+          "on": {
+            "type": "core.command",
+            "args": {
+              "label": { "text": ["向左走 · ", { "ref": "param", "scope": "scene", "id": "cost" }, " 体力"] }
+            }
+          },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": "self", "id": "energy" },
+              "op": "gte",
+              "right": { "ref": "param", "scope": "scene", "id": "cost" }
+            }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "self", "id": "energy" },
+                "delta": { "neg": { "ref": "param", "scope": "scene", "id": "cost" } }
+              }
+            },
+            { "type": "grid.step", "args": { "direction": "left" } }
+          ]
+        },
+        {
+          "id": "go-right",
+          "ownerId": "courier",
+          "on": {
+            "type": "core.command",
+            "args": {
+              "label": { "text": ["向右走 · ", { "ref": "param", "scope": "scene", "id": "cost" }, " 体力"] }
+            }
+          },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": "self", "id": "energy" },
+              "op": "gte",
+              "right": { "ref": "param", "scope": "scene", "id": "cost" }
+            }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": "self", "id": "energy" },
+                "delta": { "neg": { "ref": "param", "scope": "scene", "id": "cost" } }
+              }
+            },
+            { "type": "grid.step", "args": { "direction": "right" } }
+          ]
+        },
+        {
+          "id": "delivery-report",
+          "ownerId": "courier",
+          "on": { "type": "grid.stepped", "args": { "scope": "actor" } },
+          "when": {
+            "type": "grid.distance",
+            "args": { "subject": { "ref": "node", "id": "gate" }, "op": "eq", "value": 0 }
+          },
+          "then": [{ "type": "core.report", "args": { "message": "信件已送达。" } }]
+        },
+        {
+          "id": "tired-report",
+          "ownerId": "courier",
+          "on": { "type": "grid.stepped", "args": { "scope": "actor" } },
+          "when": {
+            "all": [
+              {
+                "not": {
+                  "type": "grid.distance",
+                  "args": { "subject": { "ref": "node", "id": "gate" }, "op": "eq", "value": 0 }
+                }
+              },
+              {
+                "type": "core.compare",
+                "args": {
+                  "left": { "ref": "attr", "of": "self", "id": "energy" },
+                  "op": "lt",
+                  "right": { "ref": "param", "scope": "scene", "id": "cost" }
+                }
+              }
+            ]
+          },
+          "then": [{ "type": "core.report", "args": { "message": "体力不足，未能送达。" } }]
+        },
+        {
+          "id": "arrive",
+          "ownerId": "courier",
+          "priority": 10,
+          "on": { "type": "core.settled", "args": {} },
+          "when": {
+            "type": "grid.distance",
+            "args": { "subject": { "ref": "node", "id": "gate" }, "op": "eq", "value": 0 }
+          },
+          "then": [{ "type": "core.finish", "args": { "outcome": "success", "message": "送信成功。" } }]
+        },
+        {
+          "id": "tired",
+          "ownerId": "courier",
+          "priority": 0,
+          "on": { "type": "core.settled", "args": {} },
+          "when": {
+            "type": "core.compare",
+            "args": {
+              "left": { "ref": "attr", "of": "self", "id": "energy" },
+              "op": "lt",
+              "right": { "ref": "param", "scope": "scene", "id": "cost" }
+            }
+          },
+          "then": [{ "type": "core.finish", "args": { "outcome": "failure", "message": "体力不足。" } }]
+        }
+      ],
+      "authoring": {
+        "fields": [
+          {
+            "id": "cost",
+            "label": "每步消耗",
+            "group": "移动",
+            "target": { "kind": "param", "scope": "scene", "id": "cost" }
+          },
+          {
+            "id": "startEnergy",
+            "label": "起始体力",
+            "group": "移动",
+            "target": { "kind": "initial", "nodeId": "courier", "attributeId": "energy" }
+          }
+        ]
+      }
+    }
+  ]
+}

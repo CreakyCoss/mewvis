@@ -1,0 +1,217 @@
+{
+  "format": "mewvis.game",
+  "version": 1,
+  "title": "城门最后一击",
+  "requires": { "core": 1, "grid": 1 },
+  "entrySceneId": "defense",
+  "parameters": [],
+  "globals": [],
+  "attributes": [{ "id": "life", "label": "生命", "type": "integer", "min": 0, "max": 99 }],
+  "prototypes": [
+    {
+      "id": "runner",
+      "type": "grid.actor",
+      "name": "来敌",
+      "initial": { "life": 1 },
+      "rules": [
+        {
+          "id": "step",
+          "on": { "type": "core.signal", "args": { "name": "advance" } },
+          "then": [
+            {
+              "type": "grid.move",
+              "args": {
+                "route": { "ref": "prop", "of": "self", "key": "startRoute" },
+                "steps": 1,
+                "boundary": "stop"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "id": "defense",
+      "name": "城门最后一击",
+      "parameters": [
+        { "id": "northLife", "label": "北路剩余生命", "type": "integer", "min": 1, "max": 99, "value": 1 },
+        { "id": "southLife", "label": "南路剩余生命", "type": "integer", "min": 1, "max": 99, "value": 2 },
+        { "id": "reward", "label": "击倒奖励", "type": "integer", "min": 0, "max": 99, "value": 2 }
+      ],
+      "attributes": [
+        { "id": "supplies", "label": "补给", "type": "integer", "min": 0, "max": 99 },
+        { "id": "integrity", "label": "城防", "type": "integer", "min": 0, "max": 99 },
+        { "id": "started", "label": "已开波", "type": "boolean" }
+      ],
+      "root": {
+        "id": "root",
+        "type": "core.root",
+        "name": "场景",
+        "children": [
+          {
+            "id": "valley",
+            "type": "grid.map",
+            "name": "峡谷",
+            "props": { "width": 3, "height": 3 },
+            "initial": { "supplies": 5, "integrity": 3, "started": false },
+            "children": [
+              {
+                "id": "north",
+                "type": "grid.route",
+                "name": "北路",
+                "children": [
+                  { "id": "north0", "type": "grid.tile", "name": "门前", "props": { "x": 0, "y": 0 } },
+                  { "id": "north1", "type": "grid.tile", "name": "城门", "props": { "x": 1, "y": 0 } }
+                ]
+              },
+              {
+                "id": "south",
+                "type": "grid.route",
+                "name": "南路",
+                "children": [
+                  { "id": "south0", "type": "grid.tile", "name": "门前", "props": { "x": 0, "y": 2 } },
+                  { "id": "south1", "type": "grid.tile", "name": "城门", "props": { "x": 1, "y": 2 } }
+                ]
+              },
+              { "id": "tower", "type": "grid.actor", "name": "中线塔", "props": { "x": 1, "y": 1 } }
+            ]
+          }
+        ]
+      },
+      "rules": [
+        {
+          "id": "start",
+          "ownerId": "valley",
+          "on": { "type": "core.command", "args": { "label": "生成最后一波" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "started" }, "op": "eq", "right": false }
+          },
+          "then": [
+            {
+              "type": "core.set",
+              "args": { "target": { "ref": "attr", "of": "self", "id": "started" }, "value": true }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "runner" },
+                "parent": { "ref": "node", "id": "valley" },
+                "props": { "startRoute": { "ref": "node", "id": "north" } },
+                "initial": { "life": { "ref": "param", "scope": "scene", "id": "northLife" } }
+              }
+            },
+            {
+              "type": "core.spawn",
+              "args": {
+                "prototype": { "ref": "prototype", "id": "runner" },
+                "parent": { "ref": "node", "id": "valley" },
+                "props": { "startRoute": { "ref": "node", "id": "south" } },
+                "initial": { "life": { "ref": "param", "scope": "scene", "id": "southLife" } }
+              }
+            }
+          ]
+        },
+        {
+          "id": "advance",
+          "ownerId": "valley",
+          "on": { "type": "core.command", "args": { "label": "推进一格" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "count", "prototypeId": "runner" }, "op": "gt", "right": 0 }
+          },
+          "then": [{ "type": "core.emit", "args": { "name": "advance" } }]
+        },
+        {
+          "id": "hit",
+          "ownerId": "tower",
+          "on": { "type": "grid.arrived", "args": { "scope": "map" } },
+          "when": {
+            "all": [
+              {
+                "type": "core.isPrototype",
+                "args": { "subject": "actor", "prototype": { "ref": "prototype", "id": "runner" } }
+              },
+              { "type": "grid.distance", "args": { "subject": "actor", "op": "lte", "value": 1 } },
+              {
+                "type": "core.compare",
+                "args": { "left": { "ref": "attr", "of": "actor", "id": "life" }, "op": "gt", "right": 0 }
+              }
+            ]
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": { "target": { "ref": "attr", "of": "actor", "id": "life" }, "delta": -1 }
+            }
+          ]
+        },
+        {
+          "id": "kill",
+          "ownerPrototypeId": "runner",
+          "on": { "type": "grid.arrived", "args": { "scope": "actor" } },
+          "when": {
+            "type": "core.compare",
+            "args": { "left": { "ref": "attr", "of": "self", "id": "life" }, "op": "eq", "right": 0 }
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "valley" }, "id": "supplies" },
+                "delta": { "ref": "param", "scope": "scene", "id": "reward" },
+                "overflow": "clamp"
+              }
+            },
+            { "type": "core.destroy", "args": { "subject": "self", "reason": "defeated" } }
+          ]
+        },
+        {
+          "id": "escape",
+          "ownerPrototypeId": "runner",
+          "on": { "type": "grid.arrived", "args": { "scope": "actor" } },
+          "when": {
+            "all": [
+              {
+                "type": "core.compare",
+                "args": { "left": { "ref": "attr", "of": "self", "id": "life" }, "op": "gt", "right": 0 }
+              },
+              { "type": "grid.atEnd", "args": { "subject": "self" } }
+            ]
+          },
+          "then": [
+            {
+              "type": "core.add",
+              "args": {
+                "target": { "ref": "attr", "of": { "ref": "node", "id": "valley" }, "id": "integrity" },
+                "delta": -1
+              }
+            },
+            { "type": "core.destroy", "args": { "subject": "self", "reason": "escaped" } }
+          ]
+        }
+      ],
+      "authoring": {
+        "fields": [
+          {
+            "id": "northLife",
+            "label": "北路剩余生命",
+            "target": { "kind": "param", "scope": "scene", "id": "northLife" }
+          },
+          {
+            "id": "southLife",
+            "label": "南路剩余生命",
+            "target": { "kind": "param", "scope": "scene", "id": "southLife" }
+          },
+          {
+            "id": "reward",
+            "label": "击倒奖励",
+            "target": { "kind": "param", "scope": "scene", "id": "reward" }
+          }
+        ]
+      }
+    }
+  ]
+}
