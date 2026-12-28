@@ -375,9 +375,10 @@ test("preview membership survives a restart during installation", async (t) => {
 
 test("the distribution includes template source and installs without the development checkout", async (t) => {
   const source = await mkdtemp(join(runtimeRoot, "package-"));
-  await cp(join(applicationRoot, "main"), join(source, "main"), {
-    recursive: true,
-  });
+  for (const name of ["main", "assets"])
+    await cp(join(applicationRoot, name), join(source, name), {
+      recursive: true,
+    });
   for (const name of ["package.json", "app.config.ts", "tsconfig.json"])
     await cp(join(applicationRoot, name), join(source, name));
   await symlink(
@@ -413,7 +414,7 @@ test("the distribution includes template source and installs without the develop
     outDir: output,
     quiet: true,
   });
-  for (const name of ["main", "mini-apps", "node_modules"])
+  for (const name of ["main", "assets", "mini-apps", "node_modules"])
     await rm(join(source, name), { recursive: true, force: true });
   const { default: packaged } = await import(
     pathToFileURL(join(output, "index.js"))

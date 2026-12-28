@@ -1,31 +1,36 @@
 import { build } from "esbuild";
-import { lstat, readFile, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const applicationRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
 let validator;
-async function validation() {
+async function buildValidator() {
   // Use the same source reader and compiler as installed projects. Never import
   // or execute a template's entry, package scripts, or configuration as code.
-  validator ??= build({
-    stdin: {
-      contents: `export { readSource } from './main/host/source.ts';
+  // The bundle includes TypeScript. A data URL would make debuggers index
+  // several megabytes of base64 as a single script path during desktop startup.
+  const dir = await mkdtemp(join(tmpdir(), "workshop-validator-"));
+  const outfile = join(dir, "validator.mjs");
+  try {
+    await build({
+      stdin: {
+        contents: `export { readSource } from './main/host/source.ts';
 export { compile } from './main/host/compiler.ts';`,
-      resolveDir: applicationRoot,
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    write: false,
-  }).then(
-    (result) =>
-      import(
-        `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
-      ),
-  );
-  return validator;
+        resolveDir: applicationRoot,
+      },
+      bundle: true,
+      platform: "node",
+      format: "esm",
+      outfile,
+    });
+    return await import(pathToFileURL(outfile).href);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
+
 async function directory(path) {
   const info = await lstat(path);
   if (!info.isDirectory() || info.isSymbolicLink())
@@ -78,7 +83,8 @@ export async function loadBuiltins(root = join(applicationRoot, "mini-apps")) {
       throw new Error(
         `内置小应用 ${id} 的 name、description 或 version 无效。`,
       );
-    const { readSource, compile } = await validation();
+    validator ??= buildValidator();
+    const { readSource, compile } = await validator;
     const files = await readSource(join(path, ".workshop"));
     const result = compile(files);
     if (result.diagnostics.length)
