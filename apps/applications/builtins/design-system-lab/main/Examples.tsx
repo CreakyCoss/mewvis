@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Code2, Moon, Plus, Sun } from "lucide-react";
+import { Code2, ListChecks, Moon, Plus, Save, Sun, Trash2 } from "lucide-react";
 import { AppearanceScope } from "design-system/components/appearance-scope";
 import { Button } from "design-system/components/ui/button";
 import { ControlPreview, NotebookPreview, PreviewChoices, type NotebookModel } from "design-system/preview";
 import type { AppearanceMode } from "design-system/lib/appearance";
 import { feedback } from "./catalog";
 import { ColorRamp, FeedbackColors } from "./Colors";
-import { ShapeGuide, TypeGuide } from "./Foundations";
+import { ShapeGuide, SpacingGuide, TypeGuide } from "./Foundations";
 import type { Pair } from "./samples";
 import type { resolvePreview } from "./appearance";
 import { CopyValue, Ratios, ScenePicker, SectionTitle } from "./ui";
@@ -23,8 +23,9 @@ export function Overview({ model, mode, pair }: ExampleProps) {
         <div className="min-w-0">
           <TypeGuide samples={samples} compact />
           <ShapeGuide samples={samples} compact />
+          <SpacingGuide samples={samples} compact />
         </div>
-        <section className="min-w-0">
+        <section className="lab-scenes min-w-0">
           <SectionTitle title="组件预览" page="components">
             <ScenePicker model={model} />
           </SectionTitle>
@@ -92,6 +93,13 @@ export function Compare({
 }
 
 const buttonStates = { normal: "默认", hover: "悬停", pressed: "按下", focus: "焦点", disabled: "禁用" };
+const buttonExamples = [
+  { variant: "default", icon: Plus, label: "新建", status: "success" },
+  { variant: "outline", icon: Save, label: "保存草稿", status: "info" },
+  { variant: "secondary", icon: ListChecks, label: "检查标题", status: "warning" },
+  { variant: "destructive", icon: Trash2, label: "清空", status: "error" },
+] as const;
+
 const example = `import { Button } from "design-system/components/ui/button";
 import { Input } from "design-system/components/ui/input";
 import { Switch } from "design-system/components/ui/switch";
@@ -121,24 +129,27 @@ export function Components({ model }: { model: NotebookModel }) {
       <SectionTitle title="按钮">
         <PreviewChoices label="按钮状态" options={buttonStates} value={state} onChange={setState} />
       </SectionTitle>
-      <div className="lab-buttons lab-sample flex flex-wrap items-center gap-4" data-state={state}>
-        <Button disabled={disabled} onClick={() => setStatus("success")}>
-          <Plus aria-hidden />
-          新建
-        </Button>
-        <Button disabled={disabled} variant="outline" onClick={() => setStatus("info")}>
-          保存草稿
-        </Button>
-        <Button disabled={disabled} variant="secondary" onClick={() => setStatus("warning")}>
-          检查标题
-        </Button>
-        <Button disabled={disabled} variant="destructive" onClick={() => setStatus("error")}>
-          清空
-        </Button>
+      <div className="lab-buttons lab-sample grid grid-cols-2 gap-4 @[580px]/lab:grid-cols-4" data-state={state}>
+        {buttonExamples.map(({ variant, icon: Icon, label, status }) => (
+          <div key={variant} className="grid min-w-0 justify-items-center gap-2.5">
+            <Button
+              className="min-w-24 @[460px]/lab:min-w-28"
+              disabled={disabled}
+              variant={variant}
+              onClick={() => setStatus(status)}
+            >
+              <Icon aria-hidden />
+              {label}
+            </Button>
+            <code>{variant}</code>
+          </div>
+        ))}
       </div>
       <div className="lab-divider lab-overview">
         <section className="min-w-0">
-          <SectionTitle title="状态反馈" />
+          <SectionTitle title="状态反馈">
+            <span>点击按钮切换反馈</span>
+          </SectionTitle>
           <div className="grid gap-3">
             {feedback.map(({ key, label, message, icon: Icon }) => (
               <button
@@ -160,17 +171,23 @@ export function Components({ model }: { model: NotebookModel }) {
               </button>
             ))}
           </div>
-          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-2" role="status">
+          <div className="mt-4 grid gap-2.5" role="status">
             <span className="sr-only">
               {current.label}，{current.message}
             </span>
-            <CopyValue value={`--${status}`} />
-            <CopyValue value={`--${status}-subtle`} />
-            <CopyValue value={`--${status}-border`} />
+            {(["", "-subtle", "-border"] as const).map((suffix) => {
+              const token = `--${status}${suffix}`;
+              return (
+                <CopyValue key={suffix} value={token}>
+                  <span
+                    className="size-4 shrink-0 rounded-[4px] border border-foreground/10"
+                    style={{ backgroundColor: `var(${token})` }}
+                  />
+                  {token}
+                </CopyValue>
+              );
+            })}
           </div>
-          <p className="mt-5 text-label text-muted-foreground">
-            按钮演示对应的反馈状态。可在笔记设置里清空标题，查看输入错误和禁用状态。
-          </p>
         </section>
         <section className="min-w-0">
           <SectionTitle title="表单与浮层">

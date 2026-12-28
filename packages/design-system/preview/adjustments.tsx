@@ -218,8 +218,10 @@ export function AppearanceAdjustments({
       <div
         id={fields}
         className={cn(
-          "gap-5 border-t pt-4",
-          embedded ? "grid" : ["sm:grid-cols-2 lg:grid lg:grid-cols-1", expanded ? "grid" : "hidden"],
+          "border-t pt-4",
+          embedded
+            ? "grid gap-4 @[360px]/adjust:gap-5"
+            : ["gap-5 sm:grid-cols-2 lg:grid lg:grid-cols-1", expanded ? "grid" : "hidden"],
         )}
       >
         {embedded && <h2 className="hidden font-semibold @[360px]/adjust:block">自定义样式</h2>}

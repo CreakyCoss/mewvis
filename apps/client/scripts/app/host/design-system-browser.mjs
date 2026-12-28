@@ -73,6 +73,32 @@ const button = (root, name) => root.getByRole("button", { name, exact: true });
 const section = (app, label) => app.getByRole("region", { name: label + "预览" });
 const style = (node, key) => node.evaluate((el, key) => getComputedStyle(el).getPropertyValue(key).trim(), key);
 const choose = (app, name) => app.getByRole("radiogroup").getByText(name, { exact: true }).click();
+const preset = (app) => app.getByRole("combobox", { name: "预览样式" });
+
+async function checkPreviewTools(app) {
+  const bar = app.getByRole("group", { name: "预览工具" });
+  const chip = preset(app);
+  assert.ok(await chip.locator(".lab-swatch").isVisible());
+  assert.equal(await chip.locator("svg:visible").count(), 0, "the color swatch has no chevron");
+  const rects = await bar.locator("button, .lab-tool-divider").evaluateAll((items) =>
+    items.map((item) => {
+      const { left, right, top, width, height } = item.getBoundingClientRect();
+      return { left, right, width, height, center: top + height / 2, divider: item.tagName !== "BUTTON" };
+    }),
+  );
+  assert.deepEqual(
+    rects.filter((item) => item.divider),
+    [rects[1], rects.at(-2)],
+    "dividers flank the modes",
+  );
+  const minSize = (await app.evaluate(() => matchMedia("(pointer: coarse)").matches)) ? 44 : 24;
+  for (const [index, item] of rects.entries()) {
+    assert.ok(Math.abs(item.center - rects[0].center) < 1, "controls share one row");
+    if (index) assert.ok(item.left >= rects[index - 1].right - 0.5, "controls do not overlap");
+    if (item.divider) assert.ok(item.width === 1 && item.height > 0);
+    else assert.ok(item.width >= minSize && item.height >= minSize);
+  }
+}
 
 async function navigate(app, name) {
   const menu = button(app, "打开导航");
@@ -107,10 +133,12 @@ async function checkButtonStates(page, app) {
 }
 
 async function desktop(page, app) {
+  await checkPreviewTools(app);
   const tools = button(app, "试调样式");
   const bounds = await tools.boundingBox();
   assert.ok(bounds.y >= viewport.safeArea.top);
-  assert.ok(bounds.x + bounds.width <= page.viewportSize().width - viewport.safeArea.right);
+  assert.ok(bounds.x + bounds.width <= (await app.locator("main").boundingBox()).x, "tools stay in the sidebar");
+  assert.ok(page.viewportSize().height - bounds.y - bounds.height < 40, "tools stay at the bottom");
   const title = app.getByRole("heading", { name: "设计总览", level: 1 });
   assert.equal(await style(title, "--primary"), "#5a56d6");
   await page.evaluate(() =>
@@ -133,12 +161,24 @@ async function desktop(page, app) {
   await app.getByText("已复制 --primary", { exact: true }).waitFor();
   await choose(app, "状态");
   await button(app, "复制 --error").waitFor();
-  await app.getByRole("combobox", { name: "预览样式" }).click();
+  await preset(app).hover();
+  const hint = app.getByRole("tooltip").filter({ hasText: "宿主样式" });
+  await hint.waitFor();
+  assert.equal(await style(hint, "--primary"), "#2064be");
+  await preset(app).press("Enter");
   await app.getByRole("option", { name: "海蓝" }).click();
+  assert.match(await preset(app).getAttribute("aria-label"), /海蓝/);
+  await app.waitForFunction(() => document.activeElement?.classList.contains("lab-preset"));
+  assert.equal(await app.getByRole("tooltip").count(), 0, "restoring focus must not reopen the tooltip");
   await tools.click();
   await choose(app, "宽松");
   await app.getByLabel("正文字号").fill("17");
   await app.getByLabel("基准圆角").fill("16");
+  assert.equal(await app.getByRole("button", { name: /仅预览|还原宿主样式/ }).count(), 0);
+  await navigate(app, "设计总览");
+  await page.setViewportSize({ width: 1120, height: 720 });
+  const scenes = await app.locator(".lab-scenes").boundingBox();
+  assert.ok(scenes.y < page.viewportSize().height / 2, "editing should keep component previews in view");
   await button(app, "深色").click();
   await navigate(app, "文字排版");
   await app.getByText("24 / 32", { exact: true }).waitFor();
@@ -153,6 +193,7 @@ async function desktop(page, app) {
   assert.equal(await style(app.locator('[data-speed="fast"]'), "animation-name"), "lab-confirm");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await button(app, "关闭试调").click();
+  await page.setViewportSize({ width: 1366, height: 850 });
   await navigate(app, "基础组件");
   await checkButtonStates(page, app);
   await choose(app, "禁用");
@@ -192,6 +233,8 @@ async function desktop(page, app) {
   const dark = section(app, "深色");
   await light.getByLabel("标题", { exact: true }).fill("湖畔手记");
   assert.equal(await dark.getByLabel("标题", { exact: true }).inputValue(), "湖畔手记");
+  await dark.getByLabel("正文", { exact: true }).fill("北岸木桥\n松林栈道");
+  assert.equal(await light.getByLabel("正文", { exact: true }).inputValue(), "北岸木桥\n松林栈道");
   for (const [scope, scheme] of [
     [light, "light"],
     [dark, "dark"],
@@ -203,6 +246,7 @@ async function desktop(page, app) {
   }
   await dark.getByLabel("标题", { exact: true }).press("Enter");
   await button(light, "打开笔记《湖畔手记》").click();
+  await dark.getByRole("article").getByText("松林栈道", { exact: true }).waitFor();
   await page.keyboard.press("Escape");
   await choose(app, "对话");
   const input = light.getByLabel("继续提问");
@@ -222,7 +266,8 @@ async function desktop(page, app) {
   );
   await app.waitForFunction(() => window.mewvisApplication.getHost().theme === "dark");
   assert.equal(await style(dark, "--primary"), "#85baff");
-  await button(app, "仅预览，点击还原宿主样式").click();
+  await preset(app).click();
+  await app.getByRole("option", { name: "宿主样式" }).click();
   assert.equal(await style(dark, "--primary"), "#f7a0c0");
   await choose(app, "知识库");
   await button(light, "打开笔记《湖畔手记》").waitFor();
@@ -238,9 +283,35 @@ async function mobile(page, app) {
   await button(app, "试调样式").click();
   await dialog.getByLabel("正文字号").fill("18");
   await dialog.getByLabel("基准圆角").fill("16");
+  await choose(dialog, "宽松");
+  assert.equal(await dialog.getByRole("button", { name: /还原宿主样式/ }).count(), 0);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "detached" });
   await button(app, "深色").click();
+  for (const width of [320, 375, 860]) {
+    await page.setViewportSize({ width, height: 640 });
+    if (width === 860) await app.getByRole("combobox", { name: /预览明暗模式/ }).waitFor();
+    await checkPreviewTools(app);
+    const bar = app.getByRole("group", { name: "预览工具" });
+    const box = await bar.boundingBox();
+    assert.ok(
+      box.x >= 0 && box.x + box.width <= width && Math.abs(box.y + box.height - 640) < 1,
+      "tools fit at the bottom",
+    );
+    const value = preset(app).locator('[data-slot="select-value"]');
+    assert.match(await preset(app).getAttribute("aria-label"), /自定义/);
+    assert.equal(await value.isVisible(), width < 860);
+    if (width < 860) assert.ok(await value.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "preset label fits");
+    const title = app.getByRole("heading", { name: "设计总览", level: 1 });
+    assert.ok((await title.boundingBox()).height <= parseFloat(await style(title, "line-height")) + 1);
+  }
+  const mode = app.getByRole("combobox", { name: /预览明暗模式/ });
+  for (const name of ["浅色", "深色"]) {
+    await mode.click();
+    await app.getByRole("option", { name, exact: true }).click();
+    assert.ok((await mode.getAttribute("aria-label")).includes(name));
+  }
+  await page.setViewportSize({ width: 320, height: 850 });
   for (const name of ["色彩", "文字排版", "间距与尺寸", "圆角与阴影", "交互动效", "基础组件", "明暗对照", "设计总览"]) {
     await navigate(app, name);
     await dialog.waitFor({ state: "detached" });

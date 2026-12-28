@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { Monitor, Moon, RotateCcw, Sun } from "lucide-react";
+import { Check, LoaderCircle, Monitor, Moon, RotateCcw, Sun } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "design-system/components/page-header";
 import { Button } from "design-system/components/ui/button";
@@ -197,7 +197,7 @@ export default function AppearanceEditor() {
       <footer
         role="group"
         aria-label="外观操作"
-        className="max-h-[45%] shrink-0 space-y-3 overflow-y-auto border-t bg-card px-4 py-3 @[768px]/appearance:px-7 @[768px]/appearance:py-4"
+        className="max-h-[45%] shrink-0 space-y-3 overflow-y-auto border-t bg-card px-3 py-3 @[480px]/appearance:px-4 @[960px]/appearance:px-8 @[960px]/appearance:py-4"
       >
         {syncFailed && !error && (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-label">
@@ -220,24 +220,29 @@ export default function AppearanceEditor() {
             {error}
           </p>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="ghost"
             aria-label="恢复默认"
             title="恢复默认"
-            className="text-muted-foreground"
+            className="gap-2 px-2 text-muted-foreground disabled:opacity-65 @[480px]/appearance:-ml-2"
             disabled={valid && sameAppearance(settings, defaultAppearance)}
             onClick={() => reset(defaultAppearance)}
           >
-            <RotateCcw />
-            <span className="hidden @[320px]/appearance:inline">恢复默认</span>
+            <RotateCcw aria-hidden />
+            <span className="hidden @[360px]/appearance:inline">恢复默认</span>
           </Button>
-          <div className="ml-auto flex gap-2">
-            <Button variant="outline" onClick={cancel}>
+          <div className="ml-auto flex items-center gap-2 @[480px]/appearance:gap-3">
+            <Button variant="outline" className="min-w-15 @[400px]/appearance:min-w-20" onClick={cancel}>
               取消
             </Button>
-            <Button disabled={saving || !dirty || !valid} onClick={apply}>
-              {saving ? "正在保存…" : "应用样式"}
+            <Button
+              className="min-w-23 gap-2 px-3 font-semibold disabled:shadow-none @[400px]/appearance:min-w-30 @[400px]/appearance:px-5"
+              disabled={saving || !dirty || !valid}
+              onClick={apply}
+            >
+              {saving ? <LoaderCircle aria-hidden className="motion-safe:animate-spin" /> : <Check aria-hidden />}
+              {saving ? "正在保存" : "应用样式"}
             </Button>
           </div>
         </div>

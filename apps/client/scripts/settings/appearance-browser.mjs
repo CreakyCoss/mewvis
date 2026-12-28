@@ -98,10 +98,14 @@ async function testBrowser(context, url, db) {
   assert.equal(await app.getByText(/外观设置/).count(), 0);
   const appliedRadius = await token(host(page), "--radius");
   await radius.fill("5");
-  assert.ok(await button(app, "还原宿主样式").isEnabled());
+  const preset = app.getByRole("combobox", { name: "预览样式" });
+  assert.match(await preset.getAttribute("aria-label"), /自定义/);
+  assert.equal(await app.getByRole("button", { name: /仅预览|还原宿主样式/ }).count(), 0);
   assert.equal(await token(host(page), "--radius"), appliedRadius);
   assert.deepEqual(persisted(db), ocean);
-  await button(app, "还原宿主样式").click();
+  await preset.click();
+  await app.getByRole("option", { name: "宿主样式" }).click();
+  assert.equal(await radius.inputValue(), "7");
   await page.keyboard.press("Escape");
   await radius.waitFor({ state: "hidden" });
   assert.deepEqual(await saved(page), ocean);
@@ -217,10 +221,16 @@ async function testBrowser(context, url, db) {
   await field(narrow, "正文字号").fill("18");
   await choose(narrow, "实时预览");
   await field(narrow, "标题").waitFor();
-  assert.equal(await token(narrow.getByRole("region", { name: "实时预览" })), "#ae4d2f");
+  const narrowPreview = narrow.getByRole("region", { name: "实时预览" });
+  assert.equal(await token(narrowPreview), "#ae4d2f");
+  assert.ok((await field(narrowPreview, "正文").inputValue()).trim());
+  await narrowPreview.getByText("正文 18 px", { exact: true }).waitFor();
   assert.equal(await narrow.evaluate(() => document.documentElement.scrollWidth), 320);
   await choose(narrow, "样式设置");
-  await button(narrow.getByRole("group", { name: "外观操作" }), "取消").click();
+  const actions = narrow.getByRole("group", { name: "外观操作" });
+  const boxes = await Promise.all(["恢复默认", "取消", "应用样式"].map((name) => button(actions, name).boundingBox()));
+  assert.ok(boxes.every((box) => box && box.x >= 0 && box.x + box.width <= 320 && Math.abs(box.y - boxes[0].y) < 1));
+  await button(actions, "取消").click();
   assert.deepEqual(await saved(narrow), { ...defaultAppearance, scheme: "light" });
 
   // The narrow navigation and preview dialogs are local to the design system too.

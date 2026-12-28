@@ -121,7 +121,33 @@ const densities = [
   ["relaxed", "宽松"],
 ] as const;
 
-export function SpacingGuide({ samples: { px } }: Props) {
+export function SpacingGuide({ samples: { px }, compact }: Props) {
+  if (compact) {
+    const density = densities.find(([key]) => appearanceDensities[key].height === px["control-height"]);
+    return (
+      <section className="lab-divider">
+        <SectionTitle title="间距与尺寸" page="space">
+          {density && <span>{density[1]}密度</span>}
+        </SectionTitle>
+        <dl className="grid grid-cols-3 divide-x text-center">
+          {(
+            [
+              ["control-height", "控件高度"],
+              ["space-group", "分组间距"],
+              ["space-inset", "内边距"],
+            ] as const
+          ).map(([key, label]) => (
+            <div key={key} className="grid gap-1">
+              <dt className="text-caption text-muted-foreground">{label}</dt>
+              <dd className="text-body font-medium tabular-nums">
+                {px[key]} <span className="text-caption text-muted-foreground">px</span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    );
+  }
   return (
     <>
       <section>

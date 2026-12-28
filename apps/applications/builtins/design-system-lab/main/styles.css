@@ -10,12 +10,12 @@
       @slot;
     }
   }
-  :where(.lab-buttons):is([data-state="hover"], [data-state="pressed"]) > & {
+  :where(.lab-buttons):is([data-state="hover"], [data-state="pressed"]) & {
     @slot;
   }
 }
-@custom-variant active (&:active, :where(.lab-buttons)[data-state="pressed"] > &);
-@custom-variant focus-visible (&:focus-visible, :where(.lab-buttons)[data-state="focus"] > &);
+@custom-variant active (&:active, :where(.lab-buttons)[data-state="pressed"] &);
+@custom-variant focus-visible (&:focus-visible, :where(.lab-buttons)[data-state="focus"] &);
 
 html,
 body {
@@ -56,7 +56,10 @@ body {
     border-radius: var(--radius-control);
   }
   .lab-rail {
-    @apply w-[184px] shrink-0 overflow-y-auto border-r bg-sidebar text-sidebar-foreground;
+    @apply flex w-[184px] shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground;
+  }
+  .lab-rail > .lab-nav {
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
   }
   .lab-nav {
     @apply grid content-start gap-5 px-3 pb-6 pt-5;
@@ -82,31 +85,47 @@ body {
     color: var(--muted-foreground);
   }
   .lab-toolbar {
-    @apply flex min-h-[76px] flex-wrap items-center justify-between gap-3 border-b bg-card py-3;
+    @apply flex min-h-[68px] items-center gap-2 border-b bg-card py-3;
     padding-inline: var(--lab-inset);
     padding-top: max(12px, calc(var(--lab-drag) + 8px));
     padding-right: max(var(--lab-inset), var(--lab-window-space));
   }
   .lab-tools {
-    @apply flex min-w-0 items-center gap-3;
+    @apply relative grid shrink-0 items-center;
+    --lab-tool-height: 32px;
+    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 3fr) 1px minmax(0, 1fr);
+    gap: 3px;
+    padding: 10px 7px;
   }
-  .lab-preset {
-    @apply min-w-28;
+  .lab-swatch {
+    @apply relative size-4 shrink-0 overflow-hidden rounded-full;
+  }
+  .lab-swatch::before {
+    @apply absolute inset-0 bg-current;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+    content: "";
   }
   .lab-modes {
-    @apply inline-flex items-center rounded-control bg-muted p-0.5 text-muted-foreground;
+    @apply grid grid-cols-3 rounded-control text-muted-foreground;
   }
   .lab-modes button {
-    @apply grid w-8 place-items-center rounded-tag hover:text-foreground aria-pressed:bg-card
-      aria-pressed:text-foreground aria-pressed:shadow-xs;
-    height: calc(var(--control-height) - 4px);
+    @apply grid cursor-pointer place-items-center rounded-control transition-colors duration-(--motion-fast)
+      hover:bg-foreground/5 hover:text-foreground aria-pressed:bg-card aria-pressed:text-primary;
+    height: var(--lab-tool-height);
   }
-  .lab-restore {
-    @apply inline-flex shrink-0 items-center gap-1 rounded-full bg-accent px-2 py-1 text-xs font-medium
-      text-accent-foreground hover:underline;
+  .lab-modes button[aria-pressed="true"] {
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--foreground) 6%, transparent),
+      var(--shadow-xs);
+  }
+  .lab-modes button[aria-pressed="true"] svg {
+    stroke-width: 2.1;
+  }
+  .lab-tool-divider {
+    @apply h-4 w-px bg-sidebar-border;
   }
   .lab-editor {
-    @apply grid w-[304px] shrink-0 content-start gap-4 overflow-y-auto overscroll-contain border-l bg-card p-5;
+    @apply flex w-[clamp(280px,23vw,320px)] shrink-0 flex-col gap-3 overflow-y-auto overscroll-contain border-l bg-card px-5 py-4;
   }
   .lab-page {
     width: 100%;
@@ -147,7 +166,7 @@ body {
     gap: clamp(20px, 3.5cqi, 48px);
     grid-template-columns: minmax(0, 0.91fr) minmax(0, 1.09fr);
   }
-  .lab-overview section:has([aria-label="预览场景"]) > .lab-section-heading {
+  .lab-scenes > .lab-section-heading {
     @apply mb-3;
   }
   .lab-page code {
@@ -250,8 +269,74 @@ body {
     transform: none;
   }
 }
+/* Align the two Select triggers and the editor toggle with the mode buttons. */
+.lab-tools :is(.lab-preset, .lab-mode-picker, .lab-adjust) {
+  height: var(--lab-tool-height);
+  justify-content: center;
+  color: var(--muted-foreground);
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.lab-tools :is(.lab-preset, .lab-mode-picker, .lab-adjust):hover {
+  color: var(--foreground);
+  background: color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+.lab-tools [aria-expanded="true"] {
+  color: var(--primary);
+  background: var(--primary-subtle);
+}
+.lab-tools .lab-preset {
+  width: 100%;
+}
+.lab-preset .lab-swatch {
+  width: 17px;
+  height: 17px;
+  box-shadow:
+    0 0 0 1.5px var(--card),
+    0 0 0 2.5px color-mix(in oklab, var(--foreground) 6%, transparent);
+}
+@media (min-width: 860px) {
+  .lab-tools::before {
+    position: absolute;
+    inset: 0 16px auto;
+    border-top: 1px solid var(--sidebar-border);
+    content: "";
+  }
+  .lab-preset [data-slot="select-value"],
+  .lab-adjust-text {
+    display: none;
+  }
+}
+@media (min-width: 860px) and (pointer: coarse) {
+  .lab-tools {
+    grid-template-columns: 1fr 1px 1fr 1px 1fr;
+    gap: 5px;
+    padding: 8px 10px;
+  }
+  .lab-mode-picker {
+    width: 100%;
+  }
+  .lab-mode-picker > svg:last-child {
+    width: 12px;
+    height: 12px;
+  }
+}
 @media (max-width: 859px) {
+  /* Below the sidebar breakpoint, reserve a row for the same controls.
+     They remain reachable while the examples scroll underneath the heading. */
+  .lab-root {
+    flex-direction: column;
+  }
   .lab-rail {
+    order: 1;
+    width: 100%;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+    padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--mewvis-safe-area-bottom, 0px));
+  }
+  .lab-rail > .lab-nav {
     display: none;
   }
   .lab-toolbar {
@@ -259,20 +344,23 @@ body {
     padding-block: max(10px, calc(var(--lab-drag) + 6px)) 10px;
   }
   .lab-tools {
-    gap: 8px;
+    width: min(100%, 460px);
+    margin-inline: auto;
+    grid-template-columns: minmax(0, 1fr) 1px clamp(132px, 40vw, 144px) 1px auto;
+    gap: 6px;
+    padding: 8px;
+  }
+  .lab-preset [data-slot="select-value"] {
+    flex: none;
+  }
+  .lab-tools .lab-adjust {
+    padding-inline: 8px;
+  }
+  .lab-copy-feedback {
+    bottom: calc(5rem + max(env(safe-area-inset-bottom, 0px), var(--mewvis-safe-area-bottom, 0px)));
   }
 }
 @media (max-width: 759px) {
-  .lab-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 8px;
-    padding-right: var(--lab-inset);
-  }
-  .lab-tools {
-    width: 100%;
-    justify-content: space-between;
-  }
   .lab-page {
     padding-block: 16px 24px;
   }
@@ -280,53 +368,40 @@ body {
     font-size: 18px;
   }
 }
-@media (max-width: 420px) {
-  .lab-adjust-text,
-  .lab-preset-suffix {
+@media (max-width: 430px) {
+  .lab-adjust-text span {
     display: none;
-  }
-  .lab-tools {
-    gap: 4px;
-  }
-  .lab-preset {
-    min-width: 0;
-    padding-inline: 8px;
   }
   .lab-nav-dialog {
     top: max(44px, var(--mewvis-safe-area-top, 0px));
   }
 }
-@media (max-width: 365px) {
-  .lab-restore {
-    justify-content: center;
-  }
-  .lab-restore span {
+@media (max-width: 379px) {
+  .lab-adjust-text {
     display: none;
   }
+  .lab-adjust {
+    width: var(--touch-target);
+  }
 }
-@media (max-width: 310px) {
+@media (max-width: 319px) {
   .lab-root {
     --lab-inset: 8px;
   }
-  .lab-toolbar .lab-restore,
-  .lab-preset > span:first-child {
+  .lab-preset [data-slot="select-value"] {
     display: none;
-  }
-  .lab-preset {
-    gap: 1px;
-    padding-inline: 4px;
-  }
-  .lab-tools {
-    gap: 2px;
   }
 }
 @media (pointer: coarse) {
+  .lab-tools {
+    --lab-tool-height: var(--touch-target);
+  }
   .lab-nav-item,
   .lab-link {
     min-height: var(--touch-target);
   }
   .lab-root[data-window-controls] {
-    --lab-window-space: 112px;
+    --lab-window-space: 110px;
   }
   .lab-root[data-window-controls][data-mixed-theme]::before {
     width: min(100px, calc(var(--mewvis-safe-area-right, 0px) * 1.14));
@@ -336,19 +411,29 @@ body {
   .lab-color-row button {
     min-height: var(--touch-target);
   }
-  .lab-modes button {
-    width: var(--touch-target);
+  .lab-buttons .app-control-focus,
+  .lab-overview [role="status"] > button {
+    min-height: var(--touch-target);
   }
 }
 @container lab (max-width: 759px) {
   .lab-overview {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
   }
   .lab-quad {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container lab (max-width: 630px) {
+@container lab (max-width: 579px) {
+  .lab-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lab-overview .lab-scenes {
+    grid-row: 1;
+  }
+}
+@container lab (max-width: 559px) {
   .lab-ramp {
     grid-template-columns: repeat(12, minmax(0, 1fr));
     gap: 12px 4px;
@@ -359,6 +444,8 @@ body {
   .lab-ramp button:nth-child(7) {
     grid-column: 2 / span 2;
   }
+}
+@container lab (max-width: 630px) {
   .lab-color-row {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
     gap: 4px 12px;

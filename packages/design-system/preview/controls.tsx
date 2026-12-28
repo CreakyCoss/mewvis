@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Ellipsis } from "lucide-react";
+import { BookOpen, Ellipsis } from "lucide-react";
 import { PageHeader } from "../components/page-header";
 import { Button } from "../components/ui/button";
 import {
@@ -32,9 +32,10 @@ export function ControlPreview({ model }: { model: NotebookModel }) {
   const { draft, setDraft } = model;
   const invalid = !draft.title.trim();
   return (
-    <div className="app-panel mx-auto w-full min-w-0 max-w-[510px] rounded-panel">
+    <div className="app-panel w-full min-w-0 rounded-panel">
       <PageHeader
         title="笔记设置"
+        icon={<BookOpen />}
         description="山野手记"
         titleAction={
           <DropdownMenu>
@@ -78,11 +79,17 @@ export function ControlPreview({ model }: { model: NotebookModel }) {
           <label htmlFor={id + "-cover"}>封面</label>
           <Select value={draft.cover} onValueChange={(cover) => setDraft({ ...draft, cover: cover as Cover })}>
             <SelectTrigger id={id + "-cover"} className="w-full">
-              <SelectValue />
+              <span className="aspect-[1.6] h-[65%] overflow-hidden rounded-tag">
+                <CoverArt cover={draft.cover} />
+              </span>
+              <SelectValue>{coverNames[draft.cover]}</SelectValue>
             </SelectTrigger>
             <SelectContent position="popper">
               {Object.entries(coverNames).map(([value, title]) => (
-                <SelectItem key={value} value={value}>
+                <SelectItem key={value} value={value} textValue={title}>
+                  <span className="w-9 overflow-hidden rounded-tag aspect-[1.6]">
+                    <CoverArt cover={value as Cover} />
+                  </span>
                   {title}
                 </SelectItem>
               ))}

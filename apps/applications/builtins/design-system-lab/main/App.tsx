@@ -8,7 +8,7 @@ import { resolvePreview } from "./appearance";
 import { pages, type Page } from "./catalog";
 import { useSamples } from "./samples";
 import { CopyFeedback, Navigate, useMedia } from "./ui";
-import { Navigation, Toolbar, Editor } from "./Navigation";
+import { Navigation, PageHeading, PreviewTools, Editor } from "./Navigation";
 import { ColorGuide } from "./Colors";
 import { MotionGuide, ShapeGuide, SpacingGuide, TypeGuide } from "./Foundations";
 import { Compare, Components, Overview } from "./Examples";
@@ -53,11 +53,7 @@ export default function App() {
     settings: preview.settings,
     setDraft,
     appearance,
-    followsHost: !draft,
     dirty: draft !== null,
-    reset() {
-      setDraft(null);
-    },
   };
   const close = () => {
     setEditing(false);
@@ -117,19 +113,18 @@ export default function App() {
         >
           <AppearanceScope appearance={appearance} className="lab-rail">
             <Navigation page={page} />
+            <PreviewTools
+              {...editor}
+              pair={pair}
+              hasSystemMode={Boolean(host?.appearance)}
+              wide={wide}
+              editing={editing}
+              setEditing={setEditing}
+            />
           </AppearanceScope>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <AppearanceScope appearance={appearance} className="shrink-0">
-              <Toolbar
-                {...editor}
-                page={page}
-                scheme={scheme}
-                hasSystemMode={Boolean(host?.appearance)}
-                setScheme={(scheme) => setDraft({ ...preview.settings, scheme })}
-                wide={wide}
-                editing={editing}
-                setEditing={setEditing}
-              />
+              <PageHeading page={page} />
             </AppearanceScope>
             <div className="flex min-h-0 flex-1">
               <main
@@ -154,7 +149,13 @@ export default function App() {
                 )}
               </main>
               {editing && wide && (
-                <AppearanceScope appearance={appearance} className="lab-editor" role="region" aria-label="试调样式">
+                <AppearanceScope
+                  id="lab-editor"
+                  appearance={appearance}
+                  className="lab-editor"
+                  role="region"
+                  aria-label="试调样式"
+                >
                   <Editor {...editor} close={close} />
                 </AppearanceScope>
               )}

@@ -35,7 +35,10 @@ export function CopyFeedback({ appearance, children }: { appearance: ResolvedApp
     <CopyText.Provider value={copy}>
       {children}
       <AppearanceScope appearance={appearance} className="contents">
-        <div role="status" className="pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-center">
+        <div
+          role="status"
+          className="lab-copy-feedback pointer-events-none fixed inset-x-4 bottom-6 z-50 flex justify-center"
+        >
           {message && (
             <span className="rounded-control border bg-popover px-4 py-2 text-label text-popover-foreground shadow-(--shadow-floating)">
               {message}

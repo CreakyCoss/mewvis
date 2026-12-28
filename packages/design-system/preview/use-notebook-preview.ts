@@ -58,7 +58,12 @@ const examples: [Example, ...Example[]] = [
   },
 ];
 
-const initialDraft = { title: "清晨的湖畔摄影计划", cover: "pine" as Cover, pinned: true };
+const initialDraft = {
+  title: "清晨的湖畔摄影计划",
+  body: "日出前到北岸木桥，拍下湖面上的薄雾。沿着松林栈道向东走，等第一束光照亮远山，再拍一张水中的倒影。",
+  cover: "pine" as Cover,
+  pinned: true,
+};
 
 /** One in-memory example can drive both sides of a theme comparison. */
 export function useNotebookPreview(initialScene: NotebookScene = "form") {
@@ -90,10 +95,11 @@ export function useNotebookPreview(initialScene: NotebookScene = "form") {
   function save() {
     const title = draft.title.trim();
     if (!title) return;
-    const note = { id: notes.length, title, cover: draft.cover, kind: "笔记", when: "刚刚", body: [] };
+    const body = draft.body.trim().split(/\r?\n/).filter(Boolean);
+    const note = { id: notes.length, title, cover: draft.cover, kind: "笔记", when: "刚刚", body };
     setNotes([note, ...notes]);
     if (draft.pinned) togglePin(note.id);
-    setDraft({ ...initialDraft, title: "" });
+    setDraft({ ...initialDraft, title: "", body: "" });
     showSaved(false);
     showScene("library");
   }

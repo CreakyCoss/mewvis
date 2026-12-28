@@ -17,6 +17,7 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { InputGroup, InputGroupInput } from "../components/ui/input-group";
 import { Switch } from "../components/ui/switch";
+import { Textarea } from "../components/ui/textarea";
 import { cn } from "../lib/utils";
 import { CoverArt, coverNames, Landscape, type Cover } from "./illustrations";
 import type { NotebookModel, PreviewNote } from "./use-notebook-preview";
@@ -35,19 +36,26 @@ function onEnter(event: KeyboardEvent<HTMLInputElement>, action: () => void) {
   action();
 }
 
+function NotebookHeading({ title }: { title: string }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h3 className={heading}>{title}</h3>
+      <span className="flex items-center gap-1.5 text-caption text-muted-foreground">
+        <BookOpen className="size-4" aria-hidden />
+        山野手记
+      </span>
+    </div>
+  );
+}
+
 function NoteForm({ model, save }: PreviewProps & { save: () => void }) {
   const title = useId();
+  const body = useId();
   const pin = useId();
   const { draft, setDraft, cancel } = model;
   return (
     <div role="form" className={panel} aria-label="新建笔记">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className={heading}>新建笔记</h3>
-        <span className="flex items-center gap-1.5 text-caption text-muted-foreground">
-          <BookOpen className="size-4" aria-hidden />
-          山野手记
-        </span>
-      </div>
+      <NotebookHeading title="新建笔记" />
       <div className="grid gap-2">
         <label htmlFor={title} className="text-label font-medium">
           标题
@@ -64,6 +72,20 @@ function NoteForm({ model, save }: PreviewProps & { save: () => void }) {
           onChange={(event) => setDraft({ ...draft, title: event.target.value })}
         />
       </div>
+      <div className="grid gap-2">
+        <label htmlFor={body} className="text-label font-medium">
+          正文
+        </label>
+        <Textarea
+          id={body}
+          rows={2}
+          maxLength={500}
+          placeholder="记下沿途的见闻…"
+          value={draft.body}
+          className="max-h-[8lh] min-h-[calc(2lh+1.25rem)] resize-y rounded-control text-body md:text-body pointer-coarse:text-[length:max(1rem,var(--text-body-size))]"
+          onChange={(event) => setDraft({ ...draft, body: event.target.value })}
+        />
+      </div>
       <fieldset className="min-w-0">
         <legend className="mb-2 text-label font-medium">封面</legend>
         <div className="grid grid-cols-3 gap-[clamp(8px,3cqi,14px)] p-1">
@@ -74,7 +96,7 @@ function NoteForm({ model, save }: PreviewProps & { save: () => void }) {
               aria-label={coverNames[cover] + "封面"}
               aria-pressed={cover === draft.cover}
               onClick={() => setDraft({ ...draft, cover })}
-              className="app-control-focus relative h-[clamp(56px,17cqi,86px)] cursor-pointer overflow-hidden rounded-control bg-muted ring-offset-2 ring-offset-card hover:ring-1 hover:ring-primary-border focus-visible:outline-offset-[6px] aria-pressed:ring-2 aria-pressed:ring-primary"
+              className="app-control-focus relative h-[clamp(56px,17cqi,112px)] cursor-pointer overflow-hidden rounded-control bg-muted ring-offset-2 ring-offset-card hover:ring-1 hover:ring-primary-border focus-visible:outline-offset-[6px] aria-pressed:ring-2 aria-pressed:ring-primary"
             >
               <CoverArt cover={cover} />
               {cover === draft.cover && (
@@ -86,19 +108,21 @@ function NoteForm({ model, save }: PreviewProps & { save: () => void }) {
           ))}
         </div>
       </fieldset>
-      <div className="flex min-h-7 items-center justify-between gap-2 pointer-coarse:min-h-(--touch-target)">
-        <label htmlFor={pin} className="cursor-pointer text-label font-medium">
-          加入收藏
-        </label>
-        <Switch id={pin} checked={draft.pinned} onCheckedChange={(pinned) => setDraft({ ...draft, pinned })} />
-      </div>
-      <div className="flex flex-wrap justify-end gap-2 border-t pt-group">
-        <Button className="min-w-18" type="button" variant="outline" data-preview-nav="" onClick={cancel}>
-          取消
-        </Button>
-        <Button type="button" onClick={save} disabled={!draft.title.trim()}>
-          保存笔记
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-group">
+        <div className="flex items-center gap-2.5 pointer-coarse:min-h-(--touch-target)">
+          <Switch id={pin} checked={draft.pinned} onCheckedChange={(pinned) => setDraft({ ...draft, pinned })} />
+          <label htmlFor={pin} className="cursor-pointer text-label font-medium">
+            加入收藏
+          </label>
+        </div>
+        <div className="ml-auto flex flex-wrap justify-end gap-2">
+          <Button className="min-w-16" type="button" variant="outline" data-preview-nav="" onClick={cancel}>
+            取消
+          </Button>
+          <Button className="px-4" type="button" onClick={save} disabled={!draft.title.trim()}>
+            保存笔记
+          </Button>
+        </div>
       </div>
     </div>
   );
@@ -128,7 +152,7 @@ function NoteLink({ model, note, reference = false }: NoteProps & { reference?: 
       className={cn(
         "group/note app-control-focus flex min-w-0 cursor-pointer items-center gap-3 rounded-control text-left",
         reference
-          ? "w-full border bg-background p-2 hover:border-primary-border hover:bg-accent"
+          ? "w-full border bg-background p-2.5 hover:border-primary-border hover:bg-accent"
           : "flex-1 py-[calc(var(--space-group)*0.62)] hover:text-primary",
       )}
       aria-label={`${reference ? "查看引用" : "打开笔记"}《${note.title}》`}
@@ -139,7 +163,7 @@ function NoteLink({ model, note, reference = false }: NoteProps & { reference?: 
       <span
         className={cn(
           "aspect-[1.56] shrink-0 overflow-hidden",
-          reference ? "w-14 rounded-tag" : "w-[clamp(48px,16cqi,84px)] rounded-control",
+          reference ? "w-[clamp(48px,15cqi,88px)] rounded-tag" : "w-[clamp(48px,19cqi,110px)] rounded-control",
         )}
       >
         <CoverArt cover={note.cover} />
@@ -148,6 +172,9 @@ function NoteLink({ model, note, reference = false }: NoteProps & { reference?: 
         <strong className={cn("font-medium wrap-anywhere", reference ? "text-label" : "text-body")}>
           {note.title}
         </strong>
+        {!reference && note.body.length > 0 && (
+          <span className="hidden truncate text-label text-muted-foreground @[360px]:block">{note.body[0]}</span>
+        )}
         <span className="flex flex-wrap items-center gap-x-1.5 text-caption text-muted-foreground">
           {reference ? (
             <>
@@ -156,8 +183,7 @@ function NoteLink({ model, note, reference = false }: NoteProps & { reference?: 
             </>
           ) : (
             <>
-              {note.kind}
-              <span>·</span>
+              <span className="rounded-tag bg-muted px-1.5 text-muted-foreground">{note.kind}</span>
               {note.when}
             </>
           )}
@@ -172,7 +198,7 @@ function Library({ model }: PreviewProps) {
   const { notes, pins, onlySaved, showSaved, page, pages, setPage } = model;
   return (
     <section aria-label="山野手记">
-      <div className="relative flex h-[clamp(90px,26cqi,136px)] items-center overflow-hidden rounded-t-[calc(var(--radius-panel)-1px)] px-[min(var(--space-inset),6cqi)]">
+      <div className="relative flex h-[clamp(90px,26cqi,164px)] items-center overflow-hidden rounded-t-[calc(var(--radius-panel)-1px)] px-[min(var(--space-inset),6cqi)]">
         <Landscape />
         <div className="relative grid gap-1.5">
           <h3 className="text-title font-semibold">山野手记</h3>
@@ -281,7 +307,11 @@ function Article({ model, note }: NoteProps) {
         </p>
       </div>
       {note.body.length ? (
-        note.body.map((line) => <p key={line}>{line}</p>)
+        note.body.map((line, index) => (
+          <p key={index} className="wrap-anywhere">
+            {line}
+          </p>
+        ))
       ) : (
         <p className="text-label text-muted-foreground">还没有正文</p>
       )}
@@ -293,16 +323,17 @@ function Chat({ model }: PreviewProps) {
   const send = () => model.ask(model.input);
   return (
     <section className={panel} aria-label="知识库对话">
+      <NotebookHeading title="知识库对话" />
       <p className="max-w-[93%] self-end rounded-panel rounded-br-(--radius-tag) bg-primary-subtle px-3.5 py-2 wrap-anywhere">
         {model.message}
       </p>
       <div className="grid gap-2.5">
-        <h3 className="flex items-center gap-2 font-semibold">
+        <div className="flex items-center gap-2 font-semibold">
           <span className="grid size-7 place-items-center rounded-control bg-primary text-primary-foreground">
             <Sparkles aria-hidden className="size-4" />
           </span>
           Mewvis
-        </h3>
+        </div>
         <p aria-live="polite">{model.reply}</p>
         <NoteLink reference model={model} note={model.reference} />
       </div>
@@ -366,7 +397,7 @@ export function NotebookPreview({ model }: PreviewProps) {
   return (
     <div
       ref={root}
-      className="@container mx-auto w-full min-w-0 max-w-[510px]"
+      className="@container mx-auto w-full min-w-0"
       onClickCapture={(event) => {
         navigating.current = event.target instanceof Element && !!event.target.closest("[data-preview-nav]");
       }}
