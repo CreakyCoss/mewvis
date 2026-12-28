@@ -7,6 +7,9 @@ import { ChatSidebar } from "@/workbench/shell/sidebar/chats";
 import { useWorkspaceStore } from "@/workbench/pages/chats/workspace-store";
 import { MainOutlet } from "./outlet";
 import { AppWorkspace } from "./workspace";
+import { currentMode, refreshAppearance, useAppearanceStore } from "@/workbench/appearance/store";
+
+const WorkbenchToaster = () => <Toaster position="top-center" theme={useAppearanceStore(currentMode)} />;
 
 export const AppLayout = () => {
   const refreshWorkspaces = useWorkspaceStore((store) => store.refreshWorkspaces);
@@ -19,8 +22,12 @@ export const AppLayout = () => {
         <MainOutlet />
       </AppWorkspace>
       <FilePreviewHost />
-      <ConfigDatabaseDialog onRecovered={refreshWorkspaces} />
-      <Toaster position="top-center" />
+      <ConfigDatabaseDialog
+        onRecovered={async () => {
+          await Promise.all([refreshWorkspaces(), refreshAppearance()]);
+        }}
+      />
+      <WorkbenchToaster />
     </>
   );
 };

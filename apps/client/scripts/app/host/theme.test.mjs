@@ -24,7 +24,7 @@ const result = await build({
     },
   ],
 });
-const { sandboxDocument, readApplicationTheme } = await import(
+const { isBundledDesignLab, sandboxDocument, readApplicationTheme } = await import(
   `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
 );
 
@@ -170,4 +170,24 @@ test("embedded view runtime and blob frames are available only on explicit opt-i
   assert.match(enabled, /createApplicationViewHost/);
   assert.match(enabled, /connect-src 'none'/);
   assert.doesNotMatch(enabled, /allow-same-origin/);
+});
+
+test("only the bundled design system gets applied preferences for both modes", () => {
+  const app = { id: "@mewvis/design-system-lab", source: "bundled", permissionStatus: "declared" };
+  assert.ok(isBundledDesignLab(app));
+  assert.equal(isBundledDesignLab({ ...app, id: "@other/design-system-lab" }), false);
+  assert.equal(isBundledDesignLab({ ...app, source: "installed" }), false);
+  assert.equal(isBundledDesignLab({ ...app, permissionStatus: "legacy" }), false);
+});
+
+test("applied theme updates do not expose settings navigation or drafts", () => {
+  const app = sandbox();
+  const api = app.window.mewvisApplication;
+  const applied = { version: 1, preset: "default", scheme: "system" };
+  app.send({ type: "host:init", host: { theme: "light", appearance: { applied, systemMode: "light" } } });
+  assert.equal("openAppearanceSettings" in api, false);
+  const appearance = { applied: { ...applied, preset: "rose" }, systemMode: "dark" };
+  app.send({ type: "host:theme", theme: "dark", appearance });
+  assert.equal(api.getHost().appearance, appearance);
+  assert.equal("preview" in api.getHost().appearance, false);
 });

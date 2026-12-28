@@ -1,5 +1,5 @@
 // Retains legacy settings with additive model configuration fields.
-export const CONFIG_SCHEMA_VERSION = 31;
+export const CONFIG_SCHEMA_VERSION = 32;
 export const configTables = [
   {
     name: "workspace_groups",
@@ -105,6 +105,11 @@ export const configTables = [
     name: "knowledge_service_settings",
     columns: ["key", "value_json", "updated_at"],
     sql: "CREATE TABLE IF NOT EXISTS knowledge_service_settings (\n    key TEXT PRIMARY KEY,\n    value_json TEXT NOT NULL,\n    updated_at INTEGER NOT NULL\n);",
+  },
+  {
+    name: "user_preferences",
+    columns: ["key", "value_json", "updated_at"],
+    sql: "CREATE TABLE IF NOT EXISTS user_preferences (\n    key TEXT PRIMARY KEY,\n    value_json TEXT NOT NULL,\n    updated_at INTEGER NOT NULL\n);",
   },
 ] as const;
 export const configSchema = configTables.map((t) => t.sql).join("\n");

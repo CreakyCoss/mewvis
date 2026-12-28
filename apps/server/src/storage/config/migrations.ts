@@ -95,6 +95,7 @@ export function migrateConfig(db: DatabaseSync) {
           case 12:
           case 19:
           case 20:
+          case 32: // user_preferences
             break;
           case 7:
             add("collaboration_workflows", "steps_json", "TEXT");

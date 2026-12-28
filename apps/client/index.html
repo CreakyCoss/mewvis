@@ -7,37 +7,26 @@
     <link rel="preload" as="image" href="/assets/startup/brand-mark.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Mewvis</title>
-    <script>
-      try {
-        const startupTheme = new URLSearchParams(window.location.search).get("startup-theme");
-        const storedTheme = window.localStorage.getItem("theme");
-        const followsDarkSystem = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        document.documentElement.dataset.startupTheme =
-          startupTheme === "light" || startupTheme === "dark"
-            ? startupTheme
-            : storedTheme === "dark" || (storedTheme !== "light" && followsDarkSystem)
-              ? "dark"
-              : "light";
-      } catch {
-        document.documentElement.dataset.startupTheme = "light";
-      }
-    </script>
+    <!-- startup-appearance -->
     <style>
       :root {
         color-scheme: light;
         --startup-bg: #f7f8fc;
         --startup-ink: #23232d;
         --startup-muted: #656978;
-        --startup-overlay: rgb(247 248 252 / 84%);
+        --startup-overlay: color-mix(in srgb, var(--startup-bg) 84%, transparent);
         --startup-teal: #5a56d6;
       }
 
-      :root[data-startup-theme="dark"] {
+      :root[data-theme="dark"] {
         color-scheme: dark;
+      }
+
+      :root[data-startup-theme="dark"] {
         --startup-bg: #171720;
         --startup-ink: #f4f4f8;
         --startup-muted: #a9abb7;
-        --startup-overlay: rgb(23 23 32 / 90%);
+        --startup-overlay: color-mix(in srgb, var(--startup-bg) 90%, transparent);
         --startup-teal: #a8a4ff;
       }
 
@@ -46,11 +35,11 @@
       #root {
         min-height: 100%;
         margin: 0;
-        background: var(--startup-bg);
+        background: var(--background, var(--startup-bg));
       }
 
       body {
-        color: var(--startup-ink);
+        color: var(--foreground, var(--startup-ink));
         font-family:
           Inter,
           ui-sans-serif,

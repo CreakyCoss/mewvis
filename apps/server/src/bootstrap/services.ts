@@ -23,6 +23,7 @@ import { LlmSettingsService } from "../modules/settings/llm-service.js";
 import { LlmRepository } from "../modules/settings/llm-repository.js";
 import { AgentSettingsService } from "../modules/settings/agents-service.js";
 import { AgentSettingsRepository } from "../modules/settings/agents-repository.js";
+import { AppearanceSettingsService } from "../modules/settings/appearance.js";
 import {
   createDesktopExtensionAdapter,
   resumeExtensionTask,
@@ -108,6 +109,12 @@ export class ServerServices {
       settings: {
         llm,
         agents: new AgentSettingsService(new AgentSettingsRepository(database)),
+        appearance: new AppearanceSettingsService(database, (snapshot) =>
+          this.supervisor.events.publish(
+            "appearance_settings_changed",
+            snapshot,
+          ),
+        ),
       },
       workspaces: new WorkspaceService(
         new WorkspaceRepository(database),

@@ -144,6 +144,8 @@ test("settings commands use authenticated Tauri envelopes and isolated persisted
   });
   const { commands } = await catalog.json();
   for (const name of [
+    "get_appearance_settings",
+    "save_appearance_settings",
     "get_llm_settings",
     "save_llm_settings",
     "get_agent_settings",
@@ -630,4 +632,98 @@ test("failed HTTP startup releases its resources and the same data directory can
   await recovered.close();
   await recovered.close();
   await rm(dataDir, { recursive: true });
+});
+
+test("appearance preferences import once, publish committed values and survive restarts and database recovery", async (t) => {
+  const s = await setup(t);
+  const read = () => s.invoke("get_appearance_settings");
+  const save = (input, extra = {}) =>
+    s.invoke("save_appearance_settings", { input, ...extra });
+  const first = {
+    version: 1,
+    preset: "ocean",
+    scheme: "system",
+    overrides: { light: "#2064BE", radius: 4 },
+  };
+  const second = { version: 1, preset: "pine", scheme: "dark" };
+  assert.equal(await read(), null);
+  const events = [];
+  const stop = s.server.supervisor.events.subscribe((event) => {
+    if (event.name === "appearance_settings_changed")
+      events.push(event.payload);
+  });
+  const [a, b] = await Promise.all(
+    [first, second].map((input) => save(input, { ifAbsent: true })),
+  );
+  assert.deepEqual(a, b);
+  assert.equal(events.length, 1);
+  assert.deepEqual(events[0], a);
+  const saved = await save({
+    ...first,
+    overrides: { light: "#2064BE", dark: "#EEEEFF", radius: 8 },
+  });
+  assert.ok(saved.updatedAt > a.updatedAt);
+  assert.deepEqual(saved.settings, {
+    ...first,
+    overrides: { dark: "#eeeeff" },
+  });
+  assert.deepEqual(await save(second, { ifAbsent: true }), saved);
+  assert.deepEqual(await save(saved.settings), saved);
+  assert.equal(events.length, 2);
+  assert.deepEqual(await read(), saved);
+  stop();
+  await s.restart();
+  assert.deepEqual(await read(), saved);
+  const recovery = await s.invoke("rebuild_config_database");
+  assert.ok(recovery.lastRebuild.restoredTables.includes("user_preferences"));
+  assert.deepEqual(await read(), saved);
+  const other = await setup(t);
+  assert.equal(await other.invoke("get_appearance_settings"), null);
+});
+
+test("appearance commands reject arbitrary keys, malformed themes and failed writes without changing the row", async (t) => {
+  const s = await setup(t);
+  const input = { version: 1, preset: "rose", scheme: "light" };
+  const current = await s.invoke("save_appearance_settings", { input });
+  const before = s.server.supervisor.events.cursor;
+  await s.invoke("get_appearance_settings", { key: "another" }, 400);
+  for (const args of [
+    {},
+    { input, key: "another" },
+    { input, ifAbsent: 1 },
+    { input: { ...input, scheme: "auto" } },
+    { input: { ...input, version: 2 } },
+    { input: { ...input, preset: "constructor" } },
+    { input: { ...input, overrides: { radius: 17 } } },
+    { input: { ...input, overrides: { "--primary": "#ffffff" } } },
+    { input: { ...input, overrides: { light: "var(--primary)" } } },
+  ])
+    await s.invoke("save_appearance_settings", args, 400);
+  const db = new DatabaseSync(join(s.root, "config.db"));
+  try {
+    db.exec("BEGIN IMMEDIATE");
+    const busy = await s.invoke(
+      "save_appearance_settings",
+      { input: { ...input, scheme: "dark" } },
+      503,
+    );
+    assert.equal(busy.error.code, "SETTINGS_BUSY");
+    db.exec("ROLLBACK");
+    assert.deepEqual(
+      db
+        .prepare("SELECT key FROM user_preferences")
+        .all()
+        .map((row) => row.key),
+      ["appearance"],
+    );
+    assert.deepEqual(await s.invoke("get_appearance_settings"), current);
+    assert.deepEqual(
+      s.server.supervisor.events
+        .replay(before)
+        .filter((event) => event.name === "appearance_settings_changed"),
+      [],
+    );
+  } finally {
+    db.close();
+  }
 });

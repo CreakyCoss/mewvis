@@ -58,8 +58,12 @@ console.log(response.value);
 - `window.mewvisApplication.openExternal(url)`：由用户操作触发，请求宿主用系统浏览器打开 HTTP(S) 地址，其他协议会被拒绝。
 - `window.mewvisApplication.writeClipboardText(text)`：从用户点击操作复制文本，上限 256 KiB，不提供剪贴板读取。共享 Chat 消息与故事酒馆使用 SDK 的同名辅助函数，独立预览回退到浏览器剪贴板。
 - `mewvis:ready`：收到宿主描述后触发的窗口事件。
-- `mewvis:theme`：应用主题变化时触发的窗口事件。
+- `mewvis:theme` 在主题变量更新时触发。即使只改变主色或密度，宿主也会同步 CSS 变量并发送事件。`event.detail` 仍为 `light` 或 `dark`。需要读取实际值时可用 `getHost().themeTokens`。
 - `mewvis:viewport`：应用全屏或沉浸式状态变化时触发，`event.detail` 为最新 viewport；事件触发前已更新宿主描述与 CSS 安全区变量。
+
+### 内置设计系统的只读外观
+
+仅随宿主打包的[设计系统](builtins/design-system-lab.md)可从 `getHost().appearance` 读取已应用的[外观配置](../architecture/design-system.md)（`applied`）和系统明暗模式（`systemMode`），用于对照两种模式。试调数据留在应用内。其他应用和独立开发预览使用公共主题变量。
 
 ## 隔离与限制
 

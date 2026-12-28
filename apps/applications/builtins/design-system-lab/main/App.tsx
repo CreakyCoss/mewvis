@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getApplicationHost } from "@mewvis/app-sdk/browser";
 import { productId } from "@mewvis/product-config";
 import { AppearanceScope } from "design-system/components/appearance-scope";
-import type { AppearanceScheme, AppearanceSettings } from "design-system/lib/appearance";
+import { normalizeAppearance, sameAppearance, type AppearanceSettings } from "design-system/lib/appearance";
 import { useNotebookPreview } from "design-system/preview";
 import { resolvePreview } from "./appearance";
 import { pages, type Page } from "./catalog";
@@ -35,25 +35,28 @@ function useHostTheme() {
 export default function App() {
   const host = useHostTheme();
   const [page, setPage] = useState<Page>("home");
-  const [scheme, setScheme] = useState<AppearanceScheme>("system");
   const [draft, setDraft] = useState<AppearanceSettings | null>(null);
   const [editing, setEditing] = useState(false);
   const main = useRef<HTMLElement>(null);
   const wide = useMedia("(min-width: 1120px)");
   const model = useNotebookPreview("library");
+  useEffect(() => {
+    const saved = host?.appearance?.applied;
+    if (draft && saved && sameAppearance(draft, normalizeAppearance(saved))) setDraft(null);
+  }, [draft, host]);
   const preview = useMemo(() => resolvePreview(host, draft), [host, draft]);
   const pair = useSamples(preview);
-  const mode = scheme === "system" ? (host?.theme ?? "light") : scheme;
+  const scheme = preview.settings.scheme;
+  const mode = scheme === "system" ? (host?.appearance?.systemMode ?? host?.theme ?? "light") : scheme;
   const appearance = preview[mode];
   const editor = {
     settings: preview.settings,
     setDraft,
     appearance,
     followsHost: !draft,
-    dirty: draft !== null || scheme !== "system",
+    dirty: draft !== null,
     reset() {
       setDraft(null);
-      setScheme("system");
     },
   };
   const close = () => {
@@ -121,7 +124,8 @@ export default function App() {
                 {...editor}
                 page={page}
                 scheme={scheme}
-                setScheme={setScheme}
+                hasSystemMode={Boolean(host?.appearance)}
+                setScheme={(scheme) => setDraft({ ...preview.settings, scheme })}
                 wide={wide}
                 editing={editing}
                 setEditing={setEditing}
@@ -141,7 +145,7 @@ export default function App() {
                     mode={mode}
                     preview={preview}
                     pair={pair}
-                    hostMode={draft ? null : (host?.theme ?? null)}
+                    hostMode={draft || host?.appearance ? null : (host?.theme ?? null)}
                   />
                 ) : (
                   <AppearanceScope appearance={appearance} className="lab-page @container/lab bg-card">

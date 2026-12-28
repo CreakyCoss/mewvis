@@ -154,6 +154,7 @@ const schemes = [
 interface ToolbarProps extends EditorProps {
   page: Page;
   scheme: AppearanceScheme;
+  hasSystemMode: boolean;
   setScheme: (value: AppearanceScheme) => void;
   editing: boolean;
   setEditing: (value: boolean) => void;
@@ -198,7 +199,7 @@ export function Toolbar(props: ToolbarProps) {
           onValueChange={(next) => {
             if (next === "host") setDraft(null);
             const preset = presets.find((key) => key === next);
-            if (preset) setDraft({ ...defaultAppearance, preset });
+            if (preset) setDraft({ ...defaultAppearance, preset, scheme });
           }}
         >
           <SelectTrigger aria-label="预览样式" className="lab-preset text-[13px]">
@@ -228,19 +229,22 @@ export function Toolbar(props: ToolbarProps) {
           </SelectContent>
         </Select>
         <div className="lab-modes" role="group" aria-label="预览明暗模式">
-          {schemes.map(([id, label, Icon]) => (
-            <button
-              type="button"
-              key={id}
-              className="app-control-focus app-touch-target"
-              onClick={() => setScheme(id)}
-              aria-label={label}
-              title={label}
-              aria-pressed={id === scheme}
-            >
-              <Icon aria-hidden />
-            </button>
-          ))}
+          {schemes.map(([id, name, Icon]) => {
+            const label = id === "system" && props.hasSystemMode ? "跟随系统" : name;
+            return (
+              <button
+                type="button"
+                key={id}
+                className="app-control-focus app-touch-target"
+                onClick={() => setScheme(id)}
+                aria-label={label}
+                title={label}
+                aria-pressed={id === scheme}
+              >
+                <Icon aria-hidden />
+              </button>
+            );
+          })}
         </div>
         {wide ? (
           trigger

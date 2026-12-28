@@ -17,8 +17,9 @@ import {
 } from "@/api/applications";
 import { Alert, AlertDescription, AlertTitle } from "design-system/components/ui/alert";
 import { useWorkspaceHeader, useWorkspaceViewport } from "@/workbench/shell/layout/workspace";
-import { readApplicationTheme, sandboxDocument } from "./sandbox-document";
+import { isBundledDesignLab, readApplicationTheme, sandboxDocument } from "./sandbox-document";
 import { createFileRequestQueue } from "./file-request-queue";
+import { useAppearanceStore } from "@/workbench/appearance/store";
 export { sandboxDocument } from "./sandbox-document";
 
 const CHANNEL = productId("-app-ui-v1");
@@ -58,6 +59,7 @@ export const ApplicationFrame = ({
     application.permissionStatus === "declared" && application.permissions.includes("embedded-views");
   const filePreviewsEnabled =
     application.permissionStatus === "declared" && application.permissions.includes("workspace-files");
+  const shareAppearance = isBundledDesignLab(application);
   const source = useMemo(
     () =>
       uiDocument
@@ -70,6 +72,8 @@ export const ApplicationFrame = ({
   );
   const signature = JSON.stringify([
     application.version,
+    application.source,
+    application.permissionStatus,
     [...application.permissions].sort(),
     application.agentAccess,
     application.tools.map((tool) => tool.name).sort(),
@@ -126,6 +130,11 @@ export const ApplicationFrame = ({
     const data = createBackendApplicationDataTransport(application.id);
     const unlistenPreview = files.subscribe?.((event) => post({ type: "files:preview-close", event }));
     let connected = true;
+    const appearanceInfo = () => {
+      if (!shareAppearance) return {};
+      const { applied, systemMode } = useAppearanceStore.getState();
+      return { appearance: { applied, systemMode } };
+    };
     const initialize = () =>
       post({
         type: "host:init",
@@ -133,6 +142,7 @@ export const ApplicationFrame = ({
           application: { id: application.id, name: application.name, version: application.version },
           capabilities: { revealFiles: Boolean(files.reveal) },
           ...readApplicationTheme(),
+          ...appearanceInfo(),
           viewport: viewportRef.current,
           tools: application.tools,
         },
@@ -426,7 +436,16 @@ export const ApplicationFrame = ({
         .catch((error) => reject(error instanceof Error ? error.message : String(error)))
         .finally(() => inFlight.current.delete(id));
     };
-    const themeObserver = new MutationObserver(() => post({ type: "host:theme", ...readApplicationTheme() }));
+    const publishTheme = () => post({ type: "host:theme", ...readApplicationTheme(), ...appearanceInfo() });
+    const themeObserver = new MutationObserver(publishTheme);
+    // Editing only the other mode may leave the current CSS completely unchanged.
+    const unlistenAppearance = shareAppearance
+      ? useAppearanceStore.subscribe((next, previous) => {
+          if (next.applied === previous.applied && next.systemMode === previous.systemMode) return;
+          themeObserver.takeRecords();
+          publishTheme();
+        })
+      : undefined;
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["class", "style", "data-theme"],
@@ -439,6 +458,7 @@ export const ApplicationFrame = ({
       files.dispose();
       data.dispose();
       chat.dispose();
+      unlistenAppearance?.();
       themeObserver.disconnect();
       window.removeEventListener("message", onMessage);
       releaseHeader.current?.();
@@ -446,7 +466,7 @@ export const ApplicationFrame = ({
       inFlight.current.clear();
       externalOpenInFlight.current = false;
     };
-  }, [application.id, signature, toolNames, chatHost, registerHeader, filePreviewsEnabled]);
+  }, [application.id, signature, toolNames, chatHost, registerHeader, filePreviewsEnabled, shareAppearance]);
 
   useEffect(() => {
     if (!isFrameReady) return;

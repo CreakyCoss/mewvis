@@ -5,6 +5,8 @@ import {
   appearancePresets,
   contrastRatio,
   defaultAppearance,
+  isAppearanceSettings,
+  sameAppearance,
   normalizeAppearance,
   primaryScale,
   resolveAppearance,
@@ -137,4 +139,45 @@ test("semantic utilities merge with explicit sizes and never replace text colors
   assert.equal(cn("text-primary text-caption", "text-body"), "text-primary text-body");
   assert.equal(cn("h-control rounded-control text-label", "h-8 rounded-none text-lg"), "h-8 rounded-none text-lg");
   assert.equal(cn("gap-group rounded-panel p-inset", "gap-0 p-0"), "rounded-panel gap-0 p-0");
+});
+
+test("strict settings reject out-of-range fields, CSS and unsupported payloads before normalization", () => {
+  const overrides = { light: "#ABCDEF", dark: "#f3c872", radius: 0, bodySize: 18, density: "compact", base: "warm" };
+  const input = { ...defaultAppearance, overrides };
+  assert.ok(isAppearanceSettings(input));
+  assert.ok(isAppearanceSettings(defaultAppearance));
+  for (const bad of [
+    null,
+    [],
+    {},
+    { ...input, style: {} },
+    { ...input, version: 2 },
+    { ...input, scheme: "auto" },
+    { ...input, preset: "__proto__" },
+    { ...input, preset: "constructor" },
+  ])
+    assert.equal(isAppearanceSettings(bad), false);
+  for (const bad of [
+    null,
+    [],
+    new Map(),
+    new Date(),
+    { "--primary": "#55c" },
+    { light: "#abc" },
+    { dark: "var(--accent)" },
+    { dark: "#00000000" },
+    { radius: 0.5 },
+    { radius: 17 },
+    { bodySize: 13 },
+    { bodySize: "18" },
+    { base: "constructor" },
+    { density: "large" },
+    { density: "toString" },
+  ])
+    assert.equal(isAppearanceSettings({ ...input, overrides: bad }), false);
+
+  assert.ok(sameAppearance(input, normalizeAppearance(input)));
+  assert.ok(sameAppearance(defaultAppearance, { ...defaultAppearance, overrides: { radius: 10, light: "#5A56D6" } }));
+  assert.ok(!sameAppearance(defaultAppearance, { ...defaultAppearance, scheme: "light" }));
+  assert.ok(!sameAppearance(defaultAppearance, { ...defaultAppearance, overrides: { dark: "#ebfafe" } }));
 });

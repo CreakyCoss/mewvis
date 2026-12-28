@@ -62,7 +62,11 @@ test("retained config SQL definitions match the legacy Rust snapshot", async () 
       /name: "(\w+)",\s*columns: &\[([\s\S]*?)\],\s*create_sql: r#"([\s\S]*?)"#/g,
     ),
   ];
-  assert.equal(definitions.length - 5, configTables.length - 1);
+  const retained = configTables.filter(
+    (table) =>
+      !["knowledge_service_settings", "user_preferences"].includes(table.name),
+  );
+  assert.equal(definitions.length - 5, retained.length);
   for (const [_, name, cols, sql] of definitions) {
     if (
       name === "ai_agents" ||
@@ -119,7 +123,7 @@ const historicalKnowledge = [
 
 export function legacyFixture(db, version) {
   db.exec(configSchema);
-  db.exec("DROP TABLE knowledge_service_settings");
+  db.exec("DROP TABLE knowledge_service_settings; DROP TABLE user_preferences");
   db.exec(historicalKnowledge);
   db.exec(
     "ALTER TABLE provider_models ADD COLUMN is_enabled INTEGER DEFAULT 1",
@@ -484,5 +488,45 @@ test("v30 keeps the independent client, removes old bindings and only discards a
     } finally {
       upgraded.close();
     }
+  }
+});
+
+test("v31 opens with an empty preferences table and keeps existing settings intact", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "mewvis-preferences-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const raw = new DatabaseSync(join(dir, "config.db"));
+  raw.exec(configSchema);
+  raw.exec(`DROP TABLE user_preferences;
+    INSERT INTO knowledge_service_settings VALUES ('knowledgeClient','{"mode":"disabled"}',9);
+    PRAGMA user_version = 31;`);
+  raw.close();
+  const config = new ConfigDatabase(dir);
+  try {
+    const db = config.connection;
+    assert.equal(
+      db.prepare("PRAGMA user_version").get().user_version,
+      CONFIG_SCHEMA_VERSION,
+    );
+    assert.deepEqual(
+      db
+        .prepare("PRAGMA table_info(user_preferences)")
+        .all()
+        .map((c) => c.name),
+      ["key", "value_json", "updated_at"],
+    );
+    assert.equal(
+      db.prepare("SELECT COUNT(*) AS n FROM user_preferences").get().n,
+      0,
+    );
+    assert.equal(
+      db
+        .prepare(
+          "SELECT value_json FROM knowledge_service_settings WHERE key='knowledgeClient'",
+        )
+        .get().value_json,
+      '{"mode":"disabled"}',
+    );
+  } finally {
+    config.close();
   }
 });

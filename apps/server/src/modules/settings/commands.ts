@@ -4,14 +4,16 @@ import type {
 } from "../../transport/commands/registry.js";
 import type { LlmSettingsService } from "./llm-service.js";
 import type { AgentSettingsService } from "./agents-service.js";
+import type { AppearanceSettingsService } from "./appearance.js";
 import { settingsOperation } from "../../storage/config/database.js";
-import { object, onlyKeys } from "../../shared/validation.js";
+import { invalid, object, onlyKeys } from "../../shared/validation.js";
 import { discoverProviderModels } from "./model-discovery.js";
 
 export function registerSettingsCommands(
   registry: CommandRegistry,
   llm: LlmSettingsService,
   agents: AgentSettingsService,
+  appearance: AppearanceSettingsService,
 ) {
   registry.register("discover_provider_models", (args, context) => {
     onlyKeys(args, ["input"]);
@@ -36,6 +38,13 @@ export function registerSettingsCommands(
       return work(args.id);
     };
   const handlers: Record<string, CommandHandler> = {
+    get_appearance_settings: read(() => appearance.read()),
+    save_appearance_settings: (args) => {
+      onlyKeys(args, ["input", "ifAbsent"]);
+      if (args.ifAbsent !== undefined && typeof args.ifAbsent !== "boolean")
+        invalid("ifAbsent 必须是布尔值");
+      return appearance.save(args.input, args.ifAbsent === true);
+    },
     get_llm_settings: read(() => llm.read()),
     save_llm_settings: save((input) => llm.save(input)),
     get_agent_templates: read(() => agents.templates()),

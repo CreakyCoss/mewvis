@@ -102,6 +102,25 @@ const appearance = resolveAppearance({
 
 常规界面直接使用宿主主题。只有需要试调或对照时才引入局部容器。`design-system/preview` 是按需加载的本地示例，`useNotebookPreview()` 的同一份数据可供多个 `NotebookPreview` 和 `ControlPreview` 使用。它们不会调用模型、访问知识库或保存系统外观。
 
+### 设置与全局保存
+
+在「设置 → 外观」选择预设，按需调整浅色和深色主色、基础色、字号、圆角和密度。用「实时预览」试用表单、对话和知识库。窄窗口把「样式设置」和「实时预览」分成两个页签，切换页签会保留示例内容。
+
+| 操作 | 对工作台的影响 |
+| --- | --- |
+| 切换模式、预设或调整参数 | 只更新预览。颜色格式有误时会提示，修正后才能应用 |
+| 恢复默认 | 将草稿设为默认预设和跟随系统，确认应用后才生效 |
+| 取消或刷新 | 放弃未应用的修改 |
+| 应用样式 | 保存本机偏好并同步工作台和使用主题变量的应用。保存失败时保留草稿和原有主题 |
+
+已应用的外观保存在当前数据目录的 `config.db`，默认路径为 `~/.mewvis/config.db`。桌面与 Web 切换使用同一数据目录时，共用同一份外观。不同数据目录各自保存。配置库只记录预设、明暗模式和相对预设的调整项。派生变量、任意 CSS、草稿与示例内容都不会写入。
+
+- 启动页从 `localStorage` 的 `appStorageKey("appearance:v1")` 读取缓存，工作台在配置库就绪后以[外观接口](../runtime/server-settings.md#外观偏好)的结果为准。清除站点数据只会清掉缓存，下次启动时会从配置库恢复。
+- 旧版客户端在该键下保存原始配置，更早的版本只保存 `theme` 的明暗值。首次读取时，只有配置库中还没有外观记录才会导入旧值。新缓存带有 `settings` 和 `updatedAt`，不会导入其他数据目录。
+- 点击「应用样式」后，工作台等待配置库写入成功再更新全局样式和缓存。缓存写入失败不影响本次保存。读取配置库失败时，界面保留当前样式，可在外观页点「重新读取」。
+
+`apps/client/src/workbench/appearance/` 管理系统明暗监听、窗口同步与根节点覆盖值。连接到同一后端的窗口通过 `appearance_settings_changed` 事件更新，重连后重新读取配置。如果本页仍有不同的草稿，可选择「载入新样式」或继续应用当前修改。普通应用接收公共主题变量。内置设计系统还可[读取已应用的外观](../apps/ui.md#内置设计系统的只读外观)，用于明暗对照。外观页和设计系统各自保留试调参数、预览场景和示例内容。
+
 ### 开发预览与检查
 
 在应用列表打开内置[设计系统](../apps/builtins/design-system-lab.md)，可以查看实际计算的变量值、复制组件示例，或用同一份笔记比较两种明暗模式。应用和开发预览共用 `design-system/preview` 的试调控件及示例数据模型。
@@ -109,6 +128,7 @@ const appearance = resolveAppearance({
 在仓库根目录执行 `pnpm --filter client dev:appearance`，浏览器会打开 `/scripts/docs/appearance.html`。已有客户端开发服务时，可以直接打开此路径。预览提供明暗对照、新建笔记、知识库、对话和基础组件。可用“海蓝 + 宽松”检查 40 px 控件和海蓝焦点环，切换深色宿主后确认浅色预览仍保持浅色。
 
 - `pnpm --filter design-system check` 和 `pnpm --filter design-system test` 检查类型、配置、颜色、密度和类名合并。
+- `pnpm --filter client test:settings:appearance` 检查启动缓存与旧配置兼容性。用 `pnpm --filter client test:settings:appearance:browser` 启动隔离工作台，验证首次迁移、清除缓存、跨窗口同步、数据库锁冲突、读取重试以及外观页与设计系统的预览相互独立。
 - `pnpm --filter client test:appearance:browser` 构建隔离的预览产物，检查实际颜色、键盘焦点、浮层、触摸和窄屏布局。
 - `pnpm --filter client test:app-host:design-system:browser` 检查开发样式入口，并在宿主沙箱中验证内置应用的主题同步、试调、复制和场景交互。
 - `pnpm --filter client test:app-host:theme` 和 `pnpm --filter client test:app-host:views:browser` 检查主题变量从宿主到应用及内嵌视图的同步。

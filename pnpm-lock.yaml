@@ -1171,6 +1171,9 @@ importers:
 
   apps/server:
     dependencies:
+      '@mewvis/appearance-contracts':
+        specifier: workspace:*
+        version: link:../../packages/appearance-contracts
       '@mewvis/chat-contracts':
         specifier: workspace:*
         version: link:../../packages/chat-contracts
@@ -1341,6 +1344,8 @@ importers:
         specifier: ^19.1.6
         version: 19.1.6(@types/react@19.1.8)
 
+  packages/appearance-contracts: {}
+
   packages/chat-contracts:
     dependencies:
       ajv:
@@ -1357,6 +1362,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.2.8
         version: 5.2.8
+      '@mewvis/appearance-contracts':
+        specifier: workspace:*
+        version: link:../appearance-contracts
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

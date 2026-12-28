@@ -1,6 +1,8 @@
 import { PRODUCT_CONFIG } from "@mewvis/product-config";
 import { type ReactNode, useEffect, useState } from "react";
 import { initializeConfigDatabase } from "@/api/recovery";
+import { refreshAppearance } from "@/workbench/appearance/store";
+import { startupColors } from "@/workbench/appearance/preferences";
 import { APP_DISPLAY_NAME } from "@/product-config";
 
 type StartupGateProps = {
@@ -25,7 +27,9 @@ function wait(ms: number) {
 }
 
 function initializeConfigDatabaseOnce() {
-  configDatabaseInitialization ??= initializeConfigDatabase().then(() => undefined);
+  configDatabaseInitialization ??= initializeConfigDatabase().then((status) => {
+    if (!status.setupError) return refreshAppearance();
+  });
   return configDatabaseInitialization;
 }
 
@@ -106,6 +110,13 @@ export const StartupGate = ({ children }: StartupGateProps) => {
       isCancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!isReady) return;
+    const root = document.documentElement;
+    delete root.dataset.startupTheme;
+    for (const [slot] of startupColors) root.style.removeProperty("--startup-" + slot);
+  }, [isReady]);
 
   if (!isReady) {
     return <StartupScreen isComplete={isComplete} statusText={statusText} />;

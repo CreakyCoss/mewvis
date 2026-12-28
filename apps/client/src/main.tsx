@@ -1,6 +1,10 @@
 import React from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import App from "./App";
+import { installAppearance } from "./workbench/appearance/store";
+
+const disposeAppearance = installAppearance();
+if (import.meta.hot) import.meta.hot.dispose(disposeAppearance);
 
 const app = (
   <React.StrictMode>

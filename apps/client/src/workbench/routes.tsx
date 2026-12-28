@@ -8,6 +8,7 @@ import { ApplicationUiPage } from "@/workbench/pages/applications";
 import { ApplicationManagePage } from "@/workbench/pages/applications/manage";
 import { AgentsPage } from "@/workbench/pages/agents";
 import { SettingsPage } from "@/workbench/pages/settings";
+import { AppearanceSettingsPage } from "@/workbench/pages/settings/appearance";
 import { LlmSettingsPage } from "@/workbench/pages/settings/llm";
 import { SkillsPage } from "@/workbench/pages/skills";
 import { SandboxSettingsPage } from "@/workbench/pages/settings/sandbox";
@@ -29,6 +30,7 @@ export const AppRoutes = () => (
         <Route path="extensions" element={<ExtensionsPage />} />
         <Route path="hub" element={<HubPage />} />
         <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/appearance" element={<AppearanceSettingsPage />} />
         <Route path="settings/llm" element={<LlmSettingsPage />} />
         <Route path="settings/sandbox" element={<SandboxSettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -17,6 +17,7 @@
     "test:interop": "pnpm build && node scripts/test-interop.mjs"
   },
   "dependencies": {
+    "@mewvis/appearance-contracts": "workspace:*",
     "@mewvis/chat-contracts": "workspace:*",
     "@mewvis/extension-host": "workspace:*",
     "@mewvis/knowledge-app": "workspace:*",

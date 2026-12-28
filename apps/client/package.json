@@ -4,6 +4,8 @@
   "version": "0.3.0",
   "type": "module",
   "scripts": {
+    "test:settings:appearance": "node --test scripts/settings/appearance.test.mjs",
+    "test:settings:appearance:browser": "pnpm build:chat-ui && pnpm build:app-host && pnpm --filter @mewvis/design-system-lab build --target dsh && pnpm --filter @mewvis/server build && node scripts/settings/appearance-browser.mjs",
     "test:settings:models": "node scripts/settings/test-model-settings.mjs",
     "dev": "pnpm sync-product-config && pnpm build:agent-runtime && vite",
     "dev:appearance": "vite --host 127.0.0.1 --port 1432 --open /scripts/docs/appearance.html",

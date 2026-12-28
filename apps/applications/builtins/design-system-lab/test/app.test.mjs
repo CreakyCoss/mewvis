@@ -117,3 +117,27 @@ test("a local preview neither changes the host nor follows live host changes unt
     assert.equal(result.dark.tokens["--primary"], "#a8a4ff");
   }
 });
+
+test("the bundled host provides exact editable inputs for both modes, including corrected colors", () => {
+  const applied = {
+    ...defaultAppearance,
+    preset: "clay",
+    scheme: "dark",
+    overrides: { light: "#265286", dark: "#000000" },
+  };
+  const host = {
+    theme: "dark",
+    themeTokens: { "--primary": "#afafaf", "--ring": "#afafaf" },
+    appearance: { applied, systemMode: "light" },
+  };
+  const preview = resolvePreview(host, null);
+  assert.deepEqual(preview.settings, applied);
+  assert.equal(preview.dark.tokens["--primary"], "#afafaf");
+  assert.equal(preview.dark.values.dark, "#000000");
+  assert.equal(preview.light.tokens["--primary"], applied.overrides.light);
+  assert.equal(preview.light.values.base, "warm");
+  assert.equal(preview.light.tokens["--ring"], undefined);
+  const trial = resolvePreview(host, defaultAppearance);
+  assert.equal(trial.dark.tokens["--primary"], "#a8a4ff");
+  assert.deepEqual(host.appearance.applied, applied);
+});

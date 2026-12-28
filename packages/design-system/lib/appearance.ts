@@ -1,122 +1,13 @@
-export type AppearanceMode = "light" | "dark";
-export type AppearanceScheme = AppearanceMode | "system";
+import {
+  appearanceDensities,
+  appearancePresets,
+  normalizeAppearance,
+  type AppearanceMode,
+  type AppearanceSettings,
+  type AppearanceValues,
+} from "@mewvis/appearance-contracts";
 
-export const appearanceDensities = {
-  compact: { height: 32, gap: 12, inset: 16 },
-  standard: { height: 36, gap: 16, inset: 20 },
-  relaxed: { height: 40, gap: 20, inset: 24 },
-} as const;
-
-export const appearanceLimits = {
-  radius: { min: 0, max: 16 },
-  bodySize: { min: 14, max: 18 },
-} as const;
-
-export type AppearanceValues = {
-  light: string;
-  dark: string;
-  base: "cool" | "neutral" | "warm";
-  radius: number;
-  bodySize: number;
-  density: keyof typeof appearanceDensities;
-};
-
-export const appearancePresets = {
-  default: {
-    name: "Mewvis 默认",
-    light: "#5a56d6",
-    dark: "#a8a4ff",
-    base: "cool",
-    radius: 10,
-    bodySize: 15,
-    density: "standard",
-  },
-  ocean: {
-    name: "海蓝",
-    light: "#2064be",
-    dark: "#85baff",
-    base: "cool",
-    radius: 8,
-    bodySize: 15,
-    density: "standard",
-  },
-  pine: {
-    name: "松青",
-    light: "#107569",
-    dark: "#76d2bd",
-    base: "neutral",
-    radius: 12,
-    bodySize: 15,
-    density: "relaxed",
-  },
-  clay: { name: "陶土", light: "#ae4d2f", dark: "#ffa887", base: "warm", radius: 8, bodySize: 16, density: "relaxed" },
-  rose: {
-    name: "蔷薇",
-    light: "#ae3869",
-    dark: "#f7a0c0",
-    base: "warm",
-    radius: 14,
-    bodySize: 15,
-    density: "standard",
-  },
-  graphite: {
-    name: "石墨",
-    light: "#34363d",
-    dark: "#dedee4",
-    base: "neutral",
-    radius: 4,
-    bodySize: 14,
-    density: "compact",
-  },
-} as const satisfies Record<string, AppearanceValues & { name: string }>;
-
-export type AppearanceSettings = {
-  version: 1;
-  preset: keyof typeof appearancePresets;
-  scheme: AppearanceScheme;
-  overrides?: Partial<AppearanceValues>;
-};
-
-export const defaultAppearance: AppearanceSettings = { version: 1, preset: "default", scheme: "system" };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-const isKey = <T extends object>(values: T, key: unknown): key is keyof T =>
-  typeof key === "string" && Object.prototype.hasOwnProperty.call(values, key);
-const inRange = (value: unknown, { min, max }: { min: number; max: number }): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-
-/** Only persist supported inputs that differ from the preset. Never deserialize CSS properties. */
-export function normalizeAppearance(input: unknown): AppearanceSettings {
-  if (!isRecord(input) || input.version !== 1 || !isKey(appearancePresets, input.preset)) {
-    return { ...defaultAppearance };
-  }
-  const { preset, scheme, overrides } = input;
-  const settings: AppearanceSettings = {
-    version: 1,
-    preset,
-    scheme: scheme === "light" || scheme === "dark" ? scheme : "system",
-  };
-  if (!isRecord(overrides)) return settings;
-
-  const defaults = appearancePresets[preset];
-  const values: Partial<AppearanceValues> = {};
-  for (const key of ["light", "dark"] as const) {
-    const color = overrides[key];
-    if (typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color) && color.toLowerCase() !== defaults[key]) {
-      values[key] = color.toLowerCase();
-    }
-  }
-  for (const key of ["radius", "bodySize"] as const) {
-    const number = overrides[key];
-    if (inRange(number, appearanceLimits[key]) && number !== defaults[key]) values[key] = number;
-  }
-  const { base, density } = overrides;
-  if ((base === "cool" || base === "neutral" || base === "warm") && base !== defaults.base) values.base = base;
-  if (isKey(appearanceDensities, density) && density !== defaults.density) values.density = density;
-  if (Object.keys(values).length) settings.overrides = values;
-  return settings;
-}
+export * from "@mewvis/appearance-contracts";
 
 // The cool palette lives in tokens.css. Its two reference surfaces are checked
 // against the stylesheet in tests. Pairs are [light, dark].

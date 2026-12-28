@@ -1,4 +1,4 @@
-import { ChevronRight, Info, Settings, Shield } from "lucide-react";
+import { ChevronRight, Info, Palette, Settings, Shield } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "design-system/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "design-system/components/ui/popover";
@@ -7,6 +7,12 @@ import { APP_DATA_DIR_NAME } from "@/product-config";
 import { PageHeader } from "design-system/components/page-header";
 
 const settingsItems = [
+  {
+    to: "/settings/appearance",
+    title: "外观",
+    description: "选择明暗模式和预设，调整配色、字号、圆角与界面密度",
+    icon: Palette,
+  },
   {
     to: "/settings/llm",
     title: "模型设置",
@@ -27,7 +33,7 @@ export const SettingsPage = () => (
   <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-surface/45">
     <PageHeader
       title="设置"
-      description="管理模型与工具执行环境"
+      description="管理外观、模型与工具执行环境"
       titleAction={
         <Popover>
           <PopoverTrigger asChild>

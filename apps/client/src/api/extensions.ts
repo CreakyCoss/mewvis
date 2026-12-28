@@ -6,7 +6,7 @@ import type {
   ExtensionViewTransport,
 } from "@mewvis/extension-host/ui/transport";
 import { invokeNode } from "@/transport/http";
-import { listenNode, observeConnection } from "@/transport/events";
+import { getConnectionState, listenNode, observeConnection } from "@/transport/events";
 
 export type ExtensionSchema = Record<string, unknown> & {
   properties?: Record<string, ExtensionSchema>;
@@ -53,17 +53,17 @@ export const closeExtensionView = (token: string) => invokeNode<void>("close_ext
 export const extensionUICatalog: ExtensionUICatalogSource = {
   list: listExtensionUIContributions,
   async subscribe(changed) {
-    const disconnect = observeConnection(changed);
-    try {
-      const stop = await listenNode("extensions_changed", changed);
-      return () => {
-        disconnect();
-        stop();
-      };
-    } catch (error) {
+    const stop = await listenNode("extensions_changed", changed);
+    // The provider refreshes after subscribing. Re-read on reconnect, never
+    // on stream teardown (WebKit closes the stream before pagehide on reload).
+    const disconnect = observeConnection(() => {
+      const state = getConnectionState();
+      if (state === "connected" || state === "reload-required") changed();
+    });
+    return () => {
       disconnect();
-      throw error;
-    }
+      stop();
+    };
   },
 };
 export const extensionViewTransport: ExtensionViewTransport = {

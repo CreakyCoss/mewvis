@@ -1,5 +1,5 @@
-import { useId, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronDown, Moon, Sun } from "lucide-react";
 import { Button } from "../components/ui/button";
 import {
   appearanceLimits,
@@ -7,6 +7,7 @@ import {
   defaultAppearance,
   normalizeAppearance,
   resolveAppearance,
+  type AppearanceMode,
   type AppearanceSettings,
   type AppearanceValues,
 } from "../lib/appearance";
@@ -19,7 +20,7 @@ export function PreviewChoices<T extends string>({
   onChange,
 }: {
   label: string;
-  options: Record<T, string>;
+  options: Record<T, ReactNode>;
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -29,7 +30,7 @@ export function PreviewChoices<T extends string>({
       {(Object.keys(options) as T[]).map((key) => (
         <label
           key={key}
-          className="relative flex min-h-7 flex-1 cursor-pointer items-center justify-center rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring pointer-coarse:min-h-11"
+          className="relative flex min-h-7 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring pointer-coarse:min-h-11"
         >
           <input type="radio" className="sr-only" name={name} checked={value === key} onChange={() => onChange(key)} />
           {options[key]}
@@ -39,14 +40,32 @@ export function PreviewChoices<T extends string>({
   );
 }
 
-function AccentField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+const validColor = (text: string) => /^#?[\da-f]{6}$/i.test(text);
+
+function AccentField({
+  mode,
+  value,
+  editing,
+  edit,
+  keepInvalid,
+}: {
+  mode: AppearanceMode;
+  value: string;
+  editing: string | undefined;
+  edit: (text?: string, complete?: boolean) => void;
+  keepInvalid: boolean;
+}) {
   const id = useId();
-  const [editing, setEditing] = useState<string | null>(null);
-  const valid = (text: string) => /^#?[\da-f]{6}$/i.test(text);
-  const invalid = editing !== null && !valid(editing);
+  const label = mode === "light" ? "浅色主色" : "深色主色";
+  const Icon = mode === "light" ? Sun : Moon;
+  const invalid = editing !== undefined && !validColor(editing);
+  const error = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    if (invalid && document.activeElement?.id === id) error.current?.scrollIntoView({ block: "nearest" });
+  }, [id, invalid]);
   return (
     <div className="grid min-w-0 grid-cols-1 gap-2">
-      <label htmlFor={id} className="font-medium">
+      <label htmlFor={id} className="flex items-center gap-1.5 font-medium @[360px]/adjust:sr-only">
         {label}
       </label>
       <div
@@ -55,41 +74,49 @@ function AccentField({ label, value, onChange }: { label: string; value: string;
           invalid ? "border-error" : "border-input",
         )}
       >
-        <span
-          className="mx-2 size-4 shrink-0 rounded-[4px] border border-foreground/10 pointer-coarse:mx-3.5"
-          style={{ background: value }}
-        />
-        <input
-          aria-label={"选取" + label}
-          type="color"
-          className="absolute inset-y-0 left-0 h-full w-8 cursor-pointer opacity-0 pointer-coarse:w-11"
-          value={value}
-          onChange={(event) => onChange(event.target.value)}
-        />
+        <label className="relative flex h-full shrink-0 items-center" title={"选取" + label}>
+          <Icon aria-hidden className="ml-2 hidden size-icon-sm text-muted-foreground @[360px]/adjust:block" />
+          <span
+            className="mx-2 size-4 rounded-[4px] border border-foreground/10 pointer-coarse:mx-3.5"
+            style={{ background: value }}
+          />
+          <input
+            aria-label={"选取" + label}
+            type="color"
+            className="absolute inset-0 size-full cursor-pointer opacity-0"
+            value={value}
+            onChange={(event) => edit(event.target.value, true)}
+          />
+        </label>
         <input
           id={id}
           value={editing ?? value.toUpperCase()}
-          className="h-full w-0 min-w-0 flex-1 font-mono text-caption uppercase outline-none"
+          className="h-full w-0 min-w-0 flex-1 scroll-m-10 font-mono text-caption uppercase outline-none"
           size={7}
           autoComplete="off"
           spellCheck={false}
-          maxLength={7}
+          maxLength={32}
           aria-invalid={invalid}
           aria-describedby={invalid ? id + "-error" : undefined}
           onFocus={(event) => event.currentTarget.select()}
-          onChange={(event) => {
-            const text = event.target.value;
-            setEditing(text);
-            if (valid(text)) onChange(text.startsWith("#") ? text : "#" + text);
+          onChange={(event) => edit(event.target.value)}
+          onBlur={() => {
+            if (!keepInvalid || !invalid) edit();
           }}
-          onBlur={() => setEditing(null)}
           onKeyDown={(event) => {
-            if (event.key === "Escape" || event.key === "Enter") event.currentTarget.blur();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              edit();
+              event.currentTarget.select();
+            } else if (event.key === "Enter" && !invalid) {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
           }}
         />
       </div>
       {invalid && (
-        <span id={id + "-error"} className="text-caption text-error">
+        <span ref={error} role="alert" id={id + "-error"} className="scroll-mb-2 text-caption text-error">
           请输入 6 位色值
         </span>
       )}
@@ -99,16 +126,29 @@ function AccentField({ label, value, onChange }: { label: string; value: string;
 
 export function AppearanceAdjustments({
   embedded = false,
+  onValidityChange,
   settings,
   onChange,
 }: {
   embedded?: boolean;
+  /** Keep invalid edits visible and block the containing form until corrected. */
+  onValidityChange?: (valid: boolean) => void;
   settings: AppearanceSettings;
   onChange: (settings: AppearanceSettings) => void;
 }) {
   const fields = useId();
   const [expanded, setExpanded] = useState(false);
   const { values, name } = resolveAppearance(settings);
+  const [edits, setEdits] = useState<Partial<Record<AppearanceMode, string>>>({});
+  function editColor(mode: AppearanceMode, text?: string, complete = false) {
+    const next = { ...edits };
+    if (text === undefined || complete) delete next[mode];
+    else next[mode] = text;
+    setEdits(next);
+    onValidityChange?.(Object.values(next).every(validColor));
+    if (text && validColor(text)) change({ [mode]: text.startsWith("#") ? text : "#" + text });
+  }
+  const row = "grid gap-2 @[360px]/adjust:grid-cols-[4.75rem_minmax(0,1fr)] @[360px]/adjust:items-center";
   function change(patch: Partial<AppearanceValues>) {
     onChange(normalizeAppearance({ ...settings, overrides: { ...settings.overrides, ...patch } }));
   }
@@ -117,14 +157,17 @@ export function AppearanceAdjustments({
     <aside
       className={cn(
         "grid min-w-0 content-start gap-5 text-label",
-        !embedded && "app-panel rounded-panel p-3 lg:p-inset",
+        embedded ? "@container/adjust" : "app-panel rounded-panel p-3 lg:p-inset",
       )}
       aria-label="样式参数"
     >
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-semibold">样式预设</h2>
-          <span className={cn("text-caption text-muted-foreground", !embedded && "hidden lg:block")}>{name}</span>
+          <span className={cn("text-caption text-muted-foreground", !embedded && "hidden lg:block")}>
+            {settings.overrides ? appearancePresets[settings.preset].name + " · " : ""}
+            {name}
+          </span>
           {!embedded && (
             <Button
               variant="ghost"
@@ -139,7 +182,12 @@ export function AppearanceAdjustments({
             </Button>
           )}
         </div>
-        <div className={cn("grid grid-cols-2 gap-2", !embedded && "sm:grid-cols-3 lg:grid-cols-2")}>
+        <div
+          className={cn(
+            "grid grid-cols-2 gap-2 @[350px]/adjust:grid-cols-3",
+            !embedded && "sm:grid-cols-3 lg:grid-cols-2",
+          )}
+        >
           {(Object.keys(appearancePresets) as AppearanceSettings["preset"][]).map((key) => {
             const preset = appearancePresets[key];
             const active = settings.preset === key && !settings.overrides;
@@ -149,7 +197,11 @@ export function AppearanceAdjustments({
                 key={key}
                 aria-pressed={active}
                 aria-label={preset.name}
-                onClick={() => onChange({ ...defaultAppearance, preset: key, scheme: settings.scheme })}
+                onClick={() => {
+                  setEdits({});
+                  onValidityChange?.(true);
+                  onChange({ ...defaultAppearance, preset: key, scheme: settings.scheme });
+                }}
                 className="app-control-focus app-touch-target flex min-h-10 cursor-pointer items-center gap-2 rounded-control border px-2.5 text-[13px] hover:bg-surface aria-pressed:border-primary aria-pressed:bg-accent aria-pressed:text-accent-foreground"
               >
                 <span
@@ -170,11 +222,8 @@ export function AppearanceAdjustments({
           embedded ? "grid" : ["sm:grid-cols-2 lg:grid lg:grid-cols-1", expanded ? "grid" : "hidden"],
         )}
       >
-        <div className="grid grid-cols-2 items-start gap-2">
-          <AccentField label="浅色主色" value={values.light} onChange={(light) => change({ light })} />
-          <AccentField label="深色主色" value={values.dark} onChange={(dark) => change({ dark })} />
-        </div>
-        <div className="grid gap-2">
+        {embedded && <h2 className="hidden font-semibold @[360px]/adjust:block">自定义样式</h2>}
+        <div className={row}>
           <span className="font-medium">基础色</span>
           <PreviewChoices
             label="基础色"
@@ -183,17 +232,38 @@ export function AppearanceAdjustments({
             onChange={(base) => change({ base })}
           />
         </div>
+        <div className={row}>
+          <span className="hidden font-medium @[360px]/adjust:block">主色</span>
+          <div className="grid grid-cols-2 items-start gap-2">
+            {(["light", "dark"] as const).map((mode) => (
+              <AccentField
+                key={mode}
+                mode={mode}
+                value={values[mode]}
+                editing={edits[mode]}
+                keepInvalid={!!onValidityChange}
+                edit={(text, complete) => editColor(mode, text, complete)}
+              />
+            ))}
+          </div>
+        </div>
         {(["radius", "bodySize"] as const).map((key) => {
           const label = key === "radius" ? "基准圆角" : "正文字号";
           return (
-            <label key={key} className="grid gap-1.5">
-              <span className="flex justify-between font-medium">
+            <label
+              key={key}
+              className="grid gap-1.5 @[360px]/adjust:grid-cols-[4.75rem_minmax(0,1fr)_3.5rem] @[360px]/adjust:items-center"
+            >
+              <span className="flex justify-between font-medium @[360px]/adjust:contents">
                 {label}
-                <span className="text-caption text-muted-foreground tabular-nums">{values[key]} px</span>
+                <span className="text-caption text-muted-foreground tabular-nums @[360px]/adjust:order-last @[360px]/adjust:text-right">
+                  {values[key]} px
+                </span>
               </span>
               <input
                 type="range"
                 aria-label={label}
+                aria-valuetext={values[key] + " 像素"}
                 {...appearanceLimits[key]}
                 value={values[key]}
                 onChange={(event) => change({ [key]: event.target.valueAsNumber })}
@@ -202,7 +272,7 @@ export function AppearanceAdjustments({
             </label>
           );
         })}
-        <div className="grid gap-2">
+        <div className={row}>
           <span className="font-medium">界面密度</span>
           <PreviewChoices
             label="界面密度"

@@ -16,6 +16,7 @@ export function registerCommands(services: Services) {
     commands,
     services.settings.llm,
     services.settings.agents,
+    services.settings.appearance,
   );
   registerWorkspaceCommands(commands, services.workspaces);
   registerModule(commands, services.files.commands());

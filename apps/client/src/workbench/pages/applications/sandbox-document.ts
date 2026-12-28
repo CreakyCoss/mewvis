@@ -1,9 +1,14 @@
 import { PRODUCT_NAMESPACE } from "@mewvis/product-config";
-import type { ApplicationUiDocument } from "@/api/applications";
+import type { ApplicationUiApplication, ApplicationUiDocument } from "@/api/applications";
 import themeTokensCss from "design-system/tokens.css?raw";
 import { applicationViewIdentity, createApplicationViewHost } from "@mewvis/app-sdk/views/runtime";
 
-// Only the public design-system tokens cross the sandbox boundary.
+// Only the bundled design system sees the applied settings for both modes.
+export function isBundledDesignLab(app: ApplicationUiApplication) {
+  return app.id === "@mewvis/design-system-lab" && app.source === "bundled" && app.permissionStatus === "declared";
+}
+
+// Export only public design-system tokens to applications.
 const themeTokenNames = [...new Set([...themeTokensCss.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]))];
 export const readApplicationTheme = () => {
   const root = document.documentElement;
@@ -165,7 +170,8 @@ const BRIDGE_SOURCE = String.raw`
       return;
     }
     if (message.type === "host:theme") {
-      if (host) host = Object.freeze({ ...host, theme: message.theme, themeTokens: message.themeTokens });
+      if (host) host = Object.freeze({ ...host, theme: message.theme, themeTokens: message.themeTokens,
+        ...(message.appearance ? { appearance: message.appearance } : {}) });
       applyTheme(message.theme, message.themeTokens);
       dispatchEvent(new CustomEvent("${PRODUCT_NAMESPACE}:theme", { detail: message.theme }));
       return;

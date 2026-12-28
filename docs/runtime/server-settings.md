@@ -1,13 +1,15 @@
 # Server 配置接口
 
-[Node 后端服务](server.md)提供模型与聊天智能体配置。协作流程在[角色协作插件](../extensions/collaboration.md)中管理。以下命令均通过已认证的 `POST /api/commands/<命令名>` 调用，参数及返回字段使用 camelCase。
+[Node 后端服务](server.md)提供外观、模型与聊天智能体配置。协作流程在[角色协作插件](../extensions/collaboration.md)中管理。以下命令均通过已认证的 `POST /api/commands/<命令名>` 调用，参数及返回字段使用 camelCase。
 
-点击侧边栏左下角的圆形「M」图标打开应用菜单，面板顶部显示应用名称，下面展示可用操作。选择「设置」打开 `/settings` 一级页面，显示“模型设置”和“沙箱设置”两个入口，分别进入 `/settings/llm` 和 `/settings/sandbox`。两个内页标题左侧均提供“返回设置”按钮，点击后回到 `/settings`。
+点击侧边栏左下角的圆形「M」图标打开应用菜单，面板顶部显示应用名称，下面展示可用操作。选择「设置」打开 `/settings` 一级页面，可进入「外观」`/settings/appearance`、「模型设置」`/settings/llm` 和「沙箱设置」`/settings/sandbox`。各内页标题左侧均提供「返回设置」按钮。
 
 ## 命令与参数
 
 | 命令                                | 请求体                                                      | 返回                               |
 | ----------------------------------- | ----------------------------------------------------------- | ---------------------------------- |
+| `get_appearance_settings`           | `{}`                                                        | `{settings, updatedAt}` 或 `null`    |
+| `save_appearance_settings`          | `{input: AppearanceSettings, ifAbsent?: boolean}`             | `{settings, updatedAt}`              |
 | `get_llm_settings`                  | `{}`                                                        | `{providers: [...]}`               |
 | `save_llm_settings`                 | `{input: {providers: [...]}}`                               | 完整模型配置                       |
 | `discover_provider_models`          | `{input: {apiFormat, apiEndpoint, apiKey?}}`                | `{models: [{modelId, modelName}]}` |
@@ -58,6 +60,25 @@
 
 所有已添加模型均可用，不再配置启用状态。Provider 和模型可传 `id`；返回的模型包含 `providerId`。`thinking` 保留原始 JSON 配置，不限制为固定思考等级列表。模型 API Format 与供应商标识的支持范围仍由 Runtime 决定。
 
+## 外观偏好
+
+`user_preferences` 表中键名为 `appearance` 的记录保存[外观配置](../architecture/design-system.md#设置与全局保存)。首次读取没有记录时返回 `null`，工作台可以用 `ifAbsent: true` 导入旧版本机偏好。若其他窗口已先写入，服务端会返回已有记录。日常应用样式和恢复默认都使用普通保存，恢复默认会保留一条明确的默认记录，防止其他窗口再次导入旧设置。
+
+`@mewvis/appearance-contracts` 为服务端和设计系统提供同一套预设、字段校验与规范化逻辑。例如，保存海蓝预设、跟随系统明暗并使用 6 px 圆角时，请求体为
+
+```json
+{
+  "input": {
+    "version": 1,
+    "preset": "ocean",
+    "scheme": "system",
+    "overrides": { "radius": 6 }
+  }
+}
+```
+
+服务端拒绝未知字段、越界数值和任意 CSS。写入前去除与预设相同的覆盖值。内容变化并提交后，服务端向已连接的工作台发布 `appearance_settings_changed`，事件数据和命令结果均为 `{settings, updatedAt}`。`updatedAt` 是单调递增的毫秒时间戳，供窗口忽略延迟到达的旧结果。重复保存相同配置不会更新记录或产生事件。该接口只处理外观，不接受任意偏好键名。
+
 ## 智能体定义与聊天引用
 
 系统在 `agent-templates.ts` 中维护智能体配置库，当前有 16 个配置，包含办公、写作、研究、产品、设计、研发与客户支持等用途。指令参考相关智能体职责和工作方法，由应用维护，无需安装外部技能。`get_agent_templates` 返回完整配置及参考链接；配置以 `template:` 为 ID 前缀，不属于聊天可选择的智能体。
@@ -83,9 +104,9 @@
 
 ## 存储与错误处理
 
-配置默认使用 `~/.mewvis/config.db`，也可通过 `MEWVIS_SERVER_DATA_DIR` 指定根目录。模型、智能体、工作区、技能和知识库服务连接设置共用同一份数据库；桌面与 Web 共用该数据目录。旧故事登记表为历史数据保留。
+配置默认使用 `~/.mewvis/config.db`，也可通过 `MEWVIS_SERVER_DATA_DIR` 指定根目录。外观、模型、智能体、工作区、技能和知识库服务连接设置共用同一份数据库；桌面与 Web 共用该数据目录。旧故事登记表为历史数据保留。
 
-配置库当前为 schema v31，不设置 Node 专属 `application_id`。v26 用 `agent_definitions` 保存“我的智能体”的完整定义，配置来源 ID 保存在定义 JSON 中；系统配置库从服务端读取，不自动写入用户数据。旧 `ai_agents` 表直接删除，旧角色不兼容、不迁移，原 `get_ai_agent_settings`、`save_ai_agent`、`delete_ai_agent` 命令已移除。旧会话中失效的角色选择会清空，聊天记录仍保留。
+配置库当前为 schema v32，新增 `user_preferences(key, value_json, updated_at)` 表，不设置 Node 专属 `application_id`。v26 用 `agent_definitions` 保存“我的智能体”的完整定义，配置来源 ID 保存在定义 JSON 中；系统配置库从服务端读取，不自动写入用户数据。旧 `ai_agents` 表直接删除，旧角色不兼容、不迁移，原 `get_ai_agent_settings`、`save_ai_agent`、`delete_ai_agent` 命令已移除。旧会话中失效的角色选择会清空，聊天记录仍保留。
 
 历史 v4–v25 升级规则仍用于模型等保留配置；v27 移除模型启用字段，保留全部模型及其上下文、思考等级配置，原先停用的模型也直接可用。为兼容历史数据库，原 `collaboration_workflows` 表及已有数据继续保留，但宿主不再读写，旧流程不迁移到插件。数据库升级与版本写入在同一事务内完成，失败会整体回滚。更高版本、不兼容或损坏库保留原文件，通过状态接口报告初始化错误，不自动删库重建。
 

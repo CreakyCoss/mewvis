@@ -10,7 +10,7 @@ import {
   type AppearanceSettings,
 } from "design-system/lib/appearance";
 
-type Host = Pick<ApplicationHostInfo, "theme" | "themeTokens"> | null;
+type Host = Pick<ApplicationHostInfo, "theme" | "themeTokens" | "appearance"> | null;
 export type Preset = AppearanceSettings["preset"];
 export const presets = Object.keys(appearancePresets) as Preset[];
 
@@ -19,9 +19,10 @@ function pixels(raw?: string) {
   return parseFloat(raw) * (raw.endsWith("rem") ? 16 : 1);
 }
 
-// The bridge sends resolved tokens for the current mode only. Recover the
-// editable inputs we recognize and pair them with the matching preset.
+// Older hosts only send resolved tokens for the current mode. Recover the
+// editable inputs we recognize when the applied settings are unavailable.
 function editableHost(host: Host): AppearanceSettings {
+  if (host?.appearance) return normalizeAppearance(host.appearance.applied);
   if (!host?.themeTokens) return defaultAppearance;
   const tokens = host.themeTokens;
   const primary = tokens["--primary"]

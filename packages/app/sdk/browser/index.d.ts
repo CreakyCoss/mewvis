@@ -11,12 +11,31 @@ export interface ApplicationViewport {
     left: number;
   }>;
 }
+/** Applied host preferences for rendering both theme modes. */
+export interface ApplicationAppearanceSettings {
+  version: 1;
+  preset: string;
+  scheme: "light" | "dark" | "system";
+  overrides?: {
+    light?: string;
+    dark?: string;
+    base?: "cool" | "neutral" | "warm";
+    radius?: number;
+    bodySize?: number;
+    density?: "compact" | "standard" | "relaxed";
+  };
+}
 export interface ApplicationHostInfo {
   capabilities?: { revealFiles?: boolean };
   application: { id: string; name: string; version: string };
   theme: "light" | "dark";
   /** Resolved design-system CSS tokens, also applied to the sandbox root by the host. */
   themeTokens?: Readonly<Record<string, string>>;
+  /** Only the bundled design system receives the applied settings and system mode. */
+  appearance?: {
+    applied: ApplicationAppearanceSettings;
+    systemMode: "light" | "dark";
+  };
   /** Current host overlay insets; updated by the mewvis:viewport window event. Older/preview hosts may omit it. */
   viewport?: ApplicationViewport;
   tools: {
