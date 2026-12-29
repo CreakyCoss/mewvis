@@ -58,25 +58,53 @@ body {
     border-radius: var(--radius-control);
   }
   .lab-rail {
-    @apply flex w-[184px] shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground;
+    @apply flex w-[clamp(184px,19.5vw,198px)] shrink-0 flex-col border-r text-sidebar-foreground;
+    background: color-mix(in srgb, var(--sidebar) 70%, var(--card));
   }
   .lab-rail > .lab-nav {
-    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain;
+    @apply min-h-0 flex-1;
   }
   .lab-nav {
-    @apply grid content-start gap-5 px-3 pb-6 pt-5;
+    @apply flex flex-col pb-2;
     padding-top: max(20px, calc(var(--lab-drag) + 8px));
   }
   .lab-brand {
-    @apply mb-2 flex w-fit items-center gap-2.5 rounded-control px-2 py-1;
+    @apply mx-5 mb-4 flex w-fit shrink-0 items-center gap-2.5 rounded-control py-1;
   }
-  .lab-nav-heading {
-    @apply px-3 pb-1 text-xs font-medium text-muted-foreground;
+  .lab-nav-body {
+    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1;
+    scrollbar-width: thin;
+  }
+  .lab-nav-body,
+  .lab-categories,
+  .lab-foundations:not([hidden]) {
+    @apply grid content-start gap-0.5;
+  }
+  .lab-foundations {
+    @apply relative ml-5 border-l border-sidebar-border pl-2;
+  }
+  .lab-nav > .lab-nav-item {
+    @apply mx-3 mt-2 shrink-0;
   }
   .lab-nav-item {
-    @apply flex min-h-[38px] items-center gap-2.5 rounded-control px-3 py-1.5 text-left text-sm
-      transition-colors duration-(--motion-fast) hover:bg-muted aria-[current=page]:bg-sidebar-accent
+    @apply flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-sm
+      whitespace-nowrap text-sidebar-foreground/80 transition-colors duration-(--motion-fast)
+      hover:bg-foreground/5 hover:text-sidebar-foreground aria-[current=page]:bg-sidebar-accent
       aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground;
+  }
+  .lab-nav-item:not([aria-current]) span {
+    @apply text-muted-foreground;
+  }
+  .lab-collection-nav {
+    @apply my-2.5 border-t border-sidebar-border pt-3;
+  }
+  .lab-collections {
+    @apply grid grid-cols-2 gap-0.5 rounded-control bg-foreground/[.055] p-[3px];
+  }
+  .lab-collections button {
+    @apply min-h-[30px] cursor-pointer rounded-[max(3px,calc(var(--radius-control)-2px))] px-1
+      text-[13px] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground
+      aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:shadow-xs;
   }
   .lab-nav-item svg,
   .lab-modes svg {
@@ -135,6 +163,9 @@ body {
     margin-inline: auto;
     min-height: 100%;
     padding: 24px var(--lab-inset) 36px;
+  }
+  .lab-page[data-collection] {
+    padding-block: 0 24px;
   }
   .lab-section-heading {
     @apply mb-4 flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-2 text-caption text-muted-foreground;
@@ -239,6 +270,14 @@ body {
   border-radius: 0;
   animation: none;
 }
+.lab-nav-dialog .lab-nav {
+  min-height: 100%;
+  padding-top: max(20px, var(--mewvis-safe-area-top, 0px));
+}
+.lab-nav-dialog .lab-nav-body {
+  flex: auto;
+  overflow: visible;
+}
 .lab-editor-dialog {
   max-height: min(92dvh, 100dvh - 100px);
   overflow-y: auto;
@@ -299,6 +338,9 @@ body {
     0 0 0 2.5px color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 @media (min-width: 860px) {
+  .lab-toolbar[data-collection] {
+    display: none;
+  }
   .lab-tools::before {
     position: absolute;
     inset: 0 16px auto;
@@ -345,6 +387,10 @@ body {
     min-height: 62px;
     padding-block: max(10px, calc(var(--lab-drag) + 6px)) 10px;
   }
+  .lab-toolbar[data-collection] .lab-collections {
+    flex: 1;
+    max-width: 222px;
+  }
   .lab-tools {
     width: min(100%, 460px);
     margin-inline: auto;
@@ -377,6 +423,13 @@ body {
   .lab-nav-dialog {
     top: max(44px, var(--mewvis-safe-area-top, 0px));
   }
+  .lab-nav-dialog .lab-nav {
+    padding-top: 12px;
+  }
+  .lab-toolbar[data-collection] {
+    padding-left: 8px;
+    gap: 4px;
+  }
 }
 @media (max-width: 379px) {
   .lab-adjust-text {
@@ -399,6 +452,7 @@ body {
     --lab-tool-height: var(--touch-target);
   }
   .lab-nav-item,
+  .lab-collections button,
   .lab-link {
     min-height: var(--touch-target);
   }

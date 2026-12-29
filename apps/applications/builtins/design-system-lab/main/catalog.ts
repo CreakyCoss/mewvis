@@ -31,11 +31,9 @@ export const pages = {
 } as const;
 
 export type Page = keyof typeof pages;
-export const navigation = [
-  { heading: "", pages: ["home"] },
-  { heading: "设计基础", pages: ["colors", "type", "space", "shape", "motion"] },
-  { heading: "组件示例", pages: ["components", "compositions", "compare"] },
-] as const satisfies readonly { heading: string; pages: readonly Page[] }[];
+export const foundations = ["colors", "type", "space", "shape", "motion"] as const satisfies readonly Page[];
+export const collections = ["components", "compositions"] as const satisfies readonly Page[];
+export type Collection = (typeof collections)[number];
 
 export const scenes = { library: "知识库", chat: "对话", form: "表单" };
 

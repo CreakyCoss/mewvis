@@ -1,3 +1,5 @@
+import type { Study } from "../compositions/catalog";
+
 // Keep the copied examples small and independent of the lab's interactive data.
 function sample<const Id extends string>(
   id: Id,
@@ -580,19 +582,20 @@ export const groups = [
 
 export type Sample = (typeof groups)[number]["items"][number];
 export const samples = groups.flatMap<Sample>((group) => group.items);
+export type GalleryItem = Sample | Study;
+export type GalleryGroup = { title: string; items: GalleryItem[] };
 
 const normalize = (value: string) => value.toLowerCase().replace(/[\s_-]/g, "");
 
-export function filterSamples(groupTitle: string, query: string) {
+export function filterSamples(groupTitle: string, query: string, catalog: GalleryGroup[] = groups) {
   const words = query.trim().split(/\s+/).map(normalize);
-  return groups
+  return catalog
     .filter((group) => !groupTitle || group.title === groupTitle)
     .map(({ title, items }) => ({
       title,
       items: items.filter((item) => {
-        const text = normalize(
-          [title, item.title, "design-system/components/" + item.path, item.name, item.keywords].join(" "),
-        );
+        const keywords = "path" in item ? "design-system/components/" + item.path + " " + item.keywords : item.hint;
+        const text = normalize([title, item.title, item.name, keywords].join(" "));
         return words.every((word) => text.includes(word));
       }),
     }))

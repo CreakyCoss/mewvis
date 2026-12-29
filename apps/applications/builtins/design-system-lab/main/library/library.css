@@ -1,118 +1,305 @@
 @layer components {
   .library-toolbar {
-    @apply sticky top-0 z-20 -mt-3 grid items-center gap-3 border-b bg-card py-3;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    @apply sticky top-0 z-20 flex min-h-20 items-center justify-between gap-3 bg-card py-5;
   }
-
-  .library-filters {
-    @apply hidden items-center gap-1;
+  .library-heading {
+    @apply flex shrink-0 items-baseline gap-2.5 whitespace-nowrap;
   }
-
-  .library-filters button {
-    @apply inline-flex min-h-control cursor-pointer items-center justify-center rounded-control px-2.5
-      text-label whitespace-nowrap text-muted-foreground hover:bg-muted hover:text-foreground
-      aria-pressed:bg-primary-subtle aria-pressed:font-medium aria-pressed:text-primary;
+  .library-tools {
+    @apply flex min-w-0 items-center gap-3;
   }
-
-  .library-section {
-    @apply mt-6;
+  .library-search {
+    @apply relative flex min-w-0 items-center text-muted-foreground;
+    width: clamp(178px, 31cqi, 236px);
   }
-
-  .library-grid {
-    @apply grid gap-4;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  .library-search input {
+    color: var(--foreground);
   }
-
-  .library-example {
-    @apply isolate flex min-w-0 flex-col rounded-panel border bg-background;
-  }
-
-  .library-example[data-component="button"] {
-    grid-column: 1 / -1;
-  }
-
-  .library-example-bar {
-    @apply flex min-h-11 items-center justify-between gap-2 rounded-t-[var(--radius-panel)] border-b bg-card py-1 pr-2 pl-4;
-  }
-
   .library-action {
-    @apply inline-flex size-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground
-      hover:bg-muted hover:text-foreground;
+    @apply inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted-foreground
+      hover:bg-muted hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground;
   }
-
   .library-action svg {
     @apply size-icon;
   }
-
+  .library-tools .library-action svg {
+    width: 17px;
+    height: 17px;
+  }
+  .library-grid {
+    @apply grid grid-cols-1;
+  }
+  .library-example {
+    @apply relative isolate flex min-w-0 flex-col gap-2.5;
+  }
+  .library-grid[data-view="gallery"] {
+    @apply grid-cols-2;
+    gap: clamp(16px, 2.5cqi, 24px);
+  }
+  [data-collection="compositions"] .library-grid[data-view="gallery"] {
+    row-gap: 16px;
+  }
+  .library-grid[data-view="gallery"] [data-study] {
+    gap: 7px;
+  }
+  .library-grid[data-view="gallery"] [data-component="filter-bar"] {
+    grid-column: 1 / -1;
+  }
   .library-stage {
-    @apply flex min-h-36 min-w-0 grow items-center justify-center px-inset py-5;
+    @apply flex min-w-0 grow items-center justify-center;
   }
-
-  /* Preserve input state and the chart's measured width while viewing its code. */
-  .library-stage[inert] {
-    @apply invisible h-0 min-h-0 grow-0 overflow-hidden py-0;
+  .library-grid[data-view="gallery"] .library-stage,
+  .library-grid[data-view="detail"] .library-stage,
+  .library-source {
+    @apply rounded-panel border border-border/50 bg-background px-inset py-4;
   }
-
+  .library-grid[data-view="gallery"] .library-stage {
+    @apply transition-colors duration-(--motion-fast);
+    min-height: clamp(112px, calc((100cqh - 264px - var(--lab-drag)) / 3), 174px);
+  }
+  .library-grid[data-view="gallery"] [data-study] .library-stage {
+    min-height: clamp(86px, calc((100cqh - 292px - var(--lab-drag)) / 4), 140px);
+    padding-block: 10px;
+  }
+  .library-grid[data-view="gallery"] .library-example:is(:hover, :focus-within) .library-stage {
+    border-color: var(--primary-border);
+  }
+  .library-open {
+    @apply flex min-h-6 min-w-0 cursor-pointer flex-wrap items-baseline gap-x-2.5 rounded-tag px-0.5 text-left text-label
+      transition-colors duration-(--motion-fast) hover:text-primary;
+  }
+  .library-open code {
+    @apply min-w-0 break-all;
+  }
+  .library-open svg {
+    @apply self-center text-muted-foreground;
+  }
+  .library-open:hover svg {
+    color: var(--primary);
+  }
+  /* The caption opens the example. Its stretched hit area stays below live controls. */
+  .library-grid[data-view="gallery"] .library-open::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-panel);
+  }
+  .library-grid[data-view="gallery"] .library-stage > * {
+    z-index: 1;
+  }
+  .library-grid[data-view="gallery"] .library-example:not([data-component="filter-bar"]) .library-stage > * {
+    max-width: min(100%, 23rem);
+  }
+  .library-grid[data-view="list"] .library-example {
+    @apply grid min-h-20 items-center gap-3 border-b py-4 last:border-b-0;
+    grid-template-columns: minmax(122px, 23%) minmax(0, 1fr) auto;
+  }
+  .library-grid[data-view="list"] .library-stage {
+    @apply justify-start pr-2;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .library-grid[data-view="list"] .library-open {
+    @apply flex-col items-start gap-1 justify-self-start;
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .library-grid[data-view="list"] .library-stage > * {
+    max-width: min(100%, 34rem);
+  }
+  .library-links {
+    @apply flex items-center;
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .library-path {
+    @apply min-h-16 justify-start gap-2.5 text-label text-muted-foreground;
+  }
+  .library-path button {
+    @apply inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-control hover:text-primary;
+  }
+  .library-related {
+    @apply flex flex-wrap items-center gap-x-5 gap-y-2 text-caption text-muted-foreground;
+  }
+  .library-related button {
+    @apply inline-flex min-h-7 cursor-pointer items-center gap-1 rounded-tag text-label text-foreground/80 hover:text-primary;
+  }
+  .library-grid[data-view="detail"] .library-example {
+    @apply gap-5;
+  }
+  .library-detail-heading {
+    @apply flex flex-wrap items-center justify-between gap-x-4 gap-y-3;
+  }
+  .library-detail-heading code {
+    font-size: var(--text-label-size);
+  }
+  .library-tabs {
+    @apply inline-flex items-center gap-0.5 rounded-control bg-muted p-[3px];
+  }
+  .library-tabs button {
+    @apply min-h-7 cursor-pointer rounded-[max(3px,calc(var(--radius-control)-2px))] px-3
+      text-[13px] font-medium text-muted-foreground hover:text-foreground
+      aria-pressed:bg-card aria-pressed:text-foreground aria-pressed:shadow-xs;
+  }
+  .library-grid[data-view="detail"] .library-stage {
+    @apply min-h-60 py-8;
+  }
+  .library-grid[data-view="detail"] .library-stage > * {
+    max-width: min(100%, 36rem);
+  }
+  .library-grid[data-view="detail"] [data-component="button"] .library-stage {
+    @apply border-0 bg-transparent p-0;
+  }
+  .library-grid[data-view="detail"] :is([data-component="button"], [data-component="filter-bar"]) .library-stage > * {
+    max-width: 100%;
+  }
+  /* Preserve the input state and chart width when switching to code. */
+  .library .library-grid .library-stage[inert] {
+    @apply invisible absolute inset-x-0 h-0 min-h-0 grow-0 overflow-hidden border-y-0 py-0;
+  }
+  .library-canvas {
+    @apply flex min-h-44 items-center justify-center bg-background p-inset;
+    background-image: radial-gradient(var(--border) 0.8px, transparent 0.9px);
+    background-size: 16px 16px;
+    background-position: center;
+  }
+  .library-code {
+    @apply overflow-auto text-caption leading-relaxed whitespace-pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  .library .library-code code {
+    color: var(--foreground);
+    line-height: 1.8;
+  }
   .library-stage :is(button, label:has(input), [role="button"], [role="option"]) {
     cursor: pointer;
   }
-
   .library-stage :is(button:disabled, [aria-disabled="true"], [data-disabled]) {
     cursor: default;
   }
-
-  .library-code {
-    @apply min-h-36 max-h-72 grow overflow-auto rounded-b-[var(--radius-panel)] p-4 text-caption leading-relaxed
-      whitespace-pre-wrap;
-    overflow-wrap: anywhere;
-  }
-
-  main:has(.library) {
-    scroll-padding-top: 80px;
-  }
-
   .library-example[data-component="calendar"] .library-stage {
     container-type: inline-size;
   }
+  main:has(.library) {
+    container-type: size;
+    scroll-padding-top: calc(85px + var(--lab-drag));
+  }
 }
 
-@container lab (min-width: 950px) {
+.library-toggles :is([data-slot="toggle"], [data-slot="toggle-group-item"]) {
+  background: var(--card);
+  min-width: 42px;
+}
+.library-toggles :is([data-state="on"], [aria-pressed="true"]) {
+  color: var(--primary);
+  background: var(--primary-subtle);
+}
+.library-keys [data-slot="kbd"] {
+  @apply h-8 min-w-8 rounded-control border border-input bg-card px-2 text-base;
+  box-shadow: 0 2px 0 var(--border);
+}
+
+@media (min-width: 860px) {
   .library-toolbar {
-    grid-template-columns: minmax(200px, 280px) 1fr auto;
-    gap: 20px;
-  }
-  .library-filters {
-    display: flex;
-  }
-  .library-select {
-    display: none;
+    padding-top: max(20px, calc(var(--lab-drag) + 8px));
+    padding-right: max(0px, calc(var(--lab-window-space) - var(--lab-inset)));
   }
 }
-@container lab (max-width: 530px) {
-  .library-toolbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 8px;
-  }
-  .library-count {
-    @apply sr-only;
+@container lab (max-width: 800px) {
+  .library-grid[data-view="list"] [data-component="filter-bar"] .library-stage {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }
-@container lab (max-width: 340px) {
-  .library-stage {
+@container lab (max-width: 719px) {
+  .library-grid[data-view="gallery"] .library-stage {
     padding-inline: 12px;
   }
-  .library-toolbar input {
+  .library-tools {
+    gap: 8px;
+  }
+  .library-search {
+    width: 176px;
+  }
+}
+@container lab (max-width: 589px) {
+  .library-grid[data-view="gallery"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .library-grid[data-view="gallery"] .library-stage {
+    min-height: 124px;
+  }
+  .library-grid[data-view="gallery"] [data-study] .library-stage {
+    min-height: 96px;
+  }
+  .library-grid[data-view="list"] .library-example {
+    grid-template-columns: 1fr auto;
+    padding-block: 12px 16px;
+  }
+  .library-grid[data-view="list"] .library-open {
+    flex-direction: row;
+    align-items: baseline;
+    column-gap: 8px;
+  }
+  .library-grid[data-view="list"] .library-stage {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .library-links {
+    grid-column: 2;
+  }
+  .library-grid[data-view="detail"] .library-stage {
+    padding-inline: 12px;
+  }
+  .library-toolbar {
+    min-height: 64px;
+    padding-block: 14px;
+  }
+  .library-heading h1 {
+    font-size: 19px;
+  }
+}
+@container lab (max-width: 490px) {
+  .library-heading [role="status"] {
+    @apply sr-only;
+  }
+  .library-tools > span,
+  .library-search kbd {
+    display: none;
+  }
+  .library-tools {
+    gap: 4px;
+  }
+  .library-search input {
+    padding-right: 8px;
     font-size: 13px;
   }
-  .library-toolbar select {
+  .library-search:has(button) input {
+    padding-right: 32px;
+  }
+  .library-path {
+    gap: 6px;
     font-size: 13px;
   }
 }
-
+@container lab (max-width: 360px) {
+  .library-heading h1 {
+    font-size: 17px;
+  }
+  .library-search input:placeholder-shown {
+    padding-inline: 28px 3px;
+  }
+  .library-search > svg {
+    left: 8px;
+  }
+  .library-source {
+    padding-inline: 12px;
+  }
+}
 @media (pointer: coarse) {
   .library-action,
-  .library-filters button,
-  .library-toolbar :is(input, select),
+  .library-open,
+  .library-tabs button,
   .library-stage
     :is(
       [data-slot="button"],
@@ -129,5 +316,8 @@
   }
   .library-stage button[data-day] {
     aspect-ratio: auto;
+  }
+  .library-open {
+    align-content: center;
   }
 }

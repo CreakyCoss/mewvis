@@ -4,6 +4,9 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
 import { filterSamples, groups, samples } from "../main/library/catalog.ts";
+import { studyGroups } from "../main/compositions/catalog.ts";
+
+const studies = studyGroups.flatMap((group) => group.items);
 
 test("every shared component module has exactly one catalog entry", async () => {
   const ui = new URL(".", import.meta.resolve("design-system/components/ui/button"));
@@ -26,7 +29,21 @@ test("search matches names, paths and usage within a category", () => {
   assert.equal(find("", " ").length, samples.length);
 });
 
-test("copied TSX examples typecheck as independent modules against the installed packages", () => {
+test("the gallery searches both collections without conflating local studies with package exports", () => {
+  const catalog = [...groups, ...studyGroups];
+  const items = [...samples, ...studies];
+  assert.equal(new Set(items.map(({ id }) => id)).size, items.length);
+  const find = (term, category = "") =>
+    filterSamples(category, term, catalog).flatMap((group) => group.items.map(({ id }) => id));
+  assert.deepEqual(find("Filter Bar"), ["filter-bar"]);
+  assert.deepEqual(find("加载按钮 保存"), ["loading-button"]);
+  assert.deepEqual(find("input", "输入与筛选"), ["search-input"]);
+  assert.deepEqual(find("状态反馈"), ["empty-state", "loading-button"]);
+  assert.equal(find("design-system/components/").length, samples.length);
+  for (const item of studies) assert.ok(find(item.name).includes(item.id), item.name);
+});
+
+test("copied examples typecheck against shared packages or the local prototypes as indicated", () => {
   const options = {
     target: ts.ScriptTarget.ES2022,
     module: ts.ModuleKind.ESNext,
@@ -40,6 +57,10 @@ test("copied TSX examples typecheck as independent modules against the installed
   const sources = new Map(
     samples.map(({ id, code }) => [fileURLToPath(new URL("./" + id + ".tsx", import.meta.url)), code]),
   );
+  for (const { id, code } of studies) {
+    const path = new URL("../main/compositions/example-" + id + ".tsx", import.meta.url);
+    sources.set(fileURLToPath(path), code);
+  }
   const host = ts.createCompilerHost(options);
   const readFile = host.readFile;
   host.readFile = (file) => sources.get(file) ?? readFile(file);

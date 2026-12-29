@@ -1,6 +1,30 @@
-import { useContext, useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { APP_DISPLAY_NAME } from "@mewvis/product-config";
-import { Menu, Monitor, Moon, SlidersHorizontal, Sun, X } from "lucide-react";
+import {
+  Activity,
+  ArrowUpRight,
+  ChartNoAxesColumn,
+  ChevronDown,
+  ChevronRight,
+  Compass,
+  Grid2X2,
+  Layers2,
+  LayoutDashboard,
+  LayoutPanelLeft,
+  ListFilter,
+  Menu,
+  MessageCircle,
+  Monitor,
+  Moon,
+  PanelsTopLeft,
+  Shapes,
+  SlidersHorizontal,
+  SquareStack,
+  Sun,
+  TextCursorInput,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { Button } from "design-system/components/ui/button";
 import {
   Dialog,
@@ -19,16 +43,75 @@ import {
 } from "design-system/lib/appearance";
 import { AppearanceAdjustments } from "design-system/preview";
 import type { Pair } from "./samples";
-import { navigation, pages, type Page } from "./catalog";
+import { collections, foundations, pages, type Page } from "./catalog";
 import { presets, type Preset } from "./appearance";
-import { Navigate, useMedia } from "./ui";
+import { useMedia } from "./ui";
+import type { LabNavigation } from "./useLabNavigation";
 
-export function Navigation({ page, close }: { page: Page; close?: () => void }) {
-  const navigate = useContext(Navigate);
-  function visit(target: Page) {
-    navigate(target);
+const categoryIcons: Record<string, LucideIcon> = {
+  通用: Shapes,
+  表单: TextCursorInput,
+  导航: Compass,
+  数据展示: ChartNoAxesColumn,
+  反馈: MessageCircle,
+  浮层: SquareStack,
+  布局: LayoutPanelLeft,
+  工作台: PanelsTopLeft,
+  输入与筛选: ListFilter,
+  状态反馈: Activity,
+  表单与设置: SlidersHorizontal,
+};
+
+type NavigationProps = { navigation: LabNavigation; close?: () => void };
+
+function CollectionSwitch({ page, navigate }: Pick<LabNavigation, "page" | "navigate">) {
+  return (
+    <div className="lab-collections" role="group" aria-label="组件类型">
+      {collections.map((key) => (
+        <button
+          type="button"
+          key={key}
+          className="app-control-focus app-touch-target"
+          aria-pressed={page === key}
+          onClick={() => navigate(key)}
+        >
+          {pages[key].label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Navigation({ navigation, close }: NavigationProps) {
+  const { page, expanded, setExpanded, catalog, collection, currentGroup, searching, detail } = navigation;
+  const groupId = useId();
+  const Chevron = expanded ? ChevronDown : ChevronRight;
+  function visit(target: Page, category?: string) {
+    navigation.navigate(target, category);
     close?.();
   }
+  function pageLink(key: Page) {
+    const { icon: Icon, label } = pages[key];
+    return (
+      <button
+        type="button"
+        key={key}
+        aria-current={key === page ? "page" : undefined}
+        className="app-control-focus app-touch-target lab-nav-item"
+        onClick={() => visit(key)}
+      >
+        <Icon aria-hidden />
+        {label}
+      </button>
+    );
+  }
+  const categories = [
+    {
+      title: "",
+      count: catalog.reduce((sum, group) => sum + group.items.length, 0),
+    },
+    ...catalog.map(({ title, items }) => ({ title, count: items.length })),
+  ];
   return (
     <nav className="lab-nav" aria-label="设计系统">
       <button
@@ -55,31 +138,70 @@ export function Navigation({ page, close }: { page: Page; close?: () => void }) 
           <span className="text-[12px] leading-4 font-normal text-muted-foreground">{APP_DISPLAY_NAME}</span>
         </span>
       </button>
-      {navigation.map((group) => (
-        <div key={group.heading} className="grid gap-1">
-          {group.heading && <div className="lab-nav-heading">{group.heading}</div>}
-          {group.pages.map((key) => {
-            const { icon: Icon, label } = pages[key];
-            return (
+      <div className="lab-nav-body">
+        {pageLink("home")}
+        <button
+          type="button"
+          className="app-control-focus app-touch-target lab-nav-item"
+          aria-expanded={expanded}
+          aria-controls={groupId}
+          onClick={() => setExpanded(!expanded)}
+        >
+          <Layers2 aria-hidden />
+          设计基础
+          <Chevron className="ml-auto size-icon-sm" aria-hidden />
+        </button>
+        <div hidden={!expanded} id={groupId} className="lab-foundations">
+          {foundations.map(pageLink)}
+        </div>
+        <div className="lab-collection-nav">
+          <CollectionSwitch page={page} navigate={visit} />
+        </div>
+        {collection && (
+          <div role="group" aria-label="组件分类" className="lab-categories">
+            {categories.map(({ title, count }) => {
+              const Icon = categoryIcons[title] ?? Grid2X2;
+              const active = detail !== "scene" && (!searching || detail !== null) && currentGroup === title;
+              return (
+                <button
+                  type="button"
+                  key={title}
+                  aria-current={active ? "page" : undefined}
+                  className="app-control-focus app-touch-target lab-nav-item"
+                  onClick={() => visit(collection, title)}
+                >
+                  <Icon aria-hidden />
+                  {title || "全部组件"}
+                  <span aria-hidden className="ml-auto text-xs tabular-nums">
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
+            {collection === "compositions" && (
               <button
                 type="button"
-                key={key}
-                aria-current={key === page ? "page" : undefined}
-                className="app-control-focus app-touch-target lab-nav-item"
-                onClick={() => visit(key)}
+                className="app-control-focus app-touch-target lab-nav-item mt-2"
+                aria-current={detail === "scene" ? "page" : undefined}
+                onClick={() => {
+                  navigation.open("scene");
+                  close?.();
+                }}
               >
-                <Icon aria-hidden />
-                {label}
+                <LayoutDashboard aria-hidden />
+                联动预览
+                <ArrowUpRight aria-hidden className="ml-auto size-icon-sm" />
               </button>
-            );
-          })}
-        </div>
-      ))}
+            )}
+          </div>
+        )}
+      </div>
+      {pageLink("compare")}
     </nav>
   );
 }
 
-function MobileNavigation({ page }: { page: Page }) {
+function MobileNavigation({ navigation }: NavigationProps) {
   const [open, setOpen] = useState(false);
   const wide = useMedia("(min-width: 860px)");
   useEffect(() => {
@@ -96,7 +218,7 @@ function MobileNavigation({ page }: { page: Page }) {
       <DialogContent className="lab-nav-dialog">
         <DialogTitle className="sr-only">设计系统导航</DialogTitle>
         <DialogDescription className="sr-only">选择要查看的设计规范或组件示例。</DialogDescription>
-        <Navigation page={page} close={() => setOpen(false)} />
+        <Navigation navigation={navigation} close={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
@@ -109,11 +231,15 @@ interface EditorProps {
   dirty: boolean;
 }
 
-export function PageHeading({ page }: { page: Page }) {
+export function PageHeading({ navigation }: NavigationProps) {
   return (
-    <header className="lab-toolbar">
-      <MobileNavigation page={page} />
-      <h1 className="text-[21px] leading-7 font-semibold tracking-tight">{pages[page].label}</h1>
+    <header className="lab-toolbar" data-collection={navigation.collection}>
+      <MobileNavigation navigation={navigation} />
+      {navigation.collection ? (
+        <CollectionSwitch page={navigation.page} navigate={navigation.navigate} />
+      ) : (
+        <h1 className="text-[21px] leading-7 font-semibold tracking-tight">{pages[navigation.page].label}</h1>
+      )}
     </header>
   );
 }
@@ -234,12 +360,16 @@ function ModePicker({
   // Three separate touch targets fit in the bottom bar but not in a narrow sidebar.
   const touchRail = useMedia("(min-width: 860px) and (pointer: coarse)");
   const modes = [
+    {
+      key: "system",
+      name: hasSystemMode ? "跟随系统" : "跟随宿主",
+      Icon: Monitor,
+    },
     { key: "light", name: "浅色", Icon: Sun },
     { key: "dark", name: "深色", Icon: Moon },
-    { key: "system", name: hasSystemMode ? "跟随系统" : "跟随宿主", Icon: Monitor },
   ] as const;
   if (touchRail) {
-    const current = modes.find(({ key }) => key === settings.scheme) ?? modes[2];
+    const current = modes.find(({ key }) => key === settings.scheme) ?? modes[0];
     return (
       <Select
         value={settings.scheme}

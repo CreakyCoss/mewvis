@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { BookOpen, BookPlus, FileText, Folder, Plus, Star, Users } from "lucide-react";
+import { BookOpen, BookPlus, Folder, Layers, Mountain, NotebookText, Plus, Star, UserRound, Users } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
 import {
   Dialog,
@@ -21,18 +21,51 @@ import {
   type Scope,
 } from "./Controls";
 
+const covers = {
+  design: { Icon: Layers, style: "bg-primary-subtle text-primary" },
+  field: { Icon: Mountain, style: "bg-success-subtle text-success" },
+  reading: { Icon: BookOpen, style: "bg-warning-subtle text-warning" },
+  meeting: { Icon: NotebookText, style: "bg-info-subtle text-info" },
+  folder: { Icon: Folder, style: "bg-muted text-muted-foreground" },
+};
+
 type Library = {
   name: string;
   scope: Exclude<Scope, "all">;
   favorite: boolean;
   documents: number;
+  cover?: keyof typeof covers;
 };
 
 const examples: Library[] = [
-  { name: "产品设计", scope: "team", favorite: true, documents: 24 },
-  { name: "山野手记", scope: "personal", favorite: false, documents: 12 },
-  { name: "阅读摘录", scope: "personal", favorite: true, documents: 8 },
-  { name: "会议纪要", scope: "team", favorite: false, documents: 6 },
+  {
+    name: "产品设计",
+    scope: "team",
+    favorite: true,
+    documents: 24,
+    cover: "design",
+  },
+  {
+    name: "山野手记",
+    scope: "personal",
+    favorite: false,
+    documents: 12,
+    cover: "field",
+  },
+  {
+    name: "阅读摘录",
+    scope: "personal",
+    favorite: true,
+    documents: 8,
+    cover: "reading",
+  },
+  {
+    name: "会议纪要",
+    scope: "team",
+    favorite: false,
+    documents: 6,
+    cover: "meeting",
+  },
 ];
 
 export function useSimulatedSave() {
@@ -206,9 +239,9 @@ export function FormDialog({
   );
 }
 
-export function LibraryScene({ filtersOnly = false }: { filtersOnly?: boolean }) {
+export function LibraryScene({ empty = false }: { empty?: boolean }) {
   const [libraries, setLibraries] = useState(examples);
-  const [filters, setFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState(empty ? { ...initialFilters, query: "未命名" } : initialFilters);
   const [open, setOpen] = useState(false);
   const results = libraries.filter(
     (item) =>
@@ -220,18 +253,13 @@ export function LibraryScene({ filtersOnly = false }: { filtersOnly?: boolean })
   const filtered = filters.query || filters.favorites || filters.scope !== "all" || filters.alphabetical;
   return (
     <div className="proposal-library">
-      {!filtersOnly && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-semibold">
-            <BookOpen aria-hidden className="size-icon-lg text-primary" />
-            知识库
-          </div>
-          <Button onClick={() => setOpen(true)}>
-            <Plus aria-hidden />
-            新建知识库
-          </Button>
-        </div>
-      )}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-body font-semibold">知识库</h2>
+        <Button onClick={() => setOpen(true)}>
+          <Plus aria-hidden />
+          新建知识库
+        </Button>
+      </div>
       <FilterBar value={filters} onChange={setFilters} />
       {results.length ? (
         <>
@@ -247,32 +275,30 @@ export function LibraryScene({ filtersOnly = false }: { filtersOnly?: boolean })
               </button>
             )}
           </div>
-          <ul className="divide-y">
+          <ul className="mt-1 divide-y border-t">
             {results.map((item) => {
               const team = item.scope === "team";
-              const Icon = team ? Users : item.documents ? FileText : Folder;
+              const { Icon, style } = covers[item.cover ?? "folder"];
+              const ScopeIcon = team ? Users : UserRound;
               return (
                 <li key={item.name} className="flex items-center gap-3 py-3 last:pb-0">
-                  <span
-                    className={cn(
-                      "grid size-9 shrink-0 place-items-center rounded-control",
-                      team ? "bg-primary-subtle text-primary" : "bg-muted text-muted-foreground",
-                    )}
-                  >
+                  <span className={cn("grid size-9 shrink-0 place-items-center rounded-control", style)}>
                     <Icon aria-hidden className="size-icon" />
                   </span>
-                  <div className="grid min-w-0 grow gap-0.5">
+                  <div className="proposal-book">
                     <span className="text-label font-medium wrap-anywhere">{item.name}</span>
-                    <span className="text-caption text-muted-foreground">
-                      {team ? "团队" : "个人"} · {item.documents} 篇文档
+                    <span className="proposal-scope">
+                      <ScopeIcon aria-hidden className="size-icon-sm" />
+                      {team ? "团队" : "个人"}
                     </span>
+                    <span className="text-caption text-muted-foreground">{item.documents} 篇文档</span>
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
                     aria-label={"收藏" + item.name}
                     aria-pressed={item.favorite}
-                    className={item.favorite ? "text-primary" : "text-muted-foreground"}
+                    className={item.favorite ? "text-warning" : "text-muted-foreground"}
                     onClick={() =>
                       setLibraries((items) =>
                         items.map((lib) => (lib === item ? { ...lib, favorite: !lib.favorite } : lib)),

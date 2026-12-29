@@ -80,7 +80,7 @@ export function SegmentedControl<T extends string>({
   );
 }
 
-const scopes = { all: "全部", personal: "个人", team: "团队" };
+export const scopes = { all: "全部", personal: "个人", team: "团队" };
 export type Scope = keyof typeof scopes;
 export const initialFilters = { query: "", scope: "all" as Scope, favorites: false, alphabetical: false };
 export type Filters = typeof initialFilters;
@@ -144,8 +144,29 @@ const emptyKinds = {
   error: { icon: CloudOff, title: "暂时无法加载", description: "请检查网络连接后重试。", action: "重新加载" },
 };
 
-export function EmptyState({ kind, onAction }: { kind: keyof typeof emptyKinds; onAction: () => void }) {
+export function EmptyState({
+  kind,
+  onAction,
+  compact = false,
+}: {
+  kind: keyof typeof emptyKinds;
+  onAction: () => void;
+  compact?: boolean;
+}) {
   const { icon: Icon, title, description, action } = emptyKinds[kind];
+  if (compact) {
+    return (
+      <div className="flex items-center gap-3 text-muted-foreground">
+        <Icon aria-hidden className="size-icon-xl shrink-0" />
+        <div className="grid justify-items-start text-label">
+          <span>{title}</span>
+          <Button variant="link" size="xs" className="px-0" onClick={onAction}>
+            {action}
+          </Button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="grid justify-items-center gap-1.5 px-3 py-8 text-center">
       <span className="mb-2 grid size-11 place-items-center rounded-panel bg-muted text-muted-foreground">
