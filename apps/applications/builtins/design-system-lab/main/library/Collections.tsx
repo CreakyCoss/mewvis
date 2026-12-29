@@ -88,7 +88,7 @@ function PageDemo({ compact = false }) {
           </label>
         </Stack>
       )}
-      <div className={(compact ? "h-56" : "h-96") + " w-full overflow-hidden rounded-control border bg-card"}>
+      <div className={(compact ? "h-36" : "h-96") + " w-full overflow-hidden rounded-control border bg-card"}>
         <Page
           header={<PageHeader variant="plain" title="知识库" />}
           aside={

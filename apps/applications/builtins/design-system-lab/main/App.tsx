@@ -12,8 +12,11 @@ import { CopyFeedback, Navigate, useMedia } from "./ui";
 import { Navigation, PageHeading, PreviewTools, Editor } from "./Navigation";
 import { ColorGuide } from "./Colors";
 import { MotionGuide, ShapeGuide, SpacingGuide, TypeGuide } from "./Foundations";
-import { Compare, Overview } from "./Examples";
-import { Components } from "./library/Components";
+import { Toaster } from "design-system/components/ui/sonner";
+import { FoundationOverview } from "./Examples";
+import { ComponentDetail } from "./library/Components";
+import { Browse, FoundationLinks } from "./Browse";
+import { PageTitle } from "./Showcase";
 import { Patterns } from "./patterns/Patterns";
 import "./styles.css";
 
@@ -81,7 +84,17 @@ export default function App() {
   const content = () => {
     switch (page) {
       case "home":
-        return <Overview model={model} mode={mode} pair={pair} />;
+      case "search":
+        return <Browse navigation={navigation} />;
+      case "foundations":
+        return (
+          <>
+            <div className="lab-block">
+              <FoundationLinks navigation={navigation} />
+            </div>
+            <FoundationOverview model={model} mode={mode} pair={pair} />
+          </>
+        );
       case "colors":
         return <ColorGuide pair={pair} mode={mode} />;
       case "type":
@@ -93,11 +106,20 @@ export default function App() {
       case "motion":
         return <MotionGuide samples={samples} />;
       case "components":
-        return <Components navigation={navigation} model={model} mode={mode} />;
+        return navigation.item ? (
+          <>
+            <ComponentDetail key={navigation.item.id} item={navigation.item} />
+            <Toaster theme={mode} position="bottom-center" closeButton richColors duration={2400} />
+          </>
+        ) : (
+          <Browse navigation={navigation} />
+        );
       case "patterns":
+        if (!navigation.pattern) return <Browse navigation={navigation} />;
         return (
           <Patterns
             key={navigation.pattern.id}
+            pattern={navigation.pattern}
             navigation={navigation}
             settings={preview.settings}
             systemMode={host?.appearance?.systemMode ?? host?.theme ?? "light"}
@@ -137,23 +159,14 @@ export default function App() {
                 className="min-w-0 flex-1 overflow-auto overscroll-contain outline-none"
                 style={{ backgroundColor: samples.color.card }}
               >
-                {page === "compare" ? (
-                  <Compare
-                    model={model}
-                    mode={mode}
-                    preview={preview}
-                    pair={pair}
-                    hostMode={draft || host?.appearance ? null : (host?.theme ?? null)}
-                  />
-                ) : (
-                  <AppearanceScope
-                    appearance={appearance}
-                    className="lab-page @container/lab bg-card"
-                    data-collection={navigation.collection}
-                  >
-                    {content()}
-                  </AppearanceScope>
-                )}
+                <AppearanceScope
+                  appearance={appearance}
+                  className="lab-page @container/lab bg-card"
+                  data-pattern={navigation.pattern?.id}
+                >
+                  {navigation.branch === "foundations" && <PageTitle title={pages[page].label} />}
+                  {content()}
+                </AppearanceScope>
               </main>
               {editing && wide && (
                 <AppearanceScope

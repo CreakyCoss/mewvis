@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Shared UI components, hooks, utilities and theme.",
   "exports": {
+    "./catalog": "./catalog/index.ts",
     "./components/*": "./components/*.tsx",
     "./contracts/appearance": {
       "types": "./contracts/appearance.d.ts",
@@ -21,6 +22,7 @@
     "./tokens.css": "./tokens.css"
   },
   "files": [
+    "catalog",
     "components",
     "contracts",
     "hooks",

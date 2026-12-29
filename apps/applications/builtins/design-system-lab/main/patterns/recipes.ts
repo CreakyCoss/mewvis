@@ -23,7 +23,7 @@ export const recipes: Record<Pattern["id"], string> = {
 import { DataList } from "design-system/components/collection/selection-list";
 import { Switch } from "design-system/components/ui/switch";
 
-export function Applications() {
+export const Applications = () => {
   const [apps, setApps] = useState([
     { id: 1, name: "知识库", enabled: true },
     { id: 2, name: "应用工坊", enabled: false },
@@ -50,7 +50,7 @@ export function Applications() {
       {!rows.length && <p role="status">没有匹配的应用</p>}
     </Page>
   );
-}`,
+};`,
   agents: `${browse}
 import { Grid } from "design-system/components/layout/grid";
 import { Card } from "design-system/components/ui/card";
@@ -61,7 +61,7 @@ const agents = [
   { name: "资料研究员", group: "学习" },
 ];
 
-export function Agents() {
+export const Agents = () => {
   const [query, setQuery] = useState("");
   const matches = agents.filter(agent => agent.name.includes(query.trim()));
   return (
@@ -85,7 +85,7 @@ export function Agents() {
       {!matches.length && <p role="status">没有匹配的智能体</p>}
     </Page>
   );
-}`,
+};`,
   appearance: `${page}
 import { SettingsSection } from "design-system/components/layout/settings-section";
 import { Stack } from "design-system/components/layout/stack";
@@ -93,7 +93,7 @@ import { SettingsRow } from "design-system/components/settings-row";
 import { SegmentedControl } from "design-system/components/segmented-control";
 import { Divider } from "design-system/components/ui/separator";
 
-export function Appearance() {
+export const Appearance = () => {
   const [mode, setMode] = useState<"system" | "light" | "dark">("system");
   const [font, setFont] = useState(15);
   return (
@@ -115,13 +115,13 @@ export function Appearance() {
       </Stack>
     </Page>
   );
-}`,
+};`,
   models: `${page}
 import { SplitView, Master, Detail } from "design-system/components/layout/split-view";
 import { Button } from "design-system/components/ui/button";
 import { Input } from "design-system/components/ui/input";
 
-export function Models() {
+export const Models = () => {
   const [rows, setRows] = useState([
     { name: "OpenAI", url: "https://api.openai.com/v1" },
     { name: "Ollama", url: "http://localhost:11434" },
@@ -152,7 +152,7 @@ export function Models() {
       </SplitView>
     </Page>
   );
-}`,
+};`,
   management: `${browse}
 import { DataTable } from "design-system/components/collection/data-table";
 import { StatusBar } from "design-system/components/layout/status-bar";
@@ -161,7 +161,7 @@ import { useSelection } from "design-system/hooks/use-selection";
 
 const items = [{ id: 1, name: "产品设计规范" }, { id: 2, name: "访谈记录" }];
 
-export function ManagementPage() {
+export const ManagementPage = () => {
   const [query, setQuery] = useState("");
   const rows = items.filter(item => item.name.includes(query.trim()));
   const selection = useSelection({ visibleKeys: rows.map(item => item.id) });
@@ -182,14 +182,14 @@ export function ManagementPage() {
         columns={[{ id: "name", title: "名称", cell: row => row.name }]} />
     </Page>
   );
-}`,
+};`,
   settings: `${page}
 import { Tabs, TabsList, TabsContent, TabsTrigger } from "design-system/components/ui/tabs";
 import { SettingsRow } from "design-system/components/settings-row";
 import { Input } from "design-system/components/ui/input";
 import { Switch } from "design-system/components/ui/switch";
 
-export function PreferencesPage() {
+export const PreferencesPage = () => {
   const [name, setName] = useState("项目文档");
   const [digest, setDigest] = useState(true);
   return (
@@ -210,7 +210,7 @@ export function PreferencesPage() {
       </Tabs>
     </Page>
   );
-}`,
+};`,
   detail: `import { useState } from "react";
 import { Descriptions } from "design-system/components/descriptions";
 import { InlineEdit } from "design-system/components/inline-edit";
@@ -218,7 +218,7 @@ import { Page } from "design-system/components/layout/page-layout";
 import { Section } from "design-system/components/layout/section";
 import { PageHeader } from "design-system/components/page-header";
 
-export function ResourceDetail() {
+export const ResourceDetail = () => {
   const [note, setNote] = useState("团队共享的设计规范。");
   return (
     <Page width="standard"
@@ -236,7 +236,7 @@ export function ResourceDetail() {
       </Section>
     </Page>
   );
-}`,
+};`,
   files: `import { useState } from "react";
 import { FilePreview } from "design-system/components/file-preview";
 import { FileUpload } from "design-system/components/file-upload";
@@ -245,7 +245,7 @@ import { PageHeader } from "design-system/components/page-header";
 import { Stack } from "design-system/components/layout/stack";
 import { SearchInput } from "design-system/components/search-input";
 
-export function FileManager() {
+export const FileManager = () => {
   const [files, setFiles] = useState<File[]>([]);
   const [query, setQuery] = useState("");
   const rows = files.filter(file => file.name.includes(query.trim()));
@@ -262,7 +262,7 @@ export function FileManager() {
       </Stack>
     </Page>
   );
-}`,
+};`,
   split: `import { Page } from "design-system/components/layout/page-layout";
 import { PageHeader } from "design-system/components/page-header";
 import { Form } from "design-system/components/form";
@@ -272,23 +272,23 @@ import { Input } from "design-system/components/ui/input";
 import { ConfirmDialog } from "design-system/components/confirm-dialog";
 ${common}
 
-export function SplitEditorPage() {
+export const SplitEditorPage = () => {
   const [rows, setRows] = useState(items);
   const [current, setCurrent] = useState(items[0]!);
   const [name, setName] = useState(current.name);
   const [pane, setPane] = useState<"master" | "detail">("master");
   const [leave, setLeave] = useState<(() => void) | null>(null);
 
-  function request(action: () => void) {
+  const request = (action: () => void) => {
     if (name === current.name) action();
     else setLeave(() => action);
-  }
-  function save() {
+  };
+  const save = () => {
     const next = { ...current, name: name.trim() };
     setRows(rows.map(row => row.id === next.id ? next : row));
     setCurrent(next);
     setName(next.name);
-  }
+  };
 
   const master = rows.map(row => (
     <Button key={row.id} variant={row.id === current.id ? "secondary" : "ghost"}
@@ -322,5 +322,5 @@ export function SplitEditorPage() {
         }} />
     </Page>
   );
-}`,
+};`,
 };

@@ -1,0 +1,113 @@
+@layer components {
+  .lab-title {
+    @apply mb-5 flex flex-wrap items-center justify-between gap-2.5;
+  }
+  .lab-title h1 {
+    @apply text-[22px] leading-8 font-semibold tracking-tight;
+  }
+  .lab-page .lab-title code {
+    @apply text-sm wrap-anywhere;
+  }
+  .lab-block {
+    @apply mb-6 last:mb-0;
+  }
+  .lab-block .lab-section-heading {
+    @apply mb-2.5;
+  }
+  .lab-block h2 {
+    @apply text-[16px];
+  }
+  .lab-block .lab-link,
+  .lab-title .lab-link,
+  .pattern-caption .lab-link {
+    @apply gap-1.5 text-[13px] font-medium text-primary hover:underline;
+  }
+  .lab-block .lab-link svg,
+  .pattern-caption .lab-link svg {
+    @apply size-3.5;
+  }
+  .lab-foundation-links {
+    @apply flex flex-wrap gap-2;
+  }
+  .lab-foundation-links button {
+    @apply inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-control border bg-card px-2.5 text-[13px]
+      text-muted-foreground hover:border-primary-border hover:text-primary;
+  }
+  .lab-foundation-links svg {
+    @apply size-3.5;
+  }
+  .lab-mini-window {
+    @apply grid w-full max-w-60 gap-2 rounded-lg border bg-card px-3 py-2.5;
+  }
+  .lab-mini-row {
+    @apply flex h-3 items-center gap-2;
+  }
+  .lab-mini-window :is(b, em, i) {
+    @apply block h-1.5 rounded-full bg-border;
+  }
+  .lab-mini-window b {
+    width: 38%;
+  }
+  .lab-mini-window em {
+    @apply ml-auto h-2.5 w-1/4 border bg-surface;
+  }
+  .lab-mini-window i {
+    @apply ml-auto h-2.5 w-5 bg-primary/70;
+  }
+  .lab-mini-row:first-child b {
+    @apply w-1/4 bg-foreground/40;
+  }
+  .lab-mini-row span {
+    @apply size-2.5 rounded bg-primary/25;
+  }
+  .lab-mini-row:nth-child(3) b {
+    width: 28%;
+  }
+  .lab-mini-row:nth-child(3) i {
+    @apply bg-border;
+  }
+  .lab-mini-grid,
+  .lab-mini-split {
+    @apply grid h-[52px] grid-cols-3 gap-2;
+  }
+  .lab-mini-grid span,
+  .lab-mini-split > div {
+    @apply flex flex-col justify-center gap-1.5 rounded border bg-background px-2;
+  }
+  .lab-mini-grid span::before,
+  .lab-mini-grid span::after {
+    @apply block size-3 rounded-full bg-primary/30;
+    content: "";
+  }
+  .lab-mini-grid span::after {
+    @apply h-1 w-2/3 bg-border;
+  }
+  .lab-mini-split > div:last-child {
+    grid-column: span 2;
+  }
+  .lab-mini-split b {
+    width: 70%;
+  }
+  .lab-mini-split em {
+    width: 100%;
+  }
+  .lab-mini-window[data-scene="detail"] .lab-mini-split > div:first-child {
+    order: 1;
+  }
+  .lab-mini-window[data-scene="files"] .lab-mini-split > div:first-child b:nth-child(2) {
+    @apply ml-2 bg-primary/50;
+  }
+  @container lab (max-width: 540px) {
+    .lab-title h1 {
+      font-size: 20px;
+    }
+    .lab-block {
+      margin-bottom: 1rem;
+    }
+  }
+  @media (pointer: coarse) {
+    .lab-foundation-links button {
+      min-height: var(--touch-target);
+    }
+  }
+}

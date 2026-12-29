@@ -121,11 +121,11 @@ const appearance = resolveAppearance({
 - 旧版客户端在该键下保存原始配置，更早的版本只保存 `theme` 的明暗值。首次读取时，只有配置库中还没有外观记录才会导入旧值。新缓存带有 `settings` 和 `updatedAt`，不会导入其他数据目录。
 - 点击「应用样式」后，工作台等待配置库写入成功再更新全局样式和缓存。缓存写入失败不影响本次保存。读取配置库失败时，界面保留当前样式，可在外观页点「重新读取」。
 
-`apps/client/src/workbench/appearance/` 管理系统明暗监听、窗口同步与根节点覆盖值。连接到同一后端的窗口通过 `appearance_settings_changed` 事件更新，重连后重新读取配置。如果本页仍有不同的草稿，可选择「载入新样式」或继续应用当前修改。普通应用接收公共主题变量。内置设计系统还可[读取已应用的外观](../apps/ui.md#内置设计系统的只读外观)，用于明暗对照。外观页和设计系统各自保留试调参数、预览场景和示例内容。
+`apps/client/src/workbench/appearance/` 管理系统明暗监听、窗口同步与根节点覆盖值。连接到同一后端的窗口通过 `appearance_settings_changed` 事件更新，重连后重新读取配置。如果本页仍有不同的草稿，可选择「载入新样式」或继续应用当前修改。普通应用接收公共主题变量。内置设计系统还可[读取已应用的外观](../apps/ui.md#内置设计系统的只读外观)，用于在应用内切换预览模式。外观页和设计系统各自保留试调参数、预览场景和示例内容。
 
 ## 组件、页面范例与业务边界
 
-查找组件时按用途分类。参考 [Ant Design 组件总览](https://ant.design/components/overview-cn/) 的功能分组，结合工作台高频的对话框、侧滑面板和菜单，采用通用、布局、AI Elements、导航、数据录入、数据展示、反馈和浮层八类。一个模块只登记在一类，其他入口通过搜索关键词和相关组件互相连接。
+查找组件时按用途分类。参考 [Ant Design 组件总览](https://ant.design/components/overview-cn/) 的功能分组，结合工作台高频的对话框、侧滑面板和菜单，采用通用、布局、AI Elements、导航、数据录入、数据展示、反馈和浮层八类。一个模块只登记在一类。全局搜索会匹配名称、导入路径、关键词和适用场景。
 
 组合是实现手段。可以直接导入、独立完成一项交互的控件都列在「组件」。参考 shadcn/ui 的 [Components](https://ui.shadcn.com/docs/components)、[Blocks](https://ui.shadcn.com/blocks) 和 [Data Table 指南](https://ui.shadcn.com/docs/components/base/data-table)，多个控件协作完成的任务放在「页面范例」，并附带可复制的 TSX。应用可以从范例开始删改，也可以只选用需要的部件。
 
@@ -137,6 +137,7 @@ const appearance = resolveAppearance({
 | `design-system/components/ai-elements/` | 可独立使用的 AI 交互 | `ModelSelector`、`PromptInput`、`Message`、`Tool`、`Sources` |
 | `design-system/components/collection/` | 结构化展示和操作一组数据 | `CollectionToolbar`、`DataTable`、`DataList`、`Tree`、`VirtualList` |
 | `design-system/hooks/` | 可以脱离外观使用的交互状态 | `useSelection` |
+| `design-system/catalog` | 组件说明、搜索与 TSX 示例，支持程序读取 | `findSample`、`filterSamples`、`getComponentCatalog` |
 | 设计系统应用的 `main/patterns/` | 可运行的页面示例和精简用法 | 管理列表、卡片浏览、分组设置、主从编辑和五个进阶范例 |
 
 公共模块只依赖通用类型、内容插槽和回调。主题变量定义在 `tokens.css`。数据请求、权限、字段校验和具体业务动作归调用方。需要接入现有会话时，页面从 SDK 取得数据并绑定操作。宿主与子应用可以只复用部分控件，或保留自己的界面。
@@ -236,9 +237,22 @@ function ComposerModel() {
 
 ### 开发预览与检查
 
-在应用列表打开内置[设计系统](../apps/builtins/design-system-lab.md)，可以查看实际计算的变量值、复制组件示例，或用同一份笔记比较两种明暗模式。应用和开发预览共用 `design-system/preview` 的试调控件及示例数据模型。
+在应用列表打开内置[设计系统](../apps/builtins/design-system-lab.md)，可以查看实际计算的变量值、复制组件示例，或在「全部基础」用同一份笔记切换浅色和深色。应用和开发预览共用 `design-system/preview` 的试调控件及示例数据模型。
 
-新增模块时，在 `apps/applications/builtins/design-system-lab/main/library/catalog.ts` 登记中英文名称、搜索关键词与用法，在对应分组加入可操作示例。新增页面范例时，登记 `main/patterns/catalog.ts` 并补充 `recipes.ts`。运行 `pnpm --filter @mewvis/design-system-lab test` 递归核对目录，检查重名，并把每段用法作为独立 TSX 模块做类型检查。
+组件目录随 `design-system` 发布。应用、文档工具和设计 Agent 可以直接导入 `design-system/catalog`，无需启动实验室、挂载 React 或连接 SDK。
+
+```ts
+import { findSample, getComponentCatalog } from "design-system/catalog"
+
+const catalog = getComponentCatalog()
+const pageHeader = findSample("page-header")
+```
+
+`getComponentCatalog()` 返回可序列化的 `schemaVersion` 和 `components`。每项包含标识、分类、中英文名称、导入路径、关键词、用途摘要 `summary`、适用场景 `whenToUse`、选型边界 `avoidWhen`、操作建议 `guidance` 和示例 `example.title`、`example.code`。查找旧名称时，`findSample("model-picker")` 会返回现有的 `ModelSelector` 条目。
+
+新增模块时，在 `packages/design-system/catalog/entries.ts` 或 `ai-elements.ts` 登记名称、关键词与箭头函数示例，在 `descriptions.ts` 补齐说明。在 `apps/applications/builtins/design-system-lab/main/library/` 加入可操作预览。页面范例在应用的 `main/patterns/catalog.ts` 登记，精简用法放在 `recipes.ts`。拆解视图根据当前可见的 `data-slot` 标出组件，直接读取共享目录里的说明。
+
+运行 `pnpm --filter @mewvis/design-system-lab test` 递归核对目录，检查重名，并把每段用法作为独立 TSX 模块做类型检查。
 
 在仓库根目录执行 `pnpm --filter client dev:appearance`，浏览器会打开 `/scripts/docs/appearance.html`。已有客户端开发服务时，可以直接打开此路径。预览提供明暗对照、新建笔记、知识库、对话和基础组件。可用“海蓝 + 宽松”检查 40 px 控件和海蓝焦点环，切换深色宿主后确认浅色预览仍保持浅色。
 

@@ -1,24 +1,60 @@
 import { useState } from "react";
-import { BookOpen } from "lucide-react";
+import { Plus } from "lucide-react";
 import { AppearanceScope } from "design-system/components/appearance-scope";
 import { Markdown } from "design-system/components/markdown";
 import { PageHeader } from "design-system/components/page-header";
 import { SegmentedControl } from "design-system/components/segmented-control";
+import { SettingsRow } from "design-system/components/settings-row";
+import { Switch } from "design-system/components/ui/switch";
 import { Button } from "design-system/components/ui/button";
 import { defaultAppearance, resolveAppearance } from "design-system/lib/appearance";
 
-function Header() {
-  const [variant, setVariant] = useState<"plain" | "bordered" | "soft">("bordered");
+export function Header({ actions = true, toolbar = true }) {
+  const [drafts, setDrafts] = useState(3);
+  const [view, setView] = useState<"all" | "published" | "drafts">("all");
+  const counts = { all: 12 + drafts, published: 12, drafts };
+  const addDraft = () => {
+    setDrafts((count) => count + 1);
+    if (toolbar) setView("drafts");
+  };
   return (
-    <div className="grid w-full gap-3">
-      <SegmentedControl
-        size="sm"
-        label="页头背景"
-        options={{ plain: "透明", bordered: "分隔线", soft: "浅底" }}
-        value={variant}
-        onChange={setVariant}
+    <div className="w-full overflow-hidden rounded-panel border bg-card">
+      <PageHeader
+        title="我的笔记"
+        description={"共 " + counts[toolbar ? view : "all"] + " 篇笔记"}
+        actions={
+          actions && (
+            <Button onClick={addDraft}>
+              <Plus aria-hidden />
+              新建草稿
+            </Button>
+          )
+        }
+        toolbar={
+          toolbar && (
+            <SegmentedControl
+              label="笔记状态"
+              options={{ all: "全部", published: "已发布", drafts: "草稿" }}
+              value={view}
+              onChange={setView}
+            />
+          )
+        }
       />
-      <PageHeader icon={<BookOpen />} title="知识库" description="管理笔记与文档" variant={variant} />
+    </div>
+  );
+}
+
+export function AutoSave({ disabled = false }) {
+  const [autoSave, setAutoSave] = useState(true);
+  return (
+    <div className="w-full rounded-panel border bg-card px-inset">
+      <SettingsRow
+        title="自动保存草稿"
+        description={autoSave ? "开启后，停止输入 2 秒就会自动保存。" : "关闭后，需要手动保存草稿。"}
+      >
+        {(control) => <Switch {...control} disabled={disabled} checked={autoSave} onCheckedChange={setAutoSave} />}
+      </SettingsRow>
     </div>
   );
 }

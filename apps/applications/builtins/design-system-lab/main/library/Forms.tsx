@@ -173,9 +173,10 @@ export const forms = {
     </RadioGroup>
   ),
   switch: (
-    <Label className="flex-wrap">
-      <Switch defaultChecked /> 自动保存
-    </Label>
+    <div className="flex gap-3">
+      <Switch defaultChecked aria-label="开启" />
+      <Switch aria-label="关闭" />
+    </div>
   ),
   slider: <Scale />,
   select: (

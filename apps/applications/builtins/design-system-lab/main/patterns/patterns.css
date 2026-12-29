@@ -1,23 +1,66 @@
 @layer components {
-  .lab-page[data-collection="patterns"] {
+  .lab-page[data-pattern] {
     height: 100%;
-    padding: 0;
+    padding-bottom: var(--lab-inset);
   }
   .patterns {
     @apply flex h-full min-w-0 flex-col;
   }
-  .patterns .library-toolbar {
-    @apply min-h-14 shrink-0 flex-wrap border-b px-inset py-2;
+  .patterns .lab-title {
+    @apply mb-4 shrink-0;
   }
   .pattern-tools {
-    @apply ms-auto flex min-w-0 items-center gap-2;
+    @apply ms-auto flex min-w-0 flex-wrap items-center gap-2;
+  }
+  .pattern-preview:not([hidden]) {
+    @apply flex min-h-0 min-w-0 flex-1 flex-col;
+  }
+  .pattern-stage {
+    @apply flex min-h-[24rem] min-w-0 flex-1 flex-col overflow-clip rounded-panel border bg-card;
+  }
+  .pattern-stage[data-inspecting] {
+    @apply cursor-crosshair rounded-b-none;
   }
   .pattern-frame {
-    @apply min-h-[24rem] min-w-0 flex-1 bg-card;
+    @apply min-h-0 min-w-0 flex-1;
     container: pattern / inline-size;
   }
-  .patterns > .library-source {
-    @apply m-inset;
+  .pattern-frame [data-inspected] {
+    outline: 2px dashed var(--primary);
+    outline-offset: -2px;
+  }
+  .pattern-frame [data-inspected]:is([data-slot="input"], [data-slot="switch"], [data-slot="segmented-control"]) {
+    outline-offset: 3px;
+  }
+  .pattern-parts,
+  .pattern-caption {
+    @apply flex shrink-0 flex-wrap items-center gap-2 text-[13px] text-muted-foreground;
+  }
+  .pattern-parts {
+    border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+    @apply border border-t-0 px-4 py-3;
+  }
+  .pattern-parts :is(button, span) {
+    @apply inline-flex items-center gap-1.5;
+  }
+  .pattern-parts span {
+    @apply mr-2;
+  }
+  .pattern-parts svg {
+    @apply size-3.5;
+  }
+  .pattern-parts button {
+    @apply min-h-8 cursor-pointer rounded-control border bg-card px-2.5 hover:text-foreground
+      aria-pressed:border-primary-border aria-pressed:bg-primary-subtle aria-pressed:font-medium aria-pressed:text-primary;
+  }
+  .pattern-caption {
+    @apply mt-3 justify-between;
+  }
+  .pattern-insight {
+    @apply mt-4 grid shrink-0 gap-1 text-sm leading-relaxed;
+  }
+  .pattern-insight p {
+    @apply text-muted-foreground;
   }
   .browse-count {
     @apply inline-block min-w-5 rounded-tag bg-muted px-1 text-center text-caption font-medium text-muted-foreground tabular-nums;
@@ -137,12 +180,6 @@
 .pattern-frame [data-slot="page-header"]:has(.browse-filters) [data-slot="page-header-toolbar"] {
   padding-bottom: 0;
 }
-@media (min-width: 860px) {
-  .patterns .library-toolbar {
-    padding-top: max(0.5rem, calc(var(--lab-drag) + 4px));
-    padding-right: max(var(--space-inset), var(--lab-window-space));
-  }
-}
 @container page (width < 31.25rem) {
   .pattern-date {
     display: none;
@@ -191,13 +228,14 @@
     display: none;
   }
 }
-@container lab (max-width: 520px) {
-  .patterns .library-toolbar {
-    padding-inline: 0.75rem;
-    gap: 6px;
+@media (max-width: 480px) {
+  .lab-page[data-pattern] {
+    padding-inline: 12px;
   }
-  .patterns > .library-source {
-    margin: 0.75rem;
+}
+@container lab (max-width: 520px) {
+  .pattern-parts button svg {
+    display: none;
   }
   .pattern-tools {
     gap: 2px;

@@ -1,6 +1,6 @@
 import { sample } from "./sample.ts";
-import { aiSections } from "./ai-elements/catalog.ts";
-export { aiSections };
+import { aiSections } from "./ai-elements.ts";
+import { pageHeaderSample, switchSample } from "./configurable.ts";
 
 const react = 'import { useState } from "react";';
 const reactButton = react + '\nimport { Button } from "design-system/components/ui/button";';
@@ -37,7 +37,6 @@ export const layoutSections = [
         {
           directory: "layout/",
           keywords: "区域 上下 左右 右栏 顶部通栏 拖拽 留白 内边距 padding margin gap 布局",
-          hint: "由父容器安排区域。Pane 统一内边距，scroll 开启局部滚动。画布或自带滚动的组件可以用 inset={false} 贴边放置。",
           extra: `import { useState } from "react";
 import { Stack } from "design-system/components/layout/stack";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "design-system/components/ui/resizable";`,
@@ -74,7 +73,6 @@ const body = <Pane scroll className="flex-1">放入表格、表单或任意内�
         {
           directory: "layout/",
           keywords: "水平 垂直 Space 间距",
-          hint: "纵向组织内容，横向排列操作。横排空间不足会自动换行。",
           extra: 'import { Button } from "design-system/components/ui/button";',
         },
       ),
@@ -90,7 +88,6 @@ const body = <Pane scroll className="flex-1">放入表格、表单或任意内�
         {
           directory: "layout/",
           keywords: "行 列 弹性 布局 自适应 对齐 inline-flex",
-          hint: "适合一部分内容占据剩余宽度、两端保持固定的行。默认横排、无间距，按需设置 wrap 或 inline。",
         },
       ),
       sample(
@@ -105,7 +102,6 @@ const body = <Pane scroll className="flex-1">放入表格、表单或任意内�
         {
           directory: "layout/",
           keywords: "Grid 栅格 卡片 自动换行",
-          hint: "columns 是列数上限。stretch={false} 可以让筛选后的卡片保持原宽。",
         },
       ),
       sample(
@@ -118,7 +114,6 @@ const body = <Pane scroll className="flex-1">放入表格、表单或任意内�
         {
           directory: "layout/",
           keywords: "容器 限宽 居中 页面边距",
-          hint: "阅读、常规和全宽三档。嵌套时可用 inset={false} 去掉重复的边距。",
         },
       ),
       sample("separator", "分割线", "Divider", '<Divider orientation="horizontal" />', {
@@ -144,7 +139,6 @@ const body = <Pane scroll className="flex-1">放入表格、表单或任意内�
 </ResizablePanelGroup>`,
         {
           keywords: "可调整 分栏 拖动 拉伸",
-          hint: "需要手动调节各区域宽度时使用。用鼠标拖动分隔条，或聚焦后按方向键调整。",
         },
       ),
       sample(
@@ -186,7 +180,6 @@ const body = <Pane scroll className="flex-1">放入表格、表单或任意内�
 import { Section } from "design-system/components/layout/section";
 import { StatusBar } from "design-system/components/layout/status-bar";`,
           keywords: "PageLayout CollectionPage 页头 页脚 滚动 宽度 工作台 详情 属性侧栏",
-          hint: '默认对齐页头、正文和可选底栏。inset={false} 适用于铺满区域的画布。aside 用于属性或辅助说明，宽度不足时跟在正文后面。嵌入主从视图时用 scroll="child"。',
         },
       ),
       sample(
@@ -210,7 +203,6 @@ import { StatusBar } from "design-system/components/layout/status-bar";`,
           setup:
             'const [pane, setPane] = useState<"master" | "detail">("master");\nconst [current, setCurrent] = useState("草稿");',
           keywords: "主从编辑 Master Detail 详情 双栏 工作台 编辑 响应式",
-          hint: "Master 与 Detail 可分别设置内容和间距。短列表使用 compact 尺寸。窄容器一次只显示一侧，返回时保留原来的滚动位置。",
         },
       ),
     ],
@@ -243,7 +235,6 @@ const catalog = [
           setup: "const [saving, setSaving] = useState(false);",
           extra: react,
           keywords: "主操作 图标 禁用 焦点 加载按钮 LoadingButton 等待 保存 提交 重试 操作",
-          hint: "用 loading 显示进度并阻止重复点击。默认保留按钮文字，也可以用 loadingText 指定加载时的文字。",
         },
       ),
       sample(
@@ -255,7 +246,7 @@ const catalog = [
   <ButtonGroupSeparator />
   <Button variant="outline">导出</Button>
 </ButtonGroup>`,
-        { extra: 'import { Button } from "design-system/components/ui/button";' },
+        { keywords: "组合按钮 并列操作", extra: 'import { Button } from "design-system/components/ui/button";' },
       ),
       sample("toggle", "切换按钮", "Toggle", '<Toggle aria-label="收藏笔记" variant="outline">收藏</Toggle>', {
         keywords: "开关 选中",
@@ -303,10 +294,7 @@ const catalog = [
     id: "navigation",
     title: "导航",
     items: [
-      sample("page-header", "页头", "PageHeader", '<PageHeader title="知识库" description="管理笔记与文档" />', {
-        directory: "",
-        keywords: "页面标题 头部",
-      }),
+      pageHeaderSample(),
       sample(
         "toolbar",
         "工具栏",
@@ -319,7 +307,6 @@ const catalog = [
         {
           directory: "layout/",
           keywords: "快捷操作 编辑 键盘 导航",
-          hint: "用 children 和 end 排列筛选与搜索。传 actions 时可用方向键切换命令，次要操作放进 more 菜单。",
           extra: 'import { useState } from "react";',
           setup: "const [pinned, setPinned] = useState(false);",
         },
@@ -361,6 +348,7 @@ const catalog = [
     <PaginationItem><PaginationLink href="?page=2">2</PaginationLink></PaginationItem>
   </PaginationContent>
 </Pagination>`,
+        { keywords: "页码 翻页 上一页 下一页" },
       ),
       sample(
         "navigation-menu",
@@ -371,6 +359,7 @@ const catalog = [
     <NavigationMenuItem><NavigationMenuLink href="/notes">笔记</NavigationMenuLink></NavigationMenuItem>
   </NavigationMenuList>
 </NavigationMenu>`,
+        { keywords: "入口 导航链接 站点" },
       ),
       sample(
         "menubar",
@@ -382,6 +371,7 @@ const catalog = [
     <MenubarContent><MenubarItem>新建笔记</MenubarItem></MenubarContent>
   </MenubarMenu>
 </Menubar>`,
+        { keywords: "命令 顶部菜单" },
       ),
       sample(
         "sidebar",
@@ -430,7 +420,6 @@ const catalog = [
           extra: react + '\nimport { Switch } from "design-system/components/ui/switch";',
           setup: "const [enabled, setEnabled] = useState(true);",
           keywords: "设置项 开关 表单 偏好",
-          hint: "通过参数将标题和说明关联到右侧的开关、输入框或选择器。依赖项不可用时说明启用条件。",
         },
       ),
       sample(
@@ -451,7 +440,6 @@ const catalog = [
 import { Input } from "design-system/components/ui/input";
 import { Switch } from "design-system/components/ui/switch";`,
           keywords: "分组设置 偏好 设置页 SettingsPage 表单 字段",
-          hint: "让同组设置共享控件宽度。响应式设置项在窄屏换行，大型控件可用 stacked 纵向排列。",
         },
       ),
       sample(
@@ -466,7 +454,6 @@ import { Switch } from "design-system/components/ui/switch";`,
         {
           directory: "",
           keywords: "校验 保存 提交 表单操作 FormActions",
-          hint: "表单正文独立滚动，底部显示状态与操作。支持 Ctrl / ⌘ + Enter 提交，短表单可开启 submitOnEnter。",
           extra: `import { useState } from "react";
 import { Input } from "design-system/components/ui/input";`,
           setup: `const [saved, setSaved] = useState("项目笔记");
@@ -480,13 +467,17 @@ const [title, setTitle] = useState(saved);`,
         "search-input",
         "搜索框",
         "SearchInput",
-        '<SearchInput label="搜索项目" value={query} onChange={setQuery} />',
+        `<div>
+  <SearchInput label="搜索项目" value={query} onChange={setQuery} />
+  <p aria-live="polite">{matches.join("、") || "没有匹配的项目"}</p>
+</div>`,
         {
           directory: "",
           extra: react,
-          setup: 'const [query, setQuery] = useState("");',
+          setup: `const [query, setQuery] = useState("");
+const projects = ["设计手册", "交互原型", "设计周报"];
+const matches = projects.filter((name) => name.includes(query.trim()));`,
           keywords: "查找 搜索 筛选 清空",
-          hint: "按 Esc 或点击清除按钮清空输入，焦点留在搜索框中。",
         },
       ),
       sample(
@@ -505,7 +496,6 @@ const [title, setTitle] = useState(saved);`,
           extra: react,
           setup: 'const [value, setValue] = useState<"all" | "read">("all");',
           keywords: "单选 分段器 选项切换 紧凑 PreviewChoices",
-          hint: '用方向键在互斥选项间切换。工具栏可以用 size="sm" 缩小间距，空间不足时选项会换行。',
         },
       ),
       sample(
@@ -517,7 +507,6 @@ const [title, setTitle] = useState(saved);`,
         {
           directory: "",
           keywords: "重命名 编辑 单行",
-          hint: "Enter 保存，Esc 撤销。校验不通过或异步保存失败时保留输入。",
           extra: 'import { useState } from "react";',
           setup: 'const [name, setName] = useState("项目手册");',
         },
@@ -533,7 +522,6 @@ const [title, setTitle] = useState(saved);`,
         {
           directory: "",
           keywords: "数值 步进器 加减 数量",
-          hint: "支持按钮步进、键盘输入和范围约束。清空时值为 null，便于区分空值和零。",
           extra: 'import { useState } from "react";',
           setup: "const [count, setCount] = useState<number | null>(3);",
         },
@@ -576,7 +564,7 @@ const [title, setTitle] = useState(saved);`,
 </RadioGroup>`,
         { keywords: "单选框" },
       ),
-      sample("switch", "开关", "Switch", '<Switch aria-label="自动保存" defaultChecked />'),
+      switchSample(),
       sample("slider", "滑块", "Slider", '<Slider aria-label="缩放" defaultValue={[80]} max={150} step={5} />', {
         keywords: "滑动条 范围",
       }),
@@ -641,7 +629,6 @@ const [title, setTitle] = useState(saved);`,
         {
           directory: "",
           keywords: "多项 搜索 标签",
-          hint: "按显示名称搜索，返回稳定的选项值。键盘可逐项移除已选标签。",
           extra: 'import { useState } from "react";',
           setup: 'const [tags, setTags] = useState(["design"]);',
         },
@@ -658,7 +645,6 @@ const [title, setTitle] = useState(saved);`,
         {
           directory: "",
           keywords: "日期 日历 弹出选择",
-          hint: "以设备本地日期选取单日。再次点击选中的日期可清空。",
           extra: 'import { useState } from "react";',
           setup: "const [date, setDate] = useState<Date>();",
         },
@@ -672,7 +658,6 @@ const [title, setTitle] = useState(saved);`,
         {
           directory: "",
           keywords: "时间 时分 预约 提醒",
-          hint: "按固定间隔提供可选时段，值为 24 小时制 HH:mm。需要任意时间时使用 Input 的 time 类型。",
           extra: 'import { useState } from "react";',
           setup: 'const [time, setTime] = useState("09:00");',
         },
@@ -685,7 +670,6 @@ const [title, setTitle] = useState(saved);`,
         {
           directory: "",
           keywords: "目录 文件夹 层级 单选",
-          hint: "适合嵌套分类或目录。打开时展开当前路径，选中后关闭并回到触发器。",
           extra: 'import { useState } from "react";',
           setup: `const [folder, setFolder] = useState("design");
 const nodes = [
@@ -708,7 +692,6 @@ const nodes = [
         {
           directory: "",
           keywords: "Upload Dropzone 拖拽 拖放 选择文件",
-          hint: "选择和拖放使用同一套校验。组件只返回本地 File 对象，上传请求和存储由调用方处理。",
           extra: 'import { useState } from "react";',
           setup: "const [files, setFiles] = useState<File[]>([]);",
         },
@@ -729,7 +712,6 @@ const nodes = [
         {
           directory: "layout/",
           keywords: "表单 分区 设置 FormSection",
-          hint: "用标题、说明和可选的操作组织一组内容。可以直接放进页面或表单。",
         },
       ),
       sample(
@@ -769,7 +751,6 @@ const nodes = [
         {
           directory: "",
           keywords: "详情 属性 元数据 描述列表 键值对",
-          hint: "适合只读信息。正文使用自适应多列，侧栏可以用 rows 对齐名称和值。",
         },
       ),
       sample(
@@ -795,6 +776,7 @@ const nodes = [
   </CardHeader>
   <CardContent>12 篇笔记</CardContent>
 </Card>`,
+        { keywords: "封面 摘要 内容卡片" },
       ),
       sample(
         "table",
@@ -808,6 +790,7 @@ const nodes = [
     <TableRow><TableCell>行程</TableCell><TableCell>12</TableCell></TableRow>
   </TableBody>
 </Table>`,
+        { keywords: "行列 表头 单元格" },
       ),
       sample(
         "collection-toolbar",
@@ -823,7 +806,6 @@ const nodes = [
           extra: reactButton + '\nimport { SearchInput } from "design-system/components/search-input";',
           setup: 'const [query, setQuery] = useState("");',
           keywords: "FilterBar 筛选栏 工具条 搜索 过滤 列表",
-          hint: "将搜索、筛选和视图操作放在一起。可用宽度不足时，搜索框单独占一行。",
         },
       ),
       sample(
@@ -847,7 +829,6 @@ const [sort, setSort] = useState<TableSort>({ column: "count", direction: "ascen
 const direction = sort.direction === "ascending" ? 1 : -1;
 const ordered = [...rows].sort((a, b) => (a.count - b.count) * direction);`,
           keywords: "排序 选择 数据表 批量 列 行 多选 useSelection",
-          hint: "点击列名排序。表头复选框只选择当前结果，排序和数据来源由调用页面控制。",
         },
       ),
       sample(
@@ -862,7 +843,6 @@ const ordered = [...rows].sort((a, b) => (a.count - b.count) * direction);`,
           extra: selectionImport,
           setup: selectionSetup,
           keywords: "SelectionList 选择列表 多选 批量 列表项 行操作 useSelection",
-          hint: "省略 selection 可以展示普通列表。传入选择状态和行名称后，勾选与行操作各有独立焦点。",
         },
       ),
       sample(
@@ -873,7 +853,6 @@ const ordered = [...rows].sort((a, b) => (a.count - b.count) * direction);`,
         {
           directory: "collection/",
           keywords: "目录树 树形控件 层级 文件夹",
-          hint: "上下键移动，左右键展开或收起，Enter 或空格选中。每个节点需要全树唯一的 id。",
           extra: 'import { useState } from "react";',
           setup: `const [folder, setFolder] = useState("design");
 const nodes = [
@@ -894,14 +873,12 @@ const nodes = [
         {
           directory: "collection/",
           keywords: "长列表 大数据 滚动 虚拟化",
-          hint: "仅渲染视口附近的行，适合大量等高记录。itemHeight 以像素为单位，包含行间隔和分隔线。",
           setup: "const rows = Array.from({ length: 10000 }, (_, i) => i + 1);",
         },
       ),
       sample("file-preview", "文件预览", "FilePreview", "<FilePreview file={file} />", {
         directory: "",
         keywords: "文件内容 图片 文本 附件",
-        hint: "支持本地位图和纯文本预览，文本最多展示前 64 KB。其他格式保留文件名和大小。",
         setup: 'const file = new File(["整理项目文件，更新文档目录。"], "项目手册.txt", { type: "text/plain" });',
       }),
       sample(
@@ -951,7 +928,6 @@ const nodes = [
         {
           directory: "layout/",
           keywords: "底部 固定操作 批量操作 footer",
-          hint: "左边播报状态，右边排列操作。由 Page 的 footer 固定在底部。",
           extra: `import { useState } from "react";
 import { Button } from "design-system/components/ui/button";`,
           setup: "const [count, setCount] = useState(3);",
@@ -979,7 +955,6 @@ import { Button } from "design-system/components/ui/button";`,
         {
           directory: "",
           keywords: "遮罩 遮挡 加载内容",
-          hint: "需要暂时阻止操作时使用。加载期间保留内部状态，键盘和鼠标都无法操作被覆盖的控件。",
           extra: 'import { useState } from "react";',
           setup: "const [loading] = useState(false);",
         },
@@ -1010,7 +985,6 @@ const action = (
 );`,
           keywords:
             "空状态容器 EmptyState EmptyHeader EmptyMedia EmptyTitle EmptyDescription EmptyContent 空白 无结果 无匹配 缺省 错误 加载失败 操作结果 Result 成功",
-          hint: "常用布局直接传入 title、description、icon 和 action。需要调整图文顺序或操作区时，用 EmptyHeader、EmptyContent 等子组件自由排版。",
         },
       ),
       sample(
@@ -1023,7 +997,6 @@ const action = (
         {
           directory: "",
           keywords: "异常 兜底 错误 隔离 重试",
-          hint: "局部渲染异常时提供重试，也能随 resetKey 改变恢复。请求失败和表单校验由业务单独处理。",
           setup: 'const id = "A-12";',
         },
       ),
@@ -1074,7 +1047,6 @@ const action = (
           setup:
             'const [open, setOpen] = useState(false);\nconst [name, setName] = useState("");\nconst [saved, setSaved] = useState("");',
           keywords: "弹出 对话框 编辑 新建 保存 表单",
-          hint: "固定标题和操作栏，字段区域独立滚动。所有关闭入口共用一个判断，提交期间禁止关闭。",
         },
       ),
       sample(
@@ -1092,7 +1064,6 @@ const action = (
           extra: reactButton,
           setup: "const [open, setOpen] = useState(false);\nconst [removed, setRemoved] = useState(false);",
           keywords: "确认 删除 危险 操作 放弃",
-          hint: "写明对象、数量和后果。打开时先聚焦取消按钮，降低误操作风险。",
         },
       ),
       sample(
@@ -1142,7 +1113,6 @@ const action = (
         {
           directory: "",
           keywords: "更多操作 菜单 行操作",
-          hint: "适合行、卡片和工具栏。危险操作自动分隔，删除确认由调用方决定。",
           extra: 'import { useState } from "react";',
           setup: "const [starred, setStarred] = useState(false);",
         },
@@ -1158,6 +1128,7 @@ const action = (
     <DropdownMenuItem>移动</DropdownMenuItem>
   </DropdownMenuContent>
 </DropdownMenu>`,
+        { keywords: "下拉操作 命令 菜单项" },
       ),
       sample(
         "context-menu",
@@ -1211,39 +1182,3 @@ const action = (
 
 export type Sample = (typeof catalog)[number]["items"][number];
 export const groups: { id: string; title: string; items: Sample[] }[] = catalog;
-export const samples = groups.flatMap<Sample>((group) => group.items);
-
-const previousIds = new Map<string, Sample["id"]>([
-  ["model-picker", "model-selector"],
-  ["page", "page-layout"],
-  ["divider", "separator"],
-  ["collection-page", "page-layout"],
-  ["settings-page", "settings-section"],
-  ["data-list", "selection-list"],
-  ["loading-button", "button"],
-  ["empty-state", "empty"],
-  ["preview-choices", "segmented-control"],
-]);
-
-export function findSample(id: string | null) {
-  if (!id) return undefined;
-  const current = previousIds.get(id) ?? id;
-  return samples.find((sample) => sample.id === current);
-}
-
-const normalize = (value: string) => value.toLowerCase().replace(/[\s_-]/g, "");
-
-export function filterSamples(groupTitle: string, query: string) {
-  const words = query.trim().split(/\s+/).map(normalize);
-  return groups
-    .filter((group) => !groupTitle || group.title === groupTitle)
-    .map(({ title, items }) => ({
-      title,
-      items: items.filter((item) => {
-        const keywords = "design-system/components/" + item.path + " " + item.keywords;
-        const text = normalize([title, item.title, item.name, keywords].join(" "));
-        return words.every((word) => text.includes(word));
-      }),
-    }))
-    .filter((group) => group.items.length);
-}

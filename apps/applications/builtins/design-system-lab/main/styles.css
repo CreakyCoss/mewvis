@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @import "design-system/theme.css";
+@import "./browse.css";
 @import "./library/library.css";
 @import "./patterns/patterns.css";
 @source ".";
@@ -58,7 +59,7 @@ body {
     border-radius: var(--radius-control);
   }
   .lab-rail {
-    @apply flex w-[clamp(184px,19.5vw,198px)] shrink-0 flex-col border-r text-sidebar-foreground;
+    @apply flex w-[198px] shrink-0 flex-col border-r text-sidebar-foreground;
     background: color-mix(in srgb, var(--sidebar) 70%, var(--card));
   }
   .lab-rail > .lab-nav {
@@ -66,59 +67,127 @@ body {
   }
   .lab-nav {
     @apply flex flex-col pb-2;
-    padding-top: max(20px, calc(var(--lab-drag) + 8px));
+    padding-top: max(16px, calc(var(--lab-drag) + 8px));
   }
   .lab-brand {
     @apply mx-5 mb-4 flex w-fit shrink-0 items-center gap-2.5 rounded-control py-1;
   }
+  .lab-search {
+    @apply relative flex min-w-0 items-center;
+  }
+  .lab-nav > .lab-search {
+    @apply mx-3 mb-3 shrink-0;
+  }
+  .lab-search kbd {
+    @apply pointer-events-none absolute right-2 grid h-5 w-4 place-content-center rounded border bg-card text-xs text-muted-foreground;
+  }
+  .lab-search:focus-within kbd {
+    display: none;
+  }
+  .lab-search input {
+    @apply h-8 border-border bg-card pr-7 pl-8 text-[13px] shadow-none;
+  }
+  .lab-search [data-slot="search-input"] > svg {
+    @apply left-2.5 size-3.5;
+  }
   .lab-nav-body {
-    @apply min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-1;
+    @apply grid min-h-0 flex-1 content-start gap-1 overflow-y-auto overscroll-contain px-3 py-1;
     scrollbar-width: thin;
+    --branch-bg: color-mix(in srgb, var(--border) 30%, color-mix(in srgb, var(--sidebar) 70%, var(--card)));
+    --child-ink: color-mix(in srgb, var(--muted-foreground) 76%, var(--foreground));
+    --nav-inset: 10px;
+    --child-inset: 4px;
   }
-  .lab-nav-body,
-  .lab-categories,
-  .lab-foundations:not([hidden]) {
-    @apply grid content-start gap-0.5;
+  .lab-branch {
+    border-radius: 10px;
   }
-  .lab-foundations {
-    @apply relative ml-5 border-l border-sidebar-border pl-2;
-  }
-  .lab-nav > .lab-nav-item {
-    @apply mx-3 mt-2 shrink-0;
+  .lab-branch[data-expanded] {
+    background: var(--branch-bg);
   }
   .lab-nav-item {
-    @apply flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-1.5 text-left text-sm
-      whitespace-nowrap text-sidebar-foreground/80 transition-colors duration-(--motion-fast)
-      hover:bg-foreground/5 hover:text-sidebar-foreground aria-[current=page]:bg-sidebar-accent
-      aria-[current=page]:font-semibold aria-[current=page]:text-sidebar-accent-foreground;
+    @apply flex min-h-9 w-full cursor-pointer items-center gap-[9px] rounded-lg py-1.5 text-left text-sm
+      whitespace-nowrap text-sidebar-foreground/90 transition-colors duration-(--motion-fast)
+      hover:bg-foreground/5 hover:text-foreground;
+    font-weight: 540;
+    padding-inline: var(--nav-inset);
   }
-  .lab-nav-item:not([aria-current]) span {
-    @apply text-muted-foreground;
+  .lab-nav-icon {
+    @apply grid size-4 shrink-0 place-items-center text-muted-foreground;
   }
-  .lab-collection-nav {
-    @apply my-2.5 border-t border-sidebar-border pt-3;
-  }
-  .lab-collections {
-    @apply grid grid-cols-2 gap-0.5 rounded-control bg-foreground/[.055] p-[3px];
-  }
-  .lab-collections button {
-    @apply min-h-[30px] cursor-pointer rounded-[max(3px,calc(var(--radius-control)-2px))] px-1
-      text-[13px] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground
-      aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-primary aria-pressed:shadow-xs;
-  }
-  .lab-nav-item svg,
+  .lab-nav-icon svg,
   .lab-modes svg {
-    @apply size-icon shrink-0;
-    stroke-width: 1.75;
+    @apply size-4 shrink-0;
+    stroke-width: 1.8;
   }
-  .lab-nav-item:not([aria-current]) svg {
-    color: var(--muted-foreground);
+  .lab-nav-item .lab-fold {
+    @apply ml-auto size-3.5 shrink-0 text-muted-foreground;
+    transition: transform var(--motion-fast);
+  }
+  .lab-nav-item[aria-expanded="true"] {
+    @apply font-semibold text-foreground;
+  }
+  .lab-nav-item[aria-expanded="true"] .lab-fold {
+    transform: rotate(90deg);
+  }
+  .lab-children:not([hidden]) {
+    @apply grid gap-px;
+    padding: 1px var(--child-inset) var(--child-inset);
+  }
+  /* Inset the active surface without moving the icon and text columns. */
+  .lab-children .lab-nav-item {
+    @apply min-h-[31px] py-1 text-[13.5px] hover:bg-card/55 hover:text-foreground;
+    padding-inline: calc(var(--nav-inset) - var(--child-inset));
+    font-weight: 430;
+    color: var(--child-ink);
+  }
+  .lab-children .lab-nav-icon {
+    color: color-mix(in srgb, var(--muted-foreground) 79%, var(--branch-bg));
+  }
+  .lab-children .lab-nav-icon svg {
+    @apply size-3.5;
+    stroke-width: 1.7;
+  }
+  .lab-children .lab-nav-item:is(:hover, :focus-visible) .lab-nav-icon {
+    color: var(--child-ink);
+  }
+  .lab-nav-item:is([aria-current], [aria-expanded="false"][data-current]) {
+    @apply bg-primary-subtle font-semibold text-primary;
+  }
+  .lab-children .lab-nav-item[aria-current] {
+    @apply bg-card font-semibold text-primary;
+  }
+  .lab-nav-item:is([aria-current], [aria-expanded="false"][data-current]) .lab-nav-icon,
+  .lab-children .lab-nav-item[aria-current]:is(:hover, :focus-visible) .lab-nav-icon {
+    color: inherit;
+  }
+  .lab-children .lab-nav-item[aria-current] .lab-nav-icon svg {
+    stroke-width: 1.95;
   }
   .lab-toolbar {
-    @apply flex min-h-[68px] items-center gap-2 border-b bg-card py-3;
+    @apply flex min-h-[52px] items-center gap-2 border-b bg-card py-2;
     padding-inline: var(--lab-inset);
-    padding-top: max(12px, calc(var(--lab-drag) + 8px));
+    padding-top: max(8px, calc(var(--lab-drag) + 6px));
     padding-right: max(var(--lab-inset), var(--lab-window-space));
+  }
+  .lab-history,
+  .lab-path {
+    @apply flex shrink-0 items-center gap-1 text-[13px] text-muted-foreground;
+  }
+  .lab-history button:disabled {
+    opacity: 0.4;
+  }
+  .lab-path::before {
+    @apply mx-1 h-4 w-px bg-border;
+    content: "";
+  }
+  .lab-path svg {
+    @apply size-3 shrink-0;
+  }
+  .lab-path button {
+    @apply min-h-6 cursor-pointer rounded-tag px-1 hover:text-primary;
+  }
+  .lab-path span {
+    @apply px-1 font-medium text-foreground;
   }
   .lab-tools {
     @apply relative grid shrink-0 items-center;
@@ -163,9 +232,6 @@ body {
     margin-inline: auto;
     min-height: 100%;
     padding: 24px var(--lab-inset) 36px;
-  }
-  .lab-page[data-collection] {
-    padding-block: 0 24px;
   }
   .lab-section-heading {
     @apply mb-4 flex min-h-7 flex-wrap items-center justify-between gap-x-3 gap-y-2 text-caption text-muted-foreground;
@@ -338,9 +404,6 @@ body {
     0 0 0 2.5px color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 @media (min-width: 860px) {
-  .lab-toolbar[data-collection] {
-    display: none;
-  }
   .lab-tools::before {
     position: absolute;
     inset: 0 16px auto;
@@ -387,9 +450,10 @@ body {
     min-height: 62px;
     padding-block: max(10px, calc(var(--lab-drag) + 6px)) 10px;
   }
-  .lab-toolbar[data-collection] .lab-collections {
+  .lab-toolbar .lab-search {
     flex: 1;
-    max-width: 222px;
+    max-width: 238px;
+    margin-left: auto;
   }
   .lab-tools {
     width: min(100%, 460px);
@@ -412,8 +476,22 @@ body {
   .lab-page {
     padding-block: 16px 24px;
   }
-  .lab-toolbar h1 {
-    font-size: 18px;
+  .lab-path {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .lab-toolbar {
+    flex-wrap: wrap;
+    gap: 4px;
+    padding-inline: var(--lab-inset);
+  }
+  .lab-root[data-window-controls] .lab-history {
+    margin-right: var(--lab-window-space);
+  }
+  .lab-toolbar .lab-search {
+    min-width: 130px;
+    max-width: none;
   }
 }
 @media (max-width: 430px) {
@@ -425,10 +503,6 @@ body {
   }
   .lab-nav-dialog .lab-nav {
     padding-top: 12px;
-  }
-  .lab-toolbar[data-collection] {
-    padding-left: 8px;
-    gap: 4px;
   }
 }
 @media (max-width: 379px) {
@@ -448,11 +522,17 @@ body {
   }
 }
 @media (pointer: coarse) {
+  .lab-search input {
+    height: var(--touch-target);
+  }
+  .lab-search kbd {
+    display: none;
+  }
   .lab-tools {
     --lab-tool-height: var(--touch-target);
   }
   .lab-nav-item,
-  .lab-collections button,
+  .lab-path button,
   .lab-link {
     min-height: var(--touch-target);
   }

@@ -8,6 +8,7 @@
     ],
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "strict": true,
     "exactOptionalPropertyTypes": true,
@@ -24,6 +25,7 @@
     }
   },
   "include": [
+    "catalog",
     "components",
     "contracts",
     "hooks",

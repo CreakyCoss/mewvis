@@ -1,6 +1,7 @@
-import { sample } from "../sample.ts";
+import { sample } from "./sample.ts";
+import type { ComponentId } from "./descriptions.ts";
 
-function ai<const Id extends string>(
+function ai<const Id extends ComponentId>(
   id: Id,
   title: string,
   symbol: string,
@@ -38,7 +39,6 @@ export const aiSections = [
           setup: `const [draft, setDraft] = useState("");
 const [rows, setRows] = useState(["今天想了解什么？"]);`,
           keywords: "会话 聊天 面板 对话框 Conversation ChatPanel 助手",
-          hint: "试着发送消息、停止模拟回复或返回最新消息。代码只演示区域组合，历史和发送结果由使用方维护。",
         },
       ),
       ai(
@@ -53,7 +53,6 @@ const [rows, setRows] = useState(["今天想了解什么？"]);`,
 </div>`,
         {
           keywords: "Bubble MessageActions 头像 回答 操作栏",
-          hint: "通过 avatar、meta 和 actions 组合署名和操作。正文可放入 Markdown、引用或工具结果。",
         },
       ),
       ai(
@@ -71,7 +70,6 @@ const [rows, setRows] = useState(["今天想了解什么？"]);`,
           setup: `const [text, setText] = useState("");
 const [sent, setSent] = useState("");`,
           keywords: "Composer PromptInputFrame 发送 停止 附件 草稿 聊天",
-          hint: "Enter 发送，Shift + Enter 换行。输入法确认不会误发。复杂编辑器可直接组合 PromptInputFrame。",
         },
       ),
       ai(
@@ -88,7 +86,6 @@ const [sent, setSent] = useState("");`,
 ];
 const [model, setModel] = useState("fast");`,
           keywords: "ModelPicker 模型选择器 服务商 选项 推理强度 思考",
-          hint: "菜单只回传选项的 value。没有可用模型或已选项失效时，保留原值并提示，重新选择由使用方决定。",
         },
       ),
       ai(
@@ -114,7 +111,6 @@ const [model, setModel] = useState("fast");`,
 </Context>`,
         {
           keywords: "tokens 窗口 占比 上限 统计",
-          hint: "展开查看容量和明细。用量和上限由调用方提供，超出上限时保留真实百分比。",
         },
       ),
     ],
@@ -130,7 +126,7 @@ const [model, setModel] = useState("fast");`,
         `<Reasoning status="completed" seconds={3}>
   已对照三个来源，并合并了两处重复内容。
 </Reasoning>`,
-        { keywords: "思考 概要 折叠 耗时", hint: "进行中自动展开。手动展开或收起后，状态变化会保留你的选择。" },
+        { keywords: "思考 概要 折叠 耗时" },
       ),
       ai(
         "chain-of-thought",
@@ -151,7 +147,6 @@ const [model, setModel] = useState("fast");`,
   input="界面密度" output="找到 3 个文档" />`,
         {
           keywords: "函数 调用 参数 结果 失败 重试",
-          hint: "只传入适合展示的输入和输出。重试操作、执行结果和权限由页面处理。",
         },
       ),
       ai(
@@ -166,7 +161,6 @@ const [model, setModel] = useState("fast");`,
           extra: react,
           setup: `const [status, setStatus] = useState<"pending" | "accepted" | "rejected">("pending");`,
           keywords: "授权 允许 拒绝 审批",
-          hint: "选择只触发回调。等待外部结果时可传 submitting，防止重复操作。",
         },
       ),
       ai(
@@ -219,7 +213,6 @@ const [model, setModel] = useState("fast");`,
   { id: "b", title: "准备提纲" },
 ]);`,
           keywords: "排队 排序 移动 待处理",
-          hint: "上移、下移和移除只发出操作请求。onMove 接收记录 ID 和从 0 开始的目标位置。",
         },
       ),
       ai(
@@ -248,7 +241,6 @@ const [model, setModel] = useState("fast");`,
 </p>`,
         {
           keywords: "出处 悬浮 引注 原文",
-          hint: "悬停预览摘要，点击或按 Enter 展开来源。通过 onOpen 连接查看原文的操作。",
         },
       ),
       ai(
@@ -285,7 +277,6 @@ const [model, setModel] = useState("fast");`,
       ),
       ai("terminal", "终端输出", "Terminal", `<Terminal command="pnpm test" output={"开始检查\\n全部通过"} />`, {
         keywords: "命令 日志 控制台",
-        hint: "以纯文本显示输出，不会运行命令。向上翻阅时暂停跟随。",
       }),
       ai(
         "stack-trace",
@@ -307,7 +298,7 @@ const [model, setModel] = useState("fast");`,
     { id: "two", name: "自动保存", status: "failed", error: "等待超时" },
   ] },
 ]} />`,
-        { keywords: "用例 失败 通过 耗时 测试套件", hint: "可嵌套多组用例。通过数量按单项用例统计，失败组默认展开。" },
+        { keywords: "用例 失败 通过 耗时 测试套件" },
       ),
     ],
   },
@@ -324,7 +315,6 @@ const [model, setModel] = useState("fast");`,
 </MessageScroller>`,
         {
           keywords: "历史 自动跟随 回到底部 流式",
-          hint: "试着向上翻阅，再加载更早的消息。为每条消息指定稳定的 key，插入历史时可以保持阅读位置。",
         },
       ),
       sample("trace", "过程折叠", "Trace", `<Trace title="保存" status="completed">已保存草稿</Trace>`, {

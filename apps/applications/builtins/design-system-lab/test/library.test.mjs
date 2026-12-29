@@ -3,7 +3,18 @@ import { readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
-import { aiSections, filterSamples, findSample, groups, layoutSections, samples } from "../main/library/catalog.ts";
+import {
+  aiSections,
+  filterSamples,
+  searchSamples,
+  findSample,
+  groups,
+  layoutSections,
+  samples,
+  getComponentCatalog,
+  pageHeaderSample,
+  switchSample,
+} from "design-system/catalog";
 import { layoutPatterns, patterns } from "../main/patterns/catalog.ts";
 import { providers, sameProvider, validEndpoint } from "../main/patterns/providers.ts";
 import { recipes } from "../main/patterns/recipes.ts";
@@ -20,11 +31,33 @@ test("every shared component module has exactly one catalog entry", async () => 
   const files = (await readdir(new URL("../", ui), { recursive: true }))
     .filter((file) => file.endsWith(".tsx"))
     .map((path) => path.replaceAll("\\", "/"));
-  assert.deepEqual(samples.map(({ path }) => path + ".tsx").sort(), files.sort());
+  assert.deepEqual(
+    samples.map(({ importPath }) => importPath.replace("design-system/components/", "") + ".tsx").sort(),
+    files.sort(),
+  );
   assert.equal(new Set(samples.map((sample) => sample.id)).size, samples.length);
   assert.equal(new Set(samples.map((sample) => sample.title)).size, samples.length);
   assert.equal(new Set(groups.map((group) => group.title)).size, groups.length);
   assert.equal(new Set(groups.map((group) => group.id)).size, groups.length);
+});
+
+test("the public catalog exposes complete, serializable usage notes without lab dependencies", () => {
+  const catalog = getComponentCatalog();
+  assert.deepEqual(JSON.parse(JSON.stringify(catalog)), catalog);
+  assert.equal(catalog.components.length, samples.length);
+  for (const item of catalog.components) {
+    for (const key of ["title", "name", "category", "categoryTitle", "summary", "whenToUse", "avoidWhen", "guidance"]) {
+      assert.ok(item[key]?.trim(), item.id + "." + key);
+    }
+    assert.ok(Array.isArray(item.keywords));
+    assert.ok(item.example.title.trim());
+    assert.ok(item.example.code.includes('from "' + item.importPath + '"'));
+    assert.doesNotMatch(item.example.code, /@mewvis|app-sdk|design-system-lab/);
+  }
+  assert.deepEqual(pageHeaderSample(), findSample("page-header"));
+  assert.deepEqual(switchSample(), findSample("switch"));
+  assert.match(switchSample(true).example.code, / disabled /);
+  assert.ok(filterSamples("", "自动保存").some(({ items }) => items.includes(findSample("switch"))));
 });
 
 test("search matches names, paths and usage within a category", () => {
@@ -36,6 +69,10 @@ test("search matches names, paths and usage within a category", () => {
   assert.deepEqual(find("浮层", "二次确认"), ["alert-dialog"]);
   assert.deepEqual(find("反馈", "AlertDialog"), []);
   assert.equal(find("", " ").length, samples.length);
+  for (const item of samples) {
+    assert.equal(searchSamples(item.name)[0], item, item.name);
+    assert.equal(searchSamples(item.title)[0], item, item.title);
+  }
 });
 
 test("components are discoverable by purpose, API name and legacy search terms", () => {
@@ -90,10 +127,14 @@ test("all AI patterns have independent, SDK-free imports, search terms and examp
     "stack-trace",
     "test-results",
   ];
-  const patterns = group.items.filter((item) => item.path.startsWith("ai-elements/"));
+  const patterns = group.items.filter((item) => item.importPath.startsWith("design-system/components/ai-elements/"));
   assert.deepEqual(patterns.map((item) => item.id).sort(), expected.sort());
-  for (const { id, code, path } of group.items) {
-    assert.ok(code.includes("design-system/components/" + path), id);
+  for (const {
+    id,
+    importPath,
+    example: { code },
+  } of group.items) {
+    assert.ok(code.includes(importPath), id);
     assert.doesNotMatch(code, /app-sdk|chat-contracts|@mewvis/);
   }
   assert.equal(findSample("model-picker"), findSample("model-selector"));
@@ -105,7 +146,7 @@ test("all AI patterns have independent, SDK-free imports, search terms and examp
   }
 });
 
-test("functional layouts are grouped by task and link to working examples", () => {
+test("functional layouts are grouped by task and used in working examples", () => {
   const layout = groups.find((group) => group.id === "layout");
   assert.equal(layout.title, "布局");
   assert.deepEqual(
@@ -236,12 +277,24 @@ test("every copied component and page example typechecks independently against p
     noEmit: true,
   };
   const sources = new Map(
-    samples.map(({ id, code }) => [fileURLToPath(new URL("./" + id + ".tsx", import.meta.url)), code]),
+    samples.map(({ id, example: { code } }) => [fileURLToPath(new URL("./" + id + ".tsx", import.meta.url)), code]),
   );
+  for (const actions of [true, false])
+    for (const toolbar of [true, false]) {
+      const { code } = pageHeaderSample({ actions, toolbar }).example;
+      assert.equal(code.includes("actions={"), actions);
+      assert.equal(code.includes("toolbar={"), toolbar);
+      sources.set(fileURLToPath(new URL("./header-" + actions + "-" + toolbar + ".tsx", import.meta.url)), code);
+    }
+  sources.set(fileURLToPath(new URL("./switch-disabled.tsx", import.meta.url)), switchSample(true).example.code);
   for (const [id, code] of Object.entries(recipes)) {
     sources.set(fileURLToPath(new URL("./pattern-" + id + ".tsx", import.meta.url)), code);
   }
-  for (const code of sources.values()) assert.doesNotMatch(code, /from ["']\./);
+  for (const code of sources.values()) {
+    assert.doesNotMatch(code, /from ["']\./);
+    assert.doesNotMatch(code, /\bfunction\s/);
+    assert.match(code, /export const \w+ = \(\) =>/);
+  }
   const host = ts.createCompilerHost(options);
   const readFile = host.readFile;
   host.readFile = (file) => sources.get(file) ?? readFile(file);

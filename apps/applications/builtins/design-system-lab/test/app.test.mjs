@@ -6,17 +6,7 @@ import { validateApplication } from "@mewvis/app-dev/tooling";
 import { PRODUCT_KEYS } from "@mewvis/product-config";
 import { defaultAppearance } from "design-system/lib/appearance";
 import { resolvePreview } from "../main/appearance.ts";
-import {
-  collections,
-  colors,
-  corners,
-  foundations,
-  icons,
-  lengths,
-  pages,
-  shadows,
-  typography,
-} from "../main/catalog.ts";
+import { branches, colors, corners, foundations, icons, lengths, pages, shadows, typography } from "../main/catalog.ts";
 
 test("the lab is a registered, enabled, fullscreen sandbox with no permissions or host tools", async () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
@@ -33,7 +23,8 @@ test("the lab is a registered, enabled, fullscreen sandbox with no permissions o
   assert.equal(config.ui.immersive, true);
   assert.equal(project.config.host, undefined);
   assert.equal(config.agentAccess, undefined);
-  assert.deepEqual(["home", ...foundations, ...collections, "compare"], Object.keys(pages));
+  assert.deepEqual(branches, ["foundations", "components", "patterns"]);
+  assert.deepEqual(Object.keys(pages), ["home", "foundations", ...foundations, "components", "patterns", "search"]);
 });
 
 test("catalog entries refer to real tokens and color roles are unique", async () => {

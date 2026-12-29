@@ -128,8 +128,10 @@ function ChatDemo({ compact = false }) {
   );
   return (
     <Chat
-      className={compact ? "h-60 gap-2" : "h-[min(30rem,64dvh)] min-h-80"}
-      composer={controls}
+      className={compact ? "h-44 gap-2" : "h-[min(30rem,64dvh)] min-h-80"}
+      composer={
+        compact ? <PromptInput value="" onValueChange={setDraft} onSubmit={submit} placeholder="输入问题" /> : controls
+      }
       header={
         !compact && (
           <div className="flex flex-wrap items-center justify-between gap-1 text-label">

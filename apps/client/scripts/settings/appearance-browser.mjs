@@ -82,6 +82,7 @@ async function testBrowser(context, url, db) {
   await page.goto(designLab);
   await labReady(page);
   const app = lab(page);
+  await button(app, "查看全部基础").click();
   await app.getByText("--primary · #85BAFF").waitFor();
   assert.deepEqual(await host(app).evaluate(() => Object.keys(window.mewvisApplication.getHost().appearance).sort()), [
     "applied",
@@ -89,7 +90,7 @@ async function testBrowser(context, url, db) {
   ]);
   assert.equal(await host(app).evaluate(() => "openAppearanceSettings" in window.mewvisApplication), false);
   await choose(app, "表单");
-  const title = field(app, "标题");
+  const title = field(app.locator(".lab-scenes"), "标题");
   await title.waitFor();
   assert.equal(await token(title), "#85baff");
   await button(app, "试调样式").click();

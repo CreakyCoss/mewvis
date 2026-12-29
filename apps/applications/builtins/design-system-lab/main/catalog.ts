@@ -2,16 +2,17 @@ import {
   BadgeCheck,
   MessageSquare,
   Box,
-  Blocks,
+  Files,
+  Shapes,
+  Search,
   MousePointerClick,
   CircleX,
-  Columns2,
   Layers,
-  Grid2X2,
+  LayoutDashboard,
   Info,
   Palette,
-  Ruler,
-  Scan,
+  MoveHorizontal,
+  Squircle,
   TriangleAlert,
   Type,
   Zap,
@@ -19,21 +20,23 @@ import {
 } from "lucide-react";
 
 export const pages = {
-  home: { label: "设计总览", icon: Grid2X2 },
+  home: { label: "设计总览", icon: LayoutDashboard },
+  foundations: { label: "设计基础", icon: Layers },
   colors: { label: "色彩", icon: Palette },
   type: { label: "文字排版", icon: Type },
-  space: { label: "间距与尺寸", icon: Ruler },
-  shape: { label: "圆角与阴影", icon: Scan },
+  space: { label: "间距与尺寸", icon: MoveHorizontal },
+  shape: { label: "圆角与阴影", icon: Squircle },
   motion: { label: "交互动效", icon: Zap },
-  components: { label: "组件", icon: Box },
-  patterns: { label: "页面范例", icon: Blocks },
-  compare: { label: "明暗对照", icon: Columns2 },
+  components: { label: "组件", icon: Shapes },
+  patterns: { label: "页面范例", icon: Files },
+  search: { label: "搜索结果", icon: Search },
 } as const;
 
 export type Page = keyof typeof pages;
 export const foundations = ["colors", "type", "space", "shape", "motion"] as const satisfies readonly Page[];
-export const collections = ["components", "patterns"] as const satisfies readonly Page[];
-export type Collection = (typeof collections)[number];
+export const branches = ["foundations", "components", "patterns"] as const satisfies readonly Page[];
+export type Branch = (typeof branches)[number];
+export const allLabels = { foundations: "全部基础", components: "全部组件", patterns: "全部范例" };
 
 export const scenes = { library: "知识库", chat: "对话", form: "表单" };
 

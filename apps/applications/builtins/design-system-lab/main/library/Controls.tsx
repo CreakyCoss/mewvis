@@ -9,9 +9,20 @@ import { Switch } from "design-system/components/ui/switch";
 import { LibraryDialog } from "../patterns/LibraryFields";
 import { examples } from "../patterns/libraries";
 
-function SearchDemo() {
+function SearchDemo({ compact = false }) {
   const [query, setQuery] = useState("");
-  return <SearchInput label="搜索知识库" value={query} onChange={setQuery} containerClassName="max-w-72" />;
+  const projects = ["设计手册", "交互原型", "设计周报"];
+  const matches = projects.filter((name) => name.includes(query.trim()));
+  return (
+    <div className="grid w-full max-w-80 gap-3">
+      <SearchInput label={compact ? "搜索应用" : "搜索项目"} value={query} onChange={setQuery} />
+      {!compact && (
+        <p aria-live="polite" className="text-label text-muted-foreground">
+          {matches.join("、") || "没有匹配的项目"}
+        </p>
+      )}
+    </div>
+  );
 }
 
 function SegmentDemo({ compact = false }) {
@@ -131,6 +142,7 @@ export const controls = {
 };
 
 export const controlThumbnails = {
+  "search-input": <SearchDemo compact />,
   "segmented-control": <SegmentDemo compact />,
   "form-dialog": <FormDemo compact />,
   "settings-row": <SettingsDemo compact />,

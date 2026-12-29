@@ -1,32 +1,36 @@
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { APP_DISPLAY_NAME } from "@mewvis/product-config";
 import {
-  Columns2,
-  FolderOpen,
-  FileText,
-  Settings2,
+  ArrowLeft,
+  ArrowRight,
   ChartNoAxesColumn,
-  ChevronDown,
   ChevronRight,
+  Columns2,
+  Columns3,
   Compass,
-  Grid2X2,
-  Layers2,
-  Table2,
-  LayoutPanelLeft,
+  Copy,
+  FileText,
+  FolderOpen,
+  LayoutGrid,
+  List,
   Menu,
   MessageCircle,
   Monitor,
   Moon,
-  Palette,
-  Shapes,
+  MousePointer2,
+  PanelsTopLeft,
+  Settings2,
   SlidersHorizontal,
   Sparkles,
-  SquareStack,
+  SquareSplitHorizontal,
   Sun,
+  Table2,
   TextCursorInput,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { groups } from "design-system/catalog";
+import { SearchInput } from "design-system/components/search-input";
 import { Button } from "design-system/components/ui/button";
 import {
   Dialog,
@@ -45,74 +49,92 @@ import {
 } from "design-system/lib/appearance";
 import { AppearanceAdjustments } from "design-system/preview";
 import type { Pair } from "./samples";
-import { collections, foundations, pages, type Page } from "./catalog";
+import { allLabels, branches, foundations, pages, type Page } from "./catalog";
 import { presets, type Preset } from "./appearance";
 import { useMedia } from "./ui";
-import { groups } from "./library/catalog";
-import { patterns } from "./patterns/catalog";
+import { patterns, type Pattern } from "./patterns/catalog";
 import type { LabNavigation } from "./useLabNavigation";
 
 const categoryIcons: Record<string, LucideIcon> = {
-  通用: Shapes,
-  数据录入: TextCursorInput,
-  导航: Compass,
-  数据展示: ChartNoAxesColumn,
-  反馈: MessageCircle,
-  浮层: SquareStack,
-  布局: LayoutPanelLeft,
-  "AI Elements": Sparkles,
+  general: MousePointer2,
+  layout: PanelsTopLeft,
+  "ai-elements": Sparkles,
+  navigation: Compass,
+  entry: TextCursorInput,
+  display: ChartNoAxesColumn,
+  feedback: MessageCircle,
+  overlays: Copy,
 };
 
-type NavigationProps = { navigation: LabNavigation; close?: () => void };
+const patternIcons: Record<Pattern["id"], LucideIcon> = {
+  applications: List,
+  agents: Columns3,
+  appearance: SlidersHorizontal,
+  models: Columns2,
+  management: Table2,
+  split: SquareSplitHorizontal,
+  settings: Settings2,
+  detail: FileText,
+  files: FolderOpen,
+};
 
-function CollectionSwitch({ page, navigate }: Pick<LabNavigation, "page" | "navigate">) {
+type NavigationProps = { navigation: LabNavigation };
+
+function GlobalSearch({ navigation }: NavigationProps) {
+  const { search, query, main } = navigation;
   return (
-    <div className="lab-collections" role="group" aria-label="组件与范例">
-      {collections.map((key) => (
-        <button
-          type="button"
-          key={key}
-          className="app-control-focus app-touch-target"
-          aria-pressed={page === key}
-          onClick={() => navigate(key)}
-        >
-          {pages[key].label}
-        </button>
-      ))}
+    <div className="lab-search">
+      <SearchInput
+        ref={navigation.searchField}
+        label="搜索全部"
+        clearLabel="清空搜索框"
+        aria-keyshortcuts="/"
+        value={query}
+        onChange={search}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing && query.trim()) {
+            event.preventDefault();
+            main.current?.querySelector<HTMLButtonElement>("[data-open]")?.click();
+          }
+        }}
+      />
+      {!query && <kbd aria-hidden>/</kbd>}
     </div>
   );
 }
 
-export function Navigation({ navigation, close }: NavigationProps) {
-  const { page, expanded, setExpanded, pattern, collection, currentGroup, searching, detail } = navigation;
-  const groupId = useId();
-  const Chevron = expanded ? ChevronDown : ChevronRight;
-  function visit(target: Page, category?: string) {
-    navigation.navigate(target, category);
+export function Navigation({ navigation, close }: NavigationProps & { close?: () => void }) {
+  const { page, pattern, branch, category, expanded, setExpanded } = navigation;
+  const id = useId();
+  const menu = useRef<HTMLDivElement>(null);
+  const { desktop } = navigation;
+  useEffect(() => {
+    // A search result or history jump can select an item below the fold.
+    if (desktop) menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [desktop, page, category, pattern, navigation.item]);
+  const visit = (next: Page, key?: string) => {
+    navigation.navigate(next, key);
     close?.();
-  }
-  function pageLink(key: Page) {
-    const { icon: Icon, label } = pages[key];
+  };
+  const link = (target: Page, label: string, Icon: LucideIcon, key?: string) => {
+    const active =
+      page === target &&
+      (target === "components" ? category === (key ?? "") : target !== "patterns" || pattern?.id === key);
     return (
       <button
         type="button"
-        key={key}
-        aria-current={key === page ? "page" : undefined}
+        key={key ?? target}
+        aria-current={active ? "page" : undefined}
         className="app-control-focus app-touch-target lab-nav-item"
-        onClick={() => visit(key)}
+        onClick={() => visit(target, key)}
       >
-        <Icon aria-hidden />
+        <span className="lab-nav-icon">
+          <Icon aria-hidden />
+        </span>
         {label}
       </button>
     );
-  }
-  const categories = [
-    {
-      title: "",
-      count: groups.reduce((sum, group) => sum + group.items.length, 0),
-    },
-    ...groups.map(({ title, items }) => ({ title, count: items.length })),
-  ];
+  };
   return (
     <nav className="lab-nav" aria-label="设计系统">
       <button
@@ -139,86 +161,55 @@ export function Navigation({ navigation, close }: NavigationProps) {
           <span className="text-[12px] leading-4 font-normal text-muted-foreground">{APP_DISPLAY_NAME}</span>
         </span>
       </button>
-      <div className="lab-nav-body">
-        {pageLink("home")}
-        <button
-          type="button"
-          className="app-control-focus app-touch-target lab-nav-item"
-          aria-expanded={expanded}
-          aria-controls={groupId}
-          onClick={() => setExpanded(!expanded)}
-        >
-          <Layers2 aria-hidden />
-          设计基础
-          <Chevron className="ml-auto size-icon-sm" aria-hidden />
-        </button>
-        <div hidden={!expanded} id={groupId} className="lab-foundations">
-          {foundations.map(pageLink)}
-        </div>
-        <div className="lab-collection-nav">
-          <CollectionSwitch page={page} navigate={visit} />
-        </div>
-        {collection === "components" && (
-          <div role="group" aria-label="组件分类" className="lab-categories">
-            {categories.map(({ title, count }) => {
-              const Icon = categoryIcons[title] ?? Grid2X2;
-              const active = (!searching || detail !== null) && currentGroup === title;
-              return (
-                <button
-                  type="button"
-                  key={title}
-                  aria-current={active ? "page" : undefined}
-                  className="app-control-focus app-touch-target lab-nav-item"
-                  onClick={() => visit(collection, title)}
-                >
+      {desktop && <GlobalSearch navigation={navigation} />}
+      <div ref={menu} className="lab-nav-body">
+        {link("home", pages.home.label, pages.home.icon)}
+        {branches.map((key) => {
+          const { label, icon: Icon } = pages[key];
+          const open = expanded[key];
+          const groupId = id + "-" + key;
+          return (
+            <div key={key} className="lab-branch" data-expanded={open || undefined}>
+              <button
+                type="button"
+                className="app-control-focus app-touch-target lab-nav-item"
+                aria-expanded={open}
+                aria-controls={groupId}
+                id={groupId + "-label"}
+                data-current={branch === key || undefined}
+                onClick={() => setExpanded((state) => ({ ...state, [key]: !state[key] }))}
+              >
+                <span className="lab-nav-icon">
                   <Icon aria-hidden />
-                  {title || "全部组件"}
-                  <span aria-hidden className="ml-auto text-xs tabular-nums">
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {collection === "patterns" && (
-          <div role="group" aria-label="范例分类" className="lab-categories">
-            {patterns.map(({ id, title }) => {
-              const Icon = {
-                management: Table2,
-                applications: Table2,
-                agents: Grid2X2,
-                appearance: Palette,
-                models: Columns2,
-                split: Columns2,
-                settings: Settings2,
-                files: FolderOpen,
-                detail: FileText,
-              }[id];
-              return (
-                <button
-                  type="button"
-                  key={id}
-                  className={"app-control-focus app-touch-target lab-nav-item" + (id === "management" ? " mt-3" : "")}
-                  aria-current={pattern.id === id ? "page" : undefined}
-                  onClick={() => visit("patterns", id)}
-                >
-                  <Icon aria-hidden />
-                  {title}
-                </button>
-              );
-            })}
-          </div>
-        )}
+                </span>
+                {label}
+                <ChevronRight className="lab-fold" aria-hidden />
+              </button>
+              <div
+                className="lab-children"
+                id={groupId}
+                hidden={!open}
+                role="group"
+                aria-labelledby={groupId + "-label"}
+              >
+                {link(key, allLabels[key], LayoutGrid)}
+                {key === "foundations" &&
+                  foundations.map((target) => link(target, pages[target].label, pages[target].icon))}
+                {key === "components" &&
+                  groups.map(({ id, title }) => link(key, title, categoryIcons[id] ?? LayoutGrid, title))}
+                {key === "patterns" && patterns.map(({ id, title }) => link(key, title, patternIcons[id], id))}
+              </div>
+            </div>
+          );
+        })}
       </div>
-      {pageLink("compare")}
     </nav>
   );
 }
 
 function MobileNavigation({ navigation }: NavigationProps) {
   const [open, setOpen] = useState(false);
-  const wide = useMedia("(min-width: 860px)");
+  const { desktop: wide } = navigation;
   useEffect(() => {
     if (wide) setOpen(false);
   }, [wide]);
@@ -247,14 +238,83 @@ interface EditorProps {
 }
 
 export function PageHeading({ navigation }: NavigationProps) {
+  const { page, navigate, category, branch, pattern, item, back, forward, canGoBack, canGoForward } = navigation;
+  const { desktop } = navigation;
+  useEffect(() => {
+    const keydown = (event: KeyboardEvent) => {
+      if (
+        event.isComposing ||
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"],[role="menu"]') ||
+        (event.target instanceof Element && event.target.closest("input,textarea,select,[contenteditable=true]"))
+      )
+        return;
+      if (event.key === "/" && !event.altKey) {
+        event.preventDefault();
+        const field = navigation.searchField.current;
+        field?.focus();
+        field?.select();
+      } else if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        if (event.key === "ArrowLeft") back();
+        else forward();
+      }
+    };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [back, forward, navigation.searchField]);
+
+  const path = (key: Page, label: string, current: boolean, group?: string) =>
+    current ? (
+      <span>{label}</span>
+    ) : (
+      <button type="button" className="app-control-focus" onClick={() => navigate(key, group)}>
+        {label}
+      </button>
+    );
   return (
-    <header className="lab-toolbar" data-collection={navigation.collection}>
+    <header className="lab-toolbar">
       <MobileNavigation navigation={navigation} />
-      {navigation.collection ? (
-        <CollectionSwitch page={navigation.page} navigate={navigation.navigate} />
-      ) : (
-        <h1 className="text-[21px] leading-7 font-semibold tracking-tight">{pages[navigation.page].label}</h1>
-      )}
+      <div className="lab-history" role="group" aria-label="浏览历史">
+        <Button size="icon-sm" variant="ghost" aria-label="后退" title="后退" disabled={!canGoBack} onClick={back}>
+          <ArrowLeft aria-hidden />
+        </Button>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          aria-label="前进"
+          title="前进"
+          disabled={!canGoForward}
+          onClick={forward}
+        >
+          <ArrowRight aria-hidden />
+        </Button>
+      </div>
+      <nav className="lab-path" aria-label="当前位置">
+        {path("home", "设计系统", page === "home")}
+        {branch && (
+          <>
+            <ChevronRight aria-hidden />
+            {path(branch, pages[branch].label, page === branch && !category && !pattern)}
+          </>
+        )}
+        {category && (
+          <>
+            <ChevronRight aria-hidden />
+            {path("components", category, !item, category)}
+          </>
+        )}
+        {page === "search" && (
+          <>
+            <ChevronRight aria-hidden />
+            <span>{pages.search.label}</span>
+          </>
+        )}
+      </nav>
+      {!desktop && <GlobalSearch navigation={navigation} />}
     </header>
   );
 }
@@ -375,13 +435,13 @@ function ModePicker({
   // Three separate touch targets fit in the bottom bar but not in a narrow sidebar.
   const touchRail = useMedia("(min-width: 860px) and (pointer: coarse)");
   const modes = [
+    { key: "light", name: "浅色", Icon: Sun },
+    { key: "dark", name: "深色", Icon: Moon },
     {
       key: "system",
       name: hasSystemMode ? "跟随系统" : "跟随宿主",
       Icon: Monitor,
     },
-    { key: "light", name: "浅色", Icon: Sun },
-    { key: "dark", name: "深色", Icon: Moon },
   ] as const;
   if (touchRail) {
     const current = modes.find(({ key }) => key === settings.scheme) ?? modes[0];

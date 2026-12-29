@@ -1,4 +1,4 @@
-import type { Sample } from "../library/catalog";
+import type { Sample } from "design-system/catalog";
 
 export const scenarios = {
   normal: "正常状态",
@@ -12,7 +12,7 @@ export const scenarios = {
 export type Scenario = keyof typeof scenarios;
 export type ScenarioProps = { scenario: Scenario; recover: () => void };
 
-type PatternEntry = { id: string; title: string; scenarios: Scenario[]; components: Sample["id"][] };
+type PatternEntry = { id: string; title: string; scene: string; scenarios: Scenario[]; components: Sample["id"][] };
 
 export const layoutPatterns = [
   {
@@ -97,13 +97,14 @@ export const layoutPatterns = [
       "empty",
     ],
   },
-] as const satisfies readonly (PatternEntry & { scene: string })[];
+] as const satisfies readonly PatternEntry[];
 
 export const otherPatterns = [
   {
     id: "management",
     scenarios: ["normal", "loading", "refreshing", "empty", "error", "denied", "failSave"],
     title: "批量管理",
+    scene: "知识库管理",
     components: [
       "page-layout",
       "page-header",
@@ -125,6 +126,7 @@ export const otherPatterns = [
     id: "split",
     scenarios: ["normal", "failSave"],
     title: "分栏编辑",
+    scene: "知识库编辑",
     components: [
       "page-layout",
       "page-header",
@@ -144,6 +146,7 @@ export const otherPatterns = [
     id: "settings",
     scenarios: ["normal", "failSave"],
     title: "多组表单",
+    scene: "知识库设置",
     components: [
       "tabs",
       "page-layout",
@@ -166,6 +169,7 @@ export const otherPatterns = [
     id: "detail",
     scenarios: ["normal", "loading", "refreshing", "error"],
     title: "资源详情",
+    scene: "知识库详情",
     components: [
       "page-layout",
       "page-header",
@@ -185,6 +189,7 @@ export const otherPatterns = [
     id: "files",
     scenarios: ["normal", "loading", "empty", "error"],
     title: "文件管理",
+    scene: "文件浏览",
     components: [
       "collection-toolbar",
       "page-layout",
