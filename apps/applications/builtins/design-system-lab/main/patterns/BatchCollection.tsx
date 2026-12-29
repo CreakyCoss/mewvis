@@ -1,12 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { List, Table2 } from "lucide-react";
-import { CollectionToolbar } from "../collection/collection-toolbar";
-import type { Selection, SelectionKey } from "../../hooks/use-selection";
-import { Button } from "../ui/button";
-import { PageHeader, type PageHeaderProps } from "../page-header";
-import { SegmentedControl } from "../segmented-control";
-import { PageLayout, type PageLayoutProps } from "./page-layout";
-import { StatusBar } from "./status-bar";
+import { CollectionToolbar } from "design-system/components/collection/collection-toolbar";
+import type { Selection, SelectionKey } from "design-system/hooks/use-selection";
+import { Button } from "design-system/components/ui/button";
+import { PageHeader, type PageHeaderProps } from "design-system/components/page-header";
+import { SegmentedControl } from "design-system/components/segmented-control";
+import { Page } from "design-system/components/layout/page-layout";
+import { StatusBar } from "design-system/components/layout/status-bar";
 
 const modes = {
   table: (
@@ -23,12 +23,11 @@ const modes = {
   ),
 };
 
-type CollectionPageProps = Pick<PageLayoutProps, "className" | "width"> & {
+type BatchCollectionProps = {
   label: string;
   header: Omit<PageHeaderProps, "toolbar">;
   search?: ReactNode;
   filters?: ReactNode;
-  toolbarActions?: ReactNode;
   /** The page owns the data and selection shared by both views. */
   views?: Record<keyof typeof modes, ReactNode> | undefined;
   /** Fixed content, or a temporary replacement such as a filtered empty state. */
@@ -39,15 +38,13 @@ type CollectionPageProps = Pick<PageLayoutProps, "className" | "width"> & {
   /** Replace the ordinary footer while rows are selected, including hidden selections. */
   selection?: Pick<Selection<SelectionKey>, "count" | "hiddenCount" | "clear"> | undefined;
   bulkActions?: ReactNode;
-  surface?: "panel" | "plain";
 };
 
-export function CollectionPage({
+export function BatchCollection({
   label,
   header,
   search,
   filters,
-  toolbarActions,
   views,
   children,
   busy,
@@ -55,10 +52,7 @@ export function CollectionPage({
   footerActions,
   selection,
   bulkActions,
-  surface = "panel",
-  width = "full",
-  className,
-}: CollectionPageProps) {
+}: BatchCollectionProps) {
   const frame = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
   const [choice, setChoice] = useState<keyof typeof modes>();
@@ -92,24 +86,19 @@ export function CollectionPage({
   ) : (
     (status != null || footerActions) && <StatusBar actions={footerActions}>{status}</StatusBar>
   );
-  const toolbar = (search || filters || toolbarActions || views) && (
+  const toolbar = (search || filters || views) && (
     <CollectionToolbar
       aria-label={"筛选" + label}
       search={search}
       actions={
-        views ? (
-          <>
-            {toolbarActions}
-            <SegmentedControl
-              label={label + "视图"}
-              options={modes}
-              value={view}
-              onChange={setChoice}
-              className="[&_label]:w-8 [&_label]:px-2"
-            />
-          </>
-        ) : (
-          toolbarActions
+        views && (
+          <SegmentedControl
+            label={label + "视图"}
+            options={modes}
+            value={view}
+            onChange={setChoice}
+            className="[&_label]:w-8 [&_label]:px-2"
+          />
         )
       }
     >
@@ -117,21 +106,15 @@ export function CollectionPage({
     </CollectionToolbar>
   );
   return (
-    <PageLayout
-      inset
+    <Page
       ref={frame}
-      className={className}
-      width={width}
+      width="full"
       header={<PageHeader variant="plain" {...header} toolbar={toolbar} />}
       footer={footer}
     >
-      <div
-        data-slot="collection-content"
-        aria-busy={busy}
-        className={surface === "panel" ? "min-w-0 overflow-hidden rounded-panel border bg-card" : "min-w-0"}
-      >
+      <div data-slot="collection-content" aria-busy={busy} className="min-w-0">
         {children == null || typeof children === "boolean" ? views?.[view] : children}
       </div>
-    </PageLayout>
+    </Page>
   );
 }

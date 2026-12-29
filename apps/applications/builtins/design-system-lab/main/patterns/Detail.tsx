@@ -3,7 +3,7 @@ import { ArrowDownAZ, BookOpen, Clock3, FileText, Star, Tag } from "lucide-react
 import { Descriptions } from "design-system/components/descriptions";
 import { InlineEdit } from "design-system/components/inline-edit";
 import { Grid } from "design-system/components/layout/grid";
-import { PageLayout } from "design-system/components/layout/page-layout";
+import { Page } from "design-system/components/layout/page-layout";
 import { Section } from "design-system/components/layout/section";
 import { Stack } from "design-system/components/layout/stack";
 import { Toolbar } from "design-system/components/layout/toolbar";
@@ -33,7 +33,7 @@ export function Detail({ scenario, recover }: ScenarioProps) {
   const loading = scenario === "loading";
   const error = scenario === "error";
   return (
-    <PageLayout
+    <Page
       inset
       width="standard"
       header={
@@ -151,6 +151,6 @@ export function Detail({ scenario, recover }: ScenarioProps) {
           </Section>
         </Stack>
       )}
-    </PageLayout>
+    </Page>
   );
 }

@@ -147,9 +147,8 @@
       [data-component="split-view"],
       [data-component="container"],
       [data-component="grid"],
-      [data-component="settings-page"],
-      [data-component="page-layout"],
-      [data-component="collection-page"]
+      [data-component="settings-section"],
+      [data-component="page-layout"]
     )
     .library-stage
     > * {

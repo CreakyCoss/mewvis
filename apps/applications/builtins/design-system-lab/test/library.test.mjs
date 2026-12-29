@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
 import { filterSamples, findSample, groups, layoutSections, samples } from "../main/library/catalog.ts";
-import { patterns } from "../main/patterns/catalog.ts";
+import { layoutPatterns, patterns } from "../main/patterns/catalog.ts";
+import { providers, sameProvider, validEndpoint } from "../main/patterns/providers.ts";
 import { recipes } from "../main/patterns/recipes.ts";
 import {
   examples,
@@ -73,12 +74,36 @@ test("functional layouts are grouped by task and link to working examples", () =
     assert.equal(new Set(pattern.components).size, pattern.components.length);
   }
   const uses = (id) => patterns.filter((pattern) => pattern.components.includes(id)).map((pattern) => pattern.id);
-  assert.deepEqual(uses("collection-page"), ["management", "files"]);
-  assert.deepEqual(uses("settings-page"), ["settings"]);
-  assert.deepEqual(uses("split-view"), ["split"]);
+  assert.deepEqual(
+    layoutSections.map((section) => section.title),
+    ["基础布局", "结构布局"],
+  );
+  assert.deepEqual(
+    layoutPatterns.map(({ title, scene }) => [title, scene]),
+    [
+      ["管理列表", "应用管理"],
+      ["卡片浏览", "智能体"],
+      ["分组设置", "外观"],
+      ["主从编辑", "模型设置"],
+    ],
+  );
+  for (const pattern of layoutPatterns) {
+    assert.ok(uses("page-layout").includes(pattern.id));
+    assert.ok(uses("page-header").includes(pattern.id));
+    assert.ok(recipes[pattern.id].includes("<Page "));
+    assert.ok(!pattern.components.includes("status-bar"));
+  }
+  assert.deepEqual(uses("settings-section"), ["appearance"]);
+  assert.deepEqual(uses("split-view"), ["models", "split"]);
+  assert.ok(uses("selection-list").includes("applications"));
+  assert.ok(uses("grid").includes("agents"));
   assert.deepEqual(uses("descriptions"), ["detail"]);
   for (const [word, id] of [
-    ["Flex", "stack"],
+    ["Flex", "flex"],
+    ["Divider", "separator"],
+    ["DataList", "selection-list"],
+    ["SelectionList", "selection-list"],
+    ["Master", "split-view"],
     ["Dropzone", "file-upload"],
     ["Result", "empty"],
     ["FormActions", "form"],
@@ -92,6 +117,11 @@ test("previous links open the same detail as the current component id", () => {
     ["loading-button", "button"],
     ["empty-state", "empty"],
     ["preview-choices", "segmented-control"],
+    ["collection-page", "page-layout"],
+    ["settings-page", "settings-section"],
+    ["page", "page-layout"],
+    ["data-list", "selection-list"],
+    ["divider", "separator"],
   ]) {
     assert.equal(findSample(oldId)?.id, id);
     assert.equal(findSample(oldId), findSample(id));
@@ -99,6 +129,24 @@ test("previous links open the same detail as the current component id", () => {
   }
   assert.equal(findSample(null), undefined);
   assert.equal(findSample("unrecognized"), undefined);
+});
+
+test("model drafts compare edited rows and accept only HTTP service addresses without embedded credentials", () => {
+  const item = providers[0];
+  assert.ok(providers.every((provider) => validEndpoint(provider.endpoint)));
+  for (const value of ["", "localhost", "file:///tmp/demo", "https://name:secret@host.test"]) {
+    assert.equal(validEndpoint(value), false);
+  }
+  assert.ok(sameProvider(item, structuredClone(item)));
+  for (const patch of [
+    { name: "测试" },
+    { enabled: false },
+    { endpoint: "https://host.test/" },
+    { credential: "无需密钥" },
+    { models: item.models.slice(1) },
+    { models: item.models.map((model) => ({ ...model, type: "语音" })) },
+  ])
+    assert.ok(!sameProvider(item, { ...item, ...patch }));
 });
 
 test("page data filters descriptions, keeps stable identities and validates trimmed names", () => {

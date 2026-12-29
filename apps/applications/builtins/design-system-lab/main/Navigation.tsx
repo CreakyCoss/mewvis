@@ -17,6 +17,7 @@ import {
   MessageCircle,
   Monitor,
   Moon,
+  Palette,
   Shapes,
   SlidersHorizontal,
   SquareStack,
@@ -183,6 +184,10 @@ export function Navigation({ navigation, close }: NavigationProps) {
             {patterns.map(({ id, title }) => {
               const Icon = {
                 management: Table2,
+                applications: Table2,
+                agents: Grid2X2,
+                appearance: Palette,
+                models: Columns2,
                 split: Columns2,
                 settings: Settings2,
                 files: FolderOpen,
@@ -192,7 +197,7 @@ export function Navigation({ navigation, close }: NavigationProps) {
                 <button
                   type="button"
                   key={id}
-                  className="app-control-focus app-touch-target lab-nav-item"
+                  className={"app-control-focus app-touch-target lab-nav-item" + (id === "management" ? " mt-3" : "")}
                   aria-current={pattern.id === id ? "page" : undefined}
                   onClick={() => visit("patterns", id)}
                 >

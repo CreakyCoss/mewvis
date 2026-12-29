@@ -16,9 +16,15 @@ export function SettingsRow({ title, description, children, className, layout = 
   return (
     <div
       data-slot="settings-row"
-      className={cn("flex min-h-14 min-w-0 items-center justify-between gap-group py-3", className)}
+      data-layout={layout}
+      className={cn(
+        "flex min-h-14 min-w-0 gap-x-group gap-y-2 py-3",
+        layout === "stacked" ? "flex-col" : "items-center justify-between",
+        layout === "responsive" && "flex-wrap",
+        className,
+      )}
     >
-      <div className={cn("grid min-w-0 gap-1 wrap-anywhere", layout === "responsive" && "grow basis-48")}>
+      <div className={cn("grid min-w-0 gap-1 wrap-anywhere", layout === "responsive" && "grow basis-36")}>
         <label htmlFor={id} className="cursor-pointer text-label font-medium">
           {title}
         </label>
@@ -29,6 +35,7 @@ export function SettingsRow({ title, description, children, className, layout = 
         )}
       </div>
       <div
+        data-slot="settings-control"
         className={cn(
           "grid min-w-0 grid-cols-1",
           layout === "inline"

@@ -244,11 +244,28 @@
   }
 }
 
-/* PageLayout owns aligned gutters for the header, content and fixed footer.
+/* Only direct rows share the column. An embedded form can size its own fields. */
+@layer utilities {
+  [data-slot="settings-fields"] > [data-slot="settings-row"] {
+    min-height: 0;
+    padding-block: calc(var(--space-group) * 0.375);
+  }
+  [data-slot="settings-fields"] > [data-layout="responsive"] > [data-slot="settings-control"] {
+    flex-basis: var(--settings-control-width);
+  }
+  [data-slot="settings-fields"] > [data-layout="responsive"] > [data-slot="settings-control"] > * {
+    width: min(100%, var(--settings-control-width));
+  }
+}
+
+/* Page owns aligned gutters for the header, content and optional footer.
    Standalone headers and edge-to-edge canvases retain their own spacing. */
 @layer utilities {
   [data-slot="page-layout"][data-inset] > [data-slot="page-header"] {
     --page-header-padding-x: var(--space-inset);
+    --page-header-padding-y: var(--space-group);
+    --page-header-height: calc(var(--control-height) + 2 * var(--space-group));
+    --page-header-title-size: calc(var(--text-body-size) + 5px);
   }
   [data-slot="page-layout"][data-inset] > [data-slot="page-header"] [data-slot="page-header-identity"] {
     flex-basis: 9rem;
@@ -265,9 +282,14 @@
     [data-slot="page-layout"][data-inset] > [data-slot="page-header"] {
       --page-header-padding-x: 0.75rem;
       --page-header-padding-y: 0.75rem;
-      --page-header-height: 4.5rem;
+      --page-header-height: 4rem;
       --page-header-description-size: var(--text-caption-size);
-      --page-header-title-size: var(--text-body-size);
+      --page-header-title-size: calc(var(--text-body-size) + 3px);
+    }
+    [data-slot="page-layout"][data-inset]
+      > [data-slot="page-header"]:not(:has([data-slot="page-header-description"]))
+      [data-slot="page-header-identity"] {
+      flex-basis: 5rem;
     }
     [data-slot="page-layout"][data-inset] > [data-slot="page-footer"] [data-slot="status-bar"] {
       padding-inline: 0.75rem;

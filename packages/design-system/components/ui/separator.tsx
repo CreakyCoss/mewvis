@@ -23,4 +23,4 @@ function Separator({
   );
 }
 
-export { Separator };
+export { Separator, Separator as Divider };

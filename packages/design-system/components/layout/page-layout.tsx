@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import { Container, type ContainerProps } from "./container";
 
-export type PageLayoutProps = ContainerProps & {
+export type PageProps = ContainerProps & {
   header?: ReactNode;
   footer?: ReactNode;
   aside?: ReactNode;
@@ -12,17 +12,18 @@ export type PageLayoutProps = ContainerProps & {
   contentClassName?: string;
 };
 
-export function PageLayout({
+/** Page controls alignment and scrolling. The caller chooses which regions to render. */
+export function Page({
   header,
   footer,
   aside,
   children,
-  inset = false,
+  inset = true,
   scroll = "content",
   className,
   contentClassName,
   ...props
-}: PageLayoutProps) {
+}: PageProps) {
   return (
     <Container
       data-slot="page-layout"
@@ -60,3 +61,10 @@ export function PageLayout({
     </Container>
   );
 }
+
+/** Existing edge-to-edge workspaces can keep their original default gutter. */
+export function PageLayout({ inset = false, ...props }: PageLayoutProps) {
+  return <Page inset={inset} {...props} />;
+}
+
+export type PageLayoutProps = PageProps;

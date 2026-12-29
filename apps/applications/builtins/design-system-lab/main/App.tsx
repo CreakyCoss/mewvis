@@ -95,7 +95,14 @@ export default function App() {
       case "components":
         return <Components navigation={navigation} model={model} mode={mode} />;
       case "patterns":
-        return <Patterns key={navigation.pattern.id} navigation={navigation} />;
+        return (
+          <Patterns
+            key={navigation.pattern.id}
+            navigation={navigation}
+            settings={preview.settings}
+            systemMode={host?.appearance?.systemMode ?? host?.theme ?? "light"}
+          />
+        );
     }
   };
 

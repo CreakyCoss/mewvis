@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Bell, BookOpen, Check, SlidersHorizontal } from "lucide-react";
-import { SettingsPage } from "design-system/components/layout/settings-page";
+import { TabbedSettings } from "./TabbedSettings";
 import { Grid } from "design-system/components/layout/grid";
 import { MultiSelect } from "design-system/components/multi-select";
 import { NumberInput } from "design-system/components/number-input";
@@ -91,7 +91,7 @@ export function Settings({ scenario, recover, guard }: ScenarioProps & { guard: 
 
   return (
     <>
-      <SettingsPage
+      <TabbedSettings
         header={{ title: "知识库设置", description: saved.name }}
         sections={[
           {

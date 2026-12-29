@@ -7,7 +7,7 @@ import { ConfirmDialog } from "design-system/components/confirm-dialog";
 import { FilePreview } from "design-system/components/file-preview";
 import { FileUpload } from "design-system/components/file-upload";
 import { FormDialog } from "design-system/components/form-dialog";
-import { CollectionPage } from "design-system/components/layout/collection-page";
+import { BatchCollection } from "./BatchCollection";
 import { SearchInput } from "design-system/components/search-input";
 import { TreeSelect } from "design-system/components/tree-select";
 import { Button } from "design-system/components/ui/button";
@@ -124,7 +124,7 @@ export function Files({ scenario, recover }: ScenarioProps) {
   );
   return (
     <>
-      <CollectionPage
+      <BatchCollection
         label="文件"
         header={{
           title: "文件管理",
@@ -203,7 +203,7 @@ export function Files({ scenario, recover }: ScenarioProps) {
             }
           />
         ) : null}
-      </CollectionPage>
+      </BatchCollection>
       {staged && (
         <FormDialog
           open

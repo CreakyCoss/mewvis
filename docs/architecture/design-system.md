@@ -133,10 +133,10 @@ const appearance = resolveAppearance({
 | --- | --- | --- |
 | `design-system/components/ui/` | 语义、外观、键盘和焦点等基础交互 | `Button`、`Table`、`Item`、`Empty`、`Dialog`、`AlertDialog` |
 | `design-system/components/` | 独立使用的通用控件 | `SearchInput`、`SegmentedControl`、`SettingsRow`、`FormDialog`、`ConfirmDialog` |
-| `design-system/components/layout/` | 页面的空间分配和分组 | `PageLayout`、`Section`、`SplitView`、`CollectionPage`、`SettingsPage`、`Grid`、`Stack` |
-| `design-system/components/collection/` | 结构化展示和操作一组数据 | `CollectionToolbar`、`DataTable`、`SelectionList`、`Tree`、`VirtualList` |
+| `design-system/components/layout/` | 页面的空间分配和分组 | `Flex`、`Stack`、`Grid`、`Container`、`Page`、`Section`、`SettingsSection`、`SplitView` |
+| `design-system/components/collection/` | 结构化展示和操作一组数据 | `CollectionToolbar`、`DataTable`、`DataList`、`Tree`、`VirtualList` |
 | `design-system/hooks/` | 可以脱离外观使用的交互状态 | `useSelection` |
-| 设计系统应用的 `main/patterns/` | 可运行的页面示例和精简用法 | 批量管理、分栏编辑、分组设置、资源详情、文件管理 |
+| 设计系统应用的 `main/patterns/` | 可运行的页面示例和精简用法 | 管理列表、卡片浏览、分组设置、主从编辑和五个进阶范例 |
 
 公共模块只依赖通用类型、内容插槽和回调。主题变量定义在 `tokens.css`。数据请求、权限、字段校验和具体业务动作归调用方。模型选择、会话等需要 SDK 语义的共享界面属于后续应用 UI 层的候选项。宿主与其他子应用可以维持自己的页面实现。
 
@@ -147,32 +147,40 @@ const appearance = resolveAppearance({
 - 从 `design-system/components/ui/empty` 导入 `Empty`。快捷用法传入 `title`、`description`、`icon` 和 `action`，默认用 `status` 播报标题和说明。需要立即告知失败时用 `role="alert"`，操作按钮留在播报区域外。自定义布局时，将 `EmptyHeader`、`EmptyMedia`、`EmptyTitle`、`EmptyDescription` 和 `EmptyContent` 作为子组件按需组合。空白原因和恢复动作由页面提供。
 - 静态表格和列表优先用 `Table`、`Item`。需要排序和勾选时，由页面先筛选、排序和分页，再向 `DataTable` 传入行、稳定主键、列和排序回调。为数字列设置 `align="end"`。交互按钮和选择框各自拥有焦点。
 - 在表格和列表的共同父级调用 `useSelection({ visibleKeys })`。若调用方管理选择，再传 `selectedKeys` 和 `onChange`。主键必须唯一且不随排序改变。全选只针对传入的键，跨页时把 `selectAllLabel` 改为「选择本页」。批量操作先说明作用范围，再使用 `selection.visible` 执行，筛选外的记录保留选择。
-- 使用 `PageLayout` 组合页头、正文和底栏。父区域提供高度，普通正文独立滚动。阅读、常规和铺满页面分别用 `readable`、`standard` 和 `full`。嵌入 `SplitView` 时传 `scroll="child"`，主列表与详情各自滚动。容器宽度低于 42rem 时由 `activePane` 决定展示哪一侧，两侧保持挂载。
 - `FormDialog` 固定标题和操作栏，字段区滚动。沙箱内使用按钮和键盘回调提交，校验错误由调用方定位。取消、关闭、遮罩和 Esc 都进入 `onRequestClose`。异步保存期间设置 `pending`，失败时保留草稿。危险操作通过 `ConfirmDialog` 说明对象、数量和后果，初始焦点放在取消按钮。
 
 ### 按页面任务选布局
 
-先根据任务选择页面结构，再选择插槽里的控件。相同任务共用页头、工具栏、滚动区域和底栏的位置。宿主和子应用都能独立引入这些组件，定制页面也可以只采用其中一部分。
+「组件 → 布局」从基础排列、页面区域到完整范例逐层展示。通用组件控制间距、对齐、滚动和焦点。具体内容、筛选条件、选中记录、草稿和保存时机由使用方决定。
 
-| 页面任务 | 布局组合 | 默认行为 |
+#### 基础布局
+
+- `Stack` 默认纵向排列，横向时自动换行。`Flex` 与它共享实现，默认横排、无间距，适合一侧固定、另一侧占用剩余空间的场景。
+- `Grid` 用 `minColumnWidth` 和 `columns` 控制最小列宽与列数上限。`stretch={false}` 会保留空列，筛选后只有一两项时卡片仍保持原宽。
+- `Container` 支持 `readable`、`standard` 和 `full` 三档宽度。嵌套时用 `inset={false}` 取消内层边距。分割线 `Divider` 与 `Separator` 从 `ui/separator` 导出，使用同一实现。
+
+#### 结构布局
+
+- 从 `layout/page-layout` 引入 `Page`，父容器提供高度。页头传 `<PageHeader variant="plain" … />`，按需提供 `aside` 和 `footer`。页头、正文和可选底栏默认共用水平边距。已有的 `PageLayout` 保留原先无边距的默认值。
+- 页头下的 `Toolbar` 通过 `children` 和 `end` 并排放置分类、搜索等独立控件，控件保留自己的键盘行为。需要用方向键切换一组命令时传 `actions`，次要动作放在 `more` 菜单。
+- 用 `Section` 表达内容分区。连续设置使用 `SettingsSection` 统一控件列宽，`SettingsRow` 的 `inline` 适合开关，`responsive` 让宽控件在空间不足时换行，`stacked` 让控件始终位于标题下方。
+- `Page scroll="child"` 可嵌入 `SplitView`。`Master` 和 `Detail` 各自滚动，切换时保持挂载。普通分栏以 42rem 为界，`size="compact"` 适合短名称索引，以 32rem 为界。窄面板中由 `activePane` 控制显示区域，返回时焦点回到原条目。若详情里的表单自行滚动，将 `detailScroll` 设为 `"child"`。
+- 从 `collection/selection-list` 引入 `DataList`，通过 `renderItem` 和 `actions` 分别渲染行内容与操作。需要勾选时再传 `selection` 与 `rowLabel`。原名称 `SelectionList` 仍然可用。
+
+#### 页面范例
+
+| 场景 | 布局组合 | 页面负责的选择 |
 | --- | --- | --- |
-| 搜索、筛选和批量管理 | `CollectionPage` + `DataTable` / `SelectionList` | 主要操作在页头，搜索和筛选在下方。底栏显示数量，选中后显示作用范围和批量操作 |
-| 分组偏好设置 | `SettingsPage` + `SettingsRow` | 宽屏左侧导航，窄屏顶部选择器。保存和还原共用一个底栏，切组保留各组字段 |
-| 列表选中后持续编辑 | `PageLayout` + `SplitView` + `Form` | 两侧各自滚动。窄屏进入详情后可以返回原列表位置 |
-| 资源或文档详情 | `PageLayout` + `Section` + `Descriptions` | 正文与辅助属性并排，空间不足时属性随正文向下排列 |
-| 短任务或二次确认 | `FormDialog` / `ConfirmDialog` | 保留原页面上下文，统一关闭入口、默认焦点及返回焦点 |
+| 管理列表 · 应用管理 | `Page`、`PageHeader`、`Toolbar`、`DataList` | 分类和搜索共用一行，启停与工具授权独立操作 |
+| 卡片浏览 · 智能体 | `Page`、`PageHeader`、`Toolbar`、`Grid`、`Card` | 复用列表的筛选区，卡片根据可用宽度改变列数 |
+| 分组设置 · 外观 | `Page`、`SettingsSection`、`SettingsRow` | 设置连续排列，出现草稿后再显示提交与取消 |
+| 主从编辑 · 模型设置 | `Page`、`SplitView`、`Master`、`Detail` | 切换记录和离开页面时检查草稿，保留左侧浏览位置 |
 
-#### 统一页面位置
-
-- 页面父级提供高度。在弹性布局里给包含滚动区的祖先设置 `min-h-0`，让正文在页头和底栏之间滚动。使用 `PageLayout inset` 时，页头传 `<PageHeader variant="plain" … />`，底栏传 `<StatusBar actions={…}>…</StatusBar>`。页头、正文和底栏使用同一组水平边距。
-- `CollectionPage` 已组合页头和底栏。直接传入正文适合单一视图，传入 `views={{ table, list }}` 会在可用宽度小于 680 px 时选用列表。手动选定视图后保留选择。两种视图共用同一份筛选、排序和 `useSelection` 状态。给页面传 `selection` 和 `bulkActions` 后，底栏统一显示已选项、隐藏项和取消选择。页面决定批量操作的目标及确认流程。
-- `SettingsPage` 的 `sections` 提供稳定的分组 ID、标题和内容。宽度小于 42rem 时使用分组选择器。需要统一提交时传 `form`，立即生效的设置可省略它。开关放在 `SettingsRow` 右侧，多选等较宽的控件用 `layout="responsive"`，空间不足时移到说明下方。各组的草稿、跨组校验和离开确认归页面管理。
-- 主从编辑使用 `PageLayout scroll="child"`。当详情内部使用铺满高度的 `Form` 时，给 `SplitView` 传 `detailScroll="child"`，只让字段滚动。详情页的辅助内容放入 `PageLayout aside`，容器小于 48rem 时自动排到正文后面。
-- 通过 `Container` 限制阅读或工作区宽度。用 `Stack` 组织纵向分组或横向操作，横向默认自动换行。用 `Grid` 指定最小列宽和最大列数，嵌入侧栏时随容器缩减列数。间距使用 `group`、`inset` 等密度变量。
+以前由 `CollectionPage` 决定的表格与列表切换、批量操作及底栏逻辑，现由实验室的 `BatchCollection` 范例承担。原 `SettingsPage` 的标签页与统一保存行为移到 `TabbedSettings` 范例。新页面可直接从[设计系统应用](../apps/builtins/design-system-lab.md)复制相应的组合写法。应用授权、智能体、模型服务等业务逻辑留在各自页面，依赖 SDK 的复用逻辑归应用 UI 层。
 
 #### 组织复杂交互
 
-- 把常用命令放进 `Toolbar`，方向键在工具间切换，次要动作收进 `more` 菜单。行和卡片使用 `ActionMenu`。单字段修改可以用 `InlineEdit`，保存失败时保留输入。多字段修改使用 `Form`，默认 Ctrl / ⌘ + Enter 提交，短表单可显式启用 `submitOnEnter`。
+- 行和卡片使用 `ActionMenu`。单字段修改可以用 `InlineEdit`，保存失败时保留输入。多字段修改使用 `Form`，默认 Ctrl / ⌘ + Enter 提交，短表单可显式启用 `submitOnEnter`。
 - 数值用 `NumberInput`，区分空值和零。日期用 `DatePicker`，返回本地日期。固定时段用 `TimePicker`，值为 24 小时制 `HH:mm`。需要任意时刻时可用 `<Input type="time" />`。多项筛选用 `MultiSelect`，层级目录用 `Tree` 或 `TreeSelect`。大量等高内容可使用 `VirtualList`，行高包含分隔线。
 - `FileUpload` 共用选择和拖放校验，只返回本地文件。上传、授权、服务端校验和持久化归调用方。`FilePreview` 原样显示前 64 KB 文本或预览常见位图，其他类型显示文件名和大小。
 - 首次加载可用 `Skeleton`。只有需要暂时阻止操作的局部区域使用 `LoadingOverlay`。成功、空白与失败结果可复用 `Empty` 的标题、说明、图标和操作插槽。`ErrorBoundary` 隔离子组件的渲染异常，支持重试和 `resetKey` 恢复。

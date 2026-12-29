@@ -12,7 +12,94 @@ export const scenarios = {
 export type Scenario = keyof typeof scenarios;
 export type ScenarioProps = { scenario: Scenario; recover: () => void };
 
-export const patterns = [
+type PatternEntry = { id: string; title: string; scenarios: Scenario[]; components: Sample["id"][] };
+
+export const layoutPatterns = [
+  {
+    id: "applications",
+    title: "管理列表",
+    scene: "应用管理",
+    scenarios: ["normal", "loading", "empty", "error", "denied"],
+    components: [
+      "page-layout",
+      "page-header",
+      "toolbar",
+      "tabs",
+      "search-input",
+      "selection-list",
+      "flex",
+      "switch",
+      "action-menu",
+      "form-dialog",
+      "settings-row",
+      "confirm-dialog",
+      "empty",
+      "button",
+    ],
+  },
+  {
+    id: "agents",
+    title: "卡片浏览",
+    scene: "智能体",
+    scenarios: ["normal", "loading", "empty", "error"],
+    components: [
+      "page-layout",
+      "page-header",
+      "toolbar",
+      "tabs",
+      "search-input",
+      "grid",
+      "stack",
+      "flex",
+      "card",
+      "avatar",
+      "action-menu",
+      "form-dialog",
+      "confirm-dialog",
+      "empty",
+      "button",
+    ],
+  },
+  {
+    id: "appearance",
+    title: "分组设置",
+    scene: "外观",
+    scenarios: ["normal", "failSave"],
+    components: [
+      "page-layout",
+      "page-header",
+      "stack",
+      "settings-section",
+      "settings-row",
+      "separator",
+      "segmented-control",
+      "appearance-scope",
+      "button",
+      "confirm-dialog",
+    ],
+  },
+  {
+    id: "models",
+    title: "主从编辑",
+    scene: "模型设置",
+    scenarios: ["normal", "failSave"],
+    components: [
+      "page-layout",
+      "page-header",
+      "split-view",
+      "section",
+      "selection-list",
+      "input",
+      "switch",
+      "button",
+      "form-dialog",
+      "confirm-dialog",
+      "empty",
+    ],
+  },
+] as const satisfies readonly (PatternEntry & { scene: string })[];
+
+export const otherPatterns = [
   {
     id: "management",
     scenarios: ["normal", "loading", "refreshing", "empty", "error", "denied", "failSave"],
@@ -21,7 +108,6 @@ export const patterns = [
       "page-layout",
       "page-header",
       "collection-toolbar",
-      "collection-page",
       "form",
       "status-bar",
       "search-input",
@@ -57,9 +143,9 @@ export const patterns = [
   {
     id: "settings",
     scenarios: ["normal", "failSave"],
-    title: "分组设置",
+    title: "多组表单",
     components: [
-      "settings-page",
+      "tabs",
       "page-layout",
       "page-header",
       "grid",
@@ -100,7 +186,6 @@ export const patterns = [
     scenarios: ["normal", "loading", "empty", "error"],
     title: "文件管理",
     components: [
-      "collection-page",
       "collection-toolbar",
       "page-layout",
       "page-header",
@@ -118,6 +203,8 @@ export const patterns = [
       "empty",
     ],
   },
-] as const satisfies readonly { id: string; title: string; scenarios: Scenario[]; components: Sample["id"][] }[];
+] as const satisfies readonly PatternEntry[];
+
+export const patterns = [...layoutPatterns, ...otherPatterns] as const;
 
 export type Pattern = (typeof patterns)[number];

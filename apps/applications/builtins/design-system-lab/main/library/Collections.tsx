@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { DataTable } from "design-system/components/collection/data-table";
-import { SelectionList } from "design-system/components/collection/selection-list";
-import { PageLayout } from "design-system/components/layout/page-layout";
+import { DataList } from "design-system/components/collection/selection-list";
+import { Page } from "design-system/components/layout/page-layout";
+import { Stack } from "design-system/components/layout/stack";
 import { StatusBar } from "design-system/components/layout/status-bar";
 import { Section } from "design-system/components/layout/section";
-import { SplitView } from "design-system/components/layout/split-view";
+import { SplitView, Master, Detail } from "design-system/components/layout/split-view";
 import { PageHeader } from "design-system/components/page-header";
 import { Button } from "design-system/components/ui/button";
 import { Switch } from "design-system/components/ui/switch";
@@ -24,6 +25,7 @@ function ToolbarDemo() {
 
 function CollectionDemo({ list = false, compact = false }) {
   const library = useLibraries();
+  const [selectable, setSelectable] = useState(true);
   const [sort, setSort] = useState(initialSort);
   const rows = sortLibraries(library.rows.slice(0, compact ? 2 : 4), sort);
   const selection = useSelection({ visibleKeys: rows.map(rowKey) });
@@ -31,8 +33,11 @@ function CollectionDemo({ list = false, compact = false }) {
   return (
     <div className="w-full min-w-0 overflow-hidden rounded-control border bg-card">
       {list ? (
-        <SelectionList
-          {...shared}
+        <DataList
+          rows={rows}
+          label="知识库"
+          rowKey={rowKey}
+          {...(selectable ? { selection, rowLabel } : { className: "px-group" })}
           renderItem={(item) => (
             <span className="truncate" title={item.name}>
               {item.name}
@@ -52,38 +57,59 @@ function CollectionDemo({ list = false, compact = false }) {
         />
       )}
       {!compact && (
-        <output className="block border-t px-4 py-3 text-caption text-muted-foreground">
-          已选 {selection.count} 项
-        </output>
+        <Stack direction="row" justify="between" className="border-t px-4 py-3 text-caption text-muted-foreground">
+          {list && (
+            <label className="flex items-center gap-2">
+              <Switch checked={selectable} onCheckedChange={setSelectable} />
+              允许多选
+            </label>
+          )}
+          <output>{selectable ? "已选 " + selection.count + " 项" : "共 " + rows.length + " 项"}</output>
+        </Stack>
       )}
     </div>
   );
 }
 
 function PageDemo({ compact = false }) {
+  const [aside, setAside] = useState(false);
+  const [footer, setFooter] = useState(false);
   return (
-    <div className={(compact ? "h-56" : "h-96") + " w-full overflow-hidden rounded-control border bg-card"}>
-      <PageLayout
-        inset
-        header={<PageHeader variant="plain" title="知识库" />}
-        aside={
-          !compact && (
-            <Section variant="panel" title="属性">
-              <p className="text-label">团队可见</p>
-            </Section>
-          )
-        }
-        footer={<StatusBar>共 {examples.length} 项</StatusBar>}
-      >
-        <ul className="divide-y text-label">
-          {examples.map((item) => (
-            <li key={item.id} className="py-3">
-              {item.name}
-            </li>
-          ))}
-        </ul>
-      </PageLayout>
-    </div>
+    <Stack className="w-full">
+      {!compact && (
+        <Stack direction="row" gap="group" className="text-label">
+          <label className="app-touch-target flex items-center gap-2">
+            <Switch checked={aside} onCheckedChange={setAside} />
+            显示辅助区
+          </label>
+          <label className="app-touch-target flex items-center gap-2">
+            <Switch checked={footer} onCheckedChange={setFooter} />
+            显示底栏
+          </label>
+        </Stack>
+      )}
+      <div className={(compact ? "h-56" : "h-96") + " w-full overflow-hidden rounded-control border bg-card"}>
+        <Page
+          header={<PageHeader variant="plain" title="知识库" />}
+          aside={
+            aside && (
+              <Section variant="panel" title="属性">
+                <p className="text-label">团队可见</p>
+              </Section>
+            )
+          }
+          footer={footer && <StatusBar>共 {examples.length} 项</StatusBar>}
+        >
+          <ul className="divide-y text-label">
+            {examples.map((item) => (
+              <li key={item.id} className="py-3">
+                {item.name}
+              </li>
+            ))}
+          </ul>
+        </Page>
+      </div>
+    </Stack>
   );
 }
 
@@ -111,7 +137,8 @@ function SplitDemo() {
       className="h-44 w-full overflow-hidden rounded-control border bg-card"
       activePane={pane}
       onBack={() => setPane("master")}
-      master={
+    >
+      <Master>
         <div className="grid gap-1 p-2">
           {examples.slice(0, 3).map((item) => (
             <Button
@@ -127,9 +154,10 @@ function SplitDemo() {
             </Button>
           ))}
         </div>
-      }
-    >
-      <Section title={current.name} description={current.description} className="p-inset" />
+      </Master>
+      <Detail className="p-inset">
+        <Section title={current.name} description={current.description} />
+      </Detail>
     </SplitView>
   );
 }

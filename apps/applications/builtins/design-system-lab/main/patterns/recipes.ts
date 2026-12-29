@@ -10,87 +10,218 @@ const items = [
   { id: 3, name: "写作灵感", count: 27 },
 ];`;
 
+const page = `import { useState } from "react";
+import { Page } from "design-system/components/layout/page-layout";
+import { PageHeader } from "design-system/components/page-header";`;
+
+const browse = `${page}
+import { Toolbar } from "design-system/components/layout/toolbar";
+import { SearchInput } from "design-system/components/search-input";`;
+
 export const recipes: Record<Pattern["id"], string> = {
-  management: `import { CollectionPage } from "design-system/components/layout/collection-page";
+  applications: `${browse}
+import { DataList } from "design-system/components/collection/selection-list";
+import { Switch } from "design-system/components/ui/switch";
+
+export function Applications() {
+  const [apps, setApps] = useState([
+    { id: 1, name: "知识库", enabled: true },
+    { id: 2, name: "应用工坊", enabled: false },
+  ]);
+  const [query, setQuery] = useState("");
+  const rows = apps.filter(app => app.name.includes(query.trim()));
+  const toolbar = (
+    <Toolbar label="应用筛选" end={
+      <SearchInput label="搜索应用" value={query} onChange={setQuery} />
+    }>
+      已安装 {apps.length}
+    </Toolbar>
+  );
+  return (
+    <Page header={<PageHeader variant="plain" title="应用管理" toolbar={toolbar} />}>
+      <DataList label="已安装应用" rows={rows} rowKey={app => app.id}
+        renderItem={app => app.name}
+        actions={app => (
+          <Switch aria-label={"启用" + app.name} checked={app.enabled}
+            onCheckedChange={enabled => setApps(apps.map(item =>
+              item.id === app.id ? { ...item, enabled } : item
+            ))} />
+        )} />
+      {!rows.length && <p role="status">没有匹配的应用</p>}
+    </Page>
+  );
+}`,
+  agents: `${browse}
+import { Grid } from "design-system/components/layout/grid";
+import { Card } from "design-system/components/ui/card";
+
+const agents = [
+  { name: "写作搭档", group: "创作" },
+  { name: "代码审查员", group: "研发" },
+  { name: "资料研究员", group: "学习" },
+];
+
+export function Agents() {
+  const [query, setQuery] = useState("");
+  const matches = agents.filter(agent => agent.name.includes(query.trim()));
+  return (
+    <Page header={
+      <PageHeader variant="plain" title="智能体" toolbar={
+        <Toolbar label="智能体筛选" end={
+          <SearchInput label="搜索智能体" value={query} onChange={setQuery} />
+        }>
+          全部 {agents.length}
+        </Toolbar>
+      } />
+    }>
+      <Grid columns={3} minColumnWidth="14rem" stretch={false}>
+        {matches.map(agent => (
+          <Card className="gap-2 p-group" key={agent.name}>
+            <h3>{agent.name}</h3>
+            <span className="text-muted-foreground">{agent.group}</span>
+          </Card>
+        ))}
+      </Grid>
+      {!matches.length && <p role="status">没有匹配的智能体</p>}
+    </Page>
+  );
+}`,
+  appearance: `${page}
+import { SettingsSection } from "design-system/components/layout/settings-section";
+import { Stack } from "design-system/components/layout/stack";
+import { SettingsRow } from "design-system/components/settings-row";
+import { SegmentedControl } from "design-system/components/segmented-control";
+import { Divider } from "design-system/components/ui/separator";
+
+export function Appearance() {
+  const [mode, setMode] = useState<"system" | "light" | "dark">("system");
+  const [font, setFont] = useState(15);
+  return (
+    <Page width="readable" header={<PageHeader variant="plain" title="外观" />}>
+      <Stack gap="inset">
+        <SettingsSection title="显示">
+          <SettingsRow title="模式" layout="responsive">
+            {control => <SegmentedControl {...control} label="模式" value={mode}
+              options={{ system: "系统", light: "浅色", dark: "深色" }} onChange={setMode} />}
+          </SettingsRow>
+        </SettingsSection>
+        <Divider />
+        <SettingsSection title="文字与布局">
+          <SettingsRow title="正文字号" description={font + " px"} layout="responsive">
+            {control => <input {...control} type="range" min={14} max={18}
+              value={font} onChange={e => setFont(e.target.valueAsNumber)} />}
+          </SettingsRow>
+        </SettingsSection>
+      </Stack>
+    </Page>
+  );
+}`,
+  models: `${page}
+import { SplitView, Master, Detail } from "design-system/components/layout/split-view";
+import { Button } from "design-system/components/ui/button";
+import { Input } from "design-system/components/ui/input";
+
+export function Models() {
+  const [rows, setRows] = useState([
+    { name: "OpenAI", url: "https://api.openai.com/v1" },
+    { name: "Ollama", url: "http://localhost:11434" },
+  ]);
+  const [current, setCurrent] = useState(0);
+  const [pane, setPane] = useState<"master" | "detail">("master");
+  return (
+    <Page scroll="child" header={<PageHeader variant="plain" title="模型设置" />}>
+      <SplitView size="compact" activePane={pane} onBack={() => setPane("master")}>
+        <Master label="服务商" className="pe-2">
+          {rows.map((row, index) => (
+            <Button key={row.name} className="w-full justify-start"
+              variant={current === index ? "secondary" : "ghost"}
+              onClick={() => { setCurrent(index); setPane("detail"); }}>
+              {row.name}
+            </Button>
+          ))}
+        </Master>
+        <Detail label="服务商详情" className="p-group">
+          <label>
+            {rows[current]!.name} 接口地址
+            <Input value={rows[current]!.url} onChange={e => {
+              const url = e.target.value;
+              setRows(rows.map((row, i) => i === current ? { ...row, url } : row));
+            }} />
+          </label>
+        </Detail>
+      </SplitView>
+    </Page>
+  );
+}`,
+  management: `${browse}
 import { DataTable } from "design-system/components/collection/data-table";
-import { SelectionList } from "design-system/components/collection/selection-list";
-import { SearchInput } from "design-system/components/search-input";
-import { Empty } from "design-system/components/ui/empty";
+import { StatusBar } from "design-system/components/layout/status-bar";
+import { Button } from "design-system/components/ui/button";
 import { useSelection } from "design-system/hooks/use-selection";
-${common}
+
+const items = [{ id: 1, name: "产品设计规范" }, { id: 2, name: "访谈记录" }];
 
 export function ManagementPage() {
   const [query, setQuery] = useState("");
   const rows = items.filter(item => item.name.includes(query.trim()));
   const selection = useSelection({ visibleKeys: rows.map(item => item.id) });
-  const shared = {
-    rows, selection, label: "知识库",
-    rowKey: (row: typeof items[number]) => row.id,
-    rowLabel: (row: typeof items[number]) => row.name,
-  };
   return (
-    <CollectionPage label="知识库" header={{ title: "知识库" }}
-      search={<SearchInput label="搜索知识库" value={query} onChange={setQuery} />}
-      selection={selection} status={"共 " + rows.length + " 项"}
-      views={{
-        table: <DataTable {...shared} columns={[
-          { id: "name", title: "名称", cell: item => item.name },
-          { id: "count", title: "文档数", align: "end", cell: item => item.count },
-        ]} />,
-        list: <SelectionList {...shared} renderItem={item => (
-          <span>{item.name} · {item.count} 篇文档</span>
-        )} />,
-      }}>
-      {!rows.length ? (
-        <Empty title="没有匹配的知识库" description="试试其他关键词。"
-          action={<Button variant="outline" onClick={() => setQuery("")}>清除搜索</Button>} />
-      ) : null}
-    </CollectionPage>
+    <Page header={
+      <PageHeader title="知识库管理" variant="plain" toolbar={
+        <Toolbar label="筛选知识库">
+          <SearchInput label="搜索知识库" value={query} onChange={setQuery} />
+        </Toolbar>
+      } />}
+      footer={selection.count > 0 && (
+        <StatusBar actions={<Button onClick={selection.clear}>取消选择</Button>}>
+          已选 {selection.count} 项，当前隐藏 {selection.hiddenCount} 项
+        </StatusBar>
+      )}>
+      <DataTable label="知识库" rows={rows} selection={selection}
+        rowKey={row => row.id} rowLabel={row => row.name}
+        columns={[{ id: "name", title: "名称", cell: row => row.name }]} />
+    </Page>
   );
 }`,
-  settings: `import { useState } from "react";
-import { SettingsPage } from "design-system/components/layout/settings-page";
+  settings: `${page}
+import { Tabs, TabsList, TabsContent, TabsTrigger } from "design-system/components/ui/tabs";
 import { SettingsRow } from "design-system/components/settings-row";
 import { Input } from "design-system/components/ui/input";
 import { Switch } from "design-system/components/ui/switch";
 
 export function PreferencesPage() {
-  const [saved, setSaved] = useState({ name: "项目文档", digest: true });
-  const [draft, setDraft] = useState(saved);
-  const dirty = draft.name !== saved.name || draft.digest !== saved.digest;
+  const [name, setName] = useState("项目文档");
+  const [digest, setDigest] = useState(true);
   return (
-    <SettingsPage header={{ title: "知识库设置", description: saved.name }}
-      sections={[
-        { id: "general", title: "基本信息", content: (
-          <Input aria-label="知识库名称" value={draft.name}
-            onChange={e => setDraft({ ...draft, name: e.target.value })} />
-        ) },
-        { id: "notifications", title: "消息通知", content: (
+    <Page header={<PageHeader variant="plain" title="知识库设置" />}>
+      <Tabs defaultValue="general">
+        <TabsList aria-label="设置分组">
+          <TabsTrigger value="general">基本信息</TabsTrigger>
+          <TabsTrigger value="digest">消息通知</TabsTrigger>
+        </TabsList>
+        <TabsContent value="general">
+          <Input aria-label="知识库名称" value={name} onChange={e => setName(e.target.value)} />
+        </TabsContent>
+        <TabsContent value="digest">
           <SettingsRow title="每日摘要">
-            {control => <Switch {...control} checked={draft.digest}
-              onCheckedChange={digest => setDraft({ ...draft, digest })} />}
+            {control => <Switch {...control} checked={digest} onCheckedChange={setDigest} />}
           </SettingsRow>
-        ) },
-      ]}
-      form={{
-        label: "知识库设置", status: dirty ? "有未保存的修改" : "已保存",
-        onSubmit: () => setSaved(draft), submitDisabled: !dirty || !draft.name.trim(),
-        onCancel: () => setDraft(saved), cancelDisabled: !dirty, cancelLabel: "还原",
-      }}
-    />
+        </TabsContent>
+      </Tabs>
+    </Page>
   );
 }`,
   detail: `import { useState } from "react";
 import { Descriptions } from "design-system/components/descriptions";
 import { InlineEdit } from "design-system/components/inline-edit";
-import { PageLayout } from "design-system/components/layout/page-layout";
+import { Page } from "design-system/components/layout/page-layout";
 import { Section } from "design-system/components/layout/section";
 import { PageHeader } from "design-system/components/page-header";
 
 export function ResourceDetail() {
   const [note, setNote] = useState("团队共享的设计规范。");
   return (
-    <PageLayout inset width="standard"
+    <Page width="standard"
       header={<PageHeader variant="plain" title="产品设计规范" description="团队知识库" />}
       aside={
         <Section variant="panel" title="属性">
@@ -103,13 +234,14 @@ export function ResourceDetail() {
       <Section variant="panel" title="概览">
         <InlineEdit label="简介" value={note} onSave={setNote} />
       </Section>
-    </PageLayout>
+    </Page>
   );
 }`,
   files: `import { useState } from "react";
 import { FilePreview } from "design-system/components/file-preview";
 import { FileUpload } from "design-system/components/file-upload";
-import { CollectionPage } from "design-system/components/layout/collection-page";
+import { Page } from "design-system/components/layout/page-layout";
+import { PageHeader } from "design-system/components/page-header";
 import { Stack } from "design-system/components/layout/stack";
 import { SearchInput } from "design-system/components/search-input";
 
@@ -118,9 +250,8 @@ export function FileManager() {
   const [query, setQuery] = useState("");
   const rows = files.filter(file => file.name.includes(query.trim()));
   return (
-    <CollectionPage label="文件" header={{ title: "文件管理", description: "仅本次预览可见" }}
-      search={<SearchInput label="搜索文件" value={query} onChange={setQuery} />}
-      surface="plain" status={"显示 " + rows.length + " / " + files.length + " 个文件"}>
+    <Page header={<PageHeader title="文件管理" variant="plain"
+      toolbar={<SearchInput label="搜索文件" value={query} onChange={setQuery} />} />}>
       <Stack>
         <FileUpload multiple maxSize={10 * 1024 * 1024} onFiles={next => {
           setFiles([...next, ...files]);
@@ -129,10 +260,10 @@ export function FileManager() {
         {rows.map((file, index) => <FilePreview key={index} file={file} />)}
         {!!files.length && !rows.length && <p>没有匹配的文件</p>}
       </Stack>
-    </CollectionPage>
+    </Page>
   );
 }`,
-  split: `import { PageLayout } from "design-system/components/layout/page-layout";
+  split: `import { Page } from "design-system/components/layout/page-layout";
 import { PageHeader } from "design-system/components/page-header";
 import { Form } from "design-system/components/form";
 import { SplitView } from "design-system/components/layout/split-view";
@@ -170,7 +301,7 @@ export function SplitEditorPage() {
     </Button>
   ));
   return (
-    <PageLayout inset scroll="child" header={<PageHeader variant="plain" title="知识库" />}>
+    <Page scroll="child" header={<PageHeader variant="plain" title="知识库" />}>
       <SplitView detailScroll="child" master={master} activePane={pane}
         onBack={() => request(() => setPane("master"))}>
         <Form label="知识库信息" className="h-full" onSubmit={save}
@@ -189,7 +320,7 @@ export function SplitEditorPage() {
           leave?.();
           setLeave(null);
         }} />
-    </PageLayout>
+    </Page>
   );
 }`,
 };

@@ -1,66 +1,18 @@
 import { useState } from "react";
-import { FileText, FolderOpen, LibraryBig } from "lucide-react";
+import { FileText, LibraryBig } from "lucide-react";
 import { Descriptions } from "design-system/components/descriptions";
 import { Form } from "design-system/components/form";
-import { CollectionPage } from "design-system/components/layout/collection-page";
+import { Flex } from "design-system/components/layout/flex";
 import { Container } from "design-system/components/layout/container";
 import { Grid } from "design-system/components/layout/grid";
-import { SettingsPage } from "design-system/components/layout/settings-page";
+import { SettingsSection } from "design-system/components/layout/settings-section";
 import { Stack } from "design-system/components/layout/stack";
 import { StatusBar } from "design-system/components/layout/status-bar";
-import { SearchInput } from "design-system/components/search-input";
 import { SettingsRow } from "design-system/components/settings-row";
 import { Badge } from "design-system/components/ui/badge";
 import { Button } from "design-system/components/ui/button";
-import { Empty } from "design-system/components/ui/empty";
 import { Input } from "design-system/components/ui/input";
 import { Switch } from "design-system/components/ui/switch";
-
-function CollectionExample({ compact = false }) {
-  const [query, setQuery] = useState("");
-  const rows = ["项目文档", "设计素材", "团队手册", "写作草稿"].filter((row) => row.includes(query.trim()));
-  return (
-    <div className={compact ? "h-64 w-full" : "h-96 w-full"}>
-      <CollectionPage
-        label="项目"
-        header={{ title: "项目", icon: <FolderOpen /> }}
-        search={<SearchInput label="搜索项目" value={query} onChange={setQuery} />}
-        status={"共 " + rows.length + " 项"}
-      >
-        {rows.length ? (
-          <ul className="divide-y">
-            {rows.map((row) => (
-              <li className="flex items-center gap-2 p-3 text-label" key={row}>
-                <FileText aria-hidden className="size-icon text-muted-foreground" />
-                {row}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <Empty title="没有匹配的项目" />
-        )}
-      </CollectionPage>
-    </div>
-  );
-}
-
-function SettingsExample({ compact = false }) {
-  return (
-    <div className={compact ? "h-64 w-full" : "h-96 w-full"}>
-      <SettingsPage
-        header={{ title: "偏好设置" }}
-        sections={[
-          { id: "general", title: "常规", content: <Input aria-label="名称" defaultValue="工作区" /> },
-          {
-            id: "notifications",
-            title: "通知",
-            content: <SettingsRow title="每日摘要">{(props) => <Switch {...props} defaultChecked />}</SettingsRow>,
-          },
-        ]}
-      />
-    </div>
-  );
-}
 
 function FormExample() {
   const [saved, setSaved] = useState("项目笔记");
@@ -138,8 +90,21 @@ export const surfaceSamples = {
     </Grid>
   ),
   "status-bar": <StatusExample />,
-  "collection-page": <CollectionExample />,
-  "settings-page": <SettingsExample />,
+  flex: (
+    <Flex align="center" gap="sm" className="w-full px-1 text-label">
+      <FileText aria-hidden className="size-icon shrink-0 text-primary" />
+      <span className="min-w-0 flex-1 truncate">每周会议记录.md</span>
+      <span className="shrink-0 text-caption text-muted-foreground">12 KB</span>
+    </Flex>
+  ),
+  "settings-section": (
+    <SettingsSection title="同步偏好" className="w-full">
+      <SettingsRow title="自动同步文档">{(control) => <Switch {...control} defaultChecked />}</SettingsRow>
+      <SettingsRow title="设备名称" layout="responsive">
+        {(control) => <Input {...control} defaultValue="工作电脑" />}
+      </SettingsRow>
+    </SettingsSection>
+  ),
   form: <FormExample />,
   descriptions: (
     <Descriptions
@@ -151,9 +116,4 @@ export const surfaceSamples = {
       ]}
     />
   ),
-};
-
-export const surfaceThumbnails = {
-  "collection-page": <CollectionExample compact />,
-  "settings-page": <SettingsExample compact />,
 };

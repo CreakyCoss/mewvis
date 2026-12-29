@@ -3,7 +3,7 @@ import { Pencil, Trash2 } from "lucide-react";
 import { DataTable, type DataColumn } from "design-system/components/collection/data-table";
 import { SelectionList } from "design-system/components/collection/selection-list";
 import { ConfirmDialog } from "design-system/components/confirm-dialog";
-import { CollectionPage } from "design-system/components/layout/collection-page";
+import { BatchCollection } from "./BatchCollection";
 import { Button } from "design-system/components/ui/button";
 import { Spinner } from "design-system/components/ui/spinner";
 import { useSelection } from "design-system/hooks/use-selection";
@@ -107,7 +107,7 @@ export function Management({ scenario, recover }: ScenarioProps) {
 
   return (
     <>
-      <CollectionPage
+      <BatchCollection
         label="知识库"
         header={libraryHeader({
           items: unavailable ? [] : items,
@@ -175,7 +175,7 @@ export function Management({ scenario, recover }: ScenarioProps) {
         ) : !rows.length ? (
           <LibraryState kind="filtered" onAction={library.resetFilters} />
         ) : null}
-      </CollectionPage>
+      </BatchCollection>
       {editing && (
         <LibraryDialog
           items={items}

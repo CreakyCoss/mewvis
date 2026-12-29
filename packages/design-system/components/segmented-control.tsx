@@ -2,6 +2,8 @@ import { useId, type ReactNode } from "react";
 import { cn } from "../lib/utils";
 
 type SegmentedControlProps<T extends string> = {
+  id?: string;
+  "aria-describedby"?: string;
   label: string;
   options: Record<T, ReactNode>;
   value: T;
@@ -12,6 +14,8 @@ type SegmentedControlProps<T extends string> = {
 };
 
 export function SegmentedControl<T extends string>({
+  id,
+  "aria-describedby": description,
   label,
   options,
   value,
@@ -25,6 +29,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
+      aria-describedby={description}
       data-slot="segmented-control"
       data-size={size}
       className={cn("inline-flex max-w-full min-w-0 flex-wrap gap-0.5 rounded-control bg-muted p-[3px]", className)}
@@ -41,6 +46,7 @@ export function SegmentedControl<T extends string>({
         >
           <input
             type="radio"
+            id={value === key ? id : undefined}
             className="sr-only"
             name={name}
             value={key}

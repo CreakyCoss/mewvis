@@ -20,8 +20,9 @@ import { overlays } from "./Overlays";
 import { workbench } from "./Workbench";
 import { fileSamples } from "./Files";
 import { desktopSamples } from "./Desktop";
-import { surfaceSamples, surfaceThumbnails } from "./Surfaces";
+import { surfaceSamples } from "./Surfaces";
 import { layout } from "./Layout";
+import { LayoutLinks } from "./LayoutLinks";
 import { LibraryToolbar } from "./LibraryToolbar";
 import { layoutSections, type Sample } from "./catalog";
 
@@ -45,7 +46,6 @@ const thumbnails: Partial<Record<Sample["id"], ReactElement>> = {
   ...actionThumbnails,
   ...controlThumbnails,
   ...collectionThumbnails,
-  ...surfaceThumbnails,
   calendar: <PickDate compact />,
   empty: <EmptyDemo compact />,
 };
@@ -224,6 +224,7 @@ export function Components({
           );
         })}
       </div>
+      {!detail && !searching && category === "布局" && <LayoutLinks navigate={navigation.navigate} />}
       {!detail && !items.length && (
         <Empty
           className="py-20"

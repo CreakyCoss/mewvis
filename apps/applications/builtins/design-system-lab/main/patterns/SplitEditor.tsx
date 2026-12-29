@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { BookPlus, Check, Star } from "lucide-react";
 import { Form } from "design-system/components/form";
-import { PageLayout } from "design-system/components/layout/page-layout";
+import { Page } from "design-system/components/layout/page-layout";
 import { Section } from "design-system/components/layout/section";
-import { SplitView } from "design-system/components/layout/split-view";
+import { SplitView, Master, Detail as DetailPane } from "design-system/components/layout/split-view";
 import { PageHeader } from "design-system/components/page-header";
 import { Item, ItemGroup } from "design-system/components/ui/item";
 import { cn } from "design-system/lib/utils";
@@ -141,34 +141,26 @@ export function SplitEditor({ guard, ...preview }: ScenarioProps & { guard: Leav
   );
 
   return (
-    <PageLayout
-      inset
-      width="full"
-      scroll="child"
-      header={<PageHeader {...libraryHeader({ items, onCreate: () => open(null) })} />}
-    >
-      <SplitView
-        className="overflow-hidden rounded-panel border"
-        detailScroll="child"
-        master={master}
-        activePane={pane}
-        onBack={() => guard.current?.(() => setPane("master"))}
-      >
-        <Detail
-          key={current?.updated ?? "create"}
-          current={current}
-          {...preview}
-          items={items}
-          saved={saved}
-          guard={guard}
-          onActivate={() => setPane("detail")}
-          onSave={(draft) => {
-            const item = library.save(draft, current);
-            setActive(item.id);
-            setSaved(true);
-          }}
-        />
+    <Page width="full" scroll="child" header={<PageHeader {...libraryHeader({ items, onCreate: () => open(null) })} />}>
+      <SplitView detailScroll="child" activePane={pane} onBack={() => guard.current?.(() => setPane("master"))}>
+        <Master>{master}</Master>
+        <DetailPane>
+          <Detail
+            key={current?.updated ?? "create"}
+            current={current}
+            {...preview}
+            items={items}
+            saved={saved}
+            guard={guard}
+            onActivate={() => setPane("detail")}
+            onSave={(draft) => {
+              const item = library.save(draft, current);
+              setActive(item.id);
+              setSaved(true);
+            }}
+          />
+        </DetailPane>
       </SplitView>
-    </PageLayout>
+    </Page>
   );
 }

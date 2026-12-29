@@ -663,7 +663,7 @@ async function checkSplit(page, app) {
 }
 
 async function checkSettings(page, app) {
-  await button(app, "分组设置").click();
+  await button(app, "多组表单").click();
   const form = app.getByRole("form", { name: "知识库设置" });
   const name = form.getByRole("textbox", { name: "知识库名称" });
   const tabs = form.getByRole("tablist", { name: "设置分组" });
@@ -781,6 +781,127 @@ async function checkFiles(page, app) {
   await checkPageInsets(app);
 }
 
+async function checkLayoutPatterns(page, app) {
+  await navigate(app, "组件");
+  const categories = app.getByRole("group", { name: "组件分类" });
+  await button(categories, "数据展示").click();
+  await button(app, "查看数据列表详情").click();
+  const dataList = app.locator('[data-component="selection-list"]');
+  await dataList.getByRole("checkbox", { name: "选择当前结果" }).click();
+  await dataList.getByRole("switch", { name: "允许多选" }).click();
+  assert.equal(await dataList.getByRole("checkbox").count(), 0);
+  assert.equal(await dataList.getByRole("listitem").count(), 4);
+  await button(app, "返回").click();
+  await button(categories, "布局").click();
+  for (const name of ["基础布局", "结构布局", "页面范例"]) {
+    await app.getByRole("heading", { name, exact: true }).waitFor();
+  }
+  await button(app, "查看页面布局详情").click();
+  const pageDemo = app.locator('[data-component="page-layout"]');
+  const regions = pageDemo.locator('[data-slot="page-aside"], [data-slot="page-footer"]');
+  assert.equal(await regions.count(), 0);
+  await pageDemo.getByRole("switch", { name: "显示辅助区" }).click();
+  await pageDemo.getByRole("switch", { name: "显示底栏" }).click();
+  assert.equal(await regions.count(), 2);
+  await button(app, "返回").click();
+  const links = app.getByRole("region", { name: "页面范例" });
+  assert.equal(await links.getByRole("button").count(), 4);
+  await links.getByRole("button", { name: /管理列表.*应用管理/ }).click();
+  const frame = app.locator(".pattern-frame");
+  const dialog = app.getByRole("dialog");
+  const alert = app.getByRole("alertdialog");
+  await checkPageInsets(app);
+  const rows = frame.getByRole("listitem");
+  assert.equal(await rows.count(), 7);
+  assert.equal(await frame.getByRole("checkbox").count(), 0);
+  assert.equal(await frame.locator('[data-slot="status-bar"]').count(), 0);
+  assert.equal(await style(rows.first(), "border-bottom-width"), "1px");
+  const search = frame.getByRole("searchbox", { name: "搜索应用" });
+  await search.fill("知识库");
+  assert.equal(await rows.count(), 1);
+  await frame.getByRole("button", { name: /知识库工具权限/ }).click();
+  await dialog.getByRole("switch", { name: "检索知识库" }).click();
+  await button(dialog, "保存权限").click();
+  await frame.getByRole("button", { name: /知识库工具权限，已授权 2 项/ }).waitFor();
+  const toggle = frame.getByRole("switch", { name: "启用知识库" });
+  await toggle.click();
+  assert.ok(!(await toggle.isChecked()));
+  await search.press("Escape");
+  await frame.getByRole("tab", { name: "社区市场" }).click();
+  await button(frame, "安装").first().click();
+  await button(dialog, "安装应用").click();
+  await frame.getByRole("button", { name: "网页摘录详情" }).waitFor();
+  assert.equal(await rows.count(), 8);
+  await button(app, "重置示例").click();
+  assert.equal(await rows.count(), 7);
+  await scenario(app, "加载失败");
+  await button(frame, "重新加载").click();
+  await button(app, "卡片浏览").click();
+  const cards = frame.locator('[data-slot="card"]');
+  assert.equal(await cards.count(), 6);
+  const width = (await cards.first().boundingBox()).width;
+  await frame.getByRole("tab", { name: "研发" }).click();
+  assert.equal(await cards.count(), 2);
+  assert.ok(Math.abs((await cards.first().boundingBox()).width - width) < 1, "filtering keeps the same tracks");
+  await button(frame, "编辑代码审查员").click();
+  await dialog.getByRole("textbox", { name: "名称" }).fill("审查搭档");
+  await button(dialog, "保存").click();
+  await button(frame, "编辑审查搭档").waitFor();
+  await button(app, "代码").click();
+  assert.match(await app.locator(".library-code").innerText(), /<Grid columns=\{3\}/);
+  await button(app, "预览").click();
+  await button(frame, "编辑审查搭档").waitFor();
+
+  await button(app, "分组设置").click();
+  await checkPageInsets(app);
+  assert.equal(await frame.locator('[data-slot="settings-section"]').count(), 2);
+  assert.equal(await frame.getByRole("tablist").count(), 0);
+  const outer = await style(app.locator(".lab-page"), "--primary");
+  await button(frame, "浅色").click();
+  await button(frame, "陶土").click();
+  assert.equal(await style(frame.getByRole("heading", { name: "外观" }), "--primary"), "#ae4d2f");
+  assert.equal(await style(app.locator(".lab-page"), "--primary"), outer);
+  await button(app, "主从编辑").click();
+  await button(alert, "继续编辑").click();
+  await scenario(app, "下次保存失败");
+  await button(frame, "应用更改").click();
+  await frame.getByRole("alert").waitFor();
+  await button(frame, "重试").click();
+  await button(frame, "恢复默认").waitFor();
+  await button(app, "主从编辑").click();
+  await checkPageInsets(app);
+  const endpoint = frame.getByRole("textbox", { name: /接口地址/ });
+  await endpoint.fill("invalid");
+  assert.ok(await button(frame, "保存更改").isDisabled());
+  await endpoint.fill("https://example.test/api");
+  await button(frame, "DeepSeek").click();
+  await button(alert, "继续编辑").click();
+  assert.equal(await endpoint.inputValue(), "https://example.test/api");
+  await button(frame, "保存更改").click();
+  await button(frame, "添加模型").click();
+  await dialog.getByRole("textbox", { name: "模型 ID" }).fill("new-model");
+  await button(dialog, "添加").click();
+  await button(frame, "保存更改").click();
+  await button(frame, "DeepSeek").click();
+  assert.ok(!(await button(frame, "new-model").isVisible()));
+  await button(frame, "OpenAI").click();
+  await button(frame, "new-model").waitFor();
+  assert.equal(await endpoint.inputValue(), "https://example.test/api");
+  await page.setViewportSize({ width: 390, height: 740 });
+  await button(frame, "全部服务商").click();
+  await app.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "OpenAI");
+  await button(frame, "DeepSeek").click();
+  await endpoint.fill("https://example.test/draft");
+  await button(frame, "全部服务商").click();
+  await button(alert, "放弃修改").click();
+  await app.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "DeepSeek");
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await endpoint.waitFor();
+  assert.equal(await endpoint.inputValue(), "https://api.deepseek.com");
+  await navigate(app, "组件");
+  await button(categories, "通用").click();
+}
+
 async function desktop(page, app) {
   await checkPreviewTools(app);
   const tools = button(app, "试调样式");
@@ -849,6 +970,7 @@ async function desktop(page, app) {
   await checkSettings(page, app);
   await checkDetail(page, app);
   await checkFiles(page, app);
+  await checkLayoutPatterns(page, app);
   await navigate(app, "组件");
   await checkGallery(page, app);
   await checkButtonStates(page, app);
@@ -1011,6 +1133,22 @@ async function mobile(page, app) {
       await button(app, "返回").click();
     }
     if (name === "页面范例") {
+      await app.getByRole("list", { name: "已安装应用" }).waitFor();
+      await checkPageInsets(app);
+      await button(app, "打开导航").click();
+      await button(dialog, "分组设置").click();
+      await dialog.waitFor({ state: "detached" });
+      const swatches = app.locator(".appearance-swatch");
+      assert.equal(await swatches.count(), 6);
+      assert.ok(
+        await swatches.evaluateAll((items) =>
+          items.every((el) => el.offsetTop === items[0].offsetTop && el.offsetWidth >= 44 && el.offsetHeight >= 44),
+        ),
+        "theme colors fit on a single line with full touch targets",
+      );
+      await button(app, "打开导航").click();
+      await button(dialog, "批量管理").click();
+      await dialog.waitFor({ state: "detached" });
       await app.getByRole("list", { name: "知识库" }).waitFor();
       const touchTargets = app.locator(".pattern-tools button, .pattern-frame label:has(input[type=radio])");
       assert.ok(

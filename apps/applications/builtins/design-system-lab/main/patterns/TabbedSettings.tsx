@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { FormActions, FormFields, type FormActionsProps } from "../form";
-import { PageHeader, type PageHeaderProps } from "../page-header";
-import { NativeSelect, NativeSelectOption } from "../ui/native-select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
-import { PageLayout } from "./page-layout";
-import { Section } from "./section";
+import { FormActions, FormFields, type FormActionsProps } from "design-system/components/form";
+import { PageHeader, type PageHeaderProps } from "design-system/components/page-header";
+import { NativeSelect, NativeSelectOption } from "design-system/components/ui/native-select";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "design-system/components/ui/tabs";
+import { Page } from "design-system/components/layout/page-layout";
+import { Section } from "design-system/components/layout/section";
 
-export type SettingsSection = {
+type SettingsTab = {
   id: string;
   title: string;
   description?: ReactNode;
@@ -14,42 +14,26 @@ export type SettingsSection = {
   content: ReactNode;
 };
 
-type SettingsPageProps = {
+type TabbedSettingsProps = {
   header: PageHeaderProps;
-  sections: readonly SettingsSection[];
-  navigationLabel?: string;
-  className?: string;
-  value?: string;
-  onValueChange?: (id: string) => void;
-} & ({ form: FormActionsProps & { label: string }; footer?: never } | { form?: never; footer?: ReactNode });
+  sections: readonly SettingsTab[];
+  form: FormActionsProps & { label: string };
+};
 
-/** Navigation adapts to the pane. Inactive panels keep draft values and their scroll positions. */
-export function SettingsPage({
-  header,
-  sections,
-  footer,
-  form,
-  navigationLabel = "设置分组",
-  className,
-  value,
-  onValueChange,
-}: SettingsPageProps) {
-  const [local, setLocal] = useState<string>();
-  const active = sections.find((section) => section.id === (value ?? local)) ?? sections[0];
-  function select(id: string) {
-    if (value === undefined) setLocal(id);
-    onValueChange?.(id);
-  }
+const navigationLabel = "设置分组";
+
+/** The long form keeps independent drafts and scroll positions when switching tabs. */
+export function TabbedSettings({ header, sections, form }: TabbedSettingsProps) {
+  const [selected, select] = useState<string>();
+  const active = sections.find((section) => section.id === selected) ?? sections[0];
   return (
-    <PageLayout
-      className={className}
-      role={form && "form"}
-      aria-label={form?.label}
-      aria-busy={form?.pending}
-      inset
+    <Page
+      role="form"
+      aria-label={form.label}
+      aria-busy={form.pending}
       scroll="child"
       header={<PageHeader variant="plain" {...header} />}
-      footer={form ? <FormActions {...form} /> : footer}
+      footer={<FormActions {...form} />}
     >
       {active && (
         <Tabs
@@ -95,15 +79,15 @@ export function SettingsPage({
               forceMount
               aria-label={title}
               {...(sections.length === 1 && { "aria-labelledby": undefined })}
-              className="app-control-focus min-h-0 min-w-0 overflow-auto overscroll-contain rounded-panel border bg-card p-inset data-[state=inactive]:hidden"
+              className="app-control-focus min-h-0 min-w-0 overflow-auto overscroll-contain pe-1 @min-[42rem]/page:border-s @min-[42rem]/page:ps-inset data-[state=inactive]:hidden"
             >
               <Section title={title} description={description}>
-                {form ? <FormFields {...form}>{content}</FormFields> : content}
+                <FormFields {...form}>{content}</FormFields>
               </Section>
             </TabsContent>
           ))}
         </Tabs>
       )}
-    </PageLayout>
+    </Page>
   );
 }

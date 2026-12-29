@@ -5,6 +5,10 @@ import { Button } from "design-system/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "design-system/components/ui/select";
 import { CopyValue } from "../ui";
 import type { LabNavigation } from "../useLabNavigation";
+import { Applications } from "./Applications";
+import { Agents } from "./Agents";
+import { Appearance, type AppearancePreview } from "./Appearance";
+import { Models } from "./Models";
 import { Management } from "./Management";
 import { scenarios, type Scenario } from "./catalog";
 import { Detail } from "./Detail";
@@ -13,21 +17,29 @@ import { Settings } from "./Settings";
 import { SplitEditor } from "./SplitEditor";
 import { recipes } from "./recipes";
 
-export function Patterns({ navigation }: { navigation: LabNavigation }) {
+export function Patterns({ navigation, settings, systemMode }: AppearancePreview & { navigation: LabNavigation }) {
   const { pattern, guard, requestChange } = navigation;
   const [scenario, setScenario] = useState<Scenario>("normal");
   const [code, setCode] = useState(false);
   const [version, setVersion] = useState(0);
-  const Example = { management: Management, split: SplitEditor, settings: Settings, detail: Detail, files: Files }[
-    pattern.id
-  ];
+  const Example = {
+    applications: Applications,
+    agents: Agents,
+    appearance: Appearance,
+    models: Models,
+    management: Management,
+    split: SplitEditor,
+    settings: Settings,
+    detail: Detail,
+    files: Files,
+  }[pattern.id];
   const recipe = recipes[pattern.id];
   const props = { scenario, recover: () => setScenario("normal") };
 
   return (
     <div className="patterns">
       <div className="library-toolbar">
-        <h1 className="text-title font-semibold">{pattern.title}</h1>
+        <h1 className="text-label font-medium text-muted-foreground">{pattern.title}</h1>
         <div className="pattern-tools">
           {!code && (
             <>
@@ -85,7 +97,7 @@ export function Patterns({ navigation }: { navigation: LabNavigation }) {
       </div>
       <section key={version} hidden={code} className="pattern-frame" aria-label={pattern.title + "预览"}>
         <ErrorBoundary resetKey={pattern.id}>
-          <Example {...props} guard={guard} />
+          <Example {...props} guard={guard} settings={settings} systemMode={systemMode} />
         </ErrorBoundary>
       </section>
       {code && (

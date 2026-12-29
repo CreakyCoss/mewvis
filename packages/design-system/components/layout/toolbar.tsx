@@ -1,4 +1,5 @@
 import { Ellipsis } from "lucide-react";
+import type { ReactNode } from "react";
 import { Toolbar as ToolbarPrimitive } from "radix-ui";
 import { cn } from "../../lib/utils";
 import { ActionMenu, type Action } from "../action-menu";
@@ -6,13 +7,31 @@ import { Button } from "../ui/button";
 
 type ToolbarProps = {
   label: string;
-  actions: readonly (Action & { pressed?: boolean })[];
-  more?: readonly Action[];
   className?: string;
-};
+} & (
+  | { actions: readonly (Action & { pressed?: boolean })[]; more?: readonly Action[]; children?: never; end?: never }
+  | { children: ReactNode; end?: ReactNode; actions?: never; more?: never }
+);
 
-/** One Tab stop. Arrow keys navigate primary tools. Secondary actions share a menu. */
-export function Toolbar({ label, actions, more, className }: ToolbarProps) {
+/** Mixed controls keep native keyboard handling. Command-only toolbars use roving focus. */
+export function Toolbar({ label, actions, more, children, end, className }: ToolbarProps) {
+  if (!actions) {
+    return (
+      <div
+        role="group"
+        data-slot="toolbar"
+        aria-label={label}
+        className={cn("flex min-w-0 flex-wrap items-center justify-between gap-x-group gap-y-2", className)}
+      >
+        {children}
+        {end && (
+          <div data-slot="toolbar-end" className="ms-auto min-w-0 max-w-full">
+            {end}
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <ToolbarPrimitive.Root
       data-slot="toolbar"

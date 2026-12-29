@@ -32,101 +32,115 @@ const selection = useSelection({ visibleKeys: rows.map(row => row.id) });`;
 
 export const layoutSections = [
   {
-    title: "页面结构",
-    description: "按任务选用管理、设置、详情或主从视图。打开组件可跳到完整范例。",
+    title: "基础布局",
+    description: "控制宽度、间距和对齐，在不同容器中排列同级内容。",
     items: [
       sample(
-        "collection-page",
-        "集合管理页",
-        "CollectionPage",
-        `<div className="h-96">
-  <CollectionPage label="项目" header={{ title: "项目" }}
-    search={<SearchInput label="搜索项目" value={query} onChange={setQuery} />}
-    status={"共 " + rows.length + " 项"}>
-    <ul className="divide-y">
-      {rows.map(row => <li className="p-3" key={row}>{row}</li>)}
-    </ul>
-    {!rows.length && <p className="p-3">没有匹配的项目</p>}
-  </CollectionPage>
-</div>`,
+        "stack",
+        "线性排列",
+        "Stack",
+        `<Stack>
+  <h3>发布范围</h3>
+  <Stack direction="row">
+    <Button variant="outline">仅自己</Button>
+    <Button>团队可见</Button>
+  </Stack>
+</Stack>`,
         {
           directory: "layout/",
-          keywords: "管理 列表 搜索 筛选 表格 批量操作 页面模板",
-          hint: "搜索和筛选放在页头下方，计数与批量操作放在底栏。传入 views 可以自动切换表格和列表。",
-          extra: `import { useState } from "react";
-import { SearchInput } from "design-system/components/search-input";`,
-          setup: `const [query, setQuery] = useState("");
-const rows = ["文档", "素材"].filter(row => row.includes(query));`,
+          keywords: "水平 垂直 Space 间距",
+          hint: "纵向组织内容，横向排列操作。横排空间不足会自动换行。",
+          extra: 'import { Button } from "design-system/components/ui/button";',
         },
       ),
       sample(
-        "settings-page",
-        "分组设置页",
-        "SettingsPage",
-        `<div className="h-96">
-  <SettingsPage header={{ title: "偏好设置" }} sections={[
-    { id: "general", title: "常规", content: <Input aria-label="名称" defaultValue="工作区" /> },
-    { id: "notifications", title: "通知", content: <Switch aria-label="每日摘要" /> },
-  ]} />
-</div>`,
+        "flex",
+        "弹性布局",
+        "Flex",
+        `<Flex align="center" gap="sm">
+  <span className="shrink-0">文件名</span>
+  <span className="min-w-0 flex-1 truncate">会议记录.md</span>
+  <span className="shrink-0">12 KB</span>
+</Flex>`,
         {
           directory: "layout/",
-          keywords: "偏好 分组 设置 页面模板 导航",
-          hint: "侧栏随容器变窄切换成选择器。切换分组会保留字段，传入 form 后统一处理保存和还原。",
-          extra: `import { Input } from "design-system/components/ui/input";
-import { Switch } from "design-system/components/ui/switch";`,
+          keywords: "行 列 弹性 布局 自适应 对齐 inline-flex",
+          hint: "适合一部分内容占据剩余宽度、两端保持固定的行。默认横排、无间距，按需设置 wrap 或 inline。",
         },
       ),
+      sample(
+        "grid",
+        "自适应网格",
+        "Grid",
+        `<Grid columns={3} minColumnWidth="12rem">
+  {["文档", "素材", "草稿"].map(name => (
+    <div key={name} className="rounded-panel border p-inset">{name}</div>
+  ))}
+</Grid>`,
+        {
+          directory: "layout/",
+          keywords: "Grid 栅格 卡片 自动换行",
+          hint: "columns 是列数上限。stretch={false} 可以让筛选后的卡片保持原宽。",
+        },
+      ),
+      sample(
+        "container",
+        "内容容器",
+        "Container",
+        `<Container width="readable">
+  <p>让长文在宽屏下也保持舒适的行宽。</p>
+</Container>`,
+        {
+          directory: "layout/",
+          keywords: "容器 限宽 居中 页面边距",
+          hint: "阅读、常规和全宽三档。嵌套时可用 inset={false} 去掉重复的边距。",
+        },
+      ),
+      sample("separator", "分割线", "Divider", '<Divider orientation="horizontal" />', {
+        keywords: "分隔线 Separator",
+      }),
+      sample(
+        "aspect-ratio",
+        "宽高比",
+        "AspectRatio",
+        '<AspectRatio ratio={16 / 9} className="grid place-items-center bg-muted">16 ∶ 9</AspectRatio>',
+        { keywords: "比例 图片" },
+      ),
+      sample(
+        "direction",
+        "排版方向",
+        "DirectionProvider",
+        `<DirectionProvider dir="rtl">
+  <div dir="rtl">من اليمين إلى اليسار</div>
+</DirectionProvider>`,
+        { keywords: "从右到左 RTL LTR 文字" },
+      ),
+    ],
+  },
+  {
+    title: "结构布局",
+    description: "按需组合页头、工具栏、内容分组和主从分栏，各区域可以独立使用。",
+    items: [
       sample(
         "page-layout",
         "页面布局",
-        "PageLayout",
+        "Page",
         `<div className="h-80">
-  <PageLayout inset header={<PageHeader variant="plain" title="项目" />}
+  <Page header={<PageHeader variant="plain" title="项目" />}
     aside={<Section variant="panel" title="属性">团队可见</Section>}
     footer={<StatusBar>共 3 项</StatusBar>}>
     <Section title="最近更新">可滚动的正文</Section>
-  </PageLayout>
+  </Page>
 </div>`,
         {
           directory: "layout/",
           extra: `import { PageHeader } from "design-system/components/page-header";
 import { Section } from "design-system/components/layout/section";
 import { StatusBar } from "design-system/components/layout/status-bar";`,
-          keywords: "页头 页脚 滚动 宽度 工作台 详情 属性侧栏",
-          hint: 'inset 对齐页头、正文和底栏。aside 用于属性或辅助说明，宽度不足时跟在正文后面。嵌入主从视图时用 scroll="child"。',
+          keywords: "PageLayout CollectionPage 页头 页脚 滚动 宽度 工作台 详情 属性侧栏",
+          hint: '默认对齐页头、正文和可选底栏。inset={false} 适用于铺满区域的画布。aside 用于属性或辅助说明，宽度不足时跟在正文后面。嵌入主从视图时用 scroll="child"。',
         },
       ),
-      sample(
-        "split-view",
-        "主从分栏",
-        "SplitView",
-        `<div className="h-80">
-  <SplitView activePane={pane} onBack={() => setPane("master")}
-    master={["草稿", "归档"].map((name) => (
-      <Button key={name} variant="ghost" onClick={() => {
-        setCurrent(name);
-        setPane("detail");
-      }}>{name}</Button>
-    ))}>
-    <div className="p-inset">{current}</div>
-  </SplitView>
-</div>`,
-        {
-          directory: "layout/",
-          extra: reactButton,
-          setup:
-            'const [pane, setPane] = useState<"master" | "detail">("master");\nconst [current, setCurrent] = useState("草稿");',
-          keywords: "详情 双栏 工作台 编辑 响应式",
-          hint: "宽容器并排显示列表与详情。窄容器一次只显示一侧，返回时保留原来的滚动位置。",
-        },
-      ),
-    ],
-  },
-  {
-    title: "页面区域",
-    description: "页头放主要操作，工具栏放常用命令，底栏放状态和批量操作。",
-    items: [
       sample("page-header", "页头", "PageHeader", '<PageHeader title="知识库" description="管理笔记与文档" />', {
         directory: "",
         keywords: "页面标题 头部",
@@ -156,7 +170,7 @@ import { StatusBar } from "design-system/components/layout/status-bar";`,
         {
           directory: "layout/",
           keywords: "快捷操作 编辑 键盘 导航",
-          hint: "Tab 进入工具栏，左右键切换操作。窄屏保留图标，次要操作放进更多菜单。",
+          hint: "用 children 和 end 排列筛选与搜索。传 actions 时可用方向键切换命令，次要操作放进 more 菜单。",
           extra: 'import { useState } from "react";',
           setup: "const [pinned, setPinned] = useState(false);",
         },
@@ -171,87 +185,72 @@ import { StatusBar } from "design-system/components/layout/status-bar";`,
         {
           directory: "layout/",
           keywords: "底部 固定操作 批量操作 footer",
-          hint: "左边播报状态，右边排列操作。由 PageLayout 的 footer 固定在底部。",
+          hint: "左边播报状态，右边排列操作。由 Page 的 footer 固定在底部。",
           extra: `import { useState } from "react";
 import { Button } from "design-system/components/ui/button";`,
           setup: "const [count, setCount] = useState(3);",
         },
       ),
-    ],
-  },
-  {
-    title: "内容排列",
-    description: "先限制内容宽度，再用线性排列或自适应网格组织同级内容。",
-    items: [
       sample(
-        "container",
-        "内容容器",
-        "Container",
-        `<Container width="readable">
-  <p>让长文在宽屏下也保持舒适的行宽。</p>
-</Container>`,
+        "settings-section",
+        "设置分组",
+        "SettingsSection",
+        `<SettingsSection title="同步偏好">
+  <SettingsRow title="自动同步">
+    {control => <Switch {...control} defaultChecked />}
+  </SettingsRow>
+  <SettingsRow title="设备名称" layout="responsive">
+    {control => <Input {...control} defaultValue="工作电脑" />}
+  </SettingsRow>
+</SettingsSection>`,
         {
           directory: "layout/",
-          keywords: "容器 限宽 居中 页面边距",
-          hint: "阅读、常规和全宽三档。嵌套时可用 inset={false} 去掉重复的边距。",
+          extra: `import { SettingsRow } from "design-system/components/settings-row";
+import { Input } from "design-system/components/ui/input";
+import { Switch } from "design-system/components/ui/switch";`,
+          keywords: "分组设置 偏好 设置页 SettingsPage 表单 字段",
+          hint: "让同组设置共享控件宽度。响应式设置项在窄屏换行，大型控件可用 stacked 纵向排列。",
         },
       ),
       sample(
-        "stack",
-        "线性排列",
-        "Stack",
-        `<Stack>
-  <h3>发布范围</h3>
-  <Stack direction="row">
-    <Button variant="outline">仅自己</Button>
-    <Button>团队可见</Button>
-  </Stack>
-</Stack>`,
+        "settings-row",
+        "设置项",
+        "SettingsRow",
+        `<SettingsRow title="自动同步" description="保存时同步笔记内容">
+  {(control) => <Switch {...control} checked={enabled} onCheckedChange={setEnabled} />}
+</SettingsRow>`,
         {
-          directory: "layout/",
-          keywords: "Flex 弹性布局 水平 垂直 Space 间距",
-          hint: "纵向组织内容，横向排列操作。横排空间不足会自动换行。",
-          extra: 'import { Button } from "design-system/components/ui/button";',
+          directory: "",
+          extra: react + '\nimport { Switch } from "design-system/components/ui/switch";',
+          setup: "const [enabled, setEnabled] = useState(true);",
+          keywords: "设置项 开关 表单 偏好",
+          hint: "通过参数将标题和说明关联到右侧的开关、输入框或选择器。依赖项不可用时说明启用条件。",
         },
       ),
       sample(
-        "grid",
-        "自适应网格",
-        "Grid",
-        `<Grid columns={3} minColumnWidth="12rem">
-  {["文档", "素材", "草稿"].map(name => (
-    <div key={name} className="rounded-panel border p-inset">{name}</div>
-  ))}
-</Grid>`,
+        "split-view",
+        "主从分栏",
+        "SplitView, Master, Detail",
+        `<div className="h-80">
+  <SplitView activePane={pane} onBack={() => setPane("master")}>
+    <Master>{["草稿", "归档"].map((name) => (
+      <Button key={name} variant="ghost" onClick={() => {
+        setCurrent(name);
+        setPane("detail");
+      }}>{name}</Button>
+    ))}</Master>
+    <Detail className="p-inset">{current}</Detail>
+  </SplitView>
+</div>`,
         {
           directory: "layout/",
-          keywords: "Grid 栅格 卡片 自动换行",
-          hint: "columns 是列数上限。列宽不足时自动减少列数，放进侧栏也能使用。",
+          extra: reactButton,
+          setup:
+            'const [pane, setPane] = useState<"master" | "detail">("master");\nconst [current, setCurrent] = useState("草稿");',
+          keywords: "主从编辑 Master Detail 详情 双栏 工作台 编辑 响应式",
+          hint: "Master 与 Detail 可分别设置内容和间距。短列表使用 compact 尺寸。窄容器一次只显示一侧，返回时保留原来的滚动位置。",
         },
       ),
-      sample("separator", "分割线", "Separator", '<Separator orientation="horizontal" />', { keywords: "分隔线" }),
-      sample(
-        "aspect-ratio",
-        "宽高比",
-        "AspectRatio",
-        '<AspectRatio ratio={16 / 9} className="grid place-items-center bg-muted">16 ∶ 9</AspectRatio>',
-        { keywords: "比例 图片" },
-      ),
-      sample(
-        "direction",
-        "排版方向",
-        "DirectionProvider",
-        `<DirectionProvider dir="rtl">
-  <div dir="rtl">من اليمين إلى اليسار</div>
-</DirectionProvider>`,
-        { keywords: "从右到左 RTL LTR 文字" },
-      ),
-    ],
-  },
-  {
-    title: "折叠与滚动",
-    description: "按需展开次要信息，给长内容和可调整面板独立的滚动区域。",
-    items: [
       sample(
         "accordion",
         "手风琴",
@@ -300,6 +299,7 @@ import { Button } from "design-system/components/ui/button";`,
     ],
   },
 ];
+
 type LayoutSample = (typeof layoutSections)[number]["items"][number];
 
 const catalog = [
@@ -734,21 +734,6 @@ const nodes = [
           setup: "const [files, setFiles] = useState<File[]>([]);",
         },
       ),
-      sample(
-        "settings-row",
-        "设置项",
-        "SettingsRow",
-        `<SettingsRow title="自动同步" description="保存时同步笔记内容">
-  {(control) => <Switch {...control} checked={enabled} onCheckedChange={setEnabled} />}
-</SettingsRow>`,
-        {
-          directory: "",
-          extra: react + '\nimport { Switch } from "design-system/components/ui/switch";',
-          setup: "const [enabled, setEnabled] = useState(true);",
-          keywords: "设置项 开关 表单 偏好",
-          hint: "通过参数将标题和说明关联到右侧的开关、输入框或选择器。依赖项不可用时说明启用条件。",
-        },
-      ),
     ],
   },
   {
@@ -853,17 +838,17 @@ const ordered = [...rows].sort((a, b) => (a.count - b.count) * direction);`,
       ),
       sample(
         "selection-list",
-        "选择列表",
-        "SelectionList",
-        `<SelectionList label="项目" rows={rows} rowKey={row => row.id}
+        "数据列表",
+        "DataList",
+        `<DataList label="项目" rows={rows} rowKey={row => row.id}
   selection={selection} rowLabel={row => row.name}
   renderItem={row => <span>{row.name} · {row.count} 篇</span>} />`,
         {
           directory: "collection/",
           extra: selectionImport,
           setup: selectionSetup,
-          keywords: "多选 批量 列表项 行操作 useSelection",
-          hint: "勾选、打开条目和次要操作各有独立焦点。切换到表格时可以沿用同一份选择状态。",
+          keywords: "SelectionList 选择列表 多选 批量 列表项 行操作 useSelection",
+          hint: "省略 selection 可以展示普通列表。传入选择状态和行名称后，勾选与行操作各有独立焦点。",
         },
       ),
       sample(
@@ -1199,6 +1184,11 @@ export const groups: { id: string; title: string; items: Sample[] }[] = catalog;
 export const samples = groups.flatMap<Sample>((group) => group.items);
 
 const previousIds = new Map<string, Sample["id"]>([
+  ["page", "page-layout"],
+  ["divider", "separator"],
+  ["collection-page", "page-layout"],
+  ["settings-page", "settings-section"],
+  ["data-list", "selection-list"],
   ["loading-button", "button"],
   ["empty-state", "empty"],
   ["preview-choices", "segmented-control"],
