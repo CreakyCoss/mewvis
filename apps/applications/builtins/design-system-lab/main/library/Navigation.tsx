@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { Archive, BookOpen, ChevronLeft, ChevronRight, Search, Star } from "lucide-react";
+import { Archive, BookOpen, Search, Star } from "lucide-react";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -24,7 +24,6 @@ import {
   NavigationMenuLink,
   NavigationMenuList,
 } from "design-system/components/ui/navigation-menu";
-import { Pagination, PaginationContent, PaginationItem, PaginationLink } from "design-system/components/ui/pagination";
 import {
   Sidebar,
   SidebarContent,
@@ -59,38 +58,6 @@ function Path() {
         ))}
       </BreadcrumbList>
     </Breadcrumb>
-  );
-}
-
-function Pages() {
-  const [active, setActive] = useState(1);
-  return (
-    <Pagination aria-label="笔记分页">
-      <PaginationContent>
-        {[active - 1, 1, 2, 3, active + 1].map((n, i) => {
-          const back = i === 0;
-          const next = i === 4;
-          const outside = n < 1 || n > 3;
-          return (
-            <PaginationItem key={i}>
-              <PaginationLink
-                aria-label={back ? "上一页" : next ? "下一页" : "第 " + n + " 页"}
-                aria-disabled={outside}
-                className="aria-disabled:pointer-events-none aria-disabled:opacity-40"
-                href={outside ? undefined : "#page-" + n}
-                isActive={!back && !next && n === active}
-                onClick={(event) => {
-                  event.preventDefault();
-                  if (!outside) setActive(n);
-                }}
-              >
-                {back ? <ChevronLeft /> : next ? <ChevronRight /> : n}
-              </PaginationLink>
-            </PaginationItem>
-          );
-        })}
-      </PaginationContent>
-    </Pagination>
   );
 }
 
@@ -233,7 +200,6 @@ export const navigationSamples = {
     </Tabs>
   ),
   breadcrumb: <Path />,
-  pagination: <Pages />,
   "navigation-menu": <Links />,
   menubar: <Menu />,
   sidebar: <SideNavigation />,

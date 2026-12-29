@@ -15,6 +15,7 @@ type TreeSelectProps = {
   disabled?: boolean;
   className?: string;
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 };
 
 export function TreeSelect({ label, nodes, value, onChange, className, disabled, ...props }: TreeSelectProps) {

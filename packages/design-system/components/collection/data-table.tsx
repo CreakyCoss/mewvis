@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import type { Selection, SelectionKey } from "../../hooks/use-selection";
 import { cn } from "../../lib/utils";
 import { Checkbox } from "../ui/checkbox";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow, type TableDensity } from "../ui/table";
 
 export type TableSort<Column extends string = string> = {
   column: Column;
@@ -24,6 +24,7 @@ type DataTableProps<Row, Key extends SelectionKey, Column extends string> = {
   rows: readonly Row[];
   rowKey: (row: Row) => Key;
   columns: readonly DataColumn<Row, Column>[];
+  density?: TableDensity;
   className?: string;
   empty?: ReactNode;
 } & (
@@ -41,6 +42,7 @@ export function DataTable<Row, Key extends SelectionKey, Column extends string>(
   rows,
   rowKey,
   columns,
+  density = "default",
   sort,
   onSortChange,
   selection,
@@ -52,12 +54,13 @@ export function DataTable<Row, Key extends SelectionKey, Column extends string>(
   return (
     <Table
       aria-label={label}
+      density={density}
       className={cn("text-label pointer-coarse:[&_[role=checkbox]]:after:-inset-[15px]", className)}
     >
-      <TableHeader className="bg-surface">
-        <TableRow className="hover:bg-transparent">
+      <TableHeader>
+        <TableRow>
           {selection && (
-            <TableHead scope="col" className="w-10 pl-4">
+            <TableHead scope="col" className="w-11 pointer-coarse:h-(--touch-target) pointer-coarse:w-12">
               <Checkbox
                 aria-label={selectAllLabel}
                 checked={selection.checked}
@@ -74,11 +77,7 @@ export function DataTable<Row, Key extends SelectionKey, Column extends string>(
                 key={id}
                 scope="col"
                 aria-sort={direction}
-                className={cn(
-                  "h-control px-3 text-caption text-muted-foreground first:pl-4 last:pr-4",
-                  align === "end" && "text-right",
-                  className,
-                )}
+                className={cn(align === "end" && "text-right", className)}
               >
                 {sortable && onSortChange ? (
                   <button
@@ -113,7 +112,7 @@ export function DataTable<Row, Key extends SelectionKey, Column extends string>(
               className="data-[state=selected]:bg-primary-subtle"
             >
               {selection && (
-                <TableCell className="pl-4">
+                <TableCell className="pointer-coarse:min-w-(--touch-target)">
                   <Checkbox
                     aria-label={"选择" + rowLabel(row)}
                     checked={selected ?? false}
@@ -122,14 +121,7 @@ export function DataTable<Row, Key extends SelectionKey, Column extends string>(
                 </TableCell>
               )}
               {columns.map(({ id, cell, align, className }) => (
-                <TableCell
-                  key={id}
-                  className={cn(
-                    "h-[calc(var(--control-height)+1rem)] px-3 first:pl-4 last:pr-4",
-                    align === "end" && "text-right tabular-nums",
-                    className,
-                  )}
-                >
+                <TableCell key={id} className={cn(align === "end" && "text-right tabular-nums", className)}>
                   {cell(row)}
                 </TableCell>
               ))}

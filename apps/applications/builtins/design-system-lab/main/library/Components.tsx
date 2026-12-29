@@ -1,12 +1,13 @@
 import { Fragment, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { TriangleAlert } from "lucide-react";
-import { aiSections, layoutSections, pageHeaderSample, switchSample, type Sample } from "design-system/catalog";
+import { groups, matchingMember, pageHeaderSample, switchSample, type Sample } from "design-system/catalog";
+import { previews as scenarios } from "design-system/preview/examples";
 import { Pane } from "design-system/components/layout/pane";
 import { Tool } from "design-system/components/ai-elements/tool";
 import { TestResults } from "design-system/components/ai-elements/test-results";
 import { Checkbox } from "design-system/components/ui/checkbox";
 import { Label } from "design-system/components/ui/label";
-import { CodeSample, GalleryTile, PageTitle, ResetExample, ViewPicker, type View } from "../Showcase";
+import { CodeSample, GalleryTile, PageTitle, ViewPicker, type View } from "../Showcase";
 import { controls, controlThumbnails } from "./Controls";
 import { collections, collectionThumbnails } from "./Collections";
 import type { LabNavigation } from "../useLabNavigation";
@@ -22,11 +23,13 @@ import { desktopSamples } from "./Desktop";
 import { surfaceSamples } from "./Surfaces";
 import { layout } from "./Layout";
 import { Regions } from "./Regions";
+import { familyTiles } from "./FamilyTiles";
 import { conversations, conversationThumbnails } from "./ai-elements/Conversation";
 import { activity } from "./ai-elements/Activity";
 import { resources } from "./ai-elements/Resources";
 
 const previews = {
+  ...familyTiles,
   ...actions,
   ...controls,
   ...collections,
@@ -89,9 +92,14 @@ const thumbnails: Partial<Record<Sample["id"], ReactElement>> = {
   empty: <EmptyDemo compact />,
 };
 
-const headings = new Map<string, { title: string; description: string }>(
-  [...layoutSections, ...aiSections].map(({ title, description, items }) => [items[0]!.id, { title, description }]),
-);
+const headings = {
+  tasks: new Map(
+    groups.flatMap((group) =>
+      group.sections.length > 1 ? group.sections.map((section) => [section.items[0]!.id, section] as const) : [],
+    ),
+  ),
+  categories: new Map(groups.map((group) => [group.items[0]!.id, { title: group.title, description: "" }])),
+};
 
 function Thumbnail({ item, defer }: { item: Sample; defer: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -127,25 +135,28 @@ function Thumbnail({ item, defer }: { item: Sample; defer: boolean }) {
 export function ComponentGallery({
   items,
   open,
-  sections = false,
+  sections,
+  query = "",
 }: {
   items: Sample[];
   open: LabNavigation["open"];
-  sections?: boolean;
+  sections?: keyof typeof headings;
+  query?: string;
 }) {
   return (
     <div className="library-grid" data-view="gallery">
       {items.map((item, index) => {
-        const heading = sections && headings.get(item.id);
+        const heading = sections && headings[sections].get(item.id);
+        const member = query && matchingMember(item, query);
         return (
           <Fragment key={item.id}>
             {heading && (
               <div className="col-span-full grid gap-1 not-first:mt-4">
                 <h2 className="text-body font-semibold">{heading.title}</h2>
-                <p className="text-label text-muted-foreground">{heading.description}</p>
+                {heading.description && <p className="text-label text-muted-foreground">{heading.description}</p>}
               </div>
             )}
-            <GalleryTile id={item.id} title={item.title} name={item.name} open={() => open(item)}>
+            <GalleryTile id={item.id} title={item.title} name={member || item.name} open={() => open(item)}>
               <Thumbnail item={item} defer={index >= 12} />
             </GalleryTile>
           </Fragment>
@@ -158,43 +169,56 @@ export function ComponentGallery({
 const options = { actions: "操作区", toolbar: "工具栏", disabled: "禁用" };
 const defaults = { actions: true, toolbar: true, disabled: false };
 
-export function ComponentDetail({ item }: { item: Sample }) {
+export function ComponentDetail({
+  item,
+  scene,
+  setScene,
+}: { item: Sample } & Pick<LabNavigation, "scene" | "setScene">) {
   const { id, title, name } = item;
   const [view, setView] = useState<View>("preview");
-  const [version, setVersion] = useState(0);
   const [flags, setFlags] = useState(defaults);
+  const example =
+    id === "page-header"
+      ? pageHeaderSample(flags).example
+      : id === "switch"
+        ? switchSample(flags.disabled).example
+        : (item.examples.find((entry) => entry.id === scene) ?? item.example);
+  const LiveExample = example.source && scenarios[example.source];
   const configurable: (keyof typeof options)[] =
     id === "page-header" ? ["actions", "toolbar"] : id === "switch" ? ["disabled"] : [];
-  const preview =
-    id === "page-header" ? (
-      <Header actions={flags.actions} toolbar={flags.toolbar} />
-    ) : id === "switch" ? (
-      <AutoSave disabled={flags.disabled} />
-    ) : (
-      previews[id]
-    );
-  const { example } =
-    id === "page-header" ? pageHeaderSample(flags) : id === "switch" ? switchSample(flags.disabled) : item;
+  const preview = LiveExample ? (
+    <LiveExample />
+  ) : id === "page-header" ? (
+    <Header actions={flags.actions} toolbar={flags.toolbar} />
+  ) : id === "switch" ? (
+    <AutoSave disabled={flags.disabled} />
+  ) : (
+    previews[id]
+  );
   return (
     <div className="library-grid" data-view="detail">
-      <article className="library-example" data-component={id} aria-label={title}>
+      <article className="library-example" data-component={id} data-scene={example.source} aria-label={title}>
         <PageTitle title={title} name={name}>
-          <div className="flex items-center gap-2">
-            {view === "preview" && (
-              <ResetExample
-                label={"重置" + title}
-                onClick={() => {
-                  setFlags(defaults);
-                  setVersion((value) => value + 1);
-                }}
-              />
-            )}
-            <ViewPicker title={title} view={view} onChange={setView} />
-          </div>
+          <ViewPicker title={title} view={view} onChange={setView} />
         </PageTitle>
         <p className="library-summary">{item.summary}</p>
+        {item.examples.length > 1 && (
+          <div className="library-scenes" role="group" aria-label="示例场景">
+            {item.examples.map(({ id, title }) => (
+              <button
+                key={id}
+                className="app-control-focus app-touch-target"
+                type="button"
+                onClick={() => setScene(id)}
+                aria-pressed={id === example.id}
+              >
+                {title}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="library-preview" inert={view === "code"}>
-          <div key={version} className="library-stage">
+          <div key={example.id} className="library-stage">
             {preview}
           </div>
           {configurable.length > 0 && (

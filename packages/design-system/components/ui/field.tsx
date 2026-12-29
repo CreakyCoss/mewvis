@@ -1,7 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
-import { uniqBy } from "lodash-es";
+import { useId } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "../../lib/utils";
@@ -13,7 +12,7 @@ function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
     <fieldset
       data-slot="field-set"
       className={cn(
-        "flex flex-col gap-6 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
+        "flex min-w-0 flex-col gap-group has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
         className,
       )}
       {...props}
@@ -41,7 +40,7 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="field-group"
       className={cn(
-        "group/field-group @container/field-group flex w-full flex-col gap-7 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
+        "group/field-group @container/field-group flex w-full min-w-0 flex-col gap-group data-[slot=checkbox-group]:gap-3",
         className,
       )}
       {...props}
@@ -49,7 +48,7 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-const fieldVariants = cva("group/field flex w-full gap-3 data-[invalid=true]:text-destructive", {
+const fieldVariants = cva("group/field flex w-full min-w-0 gap-x-3 gap-y-2 text-label", {
   variants: {
     orientation: {
       vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
@@ -84,7 +83,7 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
   return (
     <div
       data-slot="field-content"
-      className={cn("group/field-content flex flex-1 flex-col gap-1 leading-snug", className)}
+      className={cn("group/field-content flex min-w-0 flex-1 flex-col gap-1 leading-snug", className)}
       {...props}
     />
   );
@@ -122,8 +121,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="field-description"
       className={cn(
-        "text-left text-sm leading-normal font-normal text-muted-foreground group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
-        "last:mt-0 nth-last-2:-mt-1",
+        "text-left text-caption font-normal text-muted-foreground wrap-anywhere group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
         "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
         className,
       )}
@@ -167,45 +165,98 @@ function FieldError({
 }: React.ComponentProps<"div"> & {
   errors?: Array<{ message?: string } | undefined>;
 }) {
-  const content = useMemo(() => {
-    if (children) {
-      return children;
-    }
-
-    if (!errors?.length) {
-      return null;
-    }
-
-    const uniqueErrors = uniqBy(errors, (error) => error?.message);
-
-    if (uniqueErrors?.length == 1) {
-      return uniqueErrors[0]?.message;
-    }
-
-    return (
-      <ul className="ml-4 flex list-disc flex-col gap-1">
-        {uniqueErrors.map((error, index) => error?.message && <li key={index}>{error.message}</li>)}
-      </ul>
-    );
-  }, [children, errors]);
-
-  if (!content) {
-    return null;
-  }
+  const messages = [...new Set(errors?.map((error) => error?.message).filter(Boolean))];
+  if (!children && !messages.length) return null;
 
   return (
     <div
       role="alert"
       data-slot="field-error"
-      className={cn("text-sm font-normal text-destructive", className)}
+      className={cn("text-caption font-normal text-destructive wrap-anywhere", className)}
       {...props}
     >
-      {content}
+      {children ||
+        (messages.length === 1 ? (
+          messages[0]
+        ) : (
+          <ul className="ms-4 flex list-disc flex-col gap-1">
+            {messages.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        ))}
     </div>
   );
 }
 
+type FormFieldProps = {
+  label: string;
+  description?: React.ReactNode;
+  error?: string | undefined;
+  required?: boolean;
+  extra?: React.ReactNode;
+  orientation?: "vertical" | "horizontal" | "responsive";
+  className?: string;
+  children: (control: {
+    id: string;
+    "aria-invalid": boolean;
+    "aria-describedby"?: string;
+    "aria-required"?: boolean;
+  }) => React.ReactNode;
+};
+
+/** A labelled, single focus target. Use FieldSet and FieldLegend for groups of controls. */
+function FormField({
+  label,
+  description,
+  error,
+  required,
+  extra,
+  orientation = "vertical",
+  className,
+  children,
+}: FormFieldProps) {
+  const id = useId();
+  const hint = id + "-hint";
+  return (
+    <Field orientation={orientation} data-invalid={!!error} className={className}>
+      <div
+        className={cn(
+          "flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1",
+          orientation === "horizontal" && "min-h-control shrink-0 basis-[min(30%,10rem)]",
+          orientation === "responsive" &&
+            "@md/field-group:min-h-control @md/field-group:shrink-0 @md/field-group:basis-[min(30%,10rem)]",
+        )}
+      >
+        <FieldLabel htmlFor={id} className="min-w-0 gap-1 text-label wrap-anywhere">
+          {label}
+          {required && (
+            <span className="text-destructive" aria-hidden>
+              *
+            </span>
+          )}
+        </FieldLabel>
+        {extra && <span className="text-caption text-muted-foreground">{extra}</span>}
+      </div>
+      <FieldContent>
+        {children({
+          id,
+          "aria-invalid": !!error,
+          ...(required && { "aria-required": true }),
+          ...(error || description ? { "aria-describedby": hint } : {}),
+        })}
+        {error ? (
+          <FieldError id={hint}>{error}</FieldError>
+        ) : (
+          description && <FieldDescription id={hint}>{description}</FieldDescription>
+        )}
+      </FieldContent>
+    </Field>
+  );
+}
+
 export {
+  FormField,
   Field,
   FieldLabel,
   FieldDescription,

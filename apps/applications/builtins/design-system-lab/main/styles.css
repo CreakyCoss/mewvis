@@ -1,5 +1,6 @@
 @import "tailwindcss" source(none);
 @import "design-system/theme.css";
+@import "design-system/preview/examples.css";
 @import "./browse.css";
 @import "./library/library.css";
 @import "./patterns/patterns.css";

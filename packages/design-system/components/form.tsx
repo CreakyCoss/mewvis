@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { cn } from "../lib/utils";
 import { StatusBar } from "./layout/status-bar";
 import { Button } from "./ui/button";
@@ -31,7 +31,7 @@ export function FormActions({
       actions={
         <>
           {onCancel && (
-            <Button type="button" variant="outline" disabled={pending || cancelDisabled} onClick={onCancel}>
+            <Button type="button" variant="outline" disabled={pending || cancelDisabled} onClick={() => onCancel()}>
               {cancelLabel}
             </Button>
           )}
@@ -58,6 +58,7 @@ type FormProps = FormActionsProps & {
   children: ReactNode;
   className?: string;
   bodyClassName?: string;
+  fieldsRef?: Ref<HTMLFieldSetElement> | undefined;
   onActivate?: (() => void) | undefined;
   /** Enable plain Enter in single-line fields, e.g. for a short dialog. */
   submitOnEnter?: boolean;
@@ -65,10 +66,14 @@ type FormProps = FormActionsProps & {
 
 export function FormFields({
   children,
+  fieldsRef,
   onActivate,
   submitOnEnter = false,
   ...actions
-}: Pick<FormProps, "onSubmit" | "pending" | "submitDisabled" | "children" | "onActivate" | "submitOnEnter">) {
+}: Pick<
+  FormProps,
+  "onSubmit" | "pending" | "submitDisabled" | "children" | "onActivate" | "submitOnEnter" | "fieldsRef"
+>) {
   function submitFromField(event: KeyboardEvent<HTMLFieldSetElement>) {
     if (event.key !== "Enter" || event.defaultPrevented || event.nativeEvent.isComposing || event.repeat) return;
     const target = event.target;
@@ -86,6 +91,7 @@ export function FormFields({
   }
   return (
     <fieldset
+      ref={fieldsRef}
       disabled={actions.pending}
       onKeyDown={submitFromField}
       onFocusCapture={onActivate}
@@ -103,6 +109,7 @@ export function Form({
   children,
   className,
   bodyClassName,
+  fieldsRef,
   onActivate,
   submitOnEnter = false,
   ...actions
@@ -120,7 +127,7 @@ export function Form({
         data-slot="form-body"
         className={cn("min-h-0 min-w-0 flex-1 overflow-auto overscroll-contain p-inset", bodyClassName)}
       >
-        <FormFields {...actions} onActivate={onActivate} submitOnEnter={submitOnEnter}>
+        <FormFields {...actions} fieldsRef={fieldsRef} onActivate={onActivate} submitOnEnter={submitOnEnter}>
           {children}
         </FormFields>
       </div>

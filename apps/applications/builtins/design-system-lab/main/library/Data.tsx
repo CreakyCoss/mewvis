@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { ArrowDownUp, BookOpen, Star } from "lucide-react";
+import { BookOpen, Star } from "lucide-react";
 import { ChartPreview } from "design-system/preview/chart";
 import { Avatar, AvatarFallback, AvatarGroup, AvatarGroupCount } from "design-system/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "design-system/components/ui/card";
@@ -18,44 +17,8 @@ import {
   ItemMedia,
   ItemTitle,
 } from "design-system/components/ui/item";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "design-system/components/ui/table";
 import { Toggle } from "design-system/components/ui/toggle";
 import { CoverArt, coverNames } from "design-system/preview";
-
-function Groups() {
-  const [asc, setAsc] = useState(false);
-  const rows = [
-    ["行程", 12],
-    ["摄影", 8],
-    ["装备", 5],
-  ] as const;
-  return (
-    <Table aria-label="分组笔记数量">
-      <TableHeader>
-        <TableRow>
-          <TableHead>分组</TableHead>
-          <TableHead className="text-right" aria-sort={asc ? "ascending" : "descending"}>
-            <button
-              type="button"
-              onClick={() => setAsc(!asc)}
-              className="app-control-focus app-touch-target inline-flex items-center gap-1"
-            >
-              篇数 <ArrowDownUp aria-hidden className="size-icon-sm" />
-            </button>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {(asc ? [...rows].reverse() : rows).map(([label, count]) => (
-          <TableRow key={label}>
-            <TableCell>{label}</TableCell>
-            <TableCell className="text-right tabular-nums">{count}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  );
-}
 
 export const dataSamples = {
   avatar: (
@@ -105,7 +68,6 @@ export const dataSamples = {
       </CardContent>
     </Card>
   ),
-  table: <Groups />,
   chart: <ChartPreview />,
   carousel: (
     <div className="w-full px-12">

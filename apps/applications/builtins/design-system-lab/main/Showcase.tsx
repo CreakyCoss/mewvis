@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowUpRight, RotateCcw } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { CopyValue } from "./ui";
 
 export function PageTitle({ title, name, children }: { title: string; name?: string; children?: ReactNode }) {
@@ -47,20 +47,6 @@ export function GalleryTile({
         <ArrowUpRight aria-hidden className="ml-auto size-icon shrink-0" />
       </button>
     </article>
-  );
-}
-
-export function ResetExample({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="app-control-focus library-action"
-      title="重置示例"
-      aria-label={label}
-      onClick={onClick}
-    >
-      <RotateCcw aria-hidden />
-    </button>
   );
 }
 

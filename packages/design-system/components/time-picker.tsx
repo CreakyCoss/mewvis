@@ -14,6 +14,7 @@ type TimePickerProps = {
   disabled?: boolean;
   className?: string;
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 };
 
 const pad = (n: number) => String(n).padStart(2, "0");

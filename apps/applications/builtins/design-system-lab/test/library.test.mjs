@@ -6,6 +6,8 @@ import ts from "typescript";
 import {
   aiSections,
   filterSamples,
+  matchingExample,
+  matchingMember,
   searchSamples,
   findSample,
   groups,
@@ -50,14 +52,76 @@ test("the public catalog exposes complete, serializable usage notes without lab 
       assert.ok(item[key]?.trim(), item.id + "." + key);
     }
     assert.ok(Array.isArray(item.keywords));
-    assert.ok(item.example.title.trim());
-    assert.ok(item.example.code.includes('from "' + item.importPath + '"'));
-    assert.doesNotMatch(item.example.code, /@mewvis|app-sdk|design-system-lab/);
+    assert.ok(item.section.trim());
+    assert.deepEqual(item.example, item.examples[0]);
+    assert.equal(new Set(item.examples.map(({ id }) => id)).size, item.examples.length);
+    for (const example of item.examples) {
+      assert.ok(example.title.trim());
+      assert.ok(example.code.includes('from "' + item.importPath + '"'), item.id + "/" + example.id);
+      assert.doesNotMatch(example.code, /@mewvis|app-sdk|design-system-lab/);
+    }
   }
   assert.deepEqual(pageHeaderSample(), findSample("page-header"));
   assert.deepEqual(switchSample(), findSample("switch"));
   assert.match(switchSample(true).example.code, / disabled /);
   assert.ok(filterSamples("", "自动保存").some(({ items }) => items.includes(findSample("switch"))));
+});
+
+test("families group tasks once and expose every exported control to search", () => {
+  assert.deepEqual(
+    groups.map(({ id }) => id),
+    [
+      "general",
+      "layout",
+      "navigation",
+      "entry",
+      "forms",
+      "collections",
+      "display",
+      "feedback",
+      "overlays",
+      "ai-elements",
+    ],
+  );
+  for (const group of groups) {
+    assert.deepEqual(
+      group.items,
+      group.sections.flatMap(({ items }) => items),
+    );
+    assert.deepEqual(
+      filterSamples(group.title, "").flatMap(({ items }) => items),
+      group.items,
+    );
+    assert.ok(
+      group.sections.every(({ items, title, description }) => title && description && items.length),
+      group.id,
+    );
+    for (const item of group.items) {
+      assert.ok(item.members.includes(item.name), item.name);
+      for (const member of item.members) {
+        assert.equal(searchSamples(member)[0], item, member);
+        assert.equal(matchingMember(item, member), member);
+      }
+    }
+  }
+  for (const [query, component, scene] of [
+    ["FieldSet", "field", "field-groups"],
+    ["FieldError", "field", "field-validation"],
+    ["FormActions", "form", "save-retry"],
+    ["动态字段", "form", "repeatable-fields"],
+    ["TableFooter", "table", "usage-table"],
+    ["表格 无权限", "data-table", "table-states"],
+    ["保存失败", "form", "save-retry"],
+    ["错误提示", "field", "field-validation"],
+    ["表单布局", "field", "field-layout"],
+    ["表单", "form", "model-form"],
+    ["列表", "selection-list", "model-list"],
+    ["表格排序", "data-table", "model-table"],
+  ]) {
+    const item = searchSamples(query)[0];
+    assert.equal(item?.id, component, query);
+    assert.equal(matchingExample(item, query).id, scene, query);
+  }
 });
 
 test("search matches names, paths and usage within a category", () => {
@@ -82,13 +146,20 @@ test("components are discoverable by purpose, API name and legacy search terms",
   assert.deepEqual(find("加载按钮 保存"), ["button"]);
   assert.deepEqual(find("LoadingButton"), ["button"]);
   assert.deepEqual(find("button loading"), ["button"]);
-  assert.deepEqual(find("空状态"), ["empty"]);
+  assert.deepEqual(
+    searchSamples("空状态").map(({ id }) => id),
+    ["empty", "data-table"],
+  );
   assert.deepEqual(find("空状态容器"), ["empty"]);
   assert.deepEqual(find("EmptyState"), ["empty"]);
   assert.deepEqual(find("PreviewChoices"), ["segmented-control"]);
   assert.deepEqual(find("SearchInput", "数据录入"), ["search-input"]);
   assert.deepEqual(find("表格", "数据展示"), ["table", "data-table"]);
   assert.deepEqual(find("分栏", "布局"), ["resizable", "split-view"]);
+  assert.deepEqual(find("FormDialog", "浮层"), ["form-dialog"]);
+  assert.deepEqual(find("Pagination", "导航"), ["pagination"]);
+  assert.deepEqual(find("Pane", "导航"), []);
+  assert.deepEqual(find("字段与校验"), ["field", "label"]);
   assert.equal(find("design-system/components/").length, samples.length);
   for (const item of samples) assert.ok(find(item.name).includes(item.id), item.name);
   for (const pattern of patterns) {
@@ -148,7 +219,7 @@ test("all AI patterns have independent, SDK-free imports, search terms and examp
 
 test("functional layouts are grouped by task and used in working examples", () => {
   const layout = groups.find((group) => group.id === "layout");
-  assert.equal(layout.title, "布局");
+  assert.equal(layout.title, "布局与页面结构");
   assert.deepEqual(
     layout.items,
     layoutSections.flatMap((section) => section.items),
@@ -162,7 +233,7 @@ test("functional layouts are grouped by task and used in working examples", () =
   const uses = (id) => patterns.filter((pattern) => pattern.components.includes(id)).map((pattern) => pattern.id);
   assert.deepEqual(
     layoutSections.map((section) => section.title),
-    ["区域组合", "基础布局", "可选组合"],
+    ["区域组合", "基础布局", "区域标题与操作", "可选组合"],
   );
   assert.deepEqual(
     layoutSections[0].items.map((item) => item.id),
@@ -277,7 +348,12 @@ test("every copied component and page example typechecks independently against p
     noEmit: true,
   };
   const sources = new Map(
-    samples.map(({ id, example: { code } }) => [fileURLToPath(new URL("./" + id + ".tsx", import.meta.url)), code]),
+    samples.flatMap(({ id, examples }) =>
+      examples.map(({ id: scene, code }) => [
+        fileURLToPath(new URL("./" + id + "-" + scene + ".tsx", import.meta.url)),
+        code,
+      ]),
+    ),
   );
   for (const actions of [true, false])
     for (const toolbar of [true, false]) {

@@ -14,6 +14,8 @@
     "./hooks/*": "./hooks/*.ts",
     "./lib/*": "./lib/*.ts",
     "./preview": "./preview/index.ts",
+    "./preview/examples": "./preview/examples/index.ts",
+    "./preview/examples.css": "./preview/examples.css",
     "./preview/chart": {
       "types": "./preview/chart.d.ts",
       "default": "./preview/chart.tsx"
@@ -68,6 +70,7 @@
     "@types/lodash-es": "^4.17.12"
   },
   "scripts": {
+    "catalog:sync": "node scripts/sync-catalog.mjs",
     "check": "tsc --noEmit",
     "test": "node --test test/*.test.mjs"
   }

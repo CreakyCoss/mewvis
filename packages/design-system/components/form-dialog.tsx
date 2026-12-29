@@ -1,4 +1,4 @@
-import { useRef, type ReactNode, type RefObject } from "react";
+import { useRef, type ReactNode, type Ref, type RefObject } from "react";
 import { cn } from "../lib/utils";
 import { Form } from "./form";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./ui/dialog";
@@ -15,6 +15,8 @@ type FormDialogProps = {
   pendingLabel?: string;
   cancelLabel?: string;
   pending?: boolean;
+  fieldsRef?: Ref<HTMLFieldSetElement>;
+  status?: ReactNode;
   submitDisabled?: boolean;
   initialFocusRef?: RefObject<HTMLElement | null>;
   returnFocusRef?: RefObject<HTMLElement | null>;
@@ -34,6 +36,8 @@ export function FormDialog({
   pendingLabel = "保存中",
   cancelLabel = "取消",
   pending = false,
+  fieldsRef,
+  status,
   submitDisabled = false,
   initialFocusRef,
   returnFocusRef,
@@ -86,6 +90,8 @@ export function FormDialog({
       >
         <Form
           label={title}
+          fieldsRef={fieldsRef}
+          status={status}
           className="max-h-[calc(100dvh-2rem-var(--mewvis-safe-area-top,0px))]"
           bodyClassName="bg-background"
           submitOnEnter

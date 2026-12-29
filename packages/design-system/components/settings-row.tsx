@@ -20,11 +20,16 @@ export function SettingsRow({ title, description, children, className, layout = 
       className={cn(
         "flex min-h-14 min-w-0 gap-x-group gap-y-2 py-3",
         layout === "stacked" ? "flex-col" : "items-center justify-between",
-        layout === "responsive" && "flex-wrap",
+        layout === "responsive" && "flex-wrap @max-[28rem]/settings:flex-col @max-[28rem]/settings:items-stretch",
         className,
       )}
     >
-      <div className={cn("grid min-w-0 gap-1 wrap-anywhere", layout === "responsive" && "grow basis-36")}>
+      <div
+        className={cn(
+          "grid min-w-0 gap-1 wrap-anywhere",
+          layout === "responsive" && "grow basis-36 @max-[28rem]/settings:basis-auto",
+        )}
+      >
         <label htmlFor={id} className="cursor-pointer text-label font-medium">
           {title}
         </label>
@@ -40,7 +45,7 @@ export function SettingsRow({ title, description, children, className, layout = 
           "grid min-w-0 grid-cols-1",
           layout === "inline"
             ? "min-w-(--touch-target) place-items-center"
-            : layout === "responsive" && "grow basis-52 justify-items-end",
+            : layout === "responsive" && "grow basis-52 justify-items-end @max-[28rem]/settings:basis-auto",
         )}
       >
         {children(description ? { id, "aria-describedby": id + "-desc" } : { id })}

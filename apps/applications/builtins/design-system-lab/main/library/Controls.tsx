@@ -1,13 +1,9 @@
 import { useState } from "react";
-import { Plus } from "lucide-react";
 import { ConfirmDialog } from "design-system/components/confirm-dialog";
 import { SearchInput } from "design-system/components/search-input";
 import { SegmentedControl } from "design-system/components/segmented-control";
-import { SettingsRow } from "design-system/components/settings-row";
 import { Button } from "design-system/components/ui/button";
 import { Switch } from "design-system/components/ui/switch";
-import { LibraryDialog } from "../patterns/LibraryFields";
-import { examples } from "../patterns/libraries";
 
 function SearchDemo({ compact = false }) {
   const [query, setQuery] = useState("");
@@ -59,34 +55,6 @@ function SegmentDemo({ compact = false }) {
   );
 }
 
-function FormDemo({ compact = false }) {
-  const [open, setOpen] = useState(false);
-  const [created, setCreated] = useState("");
-  return (
-    <div className="grid min-w-0 justify-items-center gap-1 text-center">
-      <Button onClick={() => setOpen(true)}>
-        <Plus aria-hidden />
-        新建知识库
-      </Button>
-      {(!compact || created) && (
-        <p role="status" className="text-caption wrap-anywhere text-muted-foreground">
-          {created ? "已创建「" + created + "」" : "试试留空，或输入已有名称“写作灵感”"}
-        </p>
-      )}
-      {open && (
-        <LibraryDialog
-          items={examples}
-          onClose={() => setOpen(false)}
-          onSave={(item) => {
-            setCreated(item.name);
-            setOpen(false);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
 function ConfirmDemo() {
   const [open, setOpen] = useState(false);
   const [removed, setRemoved] = useState(false);
@@ -114,36 +82,13 @@ function ConfirmDemo() {
   );
 }
 
-function SettingsDemo({ compact = false }) {
-  const [sync, setSync] = useState(true);
-  const [attachments, setAttachments] = useState(false);
-  return (
-    <div className={compact ? "w-full max-w-80" : "w-full max-w-lg divide-y"}>
-      <SettingsRow title="自动同步" description="保存时同步笔记内容">
-        {(control) => <Switch {...control} checked={sync} onCheckedChange={setSync} />}
-      </SettingsRow>
-      {!compact && (
-        <SettingsRow title="同步附件" description={sync ? "包含图片与文档，可能增加传输流量" : "开启自动同步后可用"}>
-          {(control) => (
-            <Switch {...control} checked={sync && attachments} disabled={!sync} onCheckedChange={setAttachments} />
-          )}
-        </SettingsRow>
-      )}
-    </div>
-  );
-}
-
 export const controls = {
   "search-input": <SearchDemo />,
   "segmented-control": <SegmentDemo />,
-  "form-dialog": <FormDemo />,
   "confirm-dialog": <ConfirmDemo />,
-  "settings-row": <SettingsDemo />,
 };
 
 export const controlThumbnails = {
   "search-input": <SearchDemo compact />,
   "segmented-control": <SegmentDemo compact />,
-  "form-dialog": <FormDemo compact />,
-  "settings-row": <SettingsDemo compact />,
 };

@@ -10,6 +10,7 @@ type DataListProps<Row, Key extends SelectionKey> = {
   rowKey: (row: Row) => Key;
   renderItem: (row: Row) => ReactNode;
   actions?: (row: Row) => ReactNode;
+  empty?: ReactNode;
   className?: string;
 } & (
   | { selection: Selection<Key>; rowLabel: (row: Row) => string; selectAllLabel?: string; headerActions?: ReactNode }
@@ -27,6 +28,7 @@ export function DataList<Row, Key extends SelectionKey>({
   headerActions,
   renderItem,
   actions,
+  empty,
   className,
 }: DataListProps<Row, Key>) {
   return (
@@ -51,34 +53,38 @@ export function DataList<Row, Key extends SelectionKey>({
           {headerActions}
         </div>
       )}
-      <ItemGroup aria-label={label} className="gap-0">
-        {rows.map((row) => {
-          const key = rowKey(row);
-          const selected = selection?.has(key);
-          return (
-            <Item
-              key={key}
-              role="listitem"
-              data-state={selected ? "selected" : undefined}
-              className={cn(
-                "flex-nowrap gap-3 rounded-none border-0 border-border px-0 py-2 text-label not-last:border-b @max-[30rem]/selection:gap-2",
-                selection &&
-                  "px-4 @max-[30rem]/selection:ps-3.5 @max-[30rem]/selection:pe-1.5 hover:bg-muted/50 data-[state=selected]:bg-primary-subtle",
-              )}
-            >
-              {selection && (
-                <Checkbox
-                  aria-label={"选择" + rowLabel(row)}
-                  checked={selected ?? false}
-                  onCheckedChange={(checked) => selection.select(key, checked === true)}
-                />
-              )}
-              <ItemContent className="min-w-0">{renderItem(row)}</ItemContent>
-              {actions && <ItemActions className="shrink-0 gap-1">{actions(row)}</ItemActions>}
-            </Item>
-          );
-        })}
-      </ItemGroup>
+      {!rows.length && empty ? (
+        empty
+      ) : (
+        <ItemGroup aria-label={label} className="gap-0">
+          {rows.map((row) => {
+            const key = rowKey(row);
+            const selected = selection?.has(key);
+            return (
+              <Item
+                key={key}
+                role="listitem"
+                data-state={selected ? "selected" : undefined}
+                className={cn(
+                  "flex-nowrap gap-3 rounded-none border-0 border-border px-0 py-2 text-label not-last:border-b @max-[30rem]/selection:gap-2",
+                  selection &&
+                    "px-4 @max-[30rem]/selection:ps-3.5 @max-[30rem]/selection:pe-1.5 hover:bg-muted/50 data-[state=selected]:bg-primary-subtle",
+                )}
+              >
+                {selection && (
+                  <Checkbox
+                    aria-label={"选择" + rowLabel(row)}
+                    checked={selected ?? false}
+                    onCheckedChange={(checked) => selection.select(key, checked === true)}
+                  />
+                )}
+                <ItemContent className="min-w-0">{renderItem(row)}</ItemContent>
+                {actions && <ItemActions className="shrink-0 gap-1">{actions(row)}</ItemActions>}
+              </Item>
+            );
+          })}
+        </ItemGroup>
+      )}
     </div>
   );
 }

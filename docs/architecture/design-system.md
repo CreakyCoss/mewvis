@@ -125,7 +125,7 @@ const appearance = resolveAppearance({
 
 ## 组件、页面范例与业务边界
 
-查找组件时按用途分类。参考 [Ant Design 组件总览](https://ant.design/components/overview-cn/) 的功能分组，结合工作台高频的对话框、侧滑面板和菜单，采用通用、布局、AI Elements、导航、数据录入、数据展示、反馈和浮层八类。一个模块只登记在一类。全局搜索会匹配名称、导入路径、关键词和适用场景。
+组件按用途分类。参考 [Ant Design 组件总览](https://ant.design/components/overview-cn/) 的功能分组，目录分为通用、布局与页面结构、导航与命令、输入与选择、表单、表格与列表、内容展示、反馈、浮层与菜单和 AI Elements。一个模块只登记在一类。全局搜索支持组件和子组件名称、导入路径、任务词、使用场景及原分类名。
 
 组合是实现手段。可以直接导入、独立完成一项交互的控件都列在「组件」。参考 shadcn/ui 的 [Components](https://ui.shadcn.com/docs/components)、[Blocks](https://ui.shadcn.com/blocks) 和 [Data Table 指南](https://ui.shadcn.com/docs/components/base/data-table)，多个控件协作完成的任务放在「页面范例」，并附带可复制的 TSX。应用可以从范例开始删改，也可以只选用需要的部件。
 
@@ -136,7 +136,7 @@ const appearance = resolveAppearance({
 | `design-system/components/layout/` | 排列、容器、留白和滚动 | `Flex`、`Stack`、`Grid`、`Container`、`Pane`、`Page`、`SplitView` |
 | `design-system/components/ai-elements/` | 可独立使用的 AI 交互 | `ModelSelector`、`PromptInput`、`Message`、`Tool`、`Sources` |
 | `design-system/components/collection/` | 结构化展示和操作一组数据 | `CollectionToolbar`、`DataTable`、`DataList`、`Tree`、`VirtualList` |
-| `design-system/hooks/` | 可以脱离外观使用的交互状态 | `useSelection` |
+| `design-system/hooks/` | 可以脱离外观使用的交互状态 | `useForm`、`useSelection` |
 | `design-system/catalog` | 组件说明、搜索与 TSX 示例，支持程序读取 | `findSample`、`filterSamples`、`getComponentCatalog` |
 | 设计系统应用的 `main/patterns/` | 可运行的页面示例和精简用法 | 管理列表、卡片浏览、分组设置、主从编辑和五个进阶范例 |
 
@@ -148,6 +148,7 @@ const appearance = resolveAppearance({
 - 少量互斥选项使用 `SegmentedControl`。工具栏和预览面板可以指定 `size="sm"`。两种尺寸都使用原生单选框，方向键切换选项，空间不足时自动换行。
 - 从 `design-system/components/ui/empty` 导入 `Empty`。快捷用法传入 `title`、`description`、`icon` 和 `action`，默认用 `status` 播报标题和说明。需要立即告知失败时用 `role="alert"`，操作按钮留在播报区域外。自定义布局时，将 `EmptyHeader`、`EmptyMedia`、`EmptyTitle`、`EmptyDescription` 和 `EmptyContent` 作为子组件按需组合。空白原因和恢复动作由页面提供。
 - 静态表格和列表优先用 `Table`、`Item`。需要排序和勾选时，由页面先筛选、排序和分页，再向 `DataTable` 传入行、稳定主键、列和排序回调。为数字列设置 `align="end"`。交互按钮和选择框各自拥有焦点。
+- `Table` 和 `DataTable` 共用 `density` 的 `compact`、`default`、`comfortable` 三档。`TableFooter` 放合计，`TableCaption` 说明统计范围。`PaginationControls` 用从 1 开始的页码、每页条数和筛选结果总数生成按钮，页码变化时由调用方更新数据。有独立地址时用 `PaginationLink`。
 - 在表格和列表的共同父级调用 `useSelection({ visibleKeys })`。若调用方管理选择，再传 `selectedKeys` 和 `onChange`。主键必须唯一且不随排序改变。全选只针对传入的键，跨页时把 `selectAllLabel` 改为「选择本页」。批量操作先说明作用范围，再使用 `selection.visible` 执行，筛选外的记录保留选择。
 - `FormDialog` 固定标题和操作栏，字段区滚动。沙箱内使用按钮和键盘回调提交，校验错误由调用方定位。取消、关闭、遮罩和 Esc 都进入 `onRequestClose`。异步保存期间设置 `pending`，失败时保留草稿。危险操作通过 `ConfirmDialog` 说明对象、数量和后果，初始焦点放在取消按钮。
 
@@ -214,6 +215,7 @@ function ComposerModel() {
 - 从 `layout/page-layout` 引入 `Page`，父容器提供高度。页头传 `<PageHeader variant="plain" … />`，按需提供 `aside` 和 `footer`。页头、正文和可选底栏默认共用水平边距。已有的 `PageLayout` 保留原先无边距的默认值。
 - 页头下的 `Toolbar` 通过 `children` 和 `end` 并排放置分类、搜索等独立控件，控件保留自己的键盘行为。需要用方向键切换一组命令时传 `actions`，次要动作放在 `more` 菜单。
 - 用 `Section` 表达内容分区。连续设置使用 `SettingsSection` 统一控件列宽，`SettingsRow` 的 `inline` 适合开关，`responsive` 让宽控件在空间不足时换行，`stacked` 让控件始终位于标题下方。
+- `SettingsSection` 的 `controlWidth` 作用于直接子行里的 `responsive` 控件，`divided={false}` 可隐藏分隔线。页面负责设置项之间的依赖关系、保存时机和生效范围。
 - `Page scroll="child"` 可嵌入 `SplitView`。`Master` 和 `Detail` 各自滚动，切换时保持挂载。普通分栏以 42rem 为界，`size="compact"` 适合短名称索引，以 32rem 为界。窄面板中由 `activePane` 控制显示区域，返回时焦点回到原条目。若详情里的表单自行滚动，将 `detailScroll` 设为 `"child"`。
 - 从 `collection/selection-list` 引入 `DataList`，通过 `renderItem` 和 `actions` 分别渲染行内容与操作。需要勾选时再传 `selection` 与 `rowLabel`。原名称 `SelectionList` 仍然可用。
 
@@ -231,6 +233,8 @@ function ComposerModel() {
 #### 组织复杂交互
 
 - 行和卡片使用 `ActionMenu`。单字段修改可以用 `InlineEdit`，保存失败时保留输入。多字段修改使用 `Form`，默认 Ctrl / ⌘ + Enter 提交，短表单可显式启用 `submitOnEnter`。
+- 单个输入用 `FormField`，将回调中的 `id` 及无障碍属性传给实际控件。多个选项共同回答一个问题时用 `FieldSet` 和 `FieldLegend`。自定义排版可组合 `FieldLabel`、`FieldDescription` 和 `FieldError`。
+- `design-system/hooks/use-form` 提供可选的 `useForm`。传入 `initialValues`、同步 `validate` 和保存动作 `onSubmit`，将返回的 `formProps` 展开到 `Form` 或 `FormDialog`。用 `setValue` 更新字段并显示 `errors`。提交失败可返回 `{ fieldErrors, error }`，草稿会保留，已标记的首个无效控件会获得焦点。成功后以提交的值为新基线，`reset()` 回到基线，`reset(record)` 切换记录。嵌套数据应不可变更新，可传 `isEqual` 自定义修改判定。页面也可以直接使用自己的状态管理。
 - 数值用 `NumberInput`，区分空值和零。日期用 `DatePicker`，返回本地日期。固定时段用 `TimePicker`，值为 24 小时制 `HH:mm`。需要任意时刻时可用 `<Input type="time" />`。多项筛选用 `MultiSelect`，层级目录用 `Tree` 或 `TreeSelect`。大量等高内容可使用 `VirtualList`，行高包含分隔线。
 - `FileUpload` 共用选择和拖放校验，只返回本地文件。上传、授权、服务端校验和持久化归调用方。`FilePreview` 原样显示前 64 KB 文本或预览常见位图，其他类型显示文件名和大小。
 - 首次加载可用 `Skeleton`。只有需要暂时阻止操作的局部区域使用 `LoadingOverlay`。成功、空白与失败结果可复用 `Empty` 的标题、说明、图标和操作插槽。`ErrorBoundary` 隔离子组件的渲染异常，支持重试和 `resetKey` 恢复。
@@ -248,11 +252,15 @@ const catalog = getComponentCatalog()
 const pageHeader = findSample("page-header")
 ```
 
-`getComponentCatalog()` 返回可序列化的 `schemaVersion` 和 `components`。每项包含标识、分类、中英文名称、导入路径、关键词、用途摘要 `summary`、适用场景 `whenToUse`、选型边界 `avoidWhen`、操作建议 `guidance` 和示例 `example.title`、`example.code`。查找旧名称时，`findSample("model-picker")` 会返回现有的 `ModelSelector` 条目。
+`getComponentCatalog()` 返回可序列化的 `schemaVersion` 和 `components`。每项包含标识、分类、小节 `section`、中英文名称、导入路径、导出成员 `members`、关键词、用途摘要 `summary`、适用场景 `whenToUse`、选型边界 `avoidWhen` 和操作建议 `guidance`。带独立场景的条目还用 `responsibilities.component` 和 `responsibilities.caller` 区分组件和页面各自负责的行为。
 
-新增模块时，在 `packages/design-system/catalog/entries.ts` 或 `ai-elements.ts` 登记名称、关键词与箭头函数示例，在 `descriptions.ts` 补齐说明。在 `apps/applications/builtins/design-system-lab/main/library/` 加入可操作预览。页面范例在应用的 `main/patterns/catalog.ts` 登记，精简用法放在 `recipes.ts`。拆解视图根据当前可见的 `data-slot` 标出组件，直接读取共享目录里的说明。
+`example` 仍指向默认用法。`examples` 包含全部场景的 `id`、`title`、`keywords` 和 `code`。`searchSamples("FieldSet")` 首先返回 `Field` 条目，`matchingExample(item, "FieldSet")` 可取到「字段分组」示例。旧名称 `findSample("model-picker")` 仍会返回 `ModelSelector` 条目。
 
-运行 `pnpm --filter @mewvis/design-system-lab test` 递归核对目录，检查重名，并把每段用法作为独立 TSX 模块做类型检查。
+新增模块时，在 `packages/design-system/catalog/entries.ts` 或 `ai-elements.ts` 登记名称和关键词，在 `descriptions.ts` 补齐说明。可操作场景在 `packages/design-system/preview/examples/` 下各写一个独立 TSX 模块，导出箭头函数 `Example`，通过 `illustrated` 登记场景。执行 `pnpm --filter design-system catalog:sync` 生成成员索引、示例文本和预览注册表。实验室从 `design-system/preview/examples` 加载编译后的场景，在样式入口引入 `design-system/preview/examples.css` 扫描示例用到的类。复制代码读取同一文件生成的文本。画廊缩略图留在应用的 `main/library/`。
+
+页面范例在应用的 `main/patterns/catalog.ts` 登记，精简用法放在 `recipes.ts`。拆解视图根据当前可见的 `data-slot` 标出组件，直接读取共享目录里的说明。
+
+运行 `pnpm --filter design-system test` 核对生成结果。`pnpm --filter @mewvis/design-system-lab test` 递归核对目录，检查重名、搜索和场景映射，并把每段用法作为独立 TSX 模块做类型检查。
 
 在仓库根目录执行 `pnpm --filter client dev:appearance`，浏览器会打开 `/scripts/docs/appearance.html`。已有客户端开发服务时，可以直接打开此路径。预览提供明暗对照、新建笔记、知识库、对话和基础组件。可用“海蓝 + 宽松”检查 40 px 控件和海蓝焦点环，切换深色宿主后确认浅色预览仍保持浅色。
 

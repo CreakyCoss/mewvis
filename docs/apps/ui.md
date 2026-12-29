@@ -147,7 +147,7 @@ Mewvis 的 DSH 打包目标目前只生成宿主 Cordis 声明。已有的自定
 
 Tailwind 入口先导入 `tailwindcss`，再导入 `design-system/theme.css`；后者包含主题变量、通用样式及共享组件的源码扫描声明。应用继续扫描自己的页面源码，并维护业务专属样式。这个包在构建时复用，应用通过现有沙箱打包流程运行；Chat 仍通过 `@mewvis/app-sdk/chat/react` 使用。
 
-组件说明、选型建议和 TSX 示例由 `design-system/catalog` 提供，可通过 `getComponentCatalog()` 读取结构化数据。界面组件按用途分目录导入。
+组件说明、选型建议和 TSX 示例由 `design-system/catalog` 提供。`getComponentCatalog()` 返回分类、小节、导出成员和示例列表，`example` 保留默认用法。用 `searchSamples` 按名称或任务查找组件，用 `matchingExample` 取得匹配场景。界面组件按用途分目录导入。
 
 在 `design-system/components` 中，`ui/` 存放基础部件，`layout/` 提供集合管理、分组设置、主从编辑和详情所需的布局，`collection/` 提供筛选工具栏、数据表格、选择列表、树形目录和虚拟列表。页头、搜索框和表单弹窗等独立控件沿用根目录入口。配套工具和交互逻辑分别放在 `lib/`、`hooks/`。包的子路径导出覆盖各级目录。具体分工见[组件与页面范例](../architecture/design-system.md#组件页面范例与业务边界)，可在[设计系统应用](builtins/design-system-lab.md#试用页面范例)复制用法。
 

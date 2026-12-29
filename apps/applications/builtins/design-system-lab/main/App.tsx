@@ -108,7 +108,12 @@ export default function App() {
       case "components":
         return navigation.item ? (
           <>
-            <ComponentDetail key={navigation.item.id} item={navigation.item} />
+            <ComponentDetail
+              key={navigation.item.id}
+              item={navigation.item}
+              scene={navigation.scene}
+              setScene={navigation.setScene}
+            />
             <Toaster theme={mode} position="bottom-center" closeButton richColors duration={2400} />
           </>
         ) : (

@@ -14,6 +14,7 @@ type DatePickerProps = {
   disabled?: boolean;
   disabledDates?: Matcher | Matcher[];
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
   className?: string;
 };
 

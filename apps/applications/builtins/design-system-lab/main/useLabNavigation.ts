@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { findSample, groups, type Sample } from "design-system/catalog";
+import { findSample, groups, matchingExample, type Sample } from "design-system/catalog";
 import { branches, foundations, pages, type Page } from "./catalog";
 import { patterns, type Pattern } from "./patterns/catalog";
 import { useMedia } from "./ui";
@@ -8,6 +8,7 @@ type Location = {
   page: Page;
   category?: string;
   item?: Sample;
+  scene?: string;
   pattern?: Pattern;
   query?: string;
 };
@@ -17,9 +18,10 @@ type History = { entries: Entry[]; index: number };
 const branchFor = (page: Page) =>
   foundations.some((key) => key === page) ? "foundations" : branches.find((key) => key === page);
 
-const forComponent = (item: Sample): Location => ({
+const forComponent = (item: Sample, query = ""): Location => ({
   page: "components",
   item,
+  scene: matchingExample(item, query).id,
   category: groups.find((group) => group.items.includes(item))!.title,
 });
 
@@ -33,7 +35,7 @@ function initialHistory(): History {
     const item = findSample(params.get("component"));
     const group = groups.find((entry) => (item ? entry.items.includes(item) : entry.id === params.get("category")));
     if (group) entries[0] = { page, category: group.title, trigger: item?.id ?? "" };
-    if (item) entries.push(forComponent(item));
+    if (item) entries.push(forComponent(item, params.get("scene") ?? ""));
   } else if (page === "patterns") {
     const pattern = patterns.find((entry) => entry.id === params.get("example"));
     if (pattern) {
@@ -47,6 +49,8 @@ function initialHistory(): History {
 export function useLabNavigation() {
   const [{ entries, index }, setHistory] = useState(initialHistory);
   const current = entries[index]!;
+  // Switching examples stays in the current entry and keeps focus on the scene control.
+  const [scene, setScene] = useState(current.scene);
   const { page, category = "", item, pattern, query = "" } = current;
   const branch = branchFor(page);
   const [expanded, setExpanded] = useState(() => ({
@@ -86,6 +90,7 @@ export function useLabNavigation() {
       const nextBranch = branchFor(target.page);
       if (nextBranch) setExpanded((open) => ({ ...open, [nextBranch]: true }));
       keepSearchFocus.current = focusSearch;
+      setScene(target.scene);
       setHistory(next);
     });
   }
@@ -97,7 +102,7 @@ export function useLabNavigation() {
     const trigger =
       target?.item?.id ?? target?.pattern?.id ?? (from && main.current?.contains(from) && from.dataset.open);
     const saved = entries.slice();
-    saved[index] = { ...current, top: main.current?.scrollTop ?? 0, trigger: trigger || "" };
+    saved[index] = { ...current, ...(scene && { scene }), top: main.current?.scrollTop ?? 0, trigger: trigger || "" };
     return saved;
   }
 
@@ -149,13 +154,14 @@ export function useLabNavigation() {
     setExpanded,
     pattern,
     guard,
-    requestChange,
     category,
     query,
     search,
     searchField,
     item,
-    open: (sample: Sample) => visit(forComponent(sample)),
+    scene,
+    setScene,
+    open: (sample: Sample) => visit(forComponent(sample, query)),
     back: () => travel(-1),
     forward: () => travel(1),
     canGoBack: index > 0,

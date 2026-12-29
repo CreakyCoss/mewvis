@@ -1,0 +1,2 @@
+/* Only consumers of the live example registry need to scan its Tailwind utilities. */
+@source "./examples";

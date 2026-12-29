@@ -4,6 +4,7 @@ import { cn } from "../lib/utils";
 type SegmentedControlProps<T extends string> = {
   id?: string;
   "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
   label: string;
   options: Record<T, ReactNode>;
   value: T;
@@ -16,6 +17,7 @@ type SegmentedControlProps<T extends string> = {
 export function SegmentedControl<T extends string>({
   id,
   "aria-describedby": description,
+  "aria-invalid": invalid,
   label,
   options,
   value,
@@ -30,9 +32,13 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={label}
       aria-describedby={description}
+      aria-invalid={invalid}
       data-slot="segmented-control"
       data-size={size}
-      className={cn("inline-flex max-w-full min-w-0 flex-wrap gap-0.5 rounded-control bg-muted p-[3px]", className)}
+      className={cn(
+        "inline-flex max-w-full min-w-0 flex-wrap gap-0.5 rounded-control bg-muted p-[3px] aria-invalid:ring aria-invalid:ring-destructive",
+        className,
+      )}
     >
       {(Object.keys(options) as T[]).map((key) => (
         <label
@@ -47,6 +53,8 @@ export function SegmentedControl<T extends string>({
           <input
             type="radio"
             id={value === key ? id : undefined}
+            aria-invalid={value === key ? invalid : undefined}
+            aria-describedby={value === key ? description : undefined}
             className="sr-only"
             name={name}
             value={key}

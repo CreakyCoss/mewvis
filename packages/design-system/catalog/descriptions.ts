@@ -29,13 +29,6 @@ export const descriptions = {
     guidance: "按任务选择单选或多选，图标按钮提供独立名称并保持选中态可辨认。",
     exampleTitle: "选择视图",
   },
-  badge: {
-    summary: "标记一条记录的状态、类别或数量。",
-    whenToUse: "在标题旁提示草稿、已发布或未读数。",
-    avoidWhen: "需要点击后执行命令时使用按钮。",
-    guidance: "使用简短文字表达含义，让状态脱离颜色也能被识别。",
-    exampleTitle: "文档状态",
-  },
   kbd: {
     summary: "展示按键名称和组合快捷键。",
     whenToUse: "在菜单命令或搜索入口旁提示键盘操作。",
@@ -51,7 +44,7 @@ export const descriptions = {
     exampleTitle: "局部深色预览",
   },
 
-  // 布局
+  // 布局与页面结构
   pane: {
     summary: "为布局中的一个区域设置内边距和滚动方式。",
     whenToUse: "页头、正文和辅助栏需要复用相同的留白。",
@@ -122,6 +115,28 @@ export const descriptions = {
     avoidWhen: "仅调整两列的位置时使用布局组件。",
     guidance: "优先使用逻辑方向的间距和对齐属性，同时验证方向键与浮层位置。",
     exampleTitle: "阅读方向",
+  },
+  "page-header": {
+    summary: "显示页面名称、内容范围和常用操作。",
+    whenToUse: "用户进入一个独立页面，需要了解当前范围或对整页执行操作。",
+    avoidWhen: "只影响一条笔记的操作放在对应行内，例如重命名。",
+    guidance: "整页操作放在 actions，比如「新建草稿」。筛选和视图切换放在 toolbar。",
+    exampleTitle: "我的笔记",
+  },
+  section: {
+    summary: "用区块标题、说明和操作组织相关内容。",
+    whenToUse: "表单或页面包含多个可独立理解的内容区。",
+    avoidWhen: "同类偏好字段需要对齐控件列时使用设置分组。",
+    guidance: "标题概括内容，操作只影响当前区域。需要单独的背景和边界时可用 panel 样式。",
+    responsibilities: { component: "排布区域标题、说明、操作与内容。", caller: "决定内容结构和操作范围。" },
+    exampleTitle: "最近活动",
+  },
+  toolbar: {
+    summary: "在紧凑的横向区域排列命令和辅助控件。",
+    whenToUse: "一组命令作用于同一编辑区、画布或列表。",
+    avoidWhen: "需要联动搜索、筛选和集合视图时使用筛选工具栏。",
+    guidance: "用 children 和 end 排列筛选与搜索。传 actions 时可用方向键切换命令，次要操作放进 more 菜单。",
+    exampleTitle: "编辑工具",
   },
   "page-layout": {
     summary: "组合页头、可滚动正文、辅助栏和底栏。",
@@ -324,21 +339,7 @@ export const descriptions = {
     exampleTitle: "选择摘要长度",
   },
 
-  // 导航
-  "page-header": {
-    summary: "显示页面名称、内容范围和常用操作。",
-    whenToUse: "用户进入一个独立页面，需要了解当前范围或对整页执行操作。",
-    avoidWhen: "只影响一条笔记的操作放在对应行内，例如重命名。",
-    guidance: "整页操作放在 actions，比如「新建草稿」。筛选和视图切换放在 toolbar。",
-    exampleTitle: "我的笔记",
-  },
-  toolbar: {
-    summary: "在紧凑的横向区域排列命令和辅助控件。",
-    whenToUse: "一组命令作用于同一编辑区、画布或列表。",
-    avoidWhen: "需要联动搜索、筛选和集合视图时使用筛选工具栏。",
-    guidance: "用 children 和 end 排列筛选与搜索。传 actions 时可用方向键切换命令，次要操作放进 more 菜单。",
-    exampleTitle: "编辑工具",
-  },
+  // 导航与命令
   tabs: {
     summary: "在同一层级的多个内容面板之间切换。",
     whenToUse: "每个面板有独立的内容结构和焦点范围。",
@@ -353,13 +354,6 @@ export const descriptions = {
     guidance: "当前项作为终点展示，上级项保持可点击。窄屏优先保留最近的父级。",
     exampleTitle: "笔记路径",
   },
-  pagination: {
-    summary: "在有序数据的多页结果之间导航。",
-    whenToUse: "用户需要定位具体页码或返回上一页结果。",
-    avoidWhen: "持续追加的消息流使用消息滚动。",
-    guidance: "变更筛选后校正页码，首尾禁用不可用的方向，并标明当前页。",
-    exampleTitle: "翻页浏览",
-  },
   "navigation-menu": {
     summary: "用水平导航和展开内容组织多个页面入口。",
     whenToUse: "页面数量适中，需要按分组浏览目标位置。",
@@ -367,19 +361,19 @@ export const descriptions = {
     guidance: "使用真实导航目标，提供键盘访问。当前入口应始终容易辨认。",
     exampleTitle: "站点导航",
   },
-  menubar: {
-    summary: "按菜单组织桌面应用的多组命令。",
-    whenToUse: "编辑器需要文件、编辑或视图等固定菜单。",
-    avoidWhen: "触发单个对象的操作时使用操作菜单。",
-    guidance: "按任务分组、标出快捷键，确保方向键能移动焦点。",
-    exampleTitle: "文件命令",
-  },
   sidebar: {
     summary: "在工作区一侧持续展示可切换的入口。",
     whenToUse: "页面需要频繁切换目录、模块或工作空间。",
     avoidWhen: "只是临时查看一条记录时使用侧滑面板。",
     guidance: "保持图标和文字对齐，整行触发展开，收起时保留当前位置提示。",
     exampleTitle: "笔记目录",
+  },
+  menubar: {
+    summary: "按菜单组织桌面应用的多组命令。",
+    whenToUse: "编辑器需要文件、编辑或视图等固定菜单。",
+    avoidWhen: "触发单个对象的操作时使用操作菜单。",
+    guidance: "按任务分组、标出快捷键，确保方向键能移动焦点。",
+    exampleTitle: "文件命令",
   },
   command: {
     summary: "让用户通过键盘搜索并执行命令。",
@@ -389,55 +383,13 @@ export const descriptions = {
     exampleTitle: "查找笔记命令",
   },
 
-  // 数据录入
-  "settings-row": {
-    summary: "把一项设置的名称、说明和控件放在一起。",
-    whenToUse: "需要解释某个开关或选择器的生效范围。",
-    avoidWhen: "多个字段需要一起校验时，使用表单和对应的字段组件。",
-    guidance: "把传入的 id 和 aria-describedby 交给实际控件。空间不足时用 responsive 让控件换行。",
-    exampleTitle: "界面密度",
-  },
-  "settings-section": {
-    summary: "把同一主题的多个设置项放在一个区块中。",
-    whenToUse: "需要统一设置说明、间距及控件列宽。",
-    avoidWhen: "普通阅读内容使用内容分组。",
-    guidance: "让同组设置共享控件宽度。响应式设置项在窄屏换行，大型控件可用 stacked 纵向排列。",
-    exampleTitle: "同步偏好",
-  },
-  form: {
-    summary: "协调字段、校验、提交操作和保存反馈。",
-    whenToUse: "多个字段需要一起保存或取消修改。",
-    avoidWhen: "独立且立即生效的偏好使用设置项。",
-    guidance: "表单正文独立滚动，底部显示状态与操作。支持 Ctrl / ⌘ + Enter 提交，短表单可开启 submitOnEnter。",
-    exampleTitle: "编辑笔记标题",
-  },
+  // 输入与选择
   input: {
     summary: "编辑一段简短的单行文本。",
     whenToUse: "输入名称、标题或地址等单行字段。",
     avoidWhen: "实时筛选列表时使用搜索框，长段内容使用多行文本。",
     guidance: "给输入框提供稳定标签。占位文字用于提示格式，输入后仍应看得出字段名称。",
     exampleTitle: "笔记标题",
-  },
-  "search-input": {
-    summary: "输入关键词，缩小当前集合的显示范围。",
-    whenToUse: "在项目、文档或应用列表中快速定位目标。",
-    avoidWhen: "编辑需要保存的普通文本时使用输入框。",
-    guidance: "标明搜索范围，按 Esc 或点击清除恢复全部结果，并将焦点留在搜索框中。",
-    exampleTitle: "搜索项目",
-  },
-  "segmented-control": {
-    summary: "在少量互斥选项中直接切换。",
-    whenToUse: "用户需要频繁切换视图、密度或筛选条件。",
-    avoidWhen: "选项多或名称较长时使用下拉选择器。",
-    guidance: '用方向键在互斥选项间切换。工具栏可以用 size="sm" 缩小间距，空间不足时选项会换行。',
-    exampleTitle: "阅读状态",
-  },
-  "inline-edit": {
-    summary: "在原位置切换文字的阅读和编辑状态。",
-    whenToUse: "列表或详情中只需要修改一个简短字段。",
-    avoidWhen: "存在多个关联字段时使用表单。",
-    guidance: "Enter 保存，Esc 撤销。校验不通过或异步保存失败时保留输入。",
-    exampleTitle: "重命名项目",
   },
   textarea: {
     summary: "编辑带换行的长文本。",
@@ -446,6 +398,17 @@ export const descriptions = {
     guidance: "为字段保留足够的首屏行数，Enter 默认换行，并在旁边说明字数限制。",
     exampleTitle: "填写摘要",
   },
+  "input-group": {
+    summary: "将输入框与前缀、单位或附属操作组合。",
+    whenToUse: "需要让用户理解输入值中固定和可编辑的部分。",
+    avoidWhen: "多个独立字段使用各自的表单字段。",
+    guidance: "固定内容放在附加区域，避免重复写入提交值。附属按钮应有独立名称。",
+    responsibilities: {
+      component: "排布文本框与附加内容，统一焦点和错误样式。",
+      caller: "提供单位、输入值和附加按钮行为，例如切换密钥可见性。",
+    },
+    exampleTitle: "前后缀与单位",
+  },
   "number-input": {
     summary: "用输入和步进操作调整一个数值。",
     whenToUse: "数量、份数等需要准确的数字和边界。",
@@ -453,26 +416,19 @@ export const descriptions = {
     guidance: "支持按钮步进、键盘输入和范围约束。清空时值为 null，便于区分空值和零。",
     exampleTitle: "设置份数",
   },
-  "input-group": {
-    summary: "将输入框与前缀、单位或附属操作组合。",
-    whenToUse: "需要让用户理解输入值中固定和可编辑的部分。",
-    avoidWhen: "多个独立字段使用各自的表单字段。",
-    guidance: "固定内容放在附加区域，避免重复写入提交值。附属按钮应有独立名称。",
-    exampleTitle: "填写域名",
+  "input-otp": {
+    summary: "分格输入固定长度的短验证码。",
+    whenToUse: "需要按位核对一次性验证码。",
+    avoidWhen: "任意长度的标识或普通密码使用输入框。",
+    guidance: "允许一次粘贴完整验证码，使用清晰标签并说明所需位数。",
+    exampleTitle: "输入验证码",
   },
-  field: {
-    summary: "把标签、输入控件、说明和校验错误组织成一项。",
-    whenToUse: "表单字段需要独立描述格式、必填或错误状态。",
-    avoidWhen: "独立偏好及即时开关使用设置项。",
-    guidance: "关联控件与标签，并将提示、错误文本的标识传给控件。",
-    exampleTitle: "标题及说明",
-  },
-  label: {
-    summary: "为可交互的表单控件命名。",
-    whenToUse: "需要可点击的字段名称或可访问的控件说明。",
-    avoidWhen: "纯文本小标题使用标题元素，状态标记使用徽标。",
-    guidance: "用 htmlFor 匹配唯一的控件 id，或直接包裹单个表单控件。",
-    exampleTitle: "置顶设置",
+  "search-input": {
+    summary: "输入关键词，缩小当前集合的显示范围。",
+    whenToUse: "在项目、文档或应用列表中快速定位目标。",
+    avoidWhen: "编辑需要保存的普通文本时使用输入框。",
+    guidance: "标明搜索范围，按 Esc 或点击清除恢复全部结果，并将焦点留在搜索框中。",
+    exampleTitle: "搜索项目",
   },
   checkbox: {
     summary: "勾选可独立选择的一项或多项内容。",
@@ -494,6 +450,13 @@ export const descriptions = {
     avoidWhen: "需要勾选多项后统一提交时，使用复选框。",
     guidance: "标签直接写功能名，比如「自动保存草稿」。保存失败时恢复原值并说明原因。",
     exampleTitle: "自动保存草稿",
+  },
+  "segmented-control": {
+    summary: "在少量互斥选项中直接切换。",
+    whenToUse: "用户需要频繁切换视图、密度或筛选条件。",
+    avoidWhen: "选项多或名称较长时使用下拉选择器。",
+    guidance: '用方向键在互斥选项间切换。工具栏可以用 size="sm" 缩小间距，空间不足时选项会换行。',
+    exampleTitle: "阅读状态",
   },
   slider: {
     summary: "通过拖动或键盘连续调整一个范围内的值。",
@@ -523,19 +486,19 @@ export const descriptions = {
     guidance: "区分搜索词与已选值，显示无匹配提示，支持键盘选择和关闭。",
     exampleTitle: "查找分类",
   },
-  "input-otp": {
-    summary: "分格输入固定长度的短验证码。",
-    whenToUse: "需要按位核对一次性验证码。",
-    avoidWhen: "任意长度的标识或普通密码使用输入框。",
-    guidance: "允许一次粘贴完整验证码，使用清晰标签并说明所需位数。",
-    exampleTitle: "输入验证码",
-  },
   "multi-select": {
     summary: "搜索并同时选择多项，以标签呈现结果。",
     whenToUse: "为同一对象分配标签或成员。",
     avoidWhen: "只能选择一个值时使用选择器。",
     guidance: "按显示名称搜索，返回稳定的选项值。键盘可逐项移除已选标签。",
     exampleTitle: "选择文档标签",
+  },
+  "tree-select": {
+    summary: "在收起的选择器中按层级选择目标。",
+    whenToUse: "表单需要指定所属目录或父级分类。",
+    avoidWhen: "持续浏览或管理多个节点时使用树形目录。",
+    guidance: "适合嵌套分类或目录。打开时展开当前路径，选中后关闭并回到触发器。",
+    exampleTitle: "项目资料分类",
   },
   calendar: {
     summary: "常驻显示月份和可选择的日期。",
@@ -558,13 +521,6 @@ export const descriptions = {
     guidance: "按固定间隔提供可选时段，值为 24 小时制 HH:mm。需要任意时间时使用 Input 的 time 类型。",
     exampleTitle: "设置提醒时间",
   },
-  "tree-select": {
-    summary: "在收起的选择器中按层级选择目标。",
-    whenToUse: "表单需要指定所属目录或父级分类。",
-    avoidWhen: "持续浏览或管理多个节点时使用树形目录。",
-    guidance: "适合嵌套分类或目录。打开时展开当前路径，选中后关闭并回到触发器。",
-    exampleTitle: "项目资料分类",
-  },
   "file-upload": {
     summary: "通过文件选择器或拖放收集待处理文件。",
     whenToUse: "需要导入资料或给记录添加附件。",
@@ -573,27 +529,172 @@ export const descriptions = {
     exampleTitle: "选择本地文件",
   },
 
-  // 数据展示
-  section: {
-    summary: "用区块标题、说明和操作组织相关内容。",
-    whenToUse: "表单或页面包含多个可独立理解的内容区。",
-    avoidWhen: "同类偏好字段需要对齐控件列时使用设置分组。",
-    guidance: "用标题、说明和可选的操作组织一组内容。可以直接放进页面或表单。",
-    exampleTitle: "同步选项",
+  // 表单
+  form: {
+    summary: "把多个字段作为一份草稿编辑，统一校验、保存或取消。",
+    whenToUse: "多个字段需要一起保存或取消修改。",
+    avoidWhen: "独立且立即生效的偏好使用设置项。",
+    guidance:
+      "Form 提供正文、操作栏和 Ctrl / ⌘ + Enter 提交。可用 useForm 管理修改状态、校验与首个错误的焦点，也可接入已有状态。保存请求由调用方处理。",
+    responsibilities: {
+      component: "Form 提供字段区、提交快捷键和操作栏。可选的 useForm 处理草稿、校验结果、保存状态与首错聚焦。",
+      caller: "提供初值、校验规则和提交动作。切换记录时重置草稿或按记录标识重新挂载。",
+    },
+    exampleTitle: "编辑模型",
   },
-  accordion: {
-    summary: "将多个可以展开的条目排列成组。",
-    whenToUse: "问题解答或分步说明需要按标题浏览。",
-    avoidWhen: "只控制一个区域的显示时使用折叠区域。",
-    guidance: "标题直接说明内容，按是否需要比较多项选择单开或多开。",
-    exampleTitle: "同步常见问题",
+  "form-dialog": {
+    summary: "把短表单、提交和关闭行为放进弹窗。",
+    whenToUse: "在列表中就地新建或编辑一条记录。",
+    avoidWhen: "多步骤或长时间编辑使用独立页面。",
+    guidance: "固定标题和操作栏，字段区域独立滚动。所有关闭入口共用一个判断，提交期间禁止关闭。",
+    responsibilities: {
+      component: "提供对话框和表单操作，处理键盘提交、焦点返回和提交中的关闭限制。",
+      caller: "管理打开状态、草稿、异步校验和成功后的动作。",
+    },
+    exampleTitle: "新建知识库",
   },
-  collapsible: {
-    summary: "展开或隐藏一个非核心内容区。",
-    whenToUse: "用户偶尔才需要展开补充说明。",
-    avoidWhen: "必须始终可见的错误和关键操作保留在主区域。",
-    guidance: "让触发器标明展开状态，收起后仍保留有意义的摘要。",
-    exampleTitle: "最近编辑详情",
+  "inline-edit": {
+    summary: "在原位置切换文字的阅读和编辑状态。",
+    whenToUse: "列表或详情中只需要修改一个简短字段。",
+    avoidWhen: "存在多个关联字段时使用表单。",
+    guidance: "Enter 保存，Esc 撤销。校验不通过或异步保存失败时保留输入。",
+    responsibilities: { component: "处理编辑态、确认、取消和错误反馈。", caller: "提供当前值、校验规则和保存动作。" },
+    exampleTitle: "重命名项目",
+  },
+  field: {
+    summary: "把标签、输入控件、说明和校验错误组织成一项。",
+    whenToUse: "表单字段需要独立描述格式、必填或错误状态。",
+    avoidWhen: "独立偏好及即时开关使用设置项。",
+    guidance:
+      "单个控件用 FormField 关联标签、说明和错误。多个控件回答同一问题时用 FieldSet 和 FieldLegend，普通排版分组用 FieldGroup。",
+    responsibilities: {
+      component: "关联标签、说明和错误，支持成组字段与多种排列方向。",
+      caller: "将关联属性传给可聚焦控件，提供错误消息并决定何时校验。",
+    },
+    exampleTitle: "标签与校验",
+  },
+  label: {
+    summary: "为可交互的表单控件命名。",
+    whenToUse: "需要可点击的字段名称或可访问的控件说明。",
+    avoidWhen: "纯文本小标题使用标题元素，状态标记使用徽标。",
+    guidance: "用 htmlFor 匹配唯一的控件 id，或直接包裹单个表单控件。",
+    responsibilities: {
+      component: "为控件提供可点击的可见名称。",
+      caller: "通过 htmlFor 和 id 指向同一控件，独立提供说明与错误。",
+    },
+    exampleTitle: "置顶设置",
+  },
+  "settings-row": {
+    summary: "说明一项偏好的用途和生效范围，让用户就地调整。",
+    whenToUse: "需要解释某个开关或选择器的生效范围。",
+    avoidWhen: "多个字段需要一起校验时，使用表单和对应的字段组件。",
+    guidance: "将行提供的 id 和 aria-describedby 传给实际控件。短开关放在行尾，大段文本用 stacked 排在说明下方。",
+    responsibilities: {
+      component: "为一个设置项关联标签、说明和控件，按指定方向排列。",
+      caller: "提供控件及当前值，决定何时写入和怎样处理失败。",
+    },
+    exampleTitle: "单项开关",
+  },
+  "settings-section": {
+    summary: "将同一主题的偏好排成一组，在宽屏上对齐控件，窄屏下自动换行。",
+    whenToUse: "需要统一设置说明、间距及控件列宽。",
+    avoidWhen: "普通阅读内容使用内容分组。",
+    guidance: "选择器使用 responsive 和统一的 controlWidth。自动保存、生效时间与禁用原因由页面提供，分组只负责排版。",
+    responsibilities: {
+      component: "在同组内对齐控件列，控制分隔线和窄屏换行。",
+      caller: "定义设置间的依赖、保存方式和生效范围。",
+    },
+    exampleTitle: "对话偏好",
+  },
+
+  // 表格与列表
+  table: {
+    summary: "按行列对比记录，阅读明细、统计范围与合计。",
+    whenToUse: "主要任务是阅读跨行可比较的结构化数据。",
+    avoidWhen: "需要排序、批量选择和分页时考虑数据表格。",
+    guidance: "表头写清单位，数字右对齐，汇总放在 TableFooter。density 调整行高，长文本按列选择换行或横向滚动。",
+    responsibilities: {
+      component: "提供语义化行列、表头、表尾、说明和局部横向滚动。",
+      caller: "提供记录、数字格式、单位、列宽和汇总方法。",
+    },
+    exampleTitle: "模型用量",
+  },
+  "data-table": {
+    summary: "按列排序、筛选并批量管理记录，行内操作与勾选相互独立。",
+    whenToUse: "需要比较记录的相同字段并进行批量操作。",
+    avoidWhen: "每项以标题和摘要为主时使用数据列表。",
+    guidance:
+      "DataTable 提供列、排序回调和选择入口。页面先筛选、排序和分页，再把本页的稳定 ID 传给 useSelection。操作前说明未显示的已选数量。",
+    responsibilities: {
+      component: "渲染传入的行和列，提供排序回调、勾选入口和空内容位置。",
+      caller: "过滤、排序、分页和写入数据。按稳定主键管理选择，声明批量操作范围。",
+    },
+    exampleTitle: "模型管理",
+  },
+  "collection-toolbar": {
+    summary: "集中管理集合的搜索、筛选和视图操作。",
+    whenToUse: "需要组合搜索、筛选和重置条件来缩小结果集。",
+    avoidWhen: "仅有一个搜索框时可直接使用 SearchInput。",
+    guidance: "将搜索、筛选和视图操作放在一起。可用宽度不足时，搜索框单独占一行。",
+    responsibilities: {
+      component: "排列搜索、筛选条件和操作，允许空间不足时换行。",
+      caller: "维护查询条件并执行检索，决定重置时的默认值。",
+    },
+    exampleTitle: "筛选知识库",
+  },
+  item: {
+    summary: "组织单条记录的图标、标题、说明和操作。",
+    whenToUse: "需要自定义一条紧凑的列表内容。",
+    avoidWhen: "整组记录需要批量选择时使用数据列表。",
+    guidance: "行内菜单与主操作使用独立焦点，长标题允许换行或提供完整名称。",
+    exampleTitle: "笔记摘要",
+  },
+  "selection-list": {
+    summary: "逐条展示记录，可附带勾选和独立行操作。",
+    whenToUse: "按标题、摘要浏览一组记录并处理部分结果。",
+    avoidWhen: "需要跨行比较多列数值时使用数据表格。",
+    guidance:
+      "省略 selection 展示普通列表。传入稳定 ID 与行名称后，勾选和行操作各有独立焦点。筛选无结果时用 empty 提供恢复入口。",
+    responsibilities: {
+      component: "排列记录、勾选与独立操作。空结果时展示传入的内容。",
+      caller: "提供行内容、稳定主键、选择状态和空结果的恢复动作。",
+    },
+    exampleTitle: "可选列表",
+  },
+  tree: {
+    summary: "用可展开节点浏览层级结构。",
+    whenToUse: "目录、分类和父子对象需要持续切换。",
+    avoidWhen: "仅在表单中选择一个节点时使用树形选择。",
+    guidance: "上下键移动，左右键展开或收起，Enter 或空格选中。每个节点需要全树唯一的 id。",
+    exampleTitle: "资料目录",
+  },
+  pagination: {
+    summary: "在有序数据的多页结果之间导航。",
+    whenToUse: "用户需要定位具体页码或返回上一页结果。",
+    avoidWhen: "持续追加的消息流使用消息滚动。",
+    guidance:
+      "本地或远程结果集可用 PaginationControls，传入从 1 开始的页码、每页条数和结果总数。跳转到不同地址时使用 PaginationLink。",
+    responsibilities: {
+      component: "计算页码窗口和当前记录范围，提供翻页按钮或链接。",
+      caller: "提供总数和当前页，切页时请求或切片，筛选变化时重置页码。",
+    },
+    exampleTitle: "结果翻页",
+  },
+  "virtual-list": {
+    summary: "仅渲染视口附近的记录，降低长列表开销。",
+    whenToUse: "数据很多且每行高度固定。",
+    avoidWhen: "内容高度随换行或展开变化时使用普通列表或分页。",
+    guidance: "仅渲染视口附近的行，适合大量等高记录。itemHeight 以像素为单位，包含行间隔和分隔线。",
+    exampleTitle: "长文档列表",
+  },
+
+  // 内容展示
+  badge: {
+    summary: "标记一条记录的状态、类别或数量。",
+    whenToUse: "在标题旁提示草稿、已发布或未读数。",
+    avoidWhen: "需要点击后执行命令时使用按钮。",
+    guidance: "使用简短文字表达含义，让状态脱离颜色也能被识别。",
+    exampleTitle: "文档状态",
   },
   avatar: {
     summary: "用图片或文字缩写识别成员和账号。",
@@ -609,13 +710,6 @@ export const descriptions = {
     guidance: "适合只读信息。正文使用自适应多列，侧栏可以用 rows 对齐名称和值。",
     exampleTitle: "文档属性",
   },
-  item: {
-    summary: "组织单条记录的图标、标题、说明和操作。",
-    whenToUse: "需要自定义一条紧凑的列表内容。",
-    avoidWhen: "整组记录需要批量选择时使用数据列表。",
-    guidance: "行内菜单与主操作使用独立焦点，长标题允许换行或提供完整名称。",
-    exampleTitle: "笔记摘要",
-  },
   card: {
     summary: "将一组独立信息放在有明确边界的区域里。",
     whenToUse: "浏览多个对象的封面、名称和主要操作。",
@@ -623,47 +717,26 @@ export const descriptions = {
     guidance: "统一同组卡片的信息顺序，主要操作清晰可见，避免连续嵌套卡片。",
     exampleTitle: "旅行笔记",
   },
-  table: {
-    summary: "用表头和单元格表达稳定的行列关系。",
-    whenToUse: "主要任务是阅读跨行可比较的结构化数据。",
-    avoidWhen: "需要排序、批量选择和分页时考虑数据表格。",
-    guidance: "使用有语义的表头，数字按同一方向对齐，窄屏将横向滚动限制在表格内。",
-    exampleTitle: "分组统计",
+  accordion: {
+    summary: "将多个可以展开的条目排列成组。",
+    whenToUse: "问题解答或分步说明需要按标题浏览。",
+    avoidWhen: "只控制一个区域的显示时使用折叠区域。",
+    guidance: "标题直接说明内容，按是否需要比较多项选择单开或多开。",
+    exampleTitle: "同步常见问题",
   },
-  "collection-toolbar": {
-    summary: "集中管理集合的搜索、筛选和视图操作。",
-    whenToUse: "需要组合搜索、筛选和重置条件来缩小结果集。",
-    avoidWhen: "仅有一个搜索框时可直接使用 SearchInput。",
-    guidance: "将搜索、筛选和视图操作放在一起。可用宽度不足时，搜索框单独占一行。",
-    exampleTitle: "筛选项目",
+  collapsible: {
+    summary: "展开或隐藏一个非核心内容区。",
+    whenToUse: "用户偶尔才需要展开补充说明。",
+    avoidWhen: "必须始终可见的错误和关键操作保留在主区域。",
+    guidance: "让触发器标明展开状态，收起后仍保留有意义的摘要。",
+    exampleTitle: "最近编辑详情",
   },
-  "data-table": {
-    summary: "用列定义展示可排序、可选择的表格数据。",
-    whenToUse: "需要比较记录的相同字段并进行批量操作。",
-    avoidWhen: "每项以标题和摘要为主时使用数据列表。",
-    guidance: "点击列名排序。表头复选框只选择当前结果，排序和数据来源由调用页面控制。",
-    exampleTitle: "排序和选择项目",
-  },
-  "selection-list": {
-    summary: "逐条展示记录，可附带勾选和独立行操作。",
-    whenToUse: "按标题、摘要浏览一组记录并处理部分结果。",
-    avoidWhen: "需要跨行比较多列数值时使用数据表格。",
-    guidance: "省略 selection 可以展示普通列表。传入选择状态和行名称后，勾选与行操作各有独立焦点。",
-    exampleTitle: "笔记分类",
-  },
-  tree: {
-    summary: "用可展开节点浏览层级结构。",
-    whenToUse: "目录、分类和父子对象需要持续切换。",
-    avoidWhen: "仅在表单中选择一个节点时使用树形选择。",
-    guidance: "上下键移动，左右键展开或收起，Enter 或空格选中。每个节点需要全树唯一的 id。",
-    exampleTitle: "资料目录",
-  },
-  "virtual-list": {
-    summary: "仅渲染视口附近的记录，降低长列表开销。",
-    whenToUse: "数据很多且每行高度固定。",
-    avoidWhen: "内容高度随换行或展开变化时使用普通列表或分页。",
-    guidance: "仅渲染视口附近的行，适合大量等高记录。itemHeight 以像素为单位，包含行间隔和分隔线。",
-    exampleTitle: "长文档列表",
+  markdown: {
+    summary: "渲染包含标题、列表、链接和代码的文档正文。",
+    whenToUse: "知识库文章或助手回复采用 Markdown 格式。",
+    avoidWhen: "只显示纯文本日志时使用终端输出。",
+    guidance: "将链接点击交给应用处理，长表格和代码块单独滚动，避免撑宽整个页面。",
+    exampleTitle: "行程文档",
   },
   "file-preview": {
     summary: "在当前界面查看本地文件的可预览内容。",
@@ -686,15 +759,15 @@ export const descriptions = {
     guidance: "提供可访问的上一个和下一个按钮，首尾状态明确，并保留键盘操作。",
     exampleTitle: "浏览封面",
   },
-  markdown: {
-    summary: "渲染包含标题、列表、链接和代码的文档正文。",
-    whenToUse: "知识库文章或助手回复采用 Markdown 格式。",
-    avoidWhen: "只显示纯文本日志时使用终端输出。",
-    guidance: "将链接点击交给应用处理，长表格和代码块单独滚动，避免撑宽整个页面。",
-    exampleTitle: "行程文档",
-  },
 
   // 反馈
+  alert: {
+    summary: "在相关内容附近持续显示重要提示。",
+    whenToUse: "用户需要在当前页面理解问题并继续处理。",
+    avoidWhen: "需要明确确认后才能继续时使用确认弹窗。",
+    guidance: "标题点明问题，正文说明影响和下一步。用文字表明状态，避免只靠颜色。",
+    exampleTitle: "标题冲突",
+  },
   "status-bar": {
     summary: "在区域底部展示当前状态和对应操作。",
     whenToUse: "批量选择或编辑时需要持续看到结果与提交入口。",
@@ -702,12 +775,12 @@ export const descriptions = {
     guidance: "左边播报状态，右边排列操作。由 Page 的 footer 固定在底部。",
     exampleTitle: "选择状态与操作",
   },
-  alert: {
-    summary: "在相关内容附近持续显示重要提示。",
-    whenToUse: "用户需要在当前页面理解问题并继续处理。",
-    avoidWhen: "需要明确确认后才能继续时使用确认弹窗。",
-    guidance: "标题点明问题，正文说明影响和下一步。用文字表明状态，避免只靠颜色。",
-    exampleTitle: "标题冲突",
+  sonner: {
+    summary: "短暂提示用户已经完成的操作及结果。",
+    whenToUse: "保存、复制或移除完成后无需中断当前任务。",
+    avoidWhen: "需要持续阅读或处理的错误使用内联提示。",
+    guidance: "在作用域内放置消息容器，合并重复提示，需要撤销时提供明确的操作按钮。",
+    exampleTitle: "保存结果",
   },
   progress: {
     summary: "显示有明确总量的任务完成比例。",
@@ -751,28 +824,14 @@ export const descriptions = {
     guidance: "局部渲染异常时提供重试，也能随 resetKey 改变恢复。请求失败和表单校验由业务单独处理。",
     exampleTitle: "恢复文档区域",
   },
-  sonner: {
-    summary: "短暂提示用户已经完成的操作及结果。",
-    whenToUse: "保存、复制或移除完成后无需中断当前任务。",
-    avoidWhen: "需要持续阅读或处理的错误使用内联提示。",
-    guidance: "在作用域内放置消息容器，合并重复提示，需要撤销时提供明确的操作按钮。",
-    exampleTitle: "保存结果",
-  },
 
-  // 浮层
+  // 浮层与菜单
   dialog: {
     summary: "在当前任务上方显示需要集中处理的内容。",
     whenToUse: "短流程需要独立焦点和清晰关闭路径。",
     avoidWhen: "只有一个危险操作需要确认时优先使用确认弹窗。",
     guidance: "提供标题与说明，关闭后恢复触发器焦点。长内容在对话框内部滚动。",
     exampleTitle: "查看笔记详情",
-  },
-  "form-dialog": {
-    summary: "把短表单、提交和关闭行为放进弹窗。",
-    whenToUse: "在列表中就地新建或编辑一条记录。",
-    avoidWhen: "多步骤或长时间编辑使用独立页面。",
-    guidance: "固定标题和操作栏，字段区域独立滚动。所有关闭入口共用一个判断，提交期间禁止关闭。",
-    exampleTitle: "新建项目",
   },
   "confirm-dialog": {
     summary: "在执行有后果的操作前要求明确选择。",
@@ -788,19 +847,26 @@ export const descriptions = {
     guidance: "说明影响，保留明确的取消动作，风险较高时初始焦点放在安全操作上。",
     exampleTitle: "移除笔记",
   },
-  popover: {
-    summary: "在触发控件旁展示少量信息或轻量操作。",
-    whenToUse: "用户需要临时查看信息并保持原来的阅读位置。",
-    avoidWhen: "需要阻断操作并等待确认时使用确认弹窗。",
-    guidance: "让触发器有清晰名称，支持按 Esc 关闭并把焦点还给触发器。",
-    exampleTitle: "查看标签",
-  },
   tooltip: {
     summary: "在悬停或聚焦时解释一个控件。",
     whenToUse: "空间有限的图标按钮需要补充简短含义。",
     avoidWhen: "内容需要点击、选择或长期阅读时使用气泡面板。",
     guidance: "按钮本身提供可访问名称，必要操作说明保持可见，提示中不放交互控件。",
     exampleTitle: "解释收藏操作",
+  },
+  "hover-card": {
+    summary: "在悬停时展示链接对象的补充预览。",
+    whenToUse: "正文中的成员、链接或资料需要简短摘要。",
+    avoidWhen: "必须阅读或需要交互的信息使用可点击的气泡面板。",
+    guidance: "保留可独立访问的原始链接，触屏和键盘用户也能打开完整信息。",
+    exampleTitle: "作者简介",
+  },
+  popover: {
+    summary: "在触发控件旁展示少量信息或轻量操作。",
+    whenToUse: "用户需要临时查看信息并保持原来的阅读位置。",
+    avoidWhen: "需要阻断操作并等待确认时使用确认弹窗。",
+    guidance: "让触发器有清晰名称，支持按 Esc 关闭并把焦点还给触发器。",
+    exampleTitle: "查看标签",
   },
   "action-menu": {
     summary: "将常见操作收进统一的菜单触发器。",
@@ -822,13 +888,6 @@ export const descriptions = {
     avoidWhen: "关键操作不能只藏在右键菜单中。",
     guidance: "让指针目标与实际操作对象一致，同时提供可见的菜单按钮或键盘入口。",
     exampleTitle: "笔记快捷操作",
-  },
-  "hover-card": {
-    summary: "在悬停时展示链接对象的补充预览。",
-    whenToUse: "正文中的成员、链接或资料需要简短摘要。",
-    avoidWhen: "必须阅读或需要交互的信息使用可点击的气泡面板。",
-    guidance: "保留可独立访问的原始链接，触屏和键盘用户也能打开完整信息。",
-    exampleTitle: "作者简介",
   },
   sheet: {
     summary: "从侧边展开详情或轻量编辑面板。",

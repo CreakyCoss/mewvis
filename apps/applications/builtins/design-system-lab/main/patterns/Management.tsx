@@ -204,7 +204,7 @@ export function Management({ scenario, recover }: ScenarioProps) {
               ? "「" + rows.find((item) => selection.has(item.id))?.name + "」"
               : "当前结果中选中的 " + count + " 项"}
             。{selection.hiddenCount > 0 && "另有 " + selection.hiddenCount + " 项未显示，将保留并继续选中。"}
-            重置示例可以恢复数据。
+            重新打开此范例可恢复初始数据。
           </>
         }
         onCancel={() => setRemoving(false)}

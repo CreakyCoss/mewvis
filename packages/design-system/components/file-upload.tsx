@@ -4,6 +4,9 @@ import { acceptsFile, formatFileSize } from "../lib/files";
 import { cn } from "../lib/utils";
 
 type FileUploadProps = {
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
   label?: string;
   description?: ReactNode;
   accept?: string;
@@ -16,6 +19,9 @@ type FileUploadProps = {
 
 /** Validate the entire batch before handing local files to the caller. No transport or persistence. */
 export function FileUpload({
+  id,
+  "aria-invalid": invalid,
+  "aria-describedby": describedBy,
   label = "选择文件",
   description,
   accept = "",
@@ -29,8 +35,10 @@ export function FileUpload({
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
   const hintId = useId();
+  // A pending form can disable the entire fieldset, including the hidden file input.
+  const isDisabled = () => disabled || input.current?.matches(":disabled");
   function pick(files: File[]) {
-    if (disabled || !files.length) return;
+    if (isDisabled() || !files.length) return;
     if (!multiple && files.length > 1) return setError("请一次选择一个文件。");
     for (const file of files) {
       if (!acceptsFile(file, accept)) return setError("不支持此文件类型：" + file.name);
@@ -43,8 +51,9 @@ export function FileUpload({
   function drag(event: DragEvent) {
     if (!event.dataTransfer.types.includes("Files")) return;
     event.preventDefault();
-    event.dataTransfer.dropEffect = disabled ? "none" : "copy";
-    setDragging(!disabled);
+    const blocked = isDisabled();
+    event.dataTransfer.dropEffect = blocked ? "none" : "copy";
+    setDragging(!blocked);
   }
   return (
     <div data-slot="file-upload" className={cn("grid min-w-0 gap-2", className)}>
@@ -63,11 +72,13 @@ export function FileUpload({
       />
       <button
         type="button"
+        id={id}
         disabled={disabled}
         aria-label={label}
-        aria-describedby={hintId}
+        aria-invalid={invalid || !!error}
+        aria-describedby={[hintId, describedBy, error && hintId + "-error"].filter(Boolean).join(" ")}
         data-dragging={dragging || undefined}
-        className="app-control-focus grid min-w-0 cursor-pointer justify-items-center gap-2 rounded-panel border border-dashed bg-surface/50 p-inset text-center text-label wrap-anywhere hover:border-primary hover:bg-primary-subtle/40 disabled:cursor-not-allowed disabled:opacity-50 data-dragging:border-primary data-dragging:bg-primary-subtle"
+        className="app-control-focus grid min-w-0 cursor-pointer justify-items-center gap-2 rounded-panel border border-dashed bg-surface/50 p-inset text-center text-label wrap-anywhere hover:border-primary hover:bg-primary-subtle/40 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-dragging:border-primary data-dragging:bg-primary-subtle"
         onClick={() => input.current?.click()}
         onDragEnter={drag}
         onDragOver={drag}
@@ -97,7 +108,7 @@ export function FileUpload({
         </span>
       </button>
       {error && (
-        <p role="alert" className="text-caption text-destructive wrap-anywhere">
+        <p id={hintId + "-error"} role="alert" className="text-caption text-destructive wrap-anywhere">
           {error}
         </p>
       )}

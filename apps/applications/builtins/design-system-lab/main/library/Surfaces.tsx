@@ -1,39 +1,13 @@
 import { useState } from "react";
 import { FileText, LibraryBig } from "lucide-react";
 import { Descriptions } from "design-system/components/descriptions";
-import { Form } from "design-system/components/form";
 import { Flex } from "design-system/components/layout/flex";
 import { Container } from "design-system/components/layout/container";
 import { Grid } from "design-system/components/layout/grid";
-import { SettingsSection } from "design-system/components/layout/settings-section";
 import { Stack } from "design-system/components/layout/stack";
 import { StatusBar } from "design-system/components/layout/status-bar";
-import { SettingsRow } from "design-system/components/settings-row";
 import { Badge } from "design-system/components/ui/badge";
 import { Button } from "design-system/components/ui/button";
-import { Input } from "design-system/components/ui/input";
-import { Switch } from "design-system/components/ui/switch";
-
-function FormExample() {
-  const [saved, setSaved] = useState("项目笔记");
-  const [title, setTitle] = useState(saved);
-  return (
-    <Form
-      label="修改标题"
-      className="w-full"
-      status={!title.trim() ? "请填写标题" : title === saved ? "已保存" : "有未保存的修改"}
-      onSubmit={() => setSaved(title)}
-      submitDisabled={!title.trim() || saved === title}
-      onCancel={() => setTitle(saved)}
-      cancelDisabled={title === saved}
-    >
-      <label className="grid gap-2">
-        标题
-        <Input value={title} aria-invalid={!title.trim()} onChange={(e) => setTitle(e.target.value)} />
-      </label>
-    </Form>
-  );
-}
 
 function StatusExample() {
   const [count, setCount] = useState(3);
@@ -97,15 +71,6 @@ export const surfaceSamples = {
       <span className="shrink-0 text-caption text-muted-foreground">12 KB</span>
     </Flex>
   ),
-  "settings-section": (
-    <SettingsSection title="同步偏好" className="w-full">
-      <SettingsRow title="自动同步文档">{(control) => <Switch {...control} defaultChecked />}</SettingsRow>
-      <SettingsRow title="设备名称" layout="responsive">
-        {(control) => <Input {...control} defaultValue="工作电脑" />}
-      </SettingsRow>
-    </SettingsSection>
-  ),
-  form: <FormExample />,
   descriptions: (
     <Descriptions
       className="w-full"

@@ -144,7 +144,7 @@ function Results({ navigation }: Props) {
       </span>
       {components.length > 0 && (
         <Section name="components">
-          <ComponentGallery items={components} open={open} />
+          <ComponentGallery items={components} open={open} query={query} />
         </Section>
       )}
       {examples.length > 0 && (
@@ -170,7 +170,7 @@ export function Browse({ navigation }: Props) {
     return (
       <>
         <PageTitle title={group?.title ?? allLabels.components} />
-        <ComponentGallery items={group?.items ?? samples} open={open} sections={!!group} />
+        <ComponentGallery items={group?.items ?? samples} open={open} sections={group ? "tasks" : "categories"} />
       </>
     );
   }

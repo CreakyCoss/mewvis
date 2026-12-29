@@ -2,7 +2,7 @@ import { useState } from "react";
 import { FlaskConical } from "lucide-react";
 import { ErrorBoundary } from "design-system/components/error-boundary";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "design-system/components/ui/select";
-import { PageTitle, ResetExample, ViewPicker, CodeSample, type View } from "../Showcase";
+import { PageTitle, ViewPicker, CodeSample, type View } from "../Showcase";
 import { Inspector } from "./Inspector";
 import type { LabNavigation } from "../useLabNavigation";
 import { Applications } from "./Applications";
@@ -23,7 +23,7 @@ export function Patterns({
   settings,
   systemMode,
 }: AppearancePreview & { navigation: LabNavigation; pattern: Pattern }) {
-  const { guard, requestChange } = navigation;
+  const { guard } = navigation;
   const [scenario, setScenario] = useState<Scenario>("normal");
   const [view, setView] = useState<View>("preview");
   const [version, setVersion] = useState(0);
@@ -46,42 +46,31 @@ export function Patterns({
       <PageTitle title={pattern.title}>
         <div className="pattern-tools">
           {view === "preview" && (
-            <>
-              <Select
-                value={scenario}
-                onValueChange={(next) => {
-                  if (scenario === "empty" || next === "empty") setVersion((v) => v + 1);
-                  setScenario(next as Scenario);
-                }}
+            <Select
+              value={scenario}
+              onValueChange={(next) => {
+                if (scenario === "empty" || next === "empty") setVersion((v) => v + 1);
+                setScenario(next as Scenario);
+              }}
+            >
+              <SelectTrigger
+                aria-label={"模拟状态，" + scenarios[scenario]}
+                title={"模拟状态 · " + scenarios[scenario]}
+                size="sm"
+                data-simulated={scenario !== "normal" || undefined}
+                className="max-w-40 border-0 bg-transparent text-muted-foreground shadow-none data-simulated:bg-primary-subtle data-simulated:text-primary"
               >
-                <SelectTrigger
-                  aria-label={"模拟状态，" + scenarios[scenario]}
-                  title={"模拟状态 · " + scenarios[scenario]}
-                  size="sm"
-                  data-simulated={scenario !== "normal" || undefined}
-                  className="max-w-40 border-0 bg-transparent text-muted-foreground shadow-none data-simulated:bg-primary-subtle data-simulated:text-primary"
-                >
-                  <FlaskConical aria-hidden className="hidden size-icon @max-[24rem]/lab:block" />
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="end">
-                  {pattern.scenarios.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {scenarios[value]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <ResetExample
-                label="重置示例"
-                onClick={() =>
-                  requestChange(() => {
-                    setVersion((v) => v + 1);
-                    setScenario("normal");
-                  })
-                }
-              />
-            </>
+                <FlaskConical aria-hidden className="hidden size-icon @max-[24rem]/lab:block" />
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end">
+                {pattern.scenarios.map((value) => (
+                  <SelectItem key={value} value={value}>
+                    {scenarios[value]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           )}
           <ViewPicker view={view} onChange={setView} />
         </div>

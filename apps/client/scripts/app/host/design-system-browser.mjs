@@ -197,15 +197,17 @@ async function checkBrowsing(page, app) {
   assert.match(await main.locator(".library-code").innerText(), /disabled checked/);
   await button(main, "预览开关").click();
   assert.equal(await toggle.getAttribute("aria-checked"), "false");
-  await button(main, "重置开关").click();
-  assert.equal(await toggle.getAttribute("aria-checked"), "true");
+  assert.ok(await toggle.isDisabled());
+  assert.deepEqual(await main.locator(".lab-title").getByRole("button").allInnerTexts(), ["预览", "代码"]);
   await folder.click();
   await heading("开关");
-  assert.ok(await button(nav, "数据录入").isHidden());
+  assert.ok(await button(nav, "输入与选择").isHidden());
   await page.keyboard.press("Alt+ArrowLeft");
   await heading("设计总览");
   await page.keyboard.press("Alt+ArrowRight");
   await heading("开关");
+  assert.equal(await toggle.getAttribute("aria-checked"), "true");
+  assert.ok(await toggle.isEnabled());
   await button(history, "后退").click();
   await openTile(app, "page-header");
   const action = button(main, "新建草稿");
@@ -221,8 +223,8 @@ async function checkBrowsing(page, app) {
   await button(main, "预览页头").click();
   await toolbar.click();
   await main.getByText("共 4 篇笔记").waitFor();
-  await button(app.getByRole("navigation", { name: "当前位置" }), "导航").click();
-  await heading("导航");
+  await button(app.getByRole("navigation", { name: "当前位置" }), "布局与页面结构").click();
+  await heading("布局与页面结构");
   assert.ok(await button(history, "前进").isDisabled());
   const search = app.getByRole("searchbox", { name: "搜索全部" });
   for (const width of [630, 1366, 375, 1366]) {
@@ -425,7 +427,7 @@ async function checkGallery(page, app) {
   await button(app, "后退").click();
   assert.equal(await search.inputValue(), "SearchInput");
   await button(app, "清空搜索框").click();
-  await button(categories, "数据录入").click();
+  await button(categories, "输入与选择").click();
   await openTile(app, "date-picker");
   await button(app, "截止日期").click();
   const calendar = app.locator('[data-slot="popover-content"] [data-slot="calendar"]');
@@ -481,7 +483,7 @@ async function checkGallery(page, app) {
   await page.waitForFunction((text) => window.copied === text, code);
   await button(zoom, "预览按钮组").click();
   await zoom.getByText("110%", { exact: true }).waitFor();
-  await button(zoom, "重置按钮组").click();
+  await button(zoom, "缩小").click();
   await zoom.getByText("100%", { exact: true }).waitFor();
   await button(app, "后退").click();
   assert.equal(await search.inputValue(), "按钮组");
@@ -526,6 +528,237 @@ async function checkGallery(page, app) {
   await button(app, "查看按钮详情").click();
 }
 
+async function checkFamilyExamples(page, app) {
+  const search = app.getByRole("searchbox", { name: "搜索全部" });
+  const main = app.locator("main");
+  const stage = main.locator(".library-stage");
+  const open = async (term, scene) => {
+    await search.fill(term);
+    await search.press("Enter");
+    await main.locator('[data-scene="' + scene + '"]').waitFor();
+  };
+  const focused = (control) => control.evaluate((el) => el === document.activeElement);
+  const invalid = async (control, message) => {
+    const descriptions = await control.evaluate((el) =>
+      el
+        .getAttribute("aria-describedby")
+        .split(/\s+/)
+        .map((id) => document.getElementById(id).textContent),
+    );
+    assert.ok(descriptions.includes(message), message);
+    assert.equal(await control.getAttribute("aria-invalid"), "true");
+  };
+
+  await open("FieldSet", "field-groups");
+  await button(main, "查看表单字段代码").click();
+  const expected = samples.find(({ id }) => id === "field").examples.find(({ id }) => id === "field-groups").code;
+  assert.equal(await main.locator("pre code").textContent(), expected);
+  await button(main, "复制表单字段代码").click();
+  await page.waitForFunction((text) => window.copied === text, expected);
+  await button(main, "布局方向").click();
+  assert.match(await main.locator("pre code").textContent(), /orientation/);
+  await button(app, "后退").click();
+  assert.equal(await search.inputValue(), "FieldSet", "scenes stay on the same detail page");
+  await button(app, "前进").click();
+  await main.locator('[data-scene="field-layout"]').waitFor();
+
+  await open("编辑表单", "model-form");
+  const name = stage.getByRole("textbox", { name: /显示名称/ });
+  const limit = stage.getByRole("spinbutton", { name: /上下文长度/ });
+  const output = stage.getByRole("spinbutton", { name: /输出上限/ });
+  const save = button(stage, "保存修改");
+  assert.ok(
+    await stage.locator('[data-slot="form-body"]').evaluate((node) => node.scrollWidth <= node.clientWidth + 1),
+    "switch targets stay inside the scrollable form body",
+  );
+  assert.ok(await save.isDisabled());
+  await name.fill("");
+  await limit.fill("16");
+  await save.click();
+  assert.ok(await focused(name));
+  await invalid(name, "请填写显示名称");
+  await invalid(output, "输出上限需小于上下文长度");
+  await name.fill("Atlas Plus");
+  await save.click();
+  assert.ok(await focused(output));
+  await output.fill("8");
+  await output.press("Control+Enter");
+  await stage.locator('[aria-busy="true"]').first().waitFor();
+  assert.ok(await name.isDisabled());
+  assert.ok(await button(stage, "取消").isDisabled());
+  await stage.getByText("已保存", { exact: true }).waitFor();
+  await name.fill("未保存");
+  await button(stage, "取消").click();
+  assert.equal(await name.inputValue(), "Atlas Plus");
+  assert.equal(await output.inputValue(), "8");
+  await button(main, "动态字段").click();
+  await button(stage, "添加问题").click();
+  const prompt = stage.getByRole("textbox", { name: "问题 3" });
+  assert.ok(await focused(prompt));
+  await prompt.fill(await stage.getByRole("textbox", { name: "问题 2" }).inputValue());
+  await invalid(prompt, "与前面的问题重复");
+  await button(stage, "移除问题 2").click();
+  assert.equal(await stage.getByRole("textbox").count(), 2);
+  assert.equal(await stage.locator('[aria-invalid="true"]').count(), 0);
+  await button(main, "组合控件").click();
+  await button(stage, "安排导入").click();
+  const day = button(stage, "导入日期");
+  assert.ok(await focused(day));
+  await invalid(day, "请选择导入日期");
+  await invalid(stage.getByRole("combobox", { name: "导入时段" }), "请选择导入时段");
+  await invalid(button(stage, "选择文档"), "请先选择文档");
+  await day.click();
+  await app.locator('[data-slot="popover-content"] button[data-day]').first().click();
+  await stage.getByRole("combobox", { name: "导入时段" }).click();
+  await app.getByRole("option", { name: "09:00" }).click();
+  await stage.locator('input[type="file"]').setInputFiles({
+    name: "文档.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("test"),
+  });
+  assert.equal(await stage.locator('[aria-invalid="true"]').count(), 0);
+  await button(stage, "安排导入").click();
+  await stage.getByText("已安排模拟导入").waitFor();
+
+  await open("FormActions", "save-retry");
+  const title = stage.getByRole("textbox", { name: /标题/ });
+  await title.fill("设计周报");
+  await button(stage, "保存").click();
+  await stage.getByText("连接中断，草稿已保留").waitFor();
+  assert.equal(await title.inputValue(), "设计周报");
+  await button(stage, "重试").click();
+  await stage.getByText("已保存", { exact: true }).waitFor();
+  assert.ok(await button(stage, "保存").isDisabled());
+
+  await open("表单弹窗", "new-library");
+  const trigger = button(stage, "新建知识库");
+  await trigger.click();
+  const dialog = app.getByRole("dialog");
+  const library = dialog.getByRole("textbox", { name: /名称/ });
+  await library.waitFor();
+  assert.ok(await focused(library));
+  await library.fill("写作灵感");
+  await library.press("Enter");
+  await dialog.getByText("知识库名称已存在").waitFor();
+  assert.ok(await focused(library));
+  await library.fill("每周回顾");
+  await library.press("Enter");
+  await dialog.waitFor({ state: "detached" });
+  await stage.getByText("已创建「每周回顾」").waitFor();
+  assert.ok(await focused(trigger));
+}
+
+async function checkCollectionExamples(app) {
+  const search = app.getByRole("searchbox", { name: "搜索全部" });
+  const main = app.locator("main");
+  const stage = main.locator(".library-stage");
+  const open = async (term) => {
+    await search.fill(term);
+    await search.press("Enter");
+  };
+  await open("TableFooter");
+  const usage = stage.getByRole("table", { name: "模型用量" });
+  await usage.waitFor();
+  const records = await usage.locator("tbody tr, tfoot tr").evaluateAll((rows) =>
+    rows.map((row) =>
+      Array.from(row.cells)
+        .slice(-3)
+        .map((cell) => Number(cell.textContent.replaceAll(",", ""))),
+    ),
+  );
+  const totals = records.pop();
+  assert.equal(records.length, 8);
+  assert.deepEqual(
+    totals,
+    [0, 1, 2].map((column) => records.reduce((sum, row) => sum + row[column], 0)),
+  );
+  await button(main, "密度与长文本").click();
+  const heights = [];
+  for (const name of ["紧凑", "标准", "宽松"]) {
+    await selectRadio(stage, name);
+    heights.push((await stage.locator("tbody tr").first().boundingBox()).height);
+  }
+  assert.ok(heights[0] < heights[1] && heights[1] < heights[2], "table density changes the row heights");
+  await open("数据表格");
+  const table = stage.getByRole("table", { name: "模型配置" });
+  const rows = table.locator("tbody tr");
+  const model = stage.getByRole("searchbox", { name: "搜索模型" });
+  await table.waitFor();
+  assert.equal(await rows.count(), 5);
+  await checkbox(table, "选择Atlas Pro").click();
+  assert.notEqual(
+    await style(button(stage, "第 1 页"), "background-color"),
+    await style(button(stage, "第 2 页"), "background-color"),
+  );
+  await button(stage, "下一页").click();
+  assert.equal(await button(stage, "第 2 页").getAttribute("aria-current"), "page");
+  assert.equal(await rows.count(), 3);
+  await stage.getByText("本页已选 0 项 · 另有 1 项未显示").waitFor();
+  assert.ok(await button(stage, "停用本页所选").isDisabled());
+  await checkbox(table, "选择Ember Lite").click();
+  await button(stage, "停用本页所选").click();
+  await rows.filter({ hasText: "Ember Lite" }).getByText("已停用").waitFor();
+  await button(stage, "上一页").click();
+  assert.ok(await checkbox(table, "选择Atlas Pro").isChecked());
+  await rows.filter({ hasText: "Atlas Pro" }).getByText("已启用").waitFor();
+  await button(stage, "清空选择").click();
+  await button(table, "上下文").click();
+  assert.equal(await table.locator("th[aria-sort=ascending]").innerText(), "上下文");
+  assert.match(await rows.first().innerText(), /Ember Lite/);
+  await stage.getByRole("combobox", { name: "按状态筛选" }).selectOption("off");
+  assert.equal(await rows.count(), 3);
+  await model.fill("不存在");
+  await stage.getByText("没有匹配的模型").waitFor();
+  await button(stage, "清除筛选").click();
+  assert.equal(await model.inputValue(), "");
+  await button(stage, "编辑 Ember Lite").click();
+  const dialog = app.getByRole("dialog");
+  const display = dialog.getByRole("textbox", { name: /显示名称/ });
+  await display.fill("Atlas Pro");
+  await button(dialog, "保存修改").click();
+  await dialog.getByText("名称已存在，请换一个名称").waitFor();
+  await display.fill("Ember 轻量版");
+  await button(dialog, "保存修改").click();
+  await dialog.waitFor({ state: "detached" });
+  await stage.getByText("已保存 Ember 轻量版").waitFor();
+  assert.ok(await button(stage, "编辑 Ember 轻量版").evaluate((el) => document.activeElement === el));
+  await model.fill("轻量版");
+  await button(stage, "编辑 Ember 轻量版").click();
+  await display.fill("Ember Mini");
+  await button(dialog, "保存修改").click();
+  await dialog.waitFor({ state: "detached" });
+  await stage.getByText("没有匹配的模型").waitFor();
+  assert.ok(await model.evaluate((el) => document.activeElement === el));
+  await button(main, "载入与空状态").click();
+  const state = stage.getByRole("combobox", { name: "模拟状态" });
+  await state.selectOption("loading");
+  assert.equal(await stage.locator('[data-slot="skeleton"]').count(), 6);
+  await state.selectOption("refreshing");
+  await stage.getByText("产品设计规范").waitFor();
+  await state.selectOption("error");
+  await button(stage, "重新加载").click();
+  assert.equal(await stage.locator("tbody tr").count(), 3);
+  await state.selectOption("denied");
+  await button(stage, "查看个人资料").click();
+  assert.equal(await stage.locator("tbody tr").count(), 1);
+  await stage.getByText("写作灵感").waitFor();
+  await open("数据列表");
+  await button(main, "普通列表").click();
+  await stage.getByRole("switch", { name: "仅看收藏" }).click();
+  await button(stage, "收藏产品设计规范").click();
+  await stage.getByText("暂无收藏").waitFor();
+  await button(stage, "查看全部").click();
+  assert.equal(await stage.getByRole("listitem").count(), 3);
+  await open("分页");
+  await button(stage, "第 3 页").click();
+  await stage.getByText("7–9 / 共 23 条").waitFor();
+  await stage.getByRole("combobox", { name: "每页条数" }).selectOption("10");
+  assert.ok(await button(stage, "上一页").isDisabled());
+  await button(stage, "第 3 页").click();
+  await stage.getByText("21–23 / 共 23 条").waitFor();
+  assert.ok(await button(stage, "下一页").isDisabled());
+}
+
 async function checkSharedControls(app) {
   await navigate(app, "组件");
   const search = app.getByRole("searchbox", { name: "搜索全部" });
@@ -539,7 +772,7 @@ async function checkSharedControls(app) {
   await button(app, "预览筛选工具栏").click();
   await app.getByRole("searchbox", { name: "搜索知识库" }).fill("阅读");
   await app.getByText("共 1 个知识库", { exact: true }).waitFor();
-  await button(app, "重置筛选工具栏").click();
+  await button(app, "重置条件").click();
   await app.getByText("共 6 个知识库", { exact: true }).waitFor();
   await example("分段选择");
   const reading = app.getByRole("radiogroup", { name: "阅读状态" });
@@ -558,12 +791,34 @@ async function checkSharedControls(app) {
   await lock.click();
   assert.ok(await reading.getByRole("radio", { name: "未读" }).isChecked());
   await example("设置项");
+  const keep = app.getByRole("switch", { name: "保留未发送的草稿" });
+  await app.getByText("保留未发送的草稿", { exact: true }).click();
+  assert.equal(await keep.getAttribute("aria-checked"), "false");
+  await app.getByText("离开对话时清空输入框。", { exact: true }).waitFor();
+  await example("设置分组");
+  const main = app.getByRole("combobox", { name: "默认模型" });
+  const backup = app.getByRole("combobox", { name: "备用模型" });
+  assert.equal((await main.boundingBox()).x, (await backup.boundingBox()).x);
+  await main.selectOption({ label: "Atlas Flash" });
+  assert.equal(await backup.inputValue(), "Atlas Pro");
+  await app.getByRole("switch", { name: "自动切换模型" }).click();
+  assert.ok(await backup.isDisabled());
+  assert.ok(await app.getByRole("switch", { name: "切换时提醒" }).isDisabled());
+  await app.getByText("已自动保存", { exact: true }).waitFor();
+  await button(app, "断网与重试").click();
   const sync = app.getByRole("switch", { name: "自动同步" });
   const attachments = app.getByRole("switch", { name: "同步附件" });
   await attachments.click();
   await sync.click();
   assert.ok(await attachments.isDisabled());
   await sync.click();
+  assert.equal(await attachments.getAttribute("aria-checked"), "true");
+  await app.getByText("连接中断，修改尚未保存").waitFor();
+  await button(app, "撤销修改").click();
+  assert.equal(await attachments.getAttribute("aria-checked"), "false");
+  await attachments.click();
+  await button(app, "重试保存").click();
+  await app.getByText("已自动保存", { exact: true }).waitFor();
   assert.equal(await attachments.getAttribute("aria-checked"), "true");
   await example("按钮");
   await checkButtonLoading(app);
@@ -632,6 +887,7 @@ async function checkSharedControls(app) {
   await app.getByRole("option", { name: "10:15" }).click();
   await time.getByText("10:15").waitFor();
   await example("数据表格");
+  await button(app, "排序与勾选").click();
   await checkbox(app, "选择产品设计规范").click();
   await button(app, "文档数").click();
   assert.ok(await checkbox(app, "选择产品设计规范").isChecked(), "sorting reorders the same sample rows");
@@ -665,6 +921,7 @@ async function checkManagement(page, app) {
   const search = app.getByRole("searchbox", { name: "搜索知识库" });
   const confirm = app.getByRole("alertdialog");
   await table.waitFor();
+  assert.deepEqual(await app.locator(".pattern-tools").getByRole("button").allInnerTexts(), ["预览", "拆解", "代码"]);
   await checkPageInsets(app);
   assert.equal(await table.getByRole("row").count(), 7);
   await search.fill("读书");
@@ -707,7 +964,6 @@ async function checkManagement(page, app) {
   assert.ok(await checkbox(app, "选择写作灵感").isChecked());
   assert.equal(await table.getByRole("row").count(), 3);
   await button(app, "取消选择").click();
-  await button(app, "重置示例").click();
 
   await button(app, "新建知识库").click();
   const dialog = app.getByRole("dialog", { name: "新建知识库" });
@@ -762,7 +1018,8 @@ async function checkManagement(page, app) {
   await dialog.getByRole("textbox", { name: /说明/ }).press("Control+Enter");
   await button(app, "编辑第一条记录").waitFor();
   await app.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "新建知识库");
-  await button(app, "重置示例").click();
+  await button(app, "后退").click();
+  await openTile(app, "management");
   assert.equal(await table.getByRole("row").count(), 7);
   await button(app, "代码").click();
   const source = await app.locator("pre").innerText();
@@ -857,7 +1114,7 @@ async function checkSettings(page, app) {
   assert.equal(await form.getByRole("tabpanel").count(), 1);
   await group.selectOption("general");
   assert.equal(await name.inputValue(), "整理中的资料");
-  await button(app, "重置示例").click();
+  await button(app, "后退").click();
   await button(app.getByRole("alertdialog"), "继续编辑").click();
   assert.equal(await name.inputValue(), "整理中的资料");
   await scenario(app, "下次保存失败");
@@ -1148,7 +1405,7 @@ async function checkRegionLayout(page, app) {
 async function checkLayoutPatterns(page, app) {
   await navigate(app, "组件");
   const categories = categoriesIn(app);
-  await button(categories, "数据展示").click();
+  await button(categories, "表格与列表").click();
   await button(app, "查看数据列表详情").click();
   const dataList = app.locator('[data-component="selection-list"] .library-stage');
   await dataList.getByRole("checkbox", { name: "选择当前结果" }).click();
@@ -1156,8 +1413,8 @@ async function checkLayoutPatterns(page, app) {
   assert.equal(await dataList.getByRole("checkbox").count(), 0);
   assert.equal(await dataList.getByRole("listitem").count(), 4);
   await button(app, "后退").click();
-  await button(categories, "布局").click();
-  for (const name of ["区域组合", "基础布局", "可选组合"]) {
+  await button(categories, "布局与页面结构").click();
+  for (const name of ["区域组合", "基础布局", "区域标题与操作", "可选组合"]) {
     await app.getByRole("heading", { name, exact: true }).waitFor();
   }
   await openTile(app, "pane");
@@ -1198,7 +1455,8 @@ async function checkLayoutPatterns(page, app) {
   await button(dialog, "安装应用").click();
   await frame.getByRole("button", { name: "网页摘录详情" }).waitFor();
   assert.equal(await rows.count(), 8);
-  await button(app, "重置示例").click();
+  await button(app, "后退").click();
+  await openTile(app, "applications");
   assert.equal(await rows.count(), 7);
   await scenario(app, "加载失败");
   await button(frame, "重新加载").click();
@@ -1332,6 +1590,8 @@ async function desktop(page, app) {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await button(app, "关闭试调").click();
   await page.setViewportSize({ width: 1366, height: 850 });
+  await checkFamilyExamples(page, app);
+  await checkCollectionExamples(app);
   await checkSharedControls(app);
   await checkManagement(page, app);
   await checkSplit(page, app);
@@ -1464,6 +1724,7 @@ async function mobile(page, app) {
     assert.ok((await mode.getAttribute("aria-label")).includes(name));
   }
   await page.setViewportSize({ width: 320, height: 850 });
+  await button(app, "打开导航").waitFor();
   for (const name of [
     "色彩",
     "文字排版",
@@ -1489,8 +1750,32 @@ async function mobile(page, app) {
       assert.ok((await option.boundingBox()).height >= 44);
       await option.click();
       await button(ai, "模型，Qwen3").waitFor();
+      const menu = button(app, "打开导航");
+      await menu.click();
+      await button(dialog, "表单").click();
+      await dialog.waitFor({ state: "detached" });
+      await openTile(app, "settings-section");
+      const preferences = app.locator('[data-scene="conversation-preferences"]');
+      const firstLabel = await preferences.getByText("默认模型", { exact: true }).boundingBox();
+      const firstSelect = await preferences.getByRole("combobox", { name: "默认模型" }).boundingBox();
+      assert.ok(firstSelect.y >= firstLabel.y + firstLabel.height, "narrow settings stack controls under labels");
+      await menu.click();
+      await button(dialog, "表格与列表").click();
+      await dialog.waitFor({ state: "detached" });
+      for (const id of ["table", "data-table"]) {
+        await openTile(app, id);
+        const container = app.locator(".library-stage [data-slot=table-container]");
+        assert.ok(await container.evaluate((node) => node.scrollWidth <= node.clientWidth + 1), id);
+        if (id === "data-table") {
+          assert.ok((await button(container, "编辑 Atlas Pro").boundingBox()).height >= 44);
+          await checkbox(container, "选择Atlas Pro").click();
+          await button(app, "下一页").click();
+          await app.getByText("本页已选 0 项 · 另有 1 项未显示").waitFor();
+        }
+        await button(app, "后退").click();
+      }
       await button(app, "打开导航").click();
-      await button(dialog, "布局").click();
+      await button(dialog, "布局与页面结构").click();
       await dialog.waitFor({ state: "detached" });
       await openTile(app, "pane");
       const regions = app.locator('[data-component="pane"]');

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useState } from "react";
 import { DatePicker } from "design-system/components/date-picker";
 import { MultiSelect } from "design-system/components/multi-select";
 import { NumberInput } from "design-system/components/number-input";
@@ -14,7 +14,6 @@ import {
   ComboboxList,
   ComboboxEmpty,
 } from "design-system/components/ui/combobox";
-import { Field, FieldDescription, FieldError, FieldLabel } from "design-system/components/ui/field";
 import { Input } from "design-system/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "design-system/components/ui/input-group";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "design-system/components/ui/input-otp";
@@ -25,44 +24,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "d
 import { Slider } from "design-system/components/ui/slider";
 import { Switch } from "design-system/components/ui/switch";
 import { Textarea } from "design-system/components/ui/textarea";
-
-function ValidatedField() {
-  const id = useId();
-  const [text, setText] = useState("");
-  const invalid = !text.trim();
-  return (
-    <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>笔记标题</FieldLabel>
-      <Input
-        id={id}
-        placeholder="输入标题消除错误"
-        aria-invalid={invalid}
-        aria-describedby={id + "-hint"}
-        required
-        value={text}
-        maxLength={24}
-        onChange={(event) => setText(event.target.value)}
-      />
-      {invalid ? (
-        <FieldError id={id + "-hint"}>标题不能为空</FieldError>
-      ) : (
-        <FieldDescription id={id + "-hint"}>{text.length} / 24</FieldDescription>
-      )}
-    </Field>
-  );
-}
-
-function LabeledSwitch() {
-  const id = useId();
-  return (
-    <div className="flex items-center gap-3">
-      <Switch id={id} />
-      <Label htmlFor={id} className="cursor-pointer">
-        点击标签置顶笔记
-      </Label>
-    </div>
-  );
-}
 
 function Scale() {
   const [zoom, setZoom] = useState(80);
@@ -147,8 +108,6 @@ export const forms = {
       <InputGroupInput aria-label="域名" placeholder="example.com" />
     </InputGroup>
   ),
-  field: <ValidatedField />,
-  label: <LabeledSwitch />,
   checkbox: (
     <div className="grid gap-3">
       <Label>

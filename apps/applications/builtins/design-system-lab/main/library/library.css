@@ -1,11 +1,4 @@
 @layer components {
-  .library-action {
-    @apply inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted-foreground
-      hover:bg-muted hover:text-foreground;
-  }
-  .library-action svg {
-    @apply size-icon;
-  }
   .library-grid {
     @apply grid min-w-0 grid-cols-1;
   }
@@ -128,6 +121,13 @@
   .library-summary {
     @apply -mt-2 text-sm leading-relaxed text-muted-foreground;
   }
+  .library-scenes {
+    @apply -mt-2 flex flex-wrap items-center gap-x-5 border-b;
+  }
+  .library-scenes button {
+    @apply -mb-px min-h-control cursor-pointer border-b-2 border-transparent px-0.5 py-2 text-label
+      font-medium text-muted-foreground hover:text-foreground aria-pressed:border-primary aria-pressed:text-primary;
+  }
   .library-preview {
     @apply overflow-clip rounded-panel border bg-card;
   }
@@ -160,24 +160,35 @@
   .library-grid[data-view="detail"] .library-stage > * {
     max-width: min(100%, 36rem);
   }
-  .library-grid[data-view="detail"] [data-component="button"] .library-stage {
+  .library-grid[data-view="detail"] :is([data-component="button"], [data-scene]) .library-stage {
     @apply bg-none;
+  }
+  .library-grid[data-view="detail"] [data-scene] .library-stage {
+    @apply py-inset;
   }
   .library-grid[data-view="detail"]
     :is(
       [data-component="button"],
+      [data-component="table"],
+      [data-component="data-table"],
+      [data-component="selection-list"],
       [data-component="collection-toolbar"],
       [data-component="pane"],
       [data-component="chat"],
       [data-component="split-view"],
       [data-component="container"],
       [data-component="grid"],
-      [data-component="settings-section"],
       [data-component="page-layout"]
     )
     .library-stage
     > * {
     max-width: 100%;
+  }
+  .library-grid[data-view="detail"] :is([data-component="settings-section"], [data-component="settings-row"]) .library-stage > * {
+    max-width: min(100%, 44rem);
+  }
+  .library-grid[data-view="detail"] [data-component="form"] .library-stage > * {
+    max-width: min(100%, 40rem);
   }
   /* Keep the live example mounted and measurable while viewing the code. */
   .library-preview[inert] {
@@ -240,7 +251,6 @@
   }
 }
 @media (pointer: coarse) {
-  .library-action,
   .library-open,
   .library-tabs button,
   .library-stage
@@ -253,7 +263,6 @@
     ) {
     min-height: var(--touch-target);
   }
-  .library-action,
   .library-stage :is([data-slot="button"]:not([data-day]), [data-slot="toggle"], [data-slot="toggle-group-item"]) {
     min-width: var(--touch-target);
   }

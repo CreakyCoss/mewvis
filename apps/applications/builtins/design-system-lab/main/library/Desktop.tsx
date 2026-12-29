@@ -2,7 +2,6 @@ import { useState } from "react";
 import { AlignLeft, Bold, Italic, Star, Trash2 } from "lucide-react";
 import { ActionMenu } from "design-system/components/action-menu";
 import { ErrorBoundary, ErrorFallback } from "design-system/components/error-boundary";
-import { InlineEdit } from "design-system/components/inline-edit";
 import { Stack } from "design-system/components/layout/stack";
 import { Toolbar } from "design-system/components/layout/toolbar";
 import { LoadingOverlay } from "design-system/components/loading-overlay";
@@ -66,19 +65,6 @@ function RowMenu() {
   );
 }
 
-function EditExample() {
-  const [name, setName] = useState("项目手册");
-  return (
-    <InlineEdit
-      label="名称"
-      value={name}
-      onSave={setName}
-      maxLength={40}
-      validate={(next) => (next ? undefined : "请填写名称")}
-    />
-  );
-}
-
 function LoadingExample() {
   const [loading, setLoading] = useState(true);
   return (
@@ -115,7 +101,6 @@ function BoundaryExample() {
 
 export const desktopSamples = {
   "action-menu": <RowMenu />,
-  "inline-edit": <EditExample />,
   toolbar: <ToolsExample />,
   "loading-overlay": <LoadingExample />,
   "error-boundary": <BoundaryExample />,
