@@ -79,7 +79,20 @@ export function LibraryToolbar({ navigation }: { navigation: LabNavigation }) {
   return (
     <div className="library-toolbar">
       <div className="library-heading">
-        <h1 className="text-title font-semibold">{searching ? "搜索结果" : category || "全部组件"}</h1>
+        <h1 className="text-title font-semibold">
+          {searching ? (
+            "搜索结果"
+          ) : category === "AI Elements" ? (
+            <>
+              <span className="@max-[23rem]/lab:sr-only">AI Elements</span>
+              <span aria-hidden className="hidden @max-[23rem]/lab:inline">
+                AI 元素
+              </span>
+            </>
+          ) : (
+            category || "全部组件"
+          )}
+        </h1>
         <span role="status" className="text-caption tabular-nums text-muted-foreground">
           {results.length} 个组件
         </span>

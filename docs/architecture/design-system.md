@@ -125,7 +125,7 @@ const appearance = resolveAppearance({
 
 ## 组件、页面范例与业务边界
 
-查找组件时按用途分类。参考 [Ant Design 组件总览](https://ant.design/components/overview-cn/) 的功能分组，结合工作台高频的对话框、侧滑面板和菜单，采用通用、布局、导航、数据录入、数据展示、反馈和浮层七类。一个模块只登记在一类，其他入口通过搜索关键词和相关组件互相连接。
+查找组件时按用途分类。参考 [Ant Design 组件总览](https://ant.design/components/overview-cn/) 的功能分组，结合工作台高频的对话框、侧滑面板和菜单，采用通用、布局、AI Elements、导航、数据录入、数据展示、反馈和浮层八类。一个模块只登记在一类，其他入口通过搜索关键词和相关组件互相连接。
 
 组合是实现手段。可以直接导入、独立完成一项交互的控件都列在「组件」。参考 shadcn/ui 的 [Components](https://ui.shadcn.com/docs/components)、[Blocks](https://ui.shadcn.com/blocks) 和 [Data Table 指南](https://ui.shadcn.com/docs/components/base/data-table)，多个控件协作完成的任务放在「页面范例」，并附带可复制的 TSX。应用可以从范例开始删改，也可以只选用需要的部件。
 
@@ -133,12 +133,13 @@ const appearance = resolveAppearance({
 | --- | --- | --- |
 | `design-system/components/ui/` | 语义、外观、键盘和焦点等基础交互 | `Button`、`Table`、`Item`、`Empty`、`Dialog`、`AlertDialog` |
 | `design-system/components/` | 独立使用的通用控件 | `SearchInput`、`SegmentedControl`、`SettingsRow`、`FormDialog`、`ConfirmDialog` |
-| `design-system/components/layout/` | 页面的空间分配和分组 | `Flex`、`Stack`、`Grid`、`Container`、`Page`、`Section`、`SettingsSection`、`SplitView` |
+| `design-system/components/layout/` | 排列、容器、留白和滚动 | `Flex`、`Stack`、`Grid`、`Container`、`Pane`、`Page`、`SplitView` |
+| `design-system/components/ai-elements/` | 可独立使用的 AI 交互 | `ModelSelector`、`PromptInput`、`Message`、`Tool`、`Sources` |
 | `design-system/components/collection/` | 结构化展示和操作一组数据 | `CollectionToolbar`、`DataTable`、`DataList`、`Tree`、`VirtualList` |
 | `design-system/hooks/` | 可以脱离外观使用的交互状态 | `useSelection` |
 | 设计系统应用的 `main/patterns/` | 可运行的页面示例和精简用法 | 管理列表、卡片浏览、分组设置、主从编辑和五个进阶范例 |
 
-公共模块只依赖通用类型、内容插槽和回调。主题变量定义在 `tokens.css`。数据请求、权限、字段校验和具体业务动作归调用方。模型选择、会话等需要 SDK 语义的共享界面属于后续应用 UI 层的候选项。宿主与其他子应用可以维持自己的页面实现。
+公共模块只依赖通用类型、内容插槽和回调。主题变量定义在 `tokens.css`。数据请求、权限、字段校验和具体业务动作归调用方。需要接入现有会话时，页面从 SDK 取得数据并绑定操作。宿主与子应用可以只复用部分控件，或保留自己的界面。
 
 同一控件的外观、尺寸和临时状态用属性表达。若两种用法的交互职责或后续演化方向不同，保留独立接口。例如 `SettingsRow` 负责设置项的标题、说明与控件排布，`Field` 还要支持表单分组、校验和错误反馈。
 
@@ -149,9 +150,57 @@ const appearance = resolveAppearance({
 - 在表格和列表的共同父级调用 `useSelection({ visibleKeys })`。若调用方管理选择，再传 `selectedKeys` 和 `onChange`。主键必须唯一且不随排序改变。全选只针对传入的键，跨页时把 `selectAllLabel` 改为「选择本页」。批量操作先说明作用范围，再使用 `selection.visible` 执行，筛选外的记录保留选择。
 - `FormDialog` 固定标题和操作栏，字段区滚动。沙箱内使用按钮和键盘回调提交，校验错误由调用方定位。取消、关闭、遮罩和 Esc 都进入 `onRequestClose`。异步保存期间设置 `pending`，失败时保留草稿。危险操作通过 `ConfirmDialog` 说明对象、数量和后果，初始焦点放在取消按钮。
 
-### 按页面任务选布局
+### AI Elements
 
-「组件 → 布局」从基础排列、页面区域到完整范例逐层展示。通用组件控制间距、对齐、滚动和焦点。具体内容、筛选条件、选中记录、草稿和保存时机由使用方决定。
+参考 [shadcn/ui AI Elements](https://ui.shadcn.com/docs/ai-elements)，按组件子路径导入。对话、工具执行、任务、引用和开发结果都使用普通数据、子节点与回调。仅使用模型菜单无需 Chat 权限、会话、富文本编辑器或宿主注入。页面也可以直接复用[已有的 SDK 聊天入口](../apps/chat.md)。
+
+| 用途 | 组件 |
+| --- | --- |
+| 对话与输入 | `Chat`、`Message`、`PromptInput`、`ModelSelector`、`Suggestion`、`Context` |
+| 过程与确认 | `Reasoning`、`ChainOfThought`、`Tool`、`Confirmation`、`Checkpoint` |
+| 任务与协作 | `Plan`、`Task`、`Queue`、`Subagent` |
+| 引用与来源 | `InlineCitation`、`Sources` |
+| 开发与产物 | `FileTree`、`Terminal`、`StackTrace`、`TestResults` |
+
+`design-system/components/ai-elements/chat` 的 `Chat` 负责显示传入的消息和输入区。需要默认会话能力时用 `@mewvis/app-sdk/chat/react` 的 `Chat`。两个入口在同一文件使用时可以把前者命名为 `ChatView`。
+
+下面的选择器放在 SDK 的 `Chat.Provider` 内。选项和选中值来自当前会话。配置更新沿用 SDK 的错误通道。
+
+```tsx
+import { useChatComposer } from "@mewvis/app-sdk/chat/react";
+import { ModelSelector } from "design-system/components/ai-elements/model-selector";
+
+function ComposerModel() {
+  const { controls, disabled } = useChatComposer();
+  return (
+    <ModelSelector
+      options={controls.resources.models ?? []}
+      value={controls.options.selectedModelId}
+      onValueChange={(selectedModelId) => controls.updateOptions({ selectedModelId })}
+      disabled={disabled}
+    />
+  );
+}
+```
+
+独立设置页可以把 `listModels()` 返回值映射为 `{ value: model.id, label: model.modelName, group: model.provider.name }`。选项失效不会静默切换到其他模型。推理强度等附加控制由页面组合。
+
+- `PromptInput` 接收受控文本、提交和停止回调。Enter 提交，Shift + Enter 换行，中文输入法确认时保留草稿。提交是否成功、何时清空由调用方决定。富文本编辑器可使用同一文件导出的 `PromptInputFrame`。
+- `ui/message-scroller` 负责滚动。直接子项使用稳定的 key，顶部插入旧记录时保留阅读位置。用户上翻后暂停跟随，回到底部后继续。
+- `ui/trace` 在执行中或失败时默认展开。用户手动操作后尊重其选择。页面只传入允许展示的步骤摘要、输入和结果。工具授权、恢复、文件访问和执行均由业务侧负责。
+- `ui/attachment`、`ui/code-block` 和 `ui/questionnaire` 可以独立用于文件、文本和单选追问。终端与代码块按纯文本显示，复制和打开文件通过传入操作实现。
+
+### 组合布局
+
+先分配可用空间，区域中的内容由页面选择。`Pane` 默认采用 `--space-inset` 水平内边距和 `--space-group` 垂直内边距。相邻区域用父级的 `gap` 控制距离。嵌套时只让一层负责同一侧的留白，画布或贴边列表可用 `inset={false}`。
+
+| 区域排列 | 组合方式 |
+| --- | --- |
+| 上下 | 用纵向 `Stack` 排列两个 `Pane`。上区按内容定高，下区用 `flex-1` 占据剩余高度 |
+| 顶部通栏 | 先上下排列，在下区放入横向分栏 |
+| 右栏通高 | 先做横向分栏，在左栏内上下排列 |
+
+固定分栏可使用 `Flex` 或网格。需要拖拽时用 `ui/resizable` 中的 `ResizablePanelGroup`、`ResizablePanel` 和 `ResizableHandle`。父容器提供可用高度。`Pane scroll` 让区域独立滚动。内部已有消息滚动或画布时，由内部组件管理视口。小屏可以按任务改为堆叠、抽屉或主从切换。
 
 #### 基础布局
 
@@ -159,7 +208,7 @@ const appearance = resolveAppearance({
 - `Grid` 用 `minColumnWidth` 和 `columns` 控制最小列宽与列数上限。`stretch={false}` 会保留空列，筛选后只有一两项时卡片仍保持原宽。
 - `Container` 支持 `readable`、`standard` 和 `full` 三档宽度。嵌套时用 `inset={false}` 取消内层边距。分割线 `Divider` 与 `Separator` 从 `ui/separator` 导出，使用同一实现。
 
-#### 结构布局
+#### 可选组合和区域内容
 
 - 从 `layout/page-layout` 引入 `Page`，父容器提供高度。页头传 `<PageHeader variant="plain" … />`，按需提供 `aside` 和 `footer`。页头、正文和可选底栏默认共用水平边距。已有的 `PageLayout` 保留原先无边距的默认值。
 - 页头下的 `Toolbar` 通过 `children` 和 `end` 并排放置分类、搜索等独立控件，控件保留自己的键盘行为。需要用方向键切换一组命令时传 `actions`，次要动作放在 `more` 菜单。
@@ -176,7 +225,7 @@ const appearance = resolveAppearance({
 | 分组设置 · 外观 | `Page`、`SettingsSection`、`SettingsRow` | 设置连续排列，出现草稿后再显示提交与取消 |
 | 主从编辑 · 模型设置 | `Page`、`SplitView`、`Master`、`Detail` | 切换记录和离开页面时检查草稿，保留左侧浏览位置 |
 
-以前由 `CollectionPage` 决定的表格与列表切换、批量操作及底栏逻辑，现由实验室的 `BatchCollection` 范例承担。原 `SettingsPage` 的标签页与统一保存行为移到 `TabbedSettings` 范例。新页面可直接从[设计系统应用](../apps/builtins/design-system-lab.md)复制相应的组合写法。应用授权、智能体、模型服务等业务逻辑留在各自页面，依赖 SDK 的复用逻辑归应用 UI 层。
+以前由 `CollectionPage` 决定的表格与列表切换、批量操作及底栏逻辑，现由实验室的 `BatchCollection` 范例承担。原 `SettingsPage` 的标签页与统一保存行为移到 `TabbedSettings` 范例。新页面可直接从[设计系统应用](../apps/builtins/design-system-lab.md)复制相应的组合写法。应用授权、智能体和模型服务等业务流程留在各自页面。通用的会话订阅、草稿和操作沿用 SDK 公开接口。
 
 #### 组织复杂交互
 

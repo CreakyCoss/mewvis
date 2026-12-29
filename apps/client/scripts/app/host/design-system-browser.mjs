@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import { createServer } from "vite";
 import { samples, groups } from "../../../../applications/builtins/design-system-lab/main/library/catalog.ts";
 import { sandboxDocument } from "./sandbox-fixture.mjs";
@@ -8,6 +9,27 @@ import { sandboxDocument } from "./sandbox-fixture.mjs";
 const playwright = await import(process.env.MEWVIS_PLAYWRIGHT_MODULE ?? "playwright");
 const browsers = (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split(",");
 const root = new URL("../../../../applications/builtins/design-system-lab/dist/dsh/", import.meta.url);
+// A settings form can use the picker without a Chat permission or the shared runtime.
+const picker = await build({
+  stdin: {
+    contents: 'export { ModelSelector } from "design-system/components/ai-elements/model-selector";',
+    resolveDir: fileURLToPath(new URL("../../", root)),
+  },
+  platform: "browser",
+  format: "esm",
+  bundle: true,
+  write: false,
+  metafile: true,
+  external: ["react", "react-dom", "react/*", "react-dom/*"],
+});
+const modules = Object.keys(picker.metafile.inputs).map((name) => name.replaceAll("\\", "/"));
+assert.ok(modules.some((name) => name.endsWith("ai-elements/model-selector.tsx")));
+for (const name of modules) {
+  assert.doesNotMatch(
+    name,
+    /packages\/app\/sdk\/|@mewvis\/app-sdk|chat-contracts|client\/src\/chat\/|\/lexical\/|@lexical\/|ai-elements\/(chat|prompt-input)\.tsx/,
+  );
+}
 // Standalone development uses Vite's CSS importer. The real sandbox injects
 // tokens.css itself, so a missing import can pass every packaged UI test.
 const dev = await createServer({
@@ -781,6 +803,180 @@ async function checkFiles(page, app) {
   await checkPageInsets(app);
 }
 
+async function checkAIElements(page, app) {
+  await navigate(app, "组件");
+  const categories = app.getByRole("group", { name: "组件分类" });
+  await button(categories, "AI Elements").click();
+  const example = (id) => app.locator(`[data-component="${id}"]`);
+  for (const title of ["对话与输入", "过程与确认", "任务与协作", "引用与来源", "开发与产物", "配套组件"]) {
+    await app.getByRole("heading", { name: title, exact: true }).waitFor();
+  }
+  assert.equal(await app.locator("article[data-component]").count(), 26);
+  const search = app.getByRole("searchbox", { name: "搜索组件" });
+  await search.fill("ModelPicker");
+  await search.press("Enter");
+  const model = example("model-selector");
+  await button(model, "模型，DeepSeek").click();
+  await app.getByRole("menuitemradio", { name: "Qwen3" }).click();
+  await button(model, "模型，Qwen3").waitFor();
+  await selectRadio(model, "无模型");
+  assert.ok(await button(model, "模型，暂无可用模型").isDisabled());
+  await selectRadio(model, "可选");
+  await button(model, "模型，Qwen3").waitFor();
+  await selectRadio(model, "选项失效");
+  await button(model, "模型，当前模型不可用").waitFor();
+  await button(model, "查看模型选择代码").click();
+  assert.match(await model.locator("pre").innerText(), /design-system\/components\/ai-elements\/model-selector/);
+  await button(app, "返回").click();
+  await button(app, "清空组件搜索").click();
+
+  const prompt = example("prompt-input");
+  await button(prompt, "附加示例文档").click();
+  await button(prompt, "移除设计手册.pdf").click();
+  const entry = prompt.getByRole("textbox");
+  assert.ok(await button(prompt, "发送消息").isDisabled());
+  await entry.fill("段落");
+  await entry.press("Shift+Enter");
+  assert.equal(await entry.inputValue(), "段落\n");
+  await entry.dispatchEvent("keydown", { key: "Enter", isComposing: true, bubbles: true });
+  assert.equal(await entry.inputValue(), "段落\n");
+  await entry.press("Enter");
+  await prompt.getByRole("status").waitFor();
+  assert.equal(await entry.inputValue(), "");
+
+  const chat = example("chat");
+  await chat.getByRole("textbox").fill("布局");
+  await button(chat, "发送消息").click();
+  await button(chat, "停止生成").click();
+  await chat.getByText(/已停止/).waitFor();
+  await button(chat, "发送消息").waitFor();
+
+  const trace = example("trace");
+  const expand = trace.getByRole("button", { name: /更新索引/ });
+  assert.equal(await expand.getAttribute("aria-expanded"), "true");
+  await expand.click();
+  await selectRadio(trace, "失败");
+  assert.equal(await expand.getAttribute("aria-expanded"), "false");
+  await expand.click();
+  await selectRadio(trace, "完成");
+  assert.equal(await expand.getAttribute("aria-expanded"), "true");
+  await button(example("confirmation"), "拒绝").click();
+  await example("confirmation").getByText("已拒绝", { exact: true }).waitFor();
+  await button(example("queue"), "上移核对引用").click();
+  assert.match(await example("queue").getByRole("listitem").first().innerText(), /核对引用/);
+  const question = example("questionnaire");
+  assert.ok(await button(question, "提交回答").isDisabled());
+  await question.getByRole("radio", { name: "表格对照" }).click();
+  await button(question, "提交回答").click();
+  await question.getByText("已选择表格", { exact: true }).waitFor();
+  await button(question, "重新回答").click();
+  await button(question, "跳过").click();
+  await question.getByText("已跳过", { exact: true }).waitFor();
+  const tests = example("test-results");
+  await tests.getByText("2 / 3 通过").waitFor();
+  await tests.getByText("等待保存回执超时").waitFor();
+  await button(tests, "重跑失败用例").click();
+  await tests.getByText("3 / 3 通过").waitFor();
+  await tests.getByText("2 / 2 通过").waitFor();
+  const citation = button(example("inline-citation"), "引用 1，页面布局与间距");
+  await citation.hover();
+  await app.getByRole("tooltip").filter({ hasText: "基础布局" }).waitFor();
+  await citation.click();
+  await app.getByRole("dialog", { name: "来源 1" }).waitFor();
+  await page.keyboard.press("Escape");
+  await citation.press("Enter");
+  await button(app.getByRole("dialog", { name: "来源 1" }), "查看原文").click();
+  await button(example("inline-citation"), "收起原文").click();
+
+  const scroll = example("message-scroller");
+  const viewport = scroll.getByRole("log");
+  const position = () => viewport.evaluate((el) => el.scrollTop);
+  assert.ok((await position()) > 0);
+  await viewport.evaluate((el) => {
+    el.scrollTop = 42;
+    el.dispatchEvent(new Event("scroll"));
+  });
+  const jump = button(scroll, "回到最新消息");
+  await jump.waitFor();
+  const y = () =>
+    viewport.evaluate(
+      (el) =>
+        Array.from(el.querySelectorAll("p"))
+          .find((row) => row.textContent === "第 24 条消息")
+          .getBoundingClientRect().top - el.getBoundingClientRect().top,
+    );
+  const before = await y();
+  await button(scroll, "加载更早消息").click();
+  assert.ok(Math.abs((await y()) - before) <= 1, "history keeps the visible message anchored");
+  const top = await position();
+  await button(scroll, "追加一条").click();
+  assert.equal(await position(), top);
+  await jump.click();
+  await button(scroll, "追加一条").click();
+  assert.ok(
+    await viewport.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop <= 1),
+    "new rows follow the bottom",
+  );
+  await button(categories, "通用").click();
+}
+
+async function checkRegionLayout(page, app) {
+  const demo = app.locator('[data-component="pane"]');
+  const sidebar = demo.getByRole("region", { name: "文档详情" });
+  const grip = demo.getByRole("separator", { name: "调节右栏宽度" });
+  const table = demo.getByRole("table", { name: "知识库文档" });
+  await table.waitFor();
+  await button(table, "图标使用规范").click();
+  await sidebar.getByText("图标使用规范", { exact: true }).waitFor();
+  await button(demo, "显示间距").click();
+  await demo.getByText(/水平内边距 \d+ px/).waitFor();
+  const width = async () => (await sidebar.boundingBox()).width;
+  const initial = await width();
+  await grip.scrollIntoViewIfNeeded();
+  const bounds = await grip.boundingBox();
+  const x = bounds.x + bounds.width / 2,
+    y = bounds.y + bounds.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 38, y, { steps: 5 });
+  await page.mouse.up();
+  const dragged = await width();
+  assert.ok(dragged > initial + 18, "dragging changes the right pane width");
+  await grip.press("ArrowRight");
+  const adjusted = await width();
+  assert.ok(adjusted < dragged, "the separator also supports the keyboard");
+  await selectRadio(demo, "表单");
+  const name = demo.getByRole("textbox", { name: "文档名称" });
+  assert.equal(await name.inputValue(), "图标使用规范");
+  await name.fill("图标尺寸");
+  await sidebar.getByText("图标尺寸", { exact: true }).waitFor();
+  assert.ok(Math.abs((await width()) - adjusted) <= 1, "editing keeps the adjusted width");
+  await selectRadio(demo, "AI 问答");
+  await demo.getByText("小图标需要多大的按钮？").waitFor();
+  assert.ok(Math.abs((await width()) - adjusted) <= 1, "the body can change independently of pane width");
+  await selectRadio(demo, "右栏通高");
+  const heading = demo.getByText("设计知识库", { exact: true });
+  assert.ok((await sidebar.boundingBox()).y <= (await heading.boundingBox()).y);
+  await selectRadio(demo, "上下");
+  assert.equal(await sidebar.count(), 0);
+  await selectRadio(demo, "顶部通栏");
+  await selectRadio(demo, "表格");
+  await button(table, "图标尺寸").waitFor();
+  await selectRadio(demo, "表单");
+  await button(demo, "重置文档").click();
+  assert.equal(await name.inputValue(), "图标使用规范");
+  await selectRadio(demo, "表格");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await grip.waitFor({ state: "detached" });
+  assert.ok((await sidebar.boundingBox()).y > (await table.boundingBox()).y);
+  await page.setViewportSize({ width: 1366, height: 850 });
+  await grip.waitFor();
+  await button(demo, "查看内容区域详情").click();
+  await button(demo, "查看内容区域代码").click();
+  assert.match(await demo.locator("pre").innerText(), /ResizablePanelGroup/);
+  await button(app, "返回").click();
+}
+
 async function checkLayoutPatterns(page, app) {
   await navigate(app, "组件");
   const categories = app.getByRole("group", { name: "组件分类" });
@@ -793,9 +989,10 @@ async function checkLayoutPatterns(page, app) {
   assert.equal(await dataList.getByRole("listitem").count(), 4);
   await button(app, "返回").click();
   await button(categories, "布局").click();
-  for (const name of ["基础布局", "结构布局", "页面范例"]) {
+  for (const name of ["区域组合", "基础布局", "可选组合", "页面范例"]) {
     await app.getByRole("heading", { name, exact: true }).waitFor();
   }
+  await checkRegionLayout(page, app);
   await button(app, "查看页面布局详情").click();
   const pageDemo = app.locator('[data-component="page-layout"]');
   const regions = pageDemo.locator('[data-slot="page-aside"], [data-slot="page-footer"]');
@@ -970,6 +1167,7 @@ async function desktop(page, app) {
   await checkSettings(page, app);
   await checkDetail(page, app);
   await checkFiles(page, app);
+  await checkAIElements(page, app);
   await checkLayoutPatterns(page, app);
   await navigate(app, "组件");
   await checkGallery(page, app);
@@ -1106,6 +1304,36 @@ async function mobile(page, app) {
     await navigate(app, name);
     await dialog.waitFor({ state: "detached" });
     if (name === "组件") {
+      await button(app, "打开导航").click();
+      await button(dialog, "AI Elements").click();
+      await dialog.waitFor({ state: "detached" });
+      const ai = app.locator('[data-component="model-selector"]');
+      const picker = button(ai, "模型，DeepSeek");
+      await picker.click();
+      const option = app.getByRole("menuitemradio", { name: "Qwen3" });
+      assert.ok((await option.boundingBox()).height >= 44);
+      await option.click();
+      await button(ai, "模型，Qwen3").waitFor();
+      await button(app, "打开导航").click();
+      await button(dialog, "布局").click();
+      await dialog.waitFor({ state: "detached" });
+      const regions = app.locator('[data-component="pane"]');
+      await selectRadio(regions, "AI 问答");
+      await regions.getByText("卡片之间应该留多少空间？").waitFor();
+      assert.ok(await regions.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+      await page.setViewportSize({ width: 1150, height: 850 });
+      const handle = regions.getByRole("separator", { name: "调节右栏宽度" });
+      await handle.scrollIntoViewIfNeeded();
+      assert.ok(
+        await handle.evaluate((el) => {
+          const rect = el.getBoundingClientRect();
+          const y = rect.top + rect.height / 2;
+          return [-20, 20].every((delta) => document.elementFromPoint(rect.left + delta, y) === el);
+        }),
+        "touches near either panel edge reach the drag handle",
+      );
+      await page.setViewportSize({ width: 320, height: 850 });
+      await handle.waitFor({ state: "detached" });
       await button(app, "打开导航").click();
       await button(dialog, "反馈").click();
       await dialog.waitFor({ state: "detached" });

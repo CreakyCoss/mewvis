@@ -20,6 +20,7 @@ import {
   Palette,
   Shapes,
   SlidersHorizontal,
+  Sparkles,
   SquareStack,
   Sun,
   TextCursorInput,
@@ -59,6 +60,7 @@ const categoryIcons: Record<string, LucideIcon> = {
   反馈: MessageCircle,
   浮层: SquareStack,
   布局: LayoutPanelLeft,
+  "AI Elements": Sparkles,
 };
 
 type NavigationProps = { navigation: LabNavigation; close?: () => void };

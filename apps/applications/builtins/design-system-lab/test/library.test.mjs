@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import ts from "typescript";
-import { filterSamples, findSample, groups, layoutSections, samples } from "../main/library/catalog.ts";
+import { aiSections, filterSamples, findSample, groups, layoutSections, samples } from "../main/library/catalog.ts";
 import { layoutPatterns, patterns } from "../main/patterns/catalog.ts";
 import { providers, sameProvider, validEndpoint } from "../main/patterns/providers.ts";
 import { recipes } from "../main/patterns/recipes.ts";
@@ -51,12 +51,57 @@ test("components are discoverable by purpose, API name and legacy search terms",
   assert.deepEqual(find("PreviewChoices"), ["segmented-control"]);
   assert.deepEqual(find("SearchInput", "数据录入"), ["search-input"]);
   assert.deepEqual(find("表格", "数据展示"), ["table", "data-table"]);
-  assert.deepEqual(find("分栏", "布局"), ["split-view", "resizable"]);
+  assert.deepEqual(find("分栏", "布局"), ["resizable", "split-view"]);
   assert.equal(find("design-system/components/").length, samples.length);
   for (const item of samples) assert.ok(find(item.name).includes(item.id), item.name);
   for (const pattern of patterns) {
     for (const id of pattern.components) assert.ok(samples.some((item) => item.id === id));
     assert.ok(recipes[pattern.id]);
+  }
+});
+
+test("all AI patterns have independent, SDK-free imports, search terms and examples", () => {
+  const group = groups.find((entry) => entry.id === "ai-elements");
+  assert.equal(group.title, "AI Elements");
+  assert.deepEqual(
+    group.items,
+    aiSections.flatMap((section) => section.items),
+  );
+  const expected = [
+    "chat",
+    "message",
+    "prompt-input",
+    "model-selector",
+    "suggestion",
+    "context",
+    "reasoning",
+    "chain-of-thought",
+    "tool",
+    "confirmation",
+    "checkpoint",
+    "plan",
+    "task",
+    "queue",
+    "subagent",
+    "inline-citation",
+    "sources",
+    "file-tree",
+    "terminal",
+    "stack-trace",
+    "test-results",
+  ];
+  const patterns = group.items.filter((item) => item.path.startsWith("ai-elements/"));
+  assert.deepEqual(patterns.map((item) => item.id).sort(), expected.sort());
+  for (const { id, code, path } of group.items) {
+    assert.ok(code.includes("design-system/components/" + path), id);
+    assert.doesNotMatch(code, /app-sdk|chat-contracts|@mewvis/);
+  }
+  assert.equal(findSample("model-picker"), findSample("model-selector"));
+  for (const term of ["Model Picker", "ModelSelector", "模型选择器"]) {
+    assert.deepEqual(
+      filterSamples(group.title, term).flatMap((g) => g.items.map((item) => item.id)),
+      ["model-selector"],
+    );
   }
 });
 
@@ -76,8 +121,18 @@ test("functional layouts are grouped by task and link to working examples", () =
   const uses = (id) => patterns.filter((pattern) => pattern.components.includes(id)).map((pattern) => pattern.id);
   assert.deepEqual(
     layoutSections.map((section) => section.title),
-    ["基础布局", "结构布局"],
+    ["区域组合", "基础布局", "可选组合"],
   );
+  assert.deepEqual(
+    layoutSections[0].items.map((item) => item.id),
+    ["pane"],
+  );
+  assert.deepEqual(
+    layoutSections.at(-1).items.map((item) => item.id),
+    ["page-layout", "split-view"],
+  );
+  assert.ok(layoutSections[1].items.some((item) => item.id === "resizable"));
+  assert.ok(!layout.items.some((item) => item.id.startsWith("settings-")));
   assert.deepEqual(
     layoutPatterns.map(({ title, scene }) => [title, scene]),
     [

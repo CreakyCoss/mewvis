@@ -22,9 +22,13 @@ import { fileSamples } from "./Files";
 import { desktopSamples } from "./Desktop";
 import { surfaceSamples } from "./Surfaces";
 import { layout } from "./Layout";
+import { Regions } from "./Regions";
+import { conversations, conversationThumbnails } from "./ai-elements/Conversation";
+import { activity } from "./ai-elements/Activity";
+import { resources } from "./ai-elements/Resources";
 import { LayoutLinks } from "./LayoutLinks";
 import { LibraryToolbar } from "./LibraryToolbar";
-import { layoutSections, type Sample } from "./catalog";
+import { aiSections, layoutSections, type Sample } from "./catalog";
 
 const previews = {
   ...actions,
@@ -36,6 +40,10 @@ const previews = {
   ...feedbackSamples,
   ...overlays,
   ...layout,
+  pane: <Regions />,
+  ...conversations,
+  ...activity,
+  ...resources,
   ...surfaceSamples,
   ...desktopSamples,
   ...fileSamples,
@@ -46,12 +54,13 @@ const thumbnails: Partial<Record<Sample["id"], ReactElement>> = {
   ...actionThumbnails,
   ...controlThumbnails,
   ...collectionThumbnails,
+  ...conversationThumbnails,
   calendar: <PickDate compact />,
   empty: <EmptyDemo compact />,
 };
 
-const layoutHeadings = new Map<string, { title: string; description: string }>(
-  layoutSections.map(({ title, description, items }) => [items[0]!.id, { title, description }]),
+const headings = new Map<string, { title: string; description: string }>(
+  [...layoutSections, ...aiSections].map(({ title, description, items }) => [items[0]!.id, { title, description }]),
 );
 
 function Example({ item, navigation }: { item: Sample; navigation: LabNavigation }) {
@@ -210,7 +219,7 @@ export function Components({
       <LibraryToolbar navigation={navigation} />
       <div className="library-grid" data-view={detail ? "detail" : view}>
         {items.map((entry) => {
-          const heading = !detail && !searching && category === "布局" && layoutHeadings.get(entry.id);
+          const heading = !detail && !searching && category && headings.get(entry.id);
           return (
             <Fragment key={entry.id}>
               {heading && (

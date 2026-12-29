@@ -1,28 +1,6 @@
-// Keep the copied examples small and independent of the lab's interactive data.
-function sample<const Id extends string>(
-  id: Id,
-  title: string,
-  symbols: string,
-  jsx: string,
-  options: { extra?: string; keywords?: string; directory?: string; setup?: string; hint?: string } = {},
-) {
-  const name = symbols.split(", ")[0] ?? id;
-  const path = (options.directory ?? "ui/") + id;
-  const imports = "import { " + symbols + ' } from "design-system/components/' + path + '";';
-  const code = [
-    options.extra,
-    imports,
-    "\nexport function Example() {",
-    ...(options.setup?.split("\n").map((line) => "  " + line) ?? []),
-    "  return (",
-    ...jsx.split("\n").map((line) => "    " + line),
-    "  );",
-    "}",
-  ]
-    .filter(Boolean)
-    .join("\n");
-  return { id, path, title, name, code, hint: options.hint ?? "", keywords: options.keywords ?? "" };
-}
+import { sample } from "./sample.ts";
+import { aiSections } from "./ai-elements/catalog.ts";
+export { aiSections };
 
 const react = 'import { useState } from "react";';
 const reactButton = react + '\nimport { Button } from "design-system/components/ui/button";';
@@ -32,8 +10,55 @@ const selection = useSelection({ visibleKeys: rows.map(row => row.id) });`;
 
 export const layoutSections = [
   {
+    title: "区域组合",
+    description: "切换上下排列、顶部通栏或右栏通高。在同一块内容区里试用表格、表单和 AI 问答。",
+    items: [
+      sample(
+        "pane",
+        "内容区域",
+        "Pane",
+        `<Stack gap="none" className="h-80">
+  {layout === "top" && header}
+  {layout === "rows" ? <>{header}{body}</> : (
+    <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+      <ResizablePanel minSize="40%">
+        <Stack gap="none" className="h-full">
+          {layout === "rail" && header}
+          {body}
+        </Stack>
+      </ResizablePanel>
+      <ResizableHandle withHandle aria-label="调节右栏宽度" />
+      <ResizablePanel defaultSize="32%" minSize="20%">
+        <Pane scroll className="h-full">文档详情</Pane>
+      </ResizablePanel>
+    </ResizablePanelGroup>
+  )}
+</Stack>`,
+        {
+          directory: "layout/",
+          keywords: "区域 上下 左右 右栏 顶部通栏 拖拽 留白 内边距 padding margin gap 布局",
+          hint: "由父容器安排区域。Pane 统一内边距，scroll 开启局部滚动。画布或自带滚动的组件可以用 inset={false} 贴边放置。",
+          extra: `import { useState } from "react";
+import { Stack } from "design-system/components/layout/stack";
+import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "design-system/components/ui/resizable";`,
+          setup: `const [layout, setLayout] = useState("top");
+const header = (
+  <Pane className="shrink-0 border-b">
+    <select aria-label="区域排列" value={layout} onChange={e => setLayout(e.target.value)}>
+      <option value="rows">上下</option>
+      <option value="top">顶部通栏</option>
+      <option value="rail">右栏通高</option>
+    </select>
+  </Pane>
+);
+const body = <Pane scroll className="flex-1">放入表格、表单或任意内容</Pane>;`,
+        },
+      ),
+    ],
+  },
+  {
     title: "基础布局",
-    description: "控制宽度、间距和对齐，在不同容器中排列同级内容。",
+    description: "用容器和间距令牌控制留白，用排列、网格、滚动和拖拽分配空间。",
     items: [
       sample(
         "stack",
@@ -100,6 +125,29 @@ export const layoutSections = [
         keywords: "分隔线 Separator",
       }),
       sample(
+        "scroll-area",
+        "滚动区域",
+        "ScrollArea",
+        `<ScrollArea className="h-32">
+  {Array.from({ length: 12 }, (_, i) => <p key={i}>第 {i + 1} 篇</p>)}
+</ScrollArea>`,
+        { keywords: "滚动条" },
+      ),
+      sample(
+        "resizable",
+        "可调面板",
+        "ResizablePanelGroup, ResizablePanel, ResizableHandle",
+        `<ResizablePanelGroup orientation="horizontal" className="min-h-24">
+  <ResizablePanel>目录</ResizablePanel>
+  <ResizableHandle withHandle />
+  <ResizablePanel>内容</ResizablePanel>
+</ResizablePanelGroup>`,
+        {
+          keywords: "可调整 分栏 拖动 拉伸",
+          hint: "需要手动调节各区域宽度时使用。用鼠标拖动分隔条，或聚焦后按方向键调整。",
+        },
+      ),
+      sample(
         "aspect-ratio",
         "宽高比",
         "AspectRatio",
@@ -118,8 +166,8 @@ export const layoutSections = [
     ],
   },
   {
-    title: "结构布局",
-    description: "按需组合页头、工具栏、内容分组和主从分栏，各区域可以独立使用。",
+    title: "可选组合",
+    description: "需要统一页头边距或在窄屏切换主从区域时，可直接使用这些组合。",
     items: [
       sample(
         "page-layout",
@@ -139,92 +187,6 @@ import { Section } from "design-system/components/layout/section";
 import { StatusBar } from "design-system/components/layout/status-bar";`,
           keywords: "PageLayout CollectionPage 页头 页脚 滚动 宽度 工作台 详情 属性侧栏",
           hint: '默认对齐页头、正文和可选底栏。inset={false} 适用于铺满区域的画布。aside 用于属性或辅助说明，宽度不足时跟在正文后面。嵌入主从视图时用 scroll="child"。',
-        },
-      ),
-      sample("page-header", "页头", "PageHeader", '<PageHeader title="知识库" description="管理笔记与文档" />', {
-        directory: "",
-        keywords: "页面标题 头部",
-      }),
-      sample(
-        "section",
-        "内容分组",
-        "Section",
-        `<Section title="同步" description="设置自动同步的时间。">
-  <p>每 15 分钟</p>
-</Section>`,
-        {
-          directory: "layout/",
-          keywords: "表单 分区 设置 FormSection",
-          hint: "用标题、说明和可选的操作组织一组内容。可以直接放进页面或表单。",
-        },
-      ),
-      sample(
-        "toolbar",
-        "工具栏",
-        "Toolbar",
-        `<Toolbar label="编辑工具" actions={[
-  { id: "pin", label: "置顶", pressed: pinned, onSelect: () => setPinned(!pinned) },
-]} more={[
-  { id: "reset", label: "清除置顶", disabled: !pinned, onSelect: () => setPinned(false) },
-]} />`,
-        {
-          directory: "layout/",
-          keywords: "快捷操作 编辑 键盘 导航",
-          hint: "用 children 和 end 排列筛选与搜索。传 actions 时可用方向键切换命令，次要操作放进 more 菜单。",
-          extra: 'import { useState } from "react";',
-          setup: "const [pinned, setPinned] = useState(false);",
-        },
-      ),
-      sample(
-        "status-bar",
-        "状态栏",
-        "StatusBar",
-        `<StatusBar actions={<Button variant="outline" onClick={() => setCount(0)} disabled={!count}>取消选择</Button>}>
-  已选 {count} 项
-</StatusBar>`,
-        {
-          directory: "layout/",
-          keywords: "底部 固定操作 批量操作 footer",
-          hint: "左边播报状态，右边排列操作。由 Page 的 footer 固定在底部。",
-          extra: `import { useState } from "react";
-import { Button } from "design-system/components/ui/button";`,
-          setup: "const [count, setCount] = useState(3);",
-        },
-      ),
-      sample(
-        "settings-section",
-        "设置分组",
-        "SettingsSection",
-        `<SettingsSection title="同步偏好">
-  <SettingsRow title="自动同步">
-    {control => <Switch {...control} defaultChecked />}
-  </SettingsRow>
-  <SettingsRow title="设备名称" layout="responsive">
-    {control => <Input {...control} defaultValue="工作电脑" />}
-  </SettingsRow>
-</SettingsSection>`,
-        {
-          directory: "layout/",
-          extra: `import { SettingsRow } from "design-system/components/settings-row";
-import { Input } from "design-system/components/ui/input";
-import { Switch } from "design-system/components/ui/switch";`,
-          keywords: "分组设置 偏好 设置页 SettingsPage 表单 字段",
-          hint: "让同组设置共享控件宽度。响应式设置项在窄屏换行，大型控件可用 stacked 纵向排列。",
-        },
-      ),
-      sample(
-        "settings-row",
-        "设置项",
-        "SettingsRow",
-        `<SettingsRow title="自动同步" description="保存时同步笔记内容">
-  {(control) => <Switch {...control} checked={enabled} onCheckedChange={setEnabled} />}
-</SettingsRow>`,
-        {
-          directory: "",
-          extra: react + '\nimport { Switch } from "design-system/components/ui/switch";',
-          setup: "const [enabled, setEnabled] = useState(true);",
-          keywords: "设置项 开关 表单 偏好",
-          hint: "通过参数将标题和说明关联到右侧的开关、输入框或选择器。依赖项不可用时说明启用条件。",
         },
       ),
       sample(
@@ -249,51 +211,6 @@ import { Switch } from "design-system/components/ui/switch";`,
             'const [pane, setPane] = useState<"master" | "detail">("master");\nconst [current, setCurrent] = useState("草稿");',
           keywords: "主从编辑 Master Detail 详情 双栏 工作台 编辑 响应式",
           hint: "Master 与 Detail 可分别设置内容和间距。短列表使用 compact 尺寸。窄容器一次只显示一侧，返回时保留原来的滚动位置。",
-        },
-      ),
-      sample(
-        "accordion",
-        "手风琴",
-        "Accordion, AccordionItem, AccordionTrigger, AccordionContent",
-        `<Accordion type="single" collapsible>
-  <AccordionItem value="sync">
-    <AccordionTrigger>如何同步？</AccordionTrigger>
-    <AccordionContent>保存后会自动同步。</AccordionContent>
-  </AccordionItem>
-</Accordion>`,
-        { keywords: "折叠面板 展开" },
-      ),
-      sample(
-        "collapsible",
-        "折叠区域",
-        "Collapsible, CollapsibleTrigger, CollapsibleContent",
-        `<Collapsible>
-  <CollapsibleTrigger>查看详情</CollapsibleTrigger>
-  <CollapsibleContent>最近编辑于今天</CollapsibleContent>
-</Collapsible>`,
-        { keywords: "折叠面板 展开" },
-      ),
-      sample(
-        "scroll-area",
-        "滚动区域",
-        "ScrollArea",
-        `<ScrollArea className="h-32">
-  {Array.from({ length: 12 }, (_, i) => <p key={i}>第 {i + 1} 篇</p>)}
-</ScrollArea>`,
-        { keywords: "滚动条" },
-      ),
-      sample(
-        "resizable",
-        "可调面板",
-        "ResizablePanelGroup, ResizablePanel, ResizableHandle",
-        `<ResizablePanelGroup orientation="horizontal" className="min-h-24">
-  <ResizablePanel>目录</ResizablePanel>
-  <ResizableHandle withHandle />
-  <ResizablePanel>内容</ResizablePanel>
-</ResizablePanelGroup>`,
-        {
-          keywords: "可调整 分栏 拖动 拉伸",
-          hint: "需要手动调节各区域宽度时使用。用鼠标拖动分隔条，或聚焦后按方向键调整。",
         },
       ),
     ],
@@ -378,9 +295,35 @@ const catalog = [
     items: layoutSections.flatMap<LayoutSample>((section) => section.items),
   },
   {
+    id: "ai-elements",
+    title: "AI Elements",
+    items: aiSections.flatMap<(typeof aiSections)[number]["items"][number]>((section) => section.items),
+  },
+  {
     id: "navigation",
     title: "导航",
     items: [
+      sample("page-header", "页头", "PageHeader", '<PageHeader title="知识库" description="管理笔记与文档" />', {
+        directory: "",
+        keywords: "页面标题 头部",
+      }),
+      sample(
+        "toolbar",
+        "工具栏",
+        "Toolbar",
+        `<Toolbar label="编辑工具" actions={[
+  { id: "pin", label: "置顶", pressed: pinned, onSelect: () => setPinned(!pinned) },
+]} more={[
+  { id: "reset", label: "清除置顶", disabled: !pinned, onSelect: () => setPinned(false) },
+]} />`,
+        {
+          directory: "layout/",
+          keywords: "快捷操作 编辑 键盘 导航",
+          hint: "用 children 和 end 排列筛选与搜索。传 actions 时可用方向键切换命令，次要操作放进 more 菜单。",
+          extra: 'import { useState } from "react";',
+          setup: "const [pinned, setPinned] = useState(false);",
+        },
+      ),
       sample(
         "tabs",
         "标签页",
@@ -475,6 +418,42 @@ const catalog = [
     id: "entry",
     title: "数据录入",
     items: [
+      sample(
+        "settings-row",
+        "设置项",
+        "SettingsRow",
+        `<SettingsRow title="自动同步" description="保存时同步笔记内容">
+  {(control) => <Switch {...control} checked={enabled} onCheckedChange={setEnabled} />}
+</SettingsRow>`,
+        {
+          directory: "",
+          extra: react + '\nimport { Switch } from "design-system/components/ui/switch";',
+          setup: "const [enabled, setEnabled] = useState(true);",
+          keywords: "设置项 开关 表单 偏好",
+          hint: "通过参数将标题和说明关联到右侧的开关、输入框或选择器。依赖项不可用时说明启用条件。",
+        },
+      ),
+      sample(
+        "settings-section",
+        "设置分组",
+        "SettingsSection",
+        `<SettingsSection title="同步偏好">
+  <SettingsRow title="自动同步">
+    {control => <Switch {...control} defaultChecked />}
+  </SettingsRow>
+  <SettingsRow title="设备名称" layout="responsive">
+    {control => <Input {...control} defaultValue="工作电脑" />}
+  </SettingsRow>
+</SettingsSection>`,
+        {
+          directory: "layout/",
+          extra: `import { SettingsRow } from "design-system/components/settings-row";
+import { Input } from "design-system/components/ui/input";
+import { Switch } from "design-system/components/ui/switch";`,
+          keywords: "分组设置 偏好 设置页 SettingsPage 表单 字段",
+          hint: "让同组设置共享控件宽度。响应式设置项在窄屏换行，大型控件可用 stacked 纵向排列。",
+        },
+      ),
       sample(
         "form",
         "编辑表单",
@@ -740,6 +719,41 @@ const nodes = [
     id: "display",
     title: "数据展示",
     items: [
+      sample(
+        "section",
+        "内容分组",
+        "Section",
+        `<Section title="同步" description="设置自动同步的时间。">
+  <p>每 15 分钟</p>
+</Section>`,
+        {
+          directory: "layout/",
+          keywords: "表单 分区 设置 FormSection",
+          hint: "用标题、说明和可选的操作组织一组内容。可以直接放进页面或表单。",
+        },
+      ),
+      sample(
+        "accordion",
+        "手风琴",
+        "Accordion, AccordionItem, AccordionTrigger, AccordionContent",
+        `<Accordion type="single" collapsible>
+  <AccordionItem value="sync">
+    <AccordionTrigger>如何同步？</AccordionTrigger>
+    <AccordionContent>保存后会自动同步。</AccordionContent>
+  </AccordionItem>
+</Accordion>`,
+        { keywords: "折叠面板 展开" },
+      ),
+      sample(
+        "collapsible",
+        "折叠区域",
+        "Collapsible, CollapsibleTrigger, CollapsibleContent",
+        `<Collapsible>
+  <CollapsibleTrigger>查看详情</CollapsibleTrigger>
+  <CollapsibleContent>最近编辑于今天</CollapsibleContent>
+</Collapsible>`,
+        { keywords: "折叠面板 展开" },
+      ),
       sample("avatar", "头像", "Avatar, AvatarFallback", "<Avatar><AvatarFallback>林</AvatarFallback></Avatar>", {
         keywords: "用户 群组",
       }),
@@ -927,6 +941,22 @@ const nodes = [
     id: "feedback",
     title: "反馈",
     items: [
+      sample(
+        "status-bar",
+        "状态栏",
+        "StatusBar",
+        `<StatusBar actions={<Button variant="outline" onClick={() => setCount(0)} disabled={!count}>取消选择</Button>}>
+  已选 {count} 项
+</StatusBar>`,
+        {
+          directory: "layout/",
+          keywords: "底部 固定操作 批量操作 footer",
+          hint: "左边播报状态，右边排列操作。由 Page 的 footer 固定在底部。",
+          extra: `import { useState } from "react";
+import { Button } from "design-system/components/ui/button";`,
+          setup: "const [count, setCount] = useState(3);",
+        },
+      ),
       sample(
         "alert",
         "状态提示",
@@ -1184,6 +1214,7 @@ export const groups: { id: string; title: string; items: Sample[] }[] = catalog;
 export const samples = groups.flatMap<Sample>((group) => group.items);
 
 const previousIds = new Map<string, Sample["id"]>([
+  ["model-picker", "model-selector"],
   ["page", "page-layout"],
   ["divider", "separator"],
   ["collection-page", "page-layout"],

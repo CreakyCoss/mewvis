@@ -36,7 +36,7 @@
     @apply grid-cols-2;
     gap: clamp(16px, 2.5cqi, 24px);
   }
-  .library-grid[data-view="gallery"] [data-component="collection-toolbar"] {
+  .library-grid[data-view="gallery"] :is([data-component="collection-toolbar"], [data-component="pane"]) {
     grid-column: 1 / -1;
   }
   .library-stage {
@@ -77,7 +77,10 @@
   .library-grid[data-view="gallery"] .library-stage > * {
     z-index: 1;
   }
-  .library-grid[data-view="gallery"] .library-example:not([data-component="collection-toolbar"]) .library-stage > * {
+  .library-grid[data-view="gallery"]
+    .library-example:not([data-component="collection-toolbar"], [data-component="pane"])
+    .library-stage
+    > * {
     max-width: min(100%, 23rem);
   }
   .library-grid[data-view="list"] .library-example {
@@ -96,6 +99,70 @@
   }
   .library-grid[data-view="list"] .library-stage > * {
     max-width: min(100%, 34rem);
+  }
+  .library-grid[data-view="list"] [data-component="pane"] .library-stage {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .library-grid[data-view="list"] .library-stage > .region-demo {
+    max-width: 100%;
+  }
+  .region-demo {
+    container: regions / inline-size;
+  }
+  .region-frame {
+    height: calc(23.25rem + var(--space-group) * 2);
+  }
+  .region-controls [data-slot="segmented-control"] label {
+    @apply inline-flex items-center justify-center gap-1.5;
+  }
+  .region-controls [data-slot="segmented-control"] svg {
+    @apply size-icon;
+  }
+  .region-demo [data-measure] [data-slot="pane"] {
+    --region-x: color-mix(in oklab, var(--primary) 15%, transparent);
+    --region-y: color-mix(in oklab, var(--success) 15%, transparent);
+    background-image:
+      linear-gradient(
+        to right,
+        var(--region-x) var(--space-inset),
+        transparent var(--space-inset) calc(100% - var(--space-inset)),
+        var(--region-x) calc(100% - var(--space-inset))
+      ),
+      linear-gradient(
+        to bottom,
+        var(--region-y) var(--space-group),
+        transparent var(--space-group) calc(100% - var(--space-group)),
+        var(--region-y) calc(100% - var(--space-group))
+      );
+  }
+  @container regions (max-width: 539px) {
+    .region-demo [data-slot="pane"] {
+      --space-inset: min(0.875rem, var(--space-group));
+    }
+    .region-demo [data-slot="pane"][role="region"] {
+      @apply gap-2;
+    }
+    .region-demo dl {
+      @apply flex flex-wrap gap-x-2 gap-y-1 pt-2;
+    }
+    .region-demo dd {
+      @apply me-1;
+    }
+  }
+  @container regions (max-width: 412px) {
+    .region-controls [data-slot="segmented-control"] svg,
+    .region-label {
+      display: none;
+    }
+  }
+  @container regions (max-width: 340px) {
+    .region-controls [data-slot="segmented-control"] label {
+      padding-inline: 0.375rem;
+    }
+    .region-frame {
+      height: 26rem;
+    }
   }
   .library-links {
     @apply flex items-center;
@@ -144,6 +211,8 @@
     :is(
       [data-component="button"],
       [data-component="collection-toolbar"],
+      [data-component="pane"],
+      [data-component="chat"],
       [data-component="split-view"],
       [data-component="container"],
       [data-component="grid"],
