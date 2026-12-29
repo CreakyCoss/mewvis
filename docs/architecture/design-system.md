@@ -123,13 +123,65 @@ const appearance = resolveAppearance({
 
 `apps/client/src/workbench/appearance/` 管理系统明暗监听、窗口同步与根节点覆盖值。连接到同一后端的窗口通过 `appearance_settings_changed` 事件更新，重连后重新读取配置。如果本页仍有不同的草稿，可选择「载入新样式」或继续应用当前修改。普通应用接收公共主题变量。内置设计系统还可[读取已应用的外观](../apps/ui.md#内置设计系统的只读外观)，用于明暗对照。外观页和设计系统各自保留试调参数、预览场景和示例内容。
 
+## 组件、页面范例与业务边界
+
+查找组件时按用途分类。参考 [Ant Design 组件总览](https://ant.design/components/overview-cn/) 的功能分组，结合工作台高频的对话框、侧滑面板和菜单，采用通用、布局、导航、数据录入、数据展示、反馈和浮层七类。一个模块只登记在一类，其他入口通过搜索关键词和相关组件互相连接。
+
+组合是实现手段。可以直接导入、独立完成一项交互的控件都列在「组件」。参考 shadcn/ui 的 [Components](https://ui.shadcn.com/docs/components)、[Blocks](https://ui.shadcn.com/blocks) 和 [Data Table 指南](https://ui.shadcn.com/docs/components/base/data-table)，多个控件协作完成的任务放在「页面范例」，并附带可复制的 TSX。应用可以从范例开始删改，也可以只选用需要的部件。
+
+| 位置 | 用途 | 示例 |
+| --- | --- | --- |
+| `design-system/components/ui/` | 语义、外观、键盘和焦点等基础交互 | `Button`、`Table`、`Item`、`Empty`、`Dialog`、`AlertDialog` |
+| `design-system/components/` | 独立使用的通用控件 | `SearchInput`、`SegmentedControl`、`SettingsRow`、`FormDialog`、`ConfirmDialog` |
+| `design-system/components/layout/` | 页面的空间分配和分组 | `PageLayout`、`Section`、`SplitView`、`CollectionPage`、`SettingsPage`、`Grid`、`Stack` |
+| `design-system/components/collection/` | 结构化展示和操作一组数据 | `CollectionToolbar`、`DataTable`、`SelectionList`、`Tree`、`VirtualList` |
+| `design-system/hooks/` | 可以脱离外观使用的交互状态 | `useSelection` |
+| 设计系统应用的 `main/patterns/` | 可运行的页面示例和精简用法 | 批量管理、分栏编辑、分组设置、资源详情、文件管理 |
+
+公共模块只依赖通用类型、内容插槽和回调。主题变量定义在 `tokens.css`。数据请求、权限、字段校验和具体业务动作归调用方。模型选择、会话等需要 SDK 语义的共享界面属于后续应用 UI 层的候选项。宿主与其他子应用可以维持自己的页面实现。
+
+同一控件的外观、尺寸和临时状态用属性表达。若两种用法的交互职责或后续演化方向不同，保留独立接口。例如 `SettingsRow` 负责设置项的标题、说明与控件排布，`Field` 还要支持表单分组、校验和错误反馈。
+
+- 使用 `<Button loading={saving}>保存</Button>` 保留原文，或加 `loadingText="保存中"` 指定临时文案。加载时按钮禁用并设置 `aria-busy`，结束后仍遵守调用方的 `disabled`。纯图标按钮用 `aria-label` 命名。加载属性用于原生按钮，`asChild` 由子元素自行处理交互。请求、错误提示和重试由页面管理。
+- 少量互斥选项使用 `SegmentedControl`。工具栏和预览面板可以指定 `size="sm"`。两种尺寸都使用原生单选框，方向键切换选项，空间不足时自动换行。
+- 从 `design-system/components/ui/empty` 导入 `Empty`。快捷用法传入 `title`、`description`、`icon` 和 `action`，默认用 `status` 播报标题和说明。需要立即告知失败时用 `role="alert"`，操作按钮留在播报区域外。自定义布局时，将 `EmptyHeader`、`EmptyMedia`、`EmptyTitle`、`EmptyDescription` 和 `EmptyContent` 作为子组件按需组合。空白原因和恢复动作由页面提供。
+- 静态表格和列表优先用 `Table`、`Item`。需要排序和勾选时，由页面先筛选、排序和分页，再向 `DataTable` 传入行、稳定主键、列和排序回调。为数字列设置 `align="end"`。交互按钮和选择框各自拥有焦点。
+- 在表格和列表的共同父级调用 `useSelection({ visibleKeys })`。若调用方管理选择，再传 `selectedKeys` 和 `onChange`。主键必须唯一且不随排序改变。全选只针对传入的键，跨页时把 `selectAllLabel` 改为「选择本页」。批量操作先说明作用范围，再使用 `selection.visible` 执行，筛选外的记录保留选择。
+- 使用 `PageLayout` 组合页头、正文和底栏。父区域提供高度，普通正文独立滚动。阅读、常规和铺满页面分别用 `readable`、`standard` 和 `full`。嵌入 `SplitView` 时传 `scroll="child"`，主列表与详情各自滚动。容器宽度低于 42rem 时由 `activePane` 决定展示哪一侧，两侧保持挂载。
+- `FormDialog` 固定标题和操作栏，字段区滚动。沙箱内使用按钮和键盘回调提交，校验错误由调用方定位。取消、关闭、遮罩和 Esc 都进入 `onRequestClose`。异步保存期间设置 `pending`，失败时保留草稿。危险操作通过 `ConfirmDialog` 说明对象、数量和后果，初始焦点放在取消按钮。
+
+### 按页面任务选布局
+
+先根据任务选择页面结构，再选择插槽里的控件。相同任务共用页头、工具栏、滚动区域和底栏的位置。宿主和子应用都能独立引入这些组件，定制页面也可以只采用其中一部分。
+
+| 页面任务 | 布局组合 | 默认行为 |
+| --- | --- | --- |
+| 搜索、筛选和批量管理 | `CollectionPage` + `DataTable` / `SelectionList` | 主要操作在页头，搜索和筛选在下方。底栏显示数量，选中后显示作用范围和批量操作 |
+| 分组偏好设置 | `SettingsPage` + `SettingsRow` | 宽屏左侧导航，窄屏顶部选择器。保存和还原共用一个底栏，切组保留各组字段 |
+| 列表选中后持续编辑 | `PageLayout` + `SplitView` + `Form` | 两侧各自滚动。窄屏进入详情后可以返回原列表位置 |
+| 资源或文档详情 | `PageLayout` + `Section` + `Descriptions` | 正文与辅助属性并排，空间不足时属性随正文向下排列 |
+| 短任务或二次确认 | `FormDialog` / `ConfirmDialog` | 保留原页面上下文，统一关闭入口、默认焦点及返回焦点 |
+
+#### 统一页面位置
+
+- 页面父级提供高度。在弹性布局里给包含滚动区的祖先设置 `min-h-0`，让正文在页头和底栏之间滚动。使用 `PageLayout inset` 时，页头传 `<PageHeader variant="plain" … />`，底栏传 `<StatusBar actions={…}>…</StatusBar>`。页头、正文和底栏使用同一组水平边距。
+- `CollectionPage` 已组合页头和底栏。直接传入正文适合单一视图，传入 `views={{ table, list }}` 会在可用宽度小于 680 px 时选用列表。手动选定视图后保留选择。两种视图共用同一份筛选、排序和 `useSelection` 状态。给页面传 `selection` 和 `bulkActions` 后，底栏统一显示已选项、隐藏项和取消选择。页面决定批量操作的目标及确认流程。
+- `SettingsPage` 的 `sections` 提供稳定的分组 ID、标题和内容。宽度小于 42rem 时使用分组选择器。需要统一提交时传 `form`，立即生效的设置可省略它。开关放在 `SettingsRow` 右侧，多选等较宽的控件用 `layout="responsive"`，空间不足时移到说明下方。各组的草稿、跨组校验和离开确认归页面管理。
+- 主从编辑使用 `PageLayout scroll="child"`。当详情内部使用铺满高度的 `Form` 时，给 `SplitView` 传 `detailScroll="child"`，只让字段滚动。详情页的辅助内容放入 `PageLayout aside`，容器小于 48rem 时自动排到正文后面。
+- 通过 `Container` 限制阅读或工作区宽度。用 `Stack` 组织纵向分组或横向操作，横向默认自动换行。用 `Grid` 指定最小列宽和最大列数，嵌入侧栏时随容器缩减列数。间距使用 `group`、`inset` 等密度变量。
+
+#### 组织复杂交互
+
+- 把常用命令放进 `Toolbar`，方向键在工具间切换，次要动作收进 `more` 菜单。行和卡片使用 `ActionMenu`。单字段修改可以用 `InlineEdit`，保存失败时保留输入。多字段修改使用 `Form`，默认 Ctrl / ⌘ + Enter 提交，短表单可显式启用 `submitOnEnter`。
+- 数值用 `NumberInput`，区分空值和零。日期用 `DatePicker`，返回本地日期。固定时段用 `TimePicker`，值为 24 小时制 `HH:mm`。需要任意时刻时可用 `<Input type="time" />`。多项筛选用 `MultiSelect`，层级目录用 `Tree` 或 `TreeSelect`。大量等高内容可使用 `VirtualList`，行高包含分隔线。
+- `FileUpload` 共用选择和拖放校验，只返回本地文件。上传、授权、服务端校验和持久化归调用方。`FilePreview` 原样显示前 64 KB 文本或预览常见位图，其他类型显示文件名和大小。
+- 首次加载可用 `Skeleton`。只有需要暂时阻止操作的局部区域使用 `LoadingOverlay`。成功、空白与失败结果可复用 `Empty` 的标题、说明、图标和操作插槽。`ErrorBoundary` 隔离子组件的渲染异常，支持重试和 `resetKey` 恢复。
+
 ### 开发预览与检查
 
 在应用列表打开内置[设计系统](../apps/builtins/design-system-lab.md)，可以查看实际计算的变量值、复制组件示例，或用同一份笔记比较两种明暗模式。应用和开发预览共用 `design-system/preview` 的试调控件及示例数据模型。
 
-「基础组件」展示 `packages/design-system/components/` 与 `components/ui/` 下的组件。新增模块时，在 `apps/applications/builtins/design-system-lab/main/library/catalog.ts` 登记中英文名称、搜索关键词与用法，在对应分组加入可操作示例。`pnpm --filter @mewvis/design-system-lab test` 会核对目录，并把每段用法作为独立 TSX 模块做类型检查。
-
-「组合组件」中的交互草案位于设计系统应用的 `main/compositions/`，只使用本地示例数据。宿主和子应用继续使用现有业务实现。
+新增模块时，在 `apps/applications/builtins/design-system-lab/main/library/catalog.ts` 登记中英文名称、搜索关键词与用法，在对应分组加入可操作示例。新增页面范例时，登记 `main/patterns/catalog.ts` 并补充 `recipes.ts`。运行 `pnpm --filter @mewvis/design-system-lab test` 递归核对目录，检查重名，并把每段用法作为独立 TSX 模块做类型检查。
 
 在仓库根目录执行 `pnpm --filter client dev:appearance`，浏览器会打开 `/scripts/docs/appearance.html`。已有客户端开发服务时，可以直接打开此路径。预览提供明暗对照、新建笔记、知识库、对话和基础组件。可用“海蓝 + 宽松”检查 40 px 控件和海蓝焦点环，切换深色宿主后确认浅色预览仍保持浅色。
 
@@ -155,7 +207,7 @@ const appearance = resolveAppearance({
 - 开关保留轨道比例并扩大命中范围。关键触摸操作至少预留 44 × 44 px，周边留出间距防止命中区域重叠。
 - 基准圆角默认为 10 px。标签、控件和面板分别取基准的 0.5、0.8 和 1.4 倍并四舍五入。原有通用圆角尺度继续可用。
 - 页面抬升卡片使用 `.app-panel`，可点击卡片使用 `.app-interactive-card`。
-- 空状态使用 `.app-empty-state`，必须包含标题、解释和可执行的下一步。
+- 空状态优先使用 `Empty`，说明为什么没有内容，并给出可执行的下一步。自行排版的页面可用 `.app-empty-state` 设置虚线边框和背景。
 
 ## 页面结构
 

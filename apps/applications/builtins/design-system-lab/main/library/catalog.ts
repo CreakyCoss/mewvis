@@ -1,20 +1,19 @@
-import type { Study } from "../compositions/catalog";
-
 // Keep the copied examples small and independent of the lab's interactive data.
 function sample<const Id extends string>(
   id: Id,
   title: string,
   symbols: string,
   jsx: string,
-  options: { extra?: string; keywords?: string; workbench?: boolean } = {},
+  options: { extra?: string; keywords?: string; directory?: string; setup?: string; hint?: string } = {},
 ) {
   const name = symbols.split(", ")[0] ?? id;
-  const path = (options.workbench ? "" : "ui/") + id;
+  const path = (options.directory ?? "ui/") + id;
   const imports = "import { " + symbols + ' } from "design-system/components/' + path + '";';
   const code = [
     options.extra,
     imports,
     "\nexport function Example() {",
+    ...(options.setup?.split("\n").map((line) => "  " + line) ?? []),
     "  return (",
     ...jsx.split("\n").map((line) => "    " + line),
     "  );",
@@ -22,16 +21,314 @@ function sample<const Id extends string>(
   ]
     .filter(Boolean)
     .join("\n");
-  return { id, path, title, name, code, keywords: options.keywords ?? "" };
+  return { id, path, title, name, code, hint: options.hint ?? "", keywords: options.keywords ?? "" };
 }
 
-export const groups = [
+const react = 'import { useState } from "react";';
+const reactButton = react + '\nimport { Button } from "design-system/components/ui/button";';
+const selectionImport = 'import { useSelection } from "design-system/hooks/use-selection";';
+const selectionSetup = `const rows = [{ id: 1, name: "草稿", count: 3 }, { id: 2, name: "归档", count: 5 }];
+const selection = useSelection({ visibleKeys: rows.map(row => row.id) });`;
+
+export const layoutSections = [
   {
+    title: "页面结构",
+    description: "按任务选用管理、设置、详情或主从视图。打开组件可跳到完整范例。",
+    items: [
+      sample(
+        "collection-page",
+        "集合管理页",
+        "CollectionPage",
+        `<div className="h-96">
+  <CollectionPage label="项目" header={{ title: "项目" }}
+    search={<SearchInput label="搜索项目" value={query} onChange={setQuery} />}
+    status={"共 " + rows.length + " 项"}>
+    <ul className="divide-y">
+      {rows.map(row => <li className="p-3" key={row}>{row}</li>)}
+    </ul>
+    {!rows.length && <p className="p-3">没有匹配的项目</p>}
+  </CollectionPage>
+</div>`,
+        {
+          directory: "layout/",
+          keywords: "管理 列表 搜索 筛选 表格 批量操作 页面模板",
+          hint: "搜索和筛选放在页头下方，计数与批量操作放在底栏。传入 views 可以自动切换表格和列表。",
+          extra: `import { useState } from "react";
+import { SearchInput } from "design-system/components/search-input";`,
+          setup: `const [query, setQuery] = useState("");
+const rows = ["文档", "素材"].filter(row => row.includes(query));`,
+        },
+      ),
+      sample(
+        "settings-page",
+        "分组设置页",
+        "SettingsPage",
+        `<div className="h-96">
+  <SettingsPage header={{ title: "偏好设置" }} sections={[
+    { id: "general", title: "常规", content: <Input aria-label="名称" defaultValue="工作区" /> },
+    { id: "notifications", title: "通知", content: <Switch aria-label="每日摘要" /> },
+  ]} />
+</div>`,
+        {
+          directory: "layout/",
+          keywords: "偏好 分组 设置 页面模板 导航",
+          hint: "侧栏随容器变窄切换成选择器。切换分组会保留字段，传入 form 后统一处理保存和还原。",
+          extra: `import { Input } from "design-system/components/ui/input";
+import { Switch } from "design-system/components/ui/switch";`,
+        },
+      ),
+      sample(
+        "page-layout",
+        "页面布局",
+        "PageLayout",
+        `<div className="h-80">
+  <PageLayout inset header={<PageHeader variant="plain" title="项目" />}
+    aside={<Section variant="panel" title="属性">团队可见</Section>}
+    footer={<StatusBar>共 3 项</StatusBar>}>
+    <Section title="最近更新">可滚动的正文</Section>
+  </PageLayout>
+</div>`,
+        {
+          directory: "layout/",
+          extra: `import { PageHeader } from "design-system/components/page-header";
+import { Section } from "design-system/components/layout/section";
+import { StatusBar } from "design-system/components/layout/status-bar";`,
+          keywords: "页头 页脚 滚动 宽度 工作台 详情 属性侧栏",
+          hint: 'inset 对齐页头、正文和底栏。aside 用于属性或辅助说明，宽度不足时跟在正文后面。嵌入主从视图时用 scroll="child"。',
+        },
+      ),
+      sample(
+        "split-view",
+        "主从分栏",
+        "SplitView",
+        `<div className="h-80">
+  <SplitView activePane={pane} onBack={() => setPane("master")}
+    master={["草稿", "归档"].map((name) => (
+      <Button key={name} variant="ghost" onClick={() => {
+        setCurrent(name);
+        setPane("detail");
+      }}>{name}</Button>
+    ))}>
+    <div className="p-inset">{current}</div>
+  </SplitView>
+</div>`,
+        {
+          directory: "layout/",
+          extra: reactButton,
+          setup:
+            'const [pane, setPane] = useState<"master" | "detail">("master");\nconst [current, setCurrent] = useState("草稿");',
+          keywords: "详情 双栏 工作台 编辑 响应式",
+          hint: "宽容器并排显示列表与详情。窄容器一次只显示一侧，返回时保留原来的滚动位置。",
+        },
+      ),
+    ],
+  },
+  {
+    title: "页面区域",
+    description: "页头放主要操作，工具栏放常用命令，底栏放状态和批量操作。",
+    items: [
+      sample("page-header", "页头", "PageHeader", '<PageHeader title="知识库" description="管理笔记与文档" />', {
+        directory: "",
+        keywords: "页面标题 头部",
+      }),
+      sample(
+        "section",
+        "内容分组",
+        "Section",
+        `<Section title="同步" description="设置自动同步的时间。">
+  <p>每 15 分钟</p>
+</Section>`,
+        {
+          directory: "layout/",
+          keywords: "表单 分区 设置 FormSection",
+          hint: "用标题、说明和可选的操作组织一组内容。可以直接放进页面或表单。",
+        },
+      ),
+      sample(
+        "toolbar",
+        "工具栏",
+        "Toolbar",
+        `<Toolbar label="编辑工具" actions={[
+  { id: "pin", label: "置顶", pressed: pinned, onSelect: () => setPinned(!pinned) },
+]} more={[
+  { id: "reset", label: "清除置顶", disabled: !pinned, onSelect: () => setPinned(false) },
+]} />`,
+        {
+          directory: "layout/",
+          keywords: "快捷操作 编辑 键盘 导航",
+          hint: "Tab 进入工具栏，左右键切换操作。窄屏保留图标，次要操作放进更多菜单。",
+          extra: 'import { useState } from "react";',
+          setup: "const [pinned, setPinned] = useState(false);",
+        },
+      ),
+      sample(
+        "status-bar",
+        "状态栏",
+        "StatusBar",
+        `<StatusBar actions={<Button variant="outline" onClick={() => setCount(0)} disabled={!count}>取消选择</Button>}>
+  已选 {count} 项
+</StatusBar>`,
+        {
+          directory: "layout/",
+          keywords: "底部 固定操作 批量操作 footer",
+          hint: "左边播报状态，右边排列操作。由 PageLayout 的 footer 固定在底部。",
+          extra: `import { useState } from "react";
+import { Button } from "design-system/components/ui/button";`,
+          setup: "const [count, setCount] = useState(3);",
+        },
+      ),
+    ],
+  },
+  {
+    title: "内容排列",
+    description: "先限制内容宽度，再用线性排列或自适应网格组织同级内容。",
+    items: [
+      sample(
+        "container",
+        "内容容器",
+        "Container",
+        `<Container width="readable">
+  <p>让长文在宽屏下也保持舒适的行宽。</p>
+</Container>`,
+        {
+          directory: "layout/",
+          keywords: "容器 限宽 居中 页面边距",
+          hint: "阅读、常规和全宽三档。嵌套时可用 inset={false} 去掉重复的边距。",
+        },
+      ),
+      sample(
+        "stack",
+        "线性排列",
+        "Stack",
+        `<Stack>
+  <h3>发布范围</h3>
+  <Stack direction="row">
+    <Button variant="outline">仅自己</Button>
+    <Button>团队可见</Button>
+  </Stack>
+</Stack>`,
+        {
+          directory: "layout/",
+          keywords: "Flex 弹性布局 水平 垂直 Space 间距",
+          hint: "纵向组织内容，横向排列操作。横排空间不足会自动换行。",
+          extra: 'import { Button } from "design-system/components/ui/button";',
+        },
+      ),
+      sample(
+        "grid",
+        "自适应网格",
+        "Grid",
+        `<Grid columns={3} minColumnWidth="12rem">
+  {["文档", "素材", "草稿"].map(name => (
+    <div key={name} className="rounded-panel border p-inset">{name}</div>
+  ))}
+</Grid>`,
+        {
+          directory: "layout/",
+          keywords: "Grid 栅格 卡片 自动换行",
+          hint: "columns 是列数上限。列宽不足时自动减少列数，放进侧栏也能使用。",
+        },
+      ),
+      sample("separator", "分割线", "Separator", '<Separator orientation="horizontal" />', { keywords: "分隔线" }),
+      sample(
+        "aspect-ratio",
+        "宽高比",
+        "AspectRatio",
+        '<AspectRatio ratio={16 / 9} className="grid place-items-center bg-muted">16 ∶ 9</AspectRatio>',
+        { keywords: "比例 图片" },
+      ),
+      sample(
+        "direction",
+        "排版方向",
+        "DirectionProvider",
+        `<DirectionProvider dir="rtl">
+  <div dir="rtl">من اليمين إلى اليسار</div>
+</DirectionProvider>`,
+        { keywords: "从右到左 RTL LTR 文字" },
+      ),
+    ],
+  },
+  {
+    title: "折叠与滚动",
+    description: "按需展开次要信息，给长内容和可调整面板独立的滚动区域。",
+    items: [
+      sample(
+        "accordion",
+        "手风琴",
+        "Accordion, AccordionItem, AccordionTrigger, AccordionContent",
+        `<Accordion type="single" collapsible>
+  <AccordionItem value="sync">
+    <AccordionTrigger>如何同步？</AccordionTrigger>
+    <AccordionContent>保存后会自动同步。</AccordionContent>
+  </AccordionItem>
+</Accordion>`,
+        { keywords: "折叠面板 展开" },
+      ),
+      sample(
+        "collapsible",
+        "折叠区域",
+        "Collapsible, CollapsibleTrigger, CollapsibleContent",
+        `<Collapsible>
+  <CollapsibleTrigger>查看详情</CollapsibleTrigger>
+  <CollapsibleContent>最近编辑于今天</CollapsibleContent>
+</Collapsible>`,
+        { keywords: "折叠面板 展开" },
+      ),
+      sample(
+        "scroll-area",
+        "滚动区域",
+        "ScrollArea",
+        `<ScrollArea className="h-32">
+  {Array.from({ length: 12 }, (_, i) => <p key={i}>第 {i + 1} 篇</p>)}
+</ScrollArea>`,
+        { keywords: "滚动条" },
+      ),
+      sample(
+        "resizable",
+        "可调面板",
+        "ResizablePanelGroup, ResizablePanel, ResizableHandle",
+        `<ResizablePanelGroup orientation="horizontal" className="min-h-24">
+  <ResizablePanel>目录</ResizablePanel>
+  <ResizableHandle withHandle />
+  <ResizablePanel>内容</ResizablePanel>
+</ResizablePanelGroup>`,
+        {
+          keywords: "可调整 分栏 拖动 拉伸",
+          hint: "需要手动调节各区域宽度时使用。用鼠标拖动分隔条，或聚焦后按方向键调整。",
+        },
+      ),
+    ],
+  },
+];
+type LayoutSample = (typeof layoutSections)[number]["items"][number];
+
+const catalog = [
+  {
+    id: "general",
     title: "通用",
     items: [
-      sample("button", "按钮", "Button", '<Button type="button" variant="outline">保存草稿</Button>', {
-        keywords: "主操作 图标 禁用 加载 焦点",
-      }),
+      sample(
+        "button",
+        "按钮",
+        "Button",
+        `<Button
+  type="button"
+  loading={saving}
+  loadingText="保存中"
+  onClick={() => {
+    setSaving(true);
+    window.setTimeout(() => setSaving(false), 800);
+  }}
+>
+  保存更改
+</Button>`,
+        {
+          setup: "const [saving, setSaving] = useState(false);",
+          extra: react,
+          keywords: "主操作 图标 禁用 焦点 加载按钮 LoadingButton 等待 保存 提交 重试 操作",
+          hint: "用 loading 显示进度并阻止重复点击。默认保留按钮文字，也可以用 loadingText 指定加载时的文字。",
+        },
+      ),
       sample(
         "button-group",
         "按钮组",
@@ -60,115 +357,28 @@ export const groups = [
       sample("kbd", "快捷键", "Kbd, KbdGroup", "<KbdGroup><Kbd>Ctrl</Kbd><Kbd>K</Kbd></KbdGroup>", {
         keywords: "键盘 按键",
       }),
+      sample(
+        "appearance-scope",
+        "局部外观",
+        "AppearanceScope",
+        `<AppearanceScope appearance={resolveAppearance(defaultAppearance, "dark")}>
+  <div className="bg-background p-inset text-foreground">深色示例</div>
+</AppearanceScope>`,
+        {
+          directory: "",
+          extra: 'import { defaultAppearance, resolveAppearance } from "design-system/lib/appearance";',
+          keywords: "明暗 主题 容器",
+        },
+      ),
     ],
   },
   {
-    title: "表单",
-    items: [
-      sample("input", "输入框", "Input", '<Input aria-label="笔记标题" placeholder="输入标题" />', {
-        keywords: "单行 文本",
-      }),
-      sample("textarea", "多行文本", "Textarea", '<Textarea aria-label="摘要" placeholder="添加摘要" rows={3} />', {
-        keywords: "输入框 文本域",
-      }),
-      sample(
-        "input-group",
-        "组合输入框",
-        "InputGroup, InputGroupAddon, InputGroupInput",
-        `<InputGroup>
-  <InputGroupAddon>https://</InputGroupAddon>
-  <InputGroupInput aria-label="域名" placeholder="example.com" />
-</InputGroup>`,
-        { keywords: "前缀 后缀 搜索" },
-      ),
-      sample(
-        "field",
-        "表单字段",
-        "Field, FieldLabel, FieldDescription",
-        `<Field>
-  <FieldLabel htmlFor="note">标题</FieldLabel>
-  <Input id="note" required />
-  <FieldDescription>最多 24 个字</FieldDescription>
-</Field>`,
-        { extra: 'import { Input } from "design-system/components/ui/input";', keywords: "错误 提示 校验" },
-      ),
-      sample("label", "标签", "Label", "<Label><Switch /> 置顶笔记</Label>", {
-        extra: 'import { Switch } from "design-system/components/ui/switch";',
-        keywords: "标注 字段",
-      }),
-      sample("checkbox", "复选框", "Checkbox", '<Checkbox aria-label="包含附件" defaultChecked />', {
-        keywords: "多选 勾选",
-      }),
-      sample(
-        "radio-group",
-        "单选组",
-        "RadioGroup, RadioGroupItem",
-        `<RadioGroup defaultValue="private" aria-label="可见范围">
-  <label><RadioGroupItem value="private" /> 仅自己</label>
-  <label><RadioGroupItem value="team" /> 团队</label>
-</RadioGroup>`,
-        { keywords: "单选框" },
-      ),
-      sample("switch", "开关", "Switch", '<Switch aria-label="自动保存" defaultChecked />'),
-      sample("slider", "滑块", "Slider", '<Slider aria-label="缩放" defaultValue={[80]} max={150} step={5} />', {
-        keywords: "滑动条 范围",
-      }),
-      sample(
-        "select",
-        "选择器",
-        "Select, SelectTrigger, SelectValue, SelectContent, SelectItem",
-        `<Select defaultValue="time">
-  <SelectTrigger aria-label="排序"><SelectValue /></SelectTrigger>
-  <SelectContent>
-    <SelectItem value="time">最近更新</SelectItem>
-    <SelectItem value="title">标题顺序</SelectItem>
-  </SelectContent>
-</Select>`,
-        { keywords: "下拉 单选" },
-      ),
-      sample(
-        "native-select",
-        "原生选择器",
-        "NativeSelect, NativeSelectOption",
-        `<NativeSelect aria-label="语言">
-  <NativeSelectOption value="zh">简体中文</NativeSelectOption>
-  <NativeSelectOption value="en">English</NativeSelectOption>
-</NativeSelect>`,
-        { keywords: "下拉" },
-      ),
-      sample(
-        "combobox",
-        "可搜索选择器",
-        "Combobox, ComboboxInput, ComboboxContent, ComboboxList, ComboboxItem, ComboboxEmpty",
-        `<Combobox items={["笔记", "素材", "灵感"]}>
-  <ComboboxInput aria-label="搜索分类" />
-  <ComboboxContent>
-    <ComboboxEmpty>没有匹配分类</ComboboxEmpty>
-    <ComboboxList>
-      {(item: string) => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
-    </ComboboxList>
-  </ComboboxContent>
-</Combobox>`,
-        { keywords: "联想 下拉 自动补全" },
-      ),
-      sample(
-        "input-otp",
-        "验证码",
-        "InputOTP, InputOTPGroup, InputOTPSlot",
-        `<InputOTP aria-label="四位验证码" maxLength={4}>
-  <InputOTPGroup>
-    {[0, 1, 2, 3].map(i => <InputOTPSlot key={i} index={i} />)}
-  </InputOTPGroup>
-</InputOTP>`,
-        { keywords: "口令 输入框" },
-      ),
-      sample("calendar", "日历", "Calendar", '<Calendar mode="single" locale={zhCN} />', {
-        extra: 'import { zhCN } from "react-day-picker/locale";',
-        keywords: "时间 日期 选择器",
-      }),
-    ],
+    id: "layout",
+    title: "布局",
+    items: layoutSections.flatMap<LayoutSample>((section) => section.items),
   },
   {
+    id: "navigation",
     title: "导航",
     items: [
       sample(
@@ -262,11 +472,307 @@ export const groups = [
     ],
   },
   {
+    id: "entry",
+    title: "数据录入",
+    items: [
+      sample(
+        "form",
+        "编辑表单",
+        "Form",
+        `<Form label="修改标题" status={title === saved ? "已保存" : "有未保存的修改"}
+  onSubmit={() => setSaved(title)} submitDisabled={!title.trim() || saved === title}
+  onCancel={() => setTitle(saved)}>
+  <label>标题<Input value={title} onChange={e => setTitle(e.target.value)} /></label>
+</Form>`,
+        {
+          directory: "",
+          keywords: "校验 保存 提交 表单操作 FormActions",
+          hint: "表单正文独立滚动，底部显示状态与操作。支持 Ctrl / ⌘ + Enter 提交，短表单可开启 submitOnEnter。",
+          extra: `import { useState } from "react";
+import { Input } from "design-system/components/ui/input";`,
+          setup: `const [saved, setSaved] = useState("项目笔记");
+const [title, setTitle] = useState(saved);`,
+        },
+      ),
+      sample("input", "输入框", "Input", '<Input aria-label="笔记标题" placeholder="输入标题" />', {
+        keywords: "单行 文本",
+      }),
+      sample(
+        "search-input",
+        "搜索框",
+        "SearchInput",
+        '<SearchInput label="搜索项目" value={query} onChange={setQuery} />',
+        {
+          directory: "",
+          extra: react,
+          setup: 'const [query, setQuery] = useState("");',
+          keywords: "查找 搜索 筛选 清空",
+          hint: "按 Esc 或点击清除按钮清空输入，焦点留在搜索框中。",
+        },
+      ),
+      sample(
+        "segmented-control",
+        "分段选择",
+        "SegmentedControl",
+        `<SegmentedControl
+  label="阅读状态"
+  size="sm"
+  options={{ all: "全部", read: "已读" }}
+  value={value}
+  onChange={setValue}
+/>`,
+        {
+          directory: "",
+          extra: react,
+          setup: 'const [value, setValue] = useState<"all" | "read">("all");',
+          keywords: "单选 分段器 选项切换 紧凑 PreviewChoices",
+          hint: '用方向键在互斥选项间切换。工具栏可以用 size="sm" 缩小间距，空间不足时选项会换行。',
+        },
+      ),
+      sample(
+        "inline-edit",
+        "行内编辑",
+        "InlineEdit",
+        `<InlineEdit label="名称" value={name} onSave={setName}
+  validate={next => next ? undefined : "请填写名称"} />`,
+        {
+          directory: "",
+          keywords: "重命名 编辑 单行",
+          hint: "Enter 保存，Esc 撤销。校验不通过或异步保存失败时保留输入。",
+          extra: 'import { useState } from "react";',
+          setup: 'const [name, setName] = useState("项目手册");',
+        },
+      ),
+      sample("textarea", "多行文本", "Textarea", '<Textarea aria-label="摘要" placeholder="添加摘要" rows={3} />', {
+        keywords: "输入框 文本域",
+      }),
+      sample(
+        "number-input",
+        "数字输入",
+        "NumberInput",
+        '<NumberInput label="份数" min={1} max={10} value={count} onValueChange={setCount} />',
+        {
+          directory: "",
+          keywords: "数值 步进器 加减 数量",
+          hint: "支持按钮步进、键盘输入和范围约束。清空时值为 null，便于区分空值和零。",
+          extra: 'import { useState } from "react";',
+          setup: "const [count, setCount] = useState<number | null>(3);",
+        },
+      ),
+      sample(
+        "input-group",
+        "组合输入框",
+        "InputGroup, InputGroupAddon, InputGroupInput",
+        `<InputGroup>
+  <InputGroupAddon>https://</InputGroupAddon>
+  <InputGroupInput aria-label="域名" placeholder="example.com" />
+</InputGroup>`,
+        { keywords: "前缀 后缀 搜索" },
+      ),
+      sample(
+        "field",
+        "表单字段",
+        "Field, FieldLabel, FieldDescription",
+        `<Field>
+  <FieldLabel htmlFor="note">标题</FieldLabel>
+  <Input id="note" required />
+  <FieldDescription>最多 24 个字</FieldDescription>
+</Field>`,
+        { extra: 'import { Input } from "design-system/components/ui/input";', keywords: "错误 提示 校验" },
+      ),
+      sample("label", "标签", "Label", "<Label><Switch /> 置顶笔记</Label>", {
+        extra: 'import { Switch } from "design-system/components/ui/switch";',
+        keywords: "标注 字段",
+      }),
+      sample("checkbox", "复选框", "Checkbox", '<Checkbox aria-label="包含附件" defaultChecked />', {
+        keywords: "多选 勾选",
+      }),
+      sample(
+        "radio-group",
+        "单选组",
+        "RadioGroup, RadioGroupItem",
+        `<RadioGroup defaultValue="private" aria-label="可见范围">
+  <label><RadioGroupItem value="private" /> 仅自己</label>
+  <label><RadioGroupItem value="team" /> 团队</label>
+</RadioGroup>`,
+        { keywords: "单选框" },
+      ),
+      sample("switch", "开关", "Switch", '<Switch aria-label="自动保存" defaultChecked />'),
+      sample("slider", "滑块", "Slider", '<Slider aria-label="缩放" defaultValue={[80]} max={150} step={5} />', {
+        keywords: "滑动条 范围",
+      }),
+      sample(
+        "select",
+        "选择器",
+        "Select, SelectTrigger, SelectValue, SelectContent, SelectItem",
+        `<Select defaultValue="time">
+  <SelectTrigger aria-label="排序"><SelectValue /></SelectTrigger>
+  <SelectContent>
+    <SelectItem value="time">最近更新</SelectItem>
+    <SelectItem value="title">标题顺序</SelectItem>
+  </SelectContent>
+</Select>`,
+        { keywords: "下拉 单选" },
+      ),
+      sample(
+        "native-select",
+        "原生选择器",
+        "NativeSelect, NativeSelectOption",
+        `<NativeSelect aria-label="语言">
+  <NativeSelectOption value="zh">简体中文</NativeSelectOption>
+  <NativeSelectOption value="en">English</NativeSelectOption>
+</NativeSelect>`,
+        { keywords: "下拉" },
+      ),
+      sample(
+        "combobox",
+        "可搜索选择器",
+        "Combobox, ComboboxInput, ComboboxContent, ComboboxList, ComboboxItem, ComboboxEmpty",
+        `<Combobox items={["笔记", "素材", "灵感"]}>
+  <ComboboxInput aria-label="搜索分类" />
+  <ComboboxContent>
+    <ComboboxEmpty>没有匹配分类</ComboboxEmpty>
+    <ComboboxList>
+      {(item: string) => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
+    </ComboboxList>
+  </ComboboxContent>
+</Combobox>`,
+        { keywords: "联想 下拉 自动补全" },
+      ),
+      sample(
+        "input-otp",
+        "验证码",
+        "InputOTP, InputOTPGroup, InputOTPSlot",
+        `<InputOTP aria-label="四位验证码" maxLength={4}>
+  <InputOTPGroup>
+    {[0, 1, 2, 3].map(i => <InputOTPSlot key={i} index={i} />)}
+  </InputOTPGroup>
+</InputOTP>`,
+        { keywords: "口令 输入框" },
+      ),
+      sample(
+        "multi-select",
+        "多选框",
+        "MultiSelect",
+        `<MultiSelect label="文档标签" options={[
+  { value: "design", label: "设计" },
+  { value: "research", label: "调研" },
+  { value: "product", label: "产品" },
+]} value={tags} onChange={setTags} />`,
+        {
+          directory: "",
+          keywords: "多项 搜索 标签",
+          hint: "按显示名称搜索，返回稳定的选项值。键盘可逐项移除已选标签。",
+          extra: 'import { useState } from "react";',
+          setup: 'const [tags, setTags] = useState(["design"]);',
+        },
+      ),
+      sample("calendar", "日历", "Calendar", '<Calendar mode="single" locale={zhCN} />', {
+        extra: 'import { zhCN } from "react-day-picker/locale";',
+        keywords: "时间 日期 选择器",
+      }),
+      sample(
+        "date-picker",
+        "日期选择",
+        "DatePicker",
+        '<DatePicker label="截止日期" value={date} onChange={setDate} />',
+        {
+          directory: "",
+          keywords: "日期 日历 弹出选择",
+          hint: "以设备本地日期选取单日。再次点击选中的日期可清空。",
+          extra: 'import { useState } from "react";',
+          setup: "const [date, setDate] = useState<Date>();",
+        },
+      ),
+      sample(
+        "time-picker",
+        "时段选择",
+        "TimePicker",
+        `<TimePicker label="提醒时间" value={time} onChange={setTime}
+  min="08:00" max="18:00" minuteStep={15} />`,
+        {
+          directory: "",
+          keywords: "时间 时分 预约 提醒",
+          hint: "按固定间隔提供可选时段，值为 24 小时制 HH:mm。需要任意时间时使用 Input 的 time 类型。",
+          extra: 'import { useState } from "react";',
+          setup: 'const [time, setTime] = useState("09:00");',
+        },
+      ),
+      sample(
+        "tree-select",
+        "树形选择",
+        "TreeSelect",
+        '<TreeSelect label="目标目录" nodes={nodes} value={folder} onChange={setFolder} />',
+        {
+          directory: "",
+          keywords: "目录 文件夹 层级 单选",
+          hint: "适合嵌套分类或目录。打开时展开当前路径，选中后关闭并回到触发器。",
+          extra: 'import { useState } from "react";',
+          setup: `const [folder, setFolder] = useState("design");
+const nodes = [
+  { id: "project", label: "项目资料", children: [
+    { id: "design", label: "设计" },
+    { id: "research", label: "调研" },
+  ] },
+  { id: "personal", label: "个人文档" },
+];`,
+        },
+      ),
+      sample(
+        "file-upload",
+        "文件上传",
+        "FileUpload",
+        `<div>
+  <FileUpload multiple accept=".txt,.md,.png" maxSize={5 * 1024 * 1024} onFiles={setFiles} />
+  <output>已选 {files.length} 个文件</output>
+</div>`,
+        {
+          directory: "",
+          keywords: "Upload Dropzone 拖拽 拖放 选择文件",
+          hint: "选择和拖放使用同一套校验。组件只返回本地 File 对象，上传请求和存储由调用方处理。",
+          extra: 'import { useState } from "react";',
+          setup: "const [files, setFiles] = useState<File[]>([]);",
+        },
+      ),
+      sample(
+        "settings-row",
+        "设置项",
+        "SettingsRow",
+        `<SettingsRow title="自动同步" description="保存时同步笔记内容">
+  {(control) => <Switch {...control} checked={enabled} onCheckedChange={setEnabled} />}
+</SettingsRow>`,
+        {
+          directory: "",
+          extra: react + '\nimport { Switch } from "design-system/components/ui/switch";',
+          setup: "const [enabled, setEnabled] = useState(true);",
+          keywords: "设置项 开关 表单 偏好",
+          hint: "通过参数将标题和说明关联到右侧的开关、输入框或选择器。依赖项不可用时说明启用条件。",
+        },
+      ),
+    ],
+  },
+  {
+    id: "display",
     title: "数据展示",
     items: [
       sample("avatar", "头像", "Avatar, AvatarFallback", "<Avatar><AvatarFallback>林</AvatarFallback></Avatar>", {
         keywords: "用户 群组",
       }),
+      sample(
+        "descriptions",
+        "属性清单",
+        "Descriptions",
+        `<Descriptions items={[
+  { label: "所有者", value: "林夏" },
+  { label: "可见范围", value: "项目成员" },
+  { label: "说明", value: "记录每周设计进展。", full: true },
+]} />`,
+        {
+          directory: "",
+          keywords: "详情 属性 元数据 描述列表 键值对",
+          hint: "适合只读信息。正文使用自适应多列，侧栏可以用 rows 对齐名称和值。",
+        },
+      ),
       sample(
         "item",
         "列表项",
@@ -305,6 +811,101 @@ export const groups = [
 </Table>`,
       ),
       sample(
+        "collection-toolbar",
+        "筛选工具栏",
+        "CollectionToolbar",
+        `<CollectionToolbar aria-label="筛选项目"
+  search={<SearchInput label="搜索项目" value={query} onChange={setQuery} />}
+  actions={<Button variant="outline" onClick={() => setQuery("")}>清空</Button>}>
+  <span>{query ? "筛选中" : "全部"}</span>
+</CollectionToolbar>`,
+        {
+          directory: "collection/",
+          extra: reactButton + '\nimport { SearchInput } from "design-system/components/search-input";',
+          setup: 'const [query, setQuery] = useState("");',
+          keywords: "FilterBar 筛选栏 工具条 搜索 过滤 列表",
+          hint: "将搜索、筛选和视图操作放在一起。可用宽度不足时，搜索框单独占一行。",
+        },
+      ),
+      sample(
+        "data-table",
+        "数据表格",
+        "DataTable, type TableSort",
+        `<DataTable label="项目" rows={ordered} rowKey={row => row.id}
+  sort={sort} onSortChange={setSort}
+  selection={selection} rowLabel={row => row.name}
+  columns={[
+    { id: "name", title: "名称", cell: row => row.name },
+    { id: "count", title: "篇数", align: "end", sortable: true, cell: row => row.count },
+  ]} />`,
+        {
+          directory: "collection/",
+          extra: react + "\n" + selectionImport,
+          setup:
+            selectionSetup +
+            `
+const [sort, setSort] = useState<TableSort>({ column: "count", direction: "ascending" });
+const direction = sort.direction === "ascending" ? 1 : -1;
+const ordered = [...rows].sort((a, b) => (a.count - b.count) * direction);`,
+          keywords: "排序 选择 数据表 批量 列 行 多选 useSelection",
+          hint: "点击列名排序。表头复选框只选择当前结果，排序和数据来源由调用页面控制。",
+        },
+      ),
+      sample(
+        "selection-list",
+        "选择列表",
+        "SelectionList",
+        `<SelectionList label="项目" rows={rows} rowKey={row => row.id}
+  selection={selection} rowLabel={row => row.name}
+  renderItem={row => <span>{row.name} · {row.count} 篇</span>} />`,
+        {
+          directory: "collection/",
+          extra: selectionImport,
+          setup: selectionSetup,
+          keywords: "多选 批量 列表项 行操作 useSelection",
+          hint: "勾选、打开条目和次要操作各有独立焦点。切换到表格时可以沿用同一份选择状态。",
+        },
+      ),
+      sample(
+        "tree",
+        "树形目录",
+        "Tree",
+        '<Tree label="目标目录" nodes={nodes} value={folder} onChange={setFolder} />',
+        {
+          directory: "collection/",
+          keywords: "目录树 树形控件 层级 文件夹",
+          hint: "上下键移动，左右键展开或收起，Enter 或空格选中。每个节点需要全树唯一的 id。",
+          extra: 'import { useState } from "react";',
+          setup: `const [folder, setFolder] = useState("design");
+const nodes = [
+  { id: "project", label: "项目资料", children: [
+    { id: "design", label: "设计" },
+    { id: "research", label: "调研" },
+  ] },
+  { id: "personal", label: "个人文档" },
+];`,
+        },
+      ),
+      sample(
+        "virtual-list",
+        "虚拟列表",
+        "VirtualList",
+        `<VirtualList label="文档记录" rows={rows} rowKey={id => id} itemHeight={44}
+  renderItem={id => <div className="flex h-full items-center border-b">文档 {id}</div>} />`,
+        {
+          directory: "collection/",
+          keywords: "长列表 大数据 滚动 虚拟化",
+          hint: "仅渲染视口附近的行，适合大量等高记录。itemHeight 以像素为单位，包含行间隔和分隔线。",
+          setup: "const rows = Array.from({ length: 10000 }, (_, i) => i + 1);",
+        },
+      ),
+      sample("file-preview", "文件预览", "FilePreview", "<FilePreview file={file} />", {
+        directory: "",
+        keywords: "文件内容 图片 文本 附件",
+        hint: "支持本地位图和纯文本预览，文本最多展示前 64 KB。其他格式保留文件名和大小。",
+        setup: 'const file = new File(["整理项目文件，更新文档目录。"], "项目手册.txt", { type: "text/plain" });',
+      }),
+      sample(
         "chart",
         "图表",
         "ChartContainer, ChartTooltip, ChartTooltipContent",
@@ -331,9 +932,14 @@ export const groups = [
 </Carousel>`,
         { keywords: "走马灯 幻灯片" },
       ),
+      sample("markdown", "文档正文", "Markdown", '<Markdown content="**松林湖环线** · 从北岸码头出发" />', {
+        directory: "",
+        keywords: "文档 消息 正文 富文本",
+      }),
     ],
   },
   {
+    id: "feedback",
     title: "反馈",
     items: [
       sample(
@@ -348,20 +954,63 @@ export const groups = [
       ),
       sample("progress", "进度条", "Progress", '<Progress aria-label="导入进度" value={65} />', { keywords: "加载" }),
       sample("spinner", "加载指示器", "Spinner", '<Spinner aria-label="正在保存" />', { keywords: "等待 旋转" }),
+      sample(
+        "loading-overlay",
+        "局部加载",
+        "LoadingOverlay",
+        `<LoadingOverlay loading={loading} label="正在同步">
+  <div className="p-inset">最近更新的文档</div>
+</LoadingOverlay>`,
+        {
+          directory: "",
+          keywords: "遮罩 遮挡 加载内容",
+          hint: "需要暂时阻止操作时使用。加载期间保留内部状态，键盘和鼠标都无法操作被覆盖的控件。",
+          extra: 'import { useState } from "react";',
+          setup: "const [loading] = useState(false);",
+        },
+      ),
       sample("skeleton", "骨架屏", "Skeleton", '<Skeleton className="h-5 w-40" aria-label="正在加载标题" />', {
         keywords: "占位 加载",
       }),
       sample(
         "empty",
         "空状态",
-        "Empty, EmptyHeader, EmptyTitle, EmptyDescription",
-        `<Empty>
-  <EmptyHeader>
-    <EmptyTitle>还没有笔记</EmptyTitle>
-    <EmptyDescription>新建第一篇笔记，记录你的灵感。</EmptyDescription>
-  </EmptyHeader>
-</Empty>`,
-        { keywords: "缺省 无结果" },
+        "Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent",
+        `custom ? (
+  <Empty>
+    <EmptyHeader>
+      <EmptyTitle>还没有笔记</EmptyTitle>
+      <EmptyDescription>添加一篇笔记，记录你的灵感。</EmptyDescription>
+    </EmptyHeader>
+    <EmptyContent>{action}</EmptyContent>
+  </Empty>
+) : (
+  <Empty title="还没有笔记" description="添加一篇笔记，记录你的灵感。" action={action} />
+)`,
+        {
+          extra: reactButton,
+          setup: `const [custom, setCustom] = useState(false);
+const action = (
+  <Button onClick={() => setCustom(!custom)}>{custom ? "默认布局" : "自定义布局"}</Button>
+);`,
+          keywords:
+            "空状态容器 EmptyState EmptyHeader EmptyMedia EmptyTitle EmptyDescription EmptyContent 空白 无结果 无匹配 缺省 错误 加载失败 操作结果 Result 成功",
+          hint: "常用布局直接传入 title、description、icon 和 action。需要调整图文顺序或操作区时，用 EmptyHeader、EmptyContent 等子组件自由排版。",
+        },
+      ),
+      sample(
+        "error-boundary",
+        "错误边界",
+        "ErrorBoundary",
+        `<ErrorBoundary resetKey={id}>
+  <div>文档 {id}</div>
+</ErrorBoundary>`,
+        {
+          directory: "",
+          keywords: "异常 兜底 错误 隔离 重试",
+          hint: "局部渲染异常时提供重试，也能随 resetKey 改变恢复。请求失败和表单校验由业务单独处理。",
+          setup: 'const id = "A-12";',
+        },
       ),
       sample(
         "sonner",
@@ -376,6 +1025,7 @@ export const groups = [
     ],
   },
   {
+    id: "overlays",
     title: "浮层",
     items: [
       sample(
@@ -390,6 +1040,45 @@ export const groups = [
   </DialogContent>
 </Dialog>`,
         { keywords: "弹窗 模态 表单" },
+      ),
+      sample(
+        "form-dialog",
+        "表单弹窗",
+        "FormDialog",
+        `<>
+  <Button onClick={() => setOpen(true)}>新建项目</Button>
+  <FormDialog open={open} title="新建项目" onRequestClose={() => setOpen(false)}
+    submitDisabled={!name.trim()} onSubmit={() => { setSaved(name); setOpen(false); }}>
+    <Input aria-label="项目名称" value={name} onChange={e => setName(e.target.value)} />
+  </FormDialog>
+  <output>{saved}</output>
+</>`,
+        {
+          directory: "",
+          extra: reactButton + '\nimport { Input } from "design-system/components/ui/input";',
+          setup:
+            'const [open, setOpen] = useState(false);\nconst [name, setName] = useState("");\nconst [saved, setSaved] = useState("");',
+          keywords: "弹出 对话框 编辑 新建 保存 表单",
+          hint: "固定标题和操作栏，字段区域独立滚动。所有关闭入口共用一个判断，提交期间禁止关闭。",
+        },
+      ),
+      sample(
+        "confirm-dialog",
+        "确认弹窗",
+        "ConfirmDialog",
+        `<>
+  <Button onClick={() => setOpen(true)} disabled={removed}>{removed ? "已移除" : "移除项目"}</Button>
+  <ConfirmDialog open={open} title="移除项目？" description="将从当前列表移除该项目。"
+    destructive confirmLabel="移除" onCancel={() => setOpen(false)}
+    onConfirm={() => { setRemoved(true); setOpen(false); }} />
+</>`,
+        {
+          directory: "",
+          extra: reactButton,
+          setup: "const [open, setOpen] = useState(false);\nconst [removed, setRemoved] = useState(false);",
+          keywords: "确认 删除 危险 操作 放弃",
+          hint: "写明对象、数量和后果。打开时先聚焦取消按钮，降低误操作风险。",
+        },
       ),
       sample(
         "alert-dialog",
@@ -427,6 +1116,21 @@ export const groups = [
   </Tooltip>
 </TooltipProvider>`,
         { keywords: "悬停 气泡 工具提示" },
+      ),
+      sample(
+        "action-menu",
+        "操作菜单",
+        "ActionMenu",
+        `<ActionMenu label="文档操作" actions={[
+  { id: "star", label: starred ? "取消收藏" : "收藏", onSelect: () => setStarred(!starred) },
+]} />`,
+        {
+          directory: "",
+          keywords: "更多操作 菜单 行操作",
+          hint: "适合行、卡片和工具栏。危险操作自动分隔，删除确认由调用方决定。",
+          extra: 'import { useState } from "react";',
+          setup: "const [starred, setStarred] = useState(false);",
+        },
       ),
       sample(
         "dropdown-menu",
@@ -488,113 +1192,34 @@ export const groups = [
       ),
     ],
   },
-  {
-    title: "布局",
-    items: [
-      sample("separator", "分割线", "Separator", '<Separator orientation="horizontal" />', { keywords: "分隔线" }),
-      sample(
-        "aspect-ratio",
-        "宽高比",
-        "AspectRatio",
-        '<AspectRatio ratio={16 / 9} className="grid place-items-center bg-muted">16 ∶ 9</AspectRatio>',
-        { keywords: "比例 图片" },
-      ),
-      sample(
-        "accordion",
-        "手风琴",
-        "Accordion, AccordionItem, AccordionTrigger, AccordionContent",
-        `<Accordion type="single" collapsible>
-  <AccordionItem value="sync">
-    <AccordionTrigger>如何同步？</AccordionTrigger>
-    <AccordionContent>保存后会自动同步。</AccordionContent>
-  </AccordionItem>
-</Accordion>`,
-        { keywords: "折叠面板 展开" },
-      ),
-      sample(
-        "collapsible",
-        "折叠区域",
-        "Collapsible, CollapsibleTrigger, CollapsibleContent",
-        `<Collapsible>
-  <CollapsibleTrigger>查看详情</CollapsibleTrigger>
-  <CollapsibleContent>最近编辑于今天</CollapsibleContent>
-</Collapsible>`,
-        { keywords: "折叠面板 展开" },
-      ),
-      sample(
-        "scroll-area",
-        "滚动区域",
-        "ScrollArea",
-        `<ScrollArea className="h-32">
-  {Array.from({ length: 12 }, (_, i) => <p key={i}>第 {i + 1} 篇</p>)}
-</ScrollArea>`,
-        { keywords: "滚动条" },
-      ),
-      sample(
-        "resizable",
-        "可调面板",
-        "ResizablePanelGroup, ResizablePanel, ResizableHandle",
-        `<ResizablePanelGroup orientation="horizontal" className="min-h-24">
-  <ResizablePanel>目录</ResizablePanel>
-  <ResizableHandle withHandle />
-  <ResizablePanel>内容</ResizablePanel>
-</ResizablePanelGroup>`,
-        { keywords: "可调整 分栏 拖动 拉伸" },
-      ),
-      sample(
-        "direction",
-        "排版方向",
-        "DirectionProvider",
-        `<DirectionProvider dir="rtl">
-  <div dir="rtl">من اليمين إلى اليسار</div>
-</DirectionProvider>`,
-        { keywords: "从右到左 RTL LTR 文字" },
-      ),
-    ],
-  },
-  {
-    title: "工作台",
-    items: [
-      sample("page-header", "页头", "PageHeader", '<PageHeader title="知识库" description="管理笔记与文档" />', {
-        workbench: true,
-        keywords: "页面标题 头部",
-      }),
-      sample("markdown", "文档正文", "Markdown", '<Markdown content="**松林湖环线** · 从北岸码头出发" />', {
-        workbench: true,
-        keywords: "文档 消息 正文 富文本",
-      }),
-      sample(
-        "appearance-scope",
-        "局部外观",
-        "AppearanceScope",
-        `<AppearanceScope appearance={resolveAppearance(defaultAppearance, "dark")}>
-  <div className="bg-background p-inset text-foreground">深色示例</div>
-</AppearanceScope>`,
-        {
-          workbench: true,
-          extra: 'import { defaultAppearance, resolveAppearance } from "design-system/lib/appearance";',
-          keywords: "明暗 主题 容器",
-        },
-      ),
-    ],
-  },
 ];
 
-export type Sample = (typeof groups)[number]["items"][number];
+export type Sample = (typeof catalog)[number]["items"][number];
+export const groups: { id: string; title: string; items: Sample[] }[] = catalog;
 export const samples = groups.flatMap<Sample>((group) => group.items);
-export type GalleryItem = Sample | Study;
-export type GalleryGroup = { title: string; items: GalleryItem[] };
+
+const previousIds = new Map<string, Sample["id"]>([
+  ["loading-button", "button"],
+  ["empty-state", "empty"],
+  ["preview-choices", "segmented-control"],
+]);
+
+export function findSample(id: string | null) {
+  if (!id) return undefined;
+  const current = previousIds.get(id) ?? id;
+  return samples.find((sample) => sample.id === current);
+}
 
 const normalize = (value: string) => value.toLowerCase().replace(/[\s_-]/g, "");
 
-export function filterSamples(groupTitle: string, query: string, catalog: GalleryGroup[] = groups) {
+export function filterSamples(groupTitle: string, query: string) {
   const words = query.trim().split(/\s+/).map(normalize);
-  return catalog
+  return groups
     .filter((group) => !groupTitle || group.title === groupTitle)
     .map(({ title, items }) => ({
       title,
       items: items.filter((item) => {
-        const keywords = "path" in item ? "design-system/components/" + item.path + " " + item.keywords : item.hint;
+        const keywords = "design-system/components/" + item.path + " " + item.keywords;
         const text = normalize([title, item.title, item.name, keywords].join(" "));
         return words.every((word) => text.includes(word));
       }),

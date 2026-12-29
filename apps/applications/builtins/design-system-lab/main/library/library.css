@@ -36,13 +36,7 @@
     @apply grid-cols-2;
     gap: clamp(16px, 2.5cqi, 24px);
   }
-  [data-collection="compositions"] .library-grid[data-view="gallery"] {
-    row-gap: 16px;
-  }
-  .library-grid[data-view="gallery"] [data-study] {
-    gap: 7px;
-  }
-  .library-grid[data-view="gallery"] [data-component="filter-bar"] {
+  .library-grid[data-view="gallery"] [data-component="collection-toolbar"] {
     grid-column: 1 / -1;
   }
   .library-stage {
@@ -56,10 +50,6 @@
   .library-grid[data-view="gallery"] .library-stage {
     @apply transition-colors duration-(--motion-fast);
     min-height: clamp(112px, calc((100cqh - 264px - var(--lab-drag)) / 3), 174px);
-  }
-  .library-grid[data-view="gallery"] [data-study] .library-stage {
-    min-height: clamp(86px, calc((100cqh - 292px - var(--lab-drag)) / 4), 140px);
-    padding-block: 10px;
   }
   .library-grid[data-view="gallery"] .library-example:is(:hover, :focus-within) .library-stage {
     border-color: var(--primary-border);
@@ -87,7 +77,7 @@
   .library-grid[data-view="gallery"] .library-stage > * {
     z-index: 1;
   }
-  .library-grid[data-view="gallery"] .library-example:not([data-component="filter-bar"]) .library-stage > * {
+  .library-grid[data-view="gallery"] .library-example:not([data-component="collection-toolbar"]) .library-stage > * {
     max-width: min(100%, 23rem);
   }
   .library-grid[data-view="list"] .library-example {
@@ -150,7 +140,19 @@
   .library-grid[data-view="detail"] [data-component="button"] .library-stage {
     @apply border-0 bg-transparent p-0;
   }
-  .library-grid[data-view="detail"] :is([data-component="button"], [data-component="filter-bar"]) .library-stage > * {
+  .library-grid[data-view="detail"]
+    :is(
+      [data-component="button"],
+      [data-component="collection-toolbar"],
+      [data-component="split-view"],
+      [data-component="container"],
+      [data-component="grid"],
+      [data-component="settings-page"],
+      [data-component="page-layout"],
+      [data-component="collection-page"]
+    )
+    .library-stage
+    > * {
     max-width: 100%;
   }
   /* Preserve the input state and chart width when switching to code. */
@@ -206,7 +208,7 @@
   }
 }
 @container lab (max-width: 800px) {
-  .library-grid[data-view="list"] [data-component="filter-bar"] .library-stage {
+  .library-grid[data-view="list"] [data-component="collection-toolbar"] .library-stage {
     grid-column: 1 / -1;
     grid-row: 2;
   }
@@ -228,9 +230,6 @@
   }
   .library-grid[data-view="gallery"] .library-stage {
     min-height: 124px;
-  }
-  .library-grid[data-view="gallery"] [data-study] .library-stage {
-    min-height: 96px;
   }
   .library-grid[data-view="list"] .library-example {
     grid-template-columns: 1fr auto;
@@ -275,7 +274,7 @@
     font-size: 13px;
   }
   .library-search:has(button) input {
-    padding-right: 32px;
+    padding-right: var(--touch-target);
   }
   .library-path {
     gap: 6px;
@@ -289,7 +288,7 @@
   .library-search input:placeholder-shown {
     padding-inline: 28px 3px;
   }
-  .library-search > svg {
+  .library-search [data-slot="search-input"] > svg {
     left: 8px;
   }
   .library-source {

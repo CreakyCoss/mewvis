@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
+import { SegmentedControl } from "design-system/components/segmented-control";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "design-system/components/ui/accordion";
 import { AspectRatio } from "design-system/components/ui/aspect-ratio";
 import { Button } from "design-system/components/ui/button";
@@ -8,7 +9,7 @@ import { DirectionProvider, useDirection } from "design-system/components/ui/dir
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "design-system/components/ui/resizable";
 import { ScrollArea } from "design-system/components/ui/scroll-area";
 import { Separator } from "design-system/components/ui/separator";
-import { CoverArt, PreviewChoices } from "design-system/preview";
+import { CoverArt } from "design-system/preview";
 
 function Order() {
   const dir = useDirection();
@@ -27,7 +28,13 @@ function Direction() {
   const [dir, setDir] = useState<"ltr" | "rtl">("ltr");
   return (
     <div className="grid w-full gap-3">
-      <PreviewChoices label="排列方向" options={{ ltr: "从左到右", rtl: "从右到左" }} value={dir} onChange={setDir} />
+      <SegmentedControl
+        size="sm"
+        label="排列方向"
+        options={{ ltr: "从左到右", rtl: "从右到左" }}
+        value={dir}
+        onChange={setDir}
+      />
       <DirectionProvider dir={dir}>
         <Order />
       </DirectionProvider>
@@ -40,7 +47,8 @@ function Frame() {
   const [ratio, setRatio] = useState<keyof typeof ratios>("16:9");
   return (
     <div className="grid w-full max-w-60 gap-3">
-      <PreviewChoices
+      <SegmentedControl
+        size="sm"
         label="封面比例"
         options={{ "16:9": "16:9", "4:3": "4:3", "1:1": "1:1" }}
         value={ratio}

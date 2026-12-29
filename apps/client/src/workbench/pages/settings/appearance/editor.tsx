@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { Check, LoaderCircle, Monitor, Moon, RotateCcw, Sun } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "design-system/components/page-header";
+import { SegmentedControl } from "design-system/components/segmented-control";
 import { Button } from "design-system/components/ui/button";
 import {
   defaultAppearance,
@@ -11,7 +12,7 @@ import {
   type AppearanceSettings,
 } from "design-system/lib/appearance";
 import { cn } from "design-system/lib/utils";
-import { AppearanceAdjustments, PreviewChoices, useNotebookPreview } from "design-system/preview";
+import { AppearanceAdjustments, useNotebookPreview } from "design-system/preview";
 import { refreshAppearance, saveAppearance, useAppearanceStore } from "@/workbench/appearance/store";
 import { LivePreview } from "./live-preview";
 
@@ -151,7 +152,8 @@ export default function AppearanceEditor() {
         }
       />
       <div className="shrink-0 border-b px-4 py-2 @[768px]/appearance:hidden">
-        <PreviewChoices
+        <SegmentedControl
+          size="sm"
           label="外观页面"
           options={{ adjust: "样式设置", preview: "实时预览" }}
           value={tab}
@@ -168,7 +170,8 @@ export default function AppearanceEditor() {
           <div className="mx-auto grid max-w-[540px] gap-6">
             <div className="grid gap-3">
               <h2 className="text-label font-semibold">外观模式</h2>
-              <PreviewChoices
+              <SegmentedControl
+                size="sm"
                 label="外观模式"
                 options={modes}
                 value={settings.scheme}

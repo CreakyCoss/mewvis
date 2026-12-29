@@ -1,90 +1,124 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { collections, foundations, pages, type Collection, type Page } from "./catalog";
-import { studyGroups, type Study } from "./compositions/catalog";
-import { filterSamples, groups, type GalleryGroup, type GalleryItem } from "./library/catalog";
+import { collections, foundations, pages, type Page } from "./catalog";
+import { filterSamples, findSample, groups, samples, type Sample } from "./library/catalog";
+import { patterns, type Pattern } from "./patterns/catalog";
 
-const catalogs: Record<Collection, GalleryGroup[]> = {
-  components: groups,
-  compositions: studyGroups,
+const relatedIds: Partial<Record<Sample["id"], Sample["id"][]>> = {
+  "search-input": ["input-group", "collection-toolbar"],
+  "segmented-control": ["toggle-group", "collection-toolbar"],
+  "collection-toolbar": ["search-input", "segmented-control", "data-table", "selection-list"],
+  empty: ["button", "alert", "skeleton"],
+  button: ["button-group", "spinner", "toggle"],
+  spinner: ["button", "progress", "skeleton"],
+  "form-dialog": ["dialog", "form", "field", "button", "confirm-dialog"],
+  "confirm-dialog": ["alert-dialog", "form-dialog"],
+  "settings-row": ["label", "switch", "section", "settings-page"],
+  table: ["data-table", "selection-list"],
+  "data-table": ["table", "selection-list", "collection-toolbar", "checkbox"],
+  "selection-list": ["item", "data-table", "checkbox"],
+  "page-layout": ["page-header", "section", "status-bar", "split-view", "descriptions"],
+  "collection-page": ["page-layout", "collection-toolbar", "data-table", "selection-list", "status-bar"],
+  "settings-page": ["page-layout", "section", "settings-row", "form", "status-bar"],
+  "status-bar": ["toolbar", "collection-page", "form"],
+  "page-header": ["page-layout", "collection-page", "settings-page", "toolbar"],
+  toolbar: ["action-menu", "button-group", "collection-toolbar", "status-bar"],
+  "action-menu": ["toolbar", "dropdown-menu", "context-menu", "confirm-dialog"],
+  container: ["stack", "grid", "page-layout"],
+  grid: ["stack", "container", "section"],
+  stack: ["grid", "container", "toolbar"],
+  section: ["page-layout", "settings-page", "settings-row", "form"],
+  form: ["field", "form-dialog", "settings-page", "status-bar"],
+  "inline-edit": ["input", "form", "form-dialog"],
+  "number-input": ["input", "slider", "field"],
+  "multi-select": ["combobox", "select", "tree-select"],
+  "date-picker": ["calendar", "time-picker", "popover"],
+  "time-picker": ["date-picker", "select", "input"],
+  calendar: ["date-picker", "time-picker"],
+  descriptions: ["section", "page-layout", "card"],
+  tree: ["tree-select", "collapsible", "virtual-list"],
+  "tree-select": ["tree", "select", "multi-select"],
+  "virtual-list": ["selection-list", "scroll-area", "data-table"],
+  "file-upload": ["file-preview", "form-dialog", "progress"],
+  "file-preview": ["file-upload", "dialog", "descriptions"],
+  "loading-overlay": ["spinner", "skeleton", "error-boundary"],
+  "error-boundary": ["empty", "alert", "loading-overlay"],
+  "split-view": ["page-layout", "resizable", "section", "form"],
 };
-const allGroups = [...groups, ...studyGroups];
-const allItems = allGroups.flatMap<GalleryItem>((group) => group.items);
-const relatedStudies: Record<Study["id"], GalleryItem["id"][]> = {
-  "search-input": ["input-group", "filter-bar"],
-  "segmented-control": ["toggle-group", "filter-bar"],
-  "filter-bar": ["search-input", "segmented-control", "popover"],
-  "empty-state": ["empty", "button"],
-  "loading-button": ["button", "spinner"],
-  "form-dialog": ["dialog", "field", "loading-button"],
-  "settings-row": ["label", "switch"],
-};
-type Tab = "preview" | "scene" | "code";
-type Detail = { item: GalleryItem; tab: Tab } | "scene";
 
-function initialPage(): Page {
-  const initial = new URLSearchParams(window.location.search).get("page");
-  return initial && Object.hasOwn(pages, initial) ? (initial as Page) : "home";
+type Tab = "preview" | "code";
+type Detail = { item: Sample; tab: Tab };
+
+function initialLocation() {
+  const params = new URLSearchParams(window.location.search);
+  const key = params.get("page");
+  const page: Page = key === "compositions" ? "patterns" : key && Object.hasOwn(pages, key) ? (key as Page) : "home";
+  const pattern = patterns.find((entry) => entry.id === params.get("example")) ?? patterns[0];
+  const item = page === "components" ? findSample(params.get("component")) : undefined;
+  const section = page === "components" ? params.get("category") : null;
+  const category = groups.find((group) => (item ? group.items.includes(item) : group.id === section))?.title ?? "通用";
+  return { page, pattern, item, category };
 }
 
 export function useLabNavigation() {
-  const [origin, setOrigin] = useState(initialPage);
-  const [expanded, setExpanded] = useState(() => !collections.some((key) => key === origin));
-  const [categories, setCategories] = useState({
-    components: "通用",
-    compositions: "",
-  });
+  const [initial] = useState(initialLocation);
+  const [page, setPage] = useState(initial.page);
+  const [pattern, setPattern] = useState<Pattern>(initial.pattern);
+  const [expanded, setExpanded] = useState(() => !collections.some((key) => key === initial.page));
+  const [category, setCategory] = useState(initial.category);
   const [view, setView] = useState<"gallery" | "list">("gallery");
   const [query, setQuery] = useState("");
-  const [detail, setDetail] = useState<Detail | null>(null);
+  const [detail, setDetail] = useState<Detail | null>(initial.item ? { item: initial.item, tab: "preview" } : null);
   const main = useRef<HTMLElement>(null);
   const previous = useRef<{ top: number; trigger: string } | null>(null);
-
-  // A search can open an item from the other collection. Keep its originating
-  // page, category and query intact until an explicit navigation.
-  const item = detail && detail !== "scene" ? detail.item : null;
-  const scene = detail === "scene";
-  const page: Page = scene ? "compositions" : item ? ("path" in item ? "components" : "compositions") : origin;
+  const guard = useRef<((action: () => void) => void) | null>(null);
+  const item = detail?.item;
   const collection = collections.find((key) => key === page);
-  const catalog = collection ? catalogs[collection] : [];
-  const category = collection ? categories[collection] : "";
-  const group = item && catalog.find((group) => group.items.includes(item));
+  const group = item && groups.find((group) => group.items.includes(item));
   const currentGroup = group?.title ?? category;
   const related =
-    item && "hint" in item
-      ? relatedStudies[item.id]
-          .map((id) => allItems.find((candidate) => candidate.id === id))
-          .filter((entry) => entry !== undefined)
-      : (group?.items.filter((entry) => entry !== item).slice(0, 5) ?? []);
+    (item &&
+      relatedIds[item.id]
+        ?.map((id) => samples.find((candidate) => candidate.id === id))
+        .filter((entry) => entry !== undefined)) ??
+    group?.items.filter((entry) => entry !== item).slice(0, 5) ??
+    [];
   const searching = Boolean(query.trim());
   const results =
-    detail || !collection
+    detail || page !== "components"
       ? []
-      : filterSamples(searching ? "" : category, query, searching ? allGroups : catalog).flatMap(
-          (group) => group.items,
-        );
+      : filterSamples(searching ? "" : category, query).flatMap<Sample>((group) => group.items);
 
   useLayoutEffect(() => {
     const panel = main.current;
     if (!panel) return;
-    const restore = scene || item ? null : previous.current;
+    const restore = item ? null : previous.current;
     panel.scrollTo(0, restore?.top ?? 0);
-    const target = restore && panel.querySelector<HTMLElement>(`[data-open="${restore.trigger}"]`);
+    const target = restore && panel.querySelector<HTMLElement>('[data-open="' + restore.trigger + '"]');
     (target || panel).focus({ preventScroll: true });
     if (restore) previous.current = null;
-  }, [page, item, scene]);
+  }, [page, item, pattern]);
+
+  function requestChange(action: () => void) {
+    if (guard.current) guard.current(action);
+    else action();
+  }
 
   function navigate(next: Page, group?: string) {
-    previous.current = null;
-    setOrigin(next);
-    setDetail(null);
-    setQuery("");
-    if (next === "components" || next === "compositions") {
-      if (group !== undefined) setCategories((value) => ({ ...value, [next]: group }));
-      setExpanded(false);
-    } else if (foundations.some((key) => key === next) || next === "home") {
-      setExpanded(true);
-    }
-    main.current?.scrollTo(0, 0);
+    if (page === "patterns" && next === page && (!group || group === pattern.id)) return;
+    requestChange(() => {
+      previous.current = null;
+      setPage(next);
+      setDetail(null);
+      setQuery("");
+      if (next === "components" || next === "patterns") {
+        if (next === "components" && group !== undefined) setCategory(group);
+        if (next === "patterns" && group) setPattern(patterns.find((entry) => entry.id === group) ?? patterns[0]);
+        setExpanded(false);
+      } else if (foundations.some((key) => key === next) || next === "home") {
+        setExpanded(true);
+      }
+      main.current?.scrollTo(0, 0);
+    });
   }
 
   function search(value: string) {
@@ -92,20 +126,9 @@ export function useLabNavigation() {
     main.current?.scrollTo(0, 0);
   }
 
-  function open(next: GalleryItem | "scene", tab?: Tab) {
-    if (!detail)
-      previous.current = {
-        top: main.current?.scrollTop ?? 0,
-        trigger: next === "scene" ? "" : next.id,
-      };
-    setDetail(
-      next === "scene"
-        ? next
-        : {
-            item: next,
-            tab: tab ?? ("scene" in next && next.scene ? "scene" : "preview"),
-          },
-    );
+  function open(next: Sample, tab: Tab = "preview") {
+    if (!detail) previous.current = { top: main.current?.scrollTop ?? 0, trigger: next.id };
+    setDetail({ item: next, tab });
     setExpanded(false);
   }
 
@@ -116,7 +139,9 @@ export function useLabNavigation() {
     expanded,
     setExpanded,
     collection,
-    catalog,
+    pattern,
+    guard,
+    requestChange,
     category,
     currentGroup,
     view,

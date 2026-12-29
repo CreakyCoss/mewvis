@@ -125,7 +125,7 @@ export function NotebookControls({ model }: { model: NotebookModel }) {
             <CopyValue value={example} label="复制组件示例" className="mb-3 text-primary">
               复制组件示例
             </CopyValue>
-            <pre tabIndex={0} className="app-control-focus overflow-auto text-caption">
+            <pre aria-label="笔记组件用法" tabIndex={0} className="app-control-focus overflow-auto text-caption">
               {example}
             </pre>
           </div>

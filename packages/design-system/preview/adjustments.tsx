@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Moon, Sun } from "lucide-react";
+import { SegmentedControl } from "../components/segmented-control";
 import { Button } from "../components/ui/button";
 import {
   appearanceLimits,
@@ -12,33 +13,6 @@ import {
   type AppearanceValues,
 } from "../lib/appearance";
 import { cn } from "../lib/utils";
-
-export function PreviewChoices<T extends string>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: Record<T, ReactNode>;
-  value: T;
-  onChange: (value: T) => void;
-}) {
-  const name = useId();
-  return (
-    <div role="radiogroup" aria-label={label} className="flex min-w-0 flex-wrap gap-0.5 rounded-lg bg-muted p-1">
-      {(Object.keys(options) as T[]).map((key) => (
-        <label
-          key={key}
-          className="relative flex min-h-7 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-[13px] font-medium whitespace-nowrap text-muted-foreground hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring pointer-coarse:min-h-11"
-        >
-          <input type="radio" className="sr-only" name={name} checked={value === key} onChange={() => onChange(key)} />
-          {options[key]}
-        </label>
-      ))}
-    </div>
-  );
-}
 
 const validColor = (text: string) => /^#?[\da-f]{6}$/i.test(text);
 
@@ -227,7 +201,8 @@ export function AppearanceAdjustments({
         {embedded && <h2 className="hidden font-semibold @[360px]/adjust:block">自定义样式</h2>}
         <div className={row}>
           <span className="font-medium">基础色</span>
-          <PreviewChoices
+          <SegmentedControl
+            size="sm"
             label="基础色"
             options={{ cool: "冷灰", neutral: "中性", warm: "暖灰" }}
             value={values.base}
@@ -276,7 +251,8 @@ export function AppearanceAdjustments({
         })}
         <div className={row}>
           <span className="font-medium">界面密度</span>
-          <PreviewChoices
+          <SegmentedControl
+            size="sm"
             label="界面密度"
             options={{ compact: "紧凑", standard: "标准", relaxed: "宽松" }}
             value={values.density}

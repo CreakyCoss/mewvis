@@ -1,0 +1,43 @@
+import { useId, type ReactNode } from "react";
+import { cn } from "../lib/utils";
+
+type SettingsRowProps = {
+  title: string;
+  description?: ReactNode;
+  className?: string;
+  /** Let large controls move below their label rather than squeezing the copy. */
+  layout?: "inline" | "responsive" | "stacked";
+  children: (control: { id: string; "aria-describedby"?: string }) => ReactNode;
+};
+
+/** Spread the supplied ID and description on the actual switch, trigger or input. */
+export function SettingsRow({ title, description, children, className, layout = "inline" }: SettingsRowProps) {
+  const id = useId();
+  return (
+    <div
+      data-slot="settings-row"
+      className={cn("flex min-h-14 min-w-0 items-center justify-between gap-group py-3", className)}
+    >
+      <div className={cn("grid min-w-0 gap-1 wrap-anywhere", layout === "responsive" && "grow basis-48")}>
+        <label htmlFor={id} className="cursor-pointer text-label font-medium">
+          {title}
+        </label>
+        {description && (
+          <div id={id + "-desc"} className="text-caption text-muted-foreground">
+            {description}
+          </div>
+        )}
+      </div>
+      <div
+        className={cn(
+          "grid min-w-0 grid-cols-1",
+          layout === "inline"
+            ? "min-w-(--touch-target) place-items-center"
+            : layout === "responsive" && "grow basis-52 justify-items-end",
+        )}
+      >
+        {children(description ? { id, "aria-describedby": id + "-desc" } : { id })}
+      </div>
+    </div>
+  );
+}

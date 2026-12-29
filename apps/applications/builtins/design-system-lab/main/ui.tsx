@@ -2,10 +2,11 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { writeClipboardText } from "@mewvis/app-sdk/browser";
 import { Check, ChevronRight, Copy, TriangleAlert } from "lucide-react";
 import { AppearanceScope } from "design-system/components/appearance-scope";
+import { SegmentedControl } from "design-system/components/segmented-control";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "design-system/components/ui/dialog";
 import { Textarea } from "design-system/components/ui/textarea";
 import { cn } from "design-system/lib/utils";
-import { PreviewChoices, type NotebookModel } from "design-system/preview";
+import type { NotebookModel } from "design-system/preview";
 import { contrastRatio, type ResolvedAppearance } from "design-system/lib/appearance";
 import { pages, scenes, type Page } from "./catalog";
 import type { Samples } from "./samples";
@@ -126,7 +127,9 @@ export function SectionTitle({ title, page, children }: { title: string; page?: 
 }
 
 export function ScenePicker({ model }: { model: NotebookModel }) {
-  return <PreviewChoices label="预览场景" options={scenes} value={model.scene} onChange={model.showScene} />;
+  return (
+    <SegmentedControl size="sm" label="预览场景" options={scenes} value={model.scene} onChange={model.showScene} />
+  );
 }
 
 export function Ratios({ samples }: { samples: Samples }) {

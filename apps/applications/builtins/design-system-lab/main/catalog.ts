@@ -25,14 +25,14 @@ export const pages = {
   space: { label: "间距与尺寸", icon: Ruler },
   shape: { label: "圆角与阴影", icon: Scan },
   motion: { label: "交互动效", icon: Zap },
-  components: { label: "基础组件", icon: Box },
-  compositions: { label: "组合组件", icon: Blocks },
+  components: { label: "组件", icon: Box },
+  patterns: { label: "页面范例", icon: Blocks },
   compare: { label: "明暗对照", icon: Columns2 },
 } as const;
 
 export type Page = keyof typeof pages;
 export const foundations = ["colors", "type", "space", "shape", "motion"] as const satisfies readonly Page[];
-export const collections = ["components", "compositions"] as const satisfies readonly Page[];
+export const collections = ["components", "patterns"] as const satisfies readonly Page[];
 export type Collection = (typeof collections)[number];
 
 export const scenes = { library: "知识库", chat: "对话", form: "表单" };

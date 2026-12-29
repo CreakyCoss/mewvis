@@ -1,7 +1,7 @@
 @import "tailwindcss" source(none);
 @import "design-system/theme.css";
 @import "./library/library.css";
-@import "./compositions/compositions.css";
+@import "./patterns/patterns.css";
 @source ".";
 
 /* Only the example row can pin a state. Reuse the Button utilities so its

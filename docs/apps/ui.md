@@ -147,6 +147,6 @@ Mewvis 的 DSH 打包目标目前只生成宿主 Cordis 声明。已有的自定
 
 Tailwind 入口先导入 `tailwindcss`，再导入 `design-system/theme.css`；后者包含主题变量、通用样式及共享组件的源码扫描声明。应用继续扫描自己的页面源码，并维护业务专属样式。这个包在构建时复用，应用通过现有沙箱打包流程运行；Chat 仍通过 `@mewvis/app-sdk/chat/react` 使用。
 
-共享目录保持原组件层级：`packages/design-system/components/ui/` 存放基础 UI，`packages/design-system/components/markdown.tsx` 等上层通用组件与 `ui/` 同级。配套工具和 hooks 分别放在 `lib/`、`hooks/`；主题入口为 `design-system/theme.css`。新增通用组件直接放入对应目录，包的子路径导出会自动覆盖它，无需在宿主保留转发文件。
+在 `design-system/components` 中，`ui/` 存放基础部件，`layout/` 提供集合管理、分组设置、主从编辑和详情所需的布局，`collection/` 提供筛选工具栏、数据表格、选择列表、树形目录和虚拟列表。页头、搜索框和表单弹窗等独立控件沿用根目录入口。配套工具和交互逻辑分别放在 `lib/`、`hooks/`。包的子路径导出覆盖各级目录。具体分工见[组件与页面范例](../architecture/design-system.md#组件页面范例与业务边界)，可在[设计系统应用](builtins/design-system-lab.md#试用页面范例)复制用法。
 
 `components.json` 和组件生成所需别名统一放在 `packages/design-system`，后续组件生成从该目录执行。`pnpm --filter design-system check` 检查整个共享包，包括当前尚无调用方的组件。宿主的原生窗口拖动组件属于 `workbench/shell/layout`，不进入通用组件包。

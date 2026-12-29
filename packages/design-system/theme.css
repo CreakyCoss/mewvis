@@ -13,12 +13,8 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-sans:
-    "Inter Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
-    sans-serif;
-  --font-serif:
-    "Iowan Old Style", "Songti SC", "STSong", "Noto Serif CJK SC", Georgia,
-    serif;
+  --font-sans: "Inter Variable", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-serif: "Iowan Old Style", "Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif;
   --text-title: var(--text-title-size);
   --text-title--line-height: var(--text-title-leading);
   --text-body: var(--text-body-size);
@@ -202,8 +198,7 @@
   .app-interactive-card:hover {
     border-color: color-mix(in oklab, var(--primary) 32%, var(--border));
     background: color-mix(in oklab, var(--card) 98%, var(--primary));
-    box-shadow: 0 12px 30px -24px
-      color-mix(in oklab, var(--primary) 46%, transparent);
+    box-shadow: 0 12px 30px -24px color-mix(in oklab, var(--primary) 46%, transparent);
   }
 
   .app-interactive-card:active {
@@ -246,5 +241,36 @@
 
   .app-brand {
     color: var(--sidebar-primary);
+  }
+}
+
+/* PageLayout owns aligned gutters for the header, content and fixed footer.
+   Standalone headers and edge-to-edge canvases retain their own spacing. */
+@layer utilities {
+  [data-slot="page-layout"][data-inset] > [data-slot="page-header"] {
+    --page-header-padding-x: var(--space-inset);
+  }
+  [data-slot="page-layout"][data-inset] > [data-slot="page-header"] [data-slot="page-header-identity"] {
+    flex-basis: 9rem;
+  }
+  [data-slot="page-layout"][data-inset] > [data-slot="page-header"] [data-slot="page-header-row"] {
+    column-gap: var(--page-header-inline-gap);
+    padding-inline: var(--page-header-padding-x);
+  }
+  [data-slot="page-layout"][data-inset] > [data-slot="page-header"] [data-slot="page-header-toolbar"] {
+    padding-inline: var(--page-header-padding-x);
+    padding-bottom: var(--space-group);
+  }
+  @container page (width < 31.25rem) {
+    [data-slot="page-layout"][data-inset] > [data-slot="page-header"] {
+      --page-header-padding-x: 0.75rem;
+      --page-header-padding-y: 0.75rem;
+      --page-header-height: 4.5rem;
+      --page-header-description-size: var(--text-caption-size);
+      --page-header-title-size: var(--text-body-size);
+    }
+    [data-slot="page-layout"][data-inset] > [data-slot="page-footer"] [data-slot="status-bar"] {
+      padding-inline: 0.75rem;
+    }
   }
 }

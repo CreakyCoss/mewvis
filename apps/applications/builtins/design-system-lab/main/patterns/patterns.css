@@ -1,0 +1,70 @@
+@layer components {
+  .lab-page[data-collection="patterns"] {
+    height: 100%;
+    padding-bottom: var(--lab-inset);
+  }
+  .patterns {
+    @apply flex h-full min-w-0 flex-col;
+  }
+  .patterns .library-toolbar {
+    @apply shrink-0 flex-wrap;
+  }
+  .pattern-tools {
+    @apply ml-auto flex min-w-0 items-center gap-2;
+  }
+  .pattern-frame {
+    @apply min-h-[28rem] flex-1 rounded-panel border bg-card;
+    container: pattern / inline-size;
+  }
+}
+@container pattern (width < 31.25rem) {
+  .pattern-date {
+    display: none;
+  }
+}
+@container pattern (width < 25rem) {
+  [data-slot="selection-list"] .library-cover {
+    display: none;
+  }
+}
+@container lab (max-width: 520px) {
+  .pattern-frame {
+    margin-inline: calc(-1 * var(--lab-inset));
+    border-radius: 0;
+    border-inline: 0;
+  }
+  .patterns .library-toolbar {
+    gap: 6px;
+  }
+  .patterns .library-toolbar h1 {
+    font-size: var(--text-body-size);
+  }
+  .pattern-tools {
+    gap: 2px;
+  }
+  .pattern-tools [data-slot="select-trigger"] {
+    padding-inline: 4px;
+    font-size: var(--text-caption-size);
+  }
+  .pattern-tools .library-tabs button {
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .lab-page[data-collection="patterns"] {
+    padding-block: 0;
+  }
+}
+@media (pointer: coarse) {
+  .pattern-tools .library-tabs button,
+  .pattern-tools [data-slot="select-trigger"] {
+    min-width: var(--touch-target);
+  }
+}
+
+@container lab (width < 24rem) {
+  .pattern-tools [data-slot="select-value"] {
+    display: none;
+  }
+}

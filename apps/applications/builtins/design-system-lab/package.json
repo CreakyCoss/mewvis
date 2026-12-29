@@ -1,7 +1,7 @@
 {
   "name": "@mewvis/design-system-lab",
   "version": "0.1.0",
-  "description": "查阅设计规范，试用基础组件，对照浅色与深色外观。",
+  "description": "查阅设计规范，试用组件和页面范例，对照浅色与深色外观。",
   "private": true,
   "type": "module",
   "scripts": {

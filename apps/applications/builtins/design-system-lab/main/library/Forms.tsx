@@ -1,7 +1,9 @@
 import { useId, useState } from "react";
-import { CalendarDays } from "lucide-react";
+import { DatePicker } from "design-system/components/date-picker";
+import { MultiSelect } from "design-system/components/multi-select";
+import { NumberInput } from "design-system/components/number-input";
+import { TimePicker } from "design-system/components/time-picker";
 import { zhCN } from "react-day-picker/locale";
-import { Button } from "design-system/components/ui/button";
 import { Calendar } from "design-system/components/ui/calendar";
 import { Checkbox } from "design-system/components/ui/checkbox";
 import {
@@ -18,7 +20,6 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "design-system/comp
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "design-system/components/ui/input-otp";
 import { Label } from "design-system/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "design-system/components/ui/native-select";
-import { Popover, PopoverContent, PopoverTrigger } from "design-system/components/ui/popover";
 import { RadioGroup, RadioGroupItem } from "design-system/components/ui/radio-group";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "design-system/components/ui/select";
 import { Slider } from "design-system/components/ui/slider";
@@ -84,7 +85,7 @@ function Scale() {
 
 export function PickDate({ compact = false }: { compact?: boolean }) {
   const [date, setDate] = useState<Date>();
-  const [open, setOpen] = useState(false);
+  if (compact) return <DatePicker label="选择日期" value={date} onChange={setDate} />;
   const label = date ? date.toLocaleDateString("zh-CN", { dateStyle: "long" }) : "选择日期";
   const calendar = (
     <Calendar
@@ -93,34 +94,42 @@ export function PickDate({ compact = false }: { compact?: boolean }) {
       selected={date}
       onSelect={(next) => {
         setDate(next);
-        setOpen(false);
       }}
       className="rounded-panel bg-card [--cell-size:clamp(26px,13cqw,40px)] p-2"
     />
   );
-  if (compact) {
-    return (
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button variant="outline">
-            <CalendarDays aria-hidden />
-            {label}
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent
-          className="w-[min(296px,calc(100vw-24px))] p-0 [container-type:inline-size]"
-          collisionPadding={8}
-        >
-          {calendar}
-        </PopoverContent>
-      </Popover>
-    );
-  }
   return (
     <div className="grid justify-items-center gap-2">
       {calendar}
       <output className="text-caption text-muted-foreground">{label}</output>
     </div>
+  );
+}
+
+function PickDeadline() {
+  const [date, setDate] = useState<Date>();
+  return <DatePicker label="截止日期" value={date} onChange={setDate} />;
+}
+
+function PickTime() {
+  const [time, setTime] = useState("09:00");
+  return <TimePicker label="提醒时间" value={time} onChange={setTime} min="08:00" max="18:00" minuteStep={15} />;
+}
+
+function Topics() {
+  const [value, setValue] = useState(["design"]);
+  return (
+    <MultiSelect
+      label="文档标签"
+      options={[
+        { value: "design", label: "设计" },
+        { value: "research", label: "调研" },
+        { value: "product", label: "产品" },
+        { value: "archive", label: "归档", disabled: true },
+      ]}
+      value={value}
+      onChange={setValue}
+    />
   );
 }
 
@@ -220,4 +229,8 @@ export const forms = {
     </InputOTP>
   ),
   calendar: <PickDate />,
+  "date-picker": <PickDeadline />,
+  "time-picker": <PickTime />,
+  "multi-select": <Topics />,
+  "number-input": <NumberInput label="份数" min={1} max={10} defaultValue={3} />,
 };

@@ -5,6 +5,7 @@ import {
   AlignLeft,
   AlignRight,
   ArrowUpRight,
+  Check,
   ChevronLeft,
   ChevronRight,
   ListChecks,
@@ -16,6 +17,9 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
+import { SegmentedControl } from "design-system/components/segmented-control";
+import { SettingsRow } from "design-system/components/settings-row";
+import { Alert, AlertDescription } from "design-system/components/ui/alert";
 import { Button } from "design-system/components/ui/button";
 import { ButtonGroup, ButtonGroupText } from "design-system/components/ui/button-group";
 import { Badge } from "design-system/components/ui/badge";
@@ -23,7 +27,7 @@ import { Kbd, KbdGroup } from "design-system/components/ui/kbd";
 import { Switch } from "design-system/components/ui/switch";
 import { Toggle } from "design-system/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "design-system/components/ui/toggle-group";
-import { PreviewChoices } from "design-system/preview";
+import { useSimulatedSave } from "../patterns/libraries";
 
 const states = {
   normal: "默认",
@@ -31,7 +35,9 @@ const states = {
   pressed: "按下",
   focus: "焦点",
   disabled: "禁用",
+  loading: "加载",
 };
+const iconSizes = { xs: "icon-xs", sm: "icon-sm", default: "icon", lg: "icon-lg" } as const;
 const buttons = [
   ["default", Plus, "新建"],
   ["outline", Save, "保存草稿"],
@@ -44,38 +50,54 @@ const buttons = [
 function Buttons() {
   const [state, setState] = useState<keyof typeof states>("normal");
   const [action, setAction] = useState("");
-  const [size, setSize] = useState<"sm" | "default" | "lg">("default");
-  const [icon, setIcon] = useState(true);
+  const [size, setSize] = useState<keyof typeof iconSizes>("default");
+  const [content, setContent] = useState<"both" | "text" | "icon">("both");
   const [disabled, setDisabled] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [variant, setVariant] = useState<(typeof buttons)[number][0]>("default");
   return (
     <div className="grid w-full gap-6">
       <div className="overflow-hidden rounded-panel border">
         <div className="library-canvas">
-          <Button size={size} variant={variant} disabled={disabled} onClick={() => setAction("新建知识库")}>
-            {icon && <Plus aria-hidden />}新建知识库
+          <Button
+            size={content === "icon" ? iconSizes[size] : size}
+            variant={variant}
+            loading={loading}
+            disabled={disabled}
+            onClick={() => setAction("新建知识库")}
+          >
+            {content !== "text" && <Plus aria-hidden />}
+            <span className={content === "icon" ? "sr-only" : undefined}>新建知识库</span>
           </Button>
         </div>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-t bg-card p-4 text-label">
-          <PreviewChoices
+          <SegmentedControl
+            size="sm"
             label="按钮尺寸"
-            options={{ sm: "小", default: "默认", lg: "大" }}
+            options={{ xs: "迷你", sm: "小", default: "默认", lg: "大" }}
             value={size}
             onChange={setSize}
           />
-          <label className="flex cursor-pointer items-center gap-2">
-            <Switch checked={icon} onCheckedChange={setIcon} />
-            图标
-          </label>
+          <SegmentedControl
+            size="sm"
+            label="按钮内容"
+            options={{ both: "图文", text: "文字", icon: "图标" }}
+            value={content}
+            onChange={setContent}
+          />
           <label className="flex cursor-pointer items-center gap-2">
             <Switch checked={disabled} onCheckedChange={setDisabled} />
             禁用按钮
+          </label>
+          <label className="flex cursor-pointer items-center gap-2">
+            <Switch checked={loading} onCheckedChange={setLoading} />
+            加载中
           </label>
         </div>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-body font-semibold">样式与状态</h2>
-        <PreviewChoices label="按钮状态" options={states} value={state} onChange={setState} />
+        <SegmentedControl size="sm" label="按钮状态" options={states} value={state} onChange={setState} />
       </div>
       <div
         className="lab-buttons grid grid-cols-2 gap-x-2 gap-y-4 @[450px]/lab:grid-cols-3 @[860px]/lab:grid-cols-6"
@@ -85,6 +107,7 @@ function Buttons() {
           <div key={variant} className="grid min-w-0 justify-items-center gap-2.5">
             <Button
               disabled={state === "disabled"}
+              loading={state === "loading"}
               variant={variant}
               onClick={() => {
                 setVariant(variant);
@@ -98,10 +121,72 @@ function Buttons() {
           </div>
         ))}
       </div>
-      <span className="text-caption text-muted-foreground" role="status">
-        {action && "已点击「" + action + "」"}
-      </span>
+      {action && (
+        <span className="text-caption text-muted-foreground" role="status">
+          已点击「{action}」
+        </span>
+      )}
+      <SaveDemo />
     </div>
+  );
+}
+
+function SaveDemo() {
+  const [fail, setFail] = useState(false);
+  const [result, setResult] = useState<"idle" | "error" | "success">("idle");
+  const { pending, save } = useSimulatedSave();
+
+  function submit() {
+    setResult("idle");
+    save(() => {
+      setResult(fail ? "error" : "success");
+      setFail(false);
+    });
+  }
+
+  return (
+    <section className="grid gap-3 border-t pt-5">
+      <h2 className="text-body font-semibold">异步提交</h2>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <SettingsRow
+          className="min-w-0 flex-1 basis-52"
+          title="模拟保存失败"
+          description="只影响下一次保存，失败后可重试。"
+        >
+          {(control) => (
+            <Switch
+              {...control}
+              checked={fail}
+              disabled={pending}
+              onCheckedChange={(value) => {
+                setFail(value);
+                setResult("idle");
+              }}
+            />
+          )}
+        </SettingsRow>
+        <Button type="button" loading={pending} loadingText="保存中" onClick={submit}>
+          {result === "success" ? (
+            <>
+              <Check aria-hidden />
+              已保存
+            </>
+          ) : result === "error" ? (
+            "重试"
+          ) : (
+            "保存更改"
+          )}
+        </Button>
+      </div>
+      {result === "error" && (
+        <Alert variant="error">
+          <AlertDescription>保存失败，草稿已保留。</AlertDescription>
+        </Alert>
+      )}
+      <span className="sr-only" role="status">
+        {pending ? "正在保存，请稍候" : result === "success" ? "更改已保存" : null}
+      </span>
+    </section>
   );
 }
 

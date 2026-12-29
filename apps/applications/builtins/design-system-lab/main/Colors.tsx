@@ -1,7 +1,7 @@
 import { useContext, useState } from "react";
 import { Check, ChevronRight } from "lucide-react";
+import { SegmentedControl } from "design-system/components/segmented-control";
 import { contrastRatio, primaryScale, type AppearanceMode } from "design-system/lib/appearance";
-import { PreviewChoices } from "design-system/preview";
 import { cn } from "design-system/lib/utils";
 import { colorGroups, colors, feedback } from "./catalog";
 import type { Pair, Samples } from "./samples";
@@ -96,7 +96,7 @@ export function ColorGuide({ pair, mode }: PaletteProps) {
       <ColorRamp pair={pair} mode={mode} key={mode} />
       <section className="lab-divider">
         <SectionTitle title="语义色">
-          <PreviewChoices label="色彩用途" options={colorGroups} value={group} onChange={setGroup} />
+          <SegmentedControl size="sm" label="色彩用途" options={colorGroups} value={group} onChange={setGroup} />
         </SectionTitle>
         <p className="mb-3 text-caption text-muted-foreground">
           点击变量名或色值即可复制。组件优先使用语义变量，色阶用于取样。

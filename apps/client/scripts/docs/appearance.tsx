@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Check, Moon, RotateCcw, Sun, SwatchBook } from "lucide-react";
 import { AppearanceScope } from "design-system/components/appearance-scope";
 import { PageHeader } from "design-system/components/page-header";
+import { SegmentedControl } from "design-system/components/segmented-control";
 import { Button } from "design-system/components/ui/button";
 import {
   contrastRatio,
@@ -13,7 +14,6 @@ import {
 import { cn } from "design-system/lib/utils";
 import {
   AppearanceAdjustments,
-  PreviewChoices,
   ControlPreview,
   NotebookPreview,
   useNotebookPreview,
@@ -98,7 +98,8 @@ function AppearancePage() {
           <section className="grid min-w-0 gap-4" aria-label="实时预览">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-semibold">明暗对照</h2>
-              <PreviewChoices<NotebookScene | "controls">
+              <SegmentedControl<NotebookScene | "controls">
+                size="sm"
                 label="预览场景"
                 options={{ form: "新建笔记", library: "知识库", chat: "对话", controls: "基础组件" }}
                 value={controls ? "controls" : model.scene}

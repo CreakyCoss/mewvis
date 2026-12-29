@@ -1,7 +1,8 @@
 import { Check, Moon, Sun } from "lucide-react";
 import { AppearanceScope } from "design-system/components/appearance-scope";
+import { SegmentedControl } from "design-system/components/segmented-control";
 import { appearanceDensities, contrastRatio, type ResolvedAppearance } from "design-system/lib/appearance";
-import { NotebookPreview, PreviewChoices, type NotebookModel } from "design-system/preview";
+import { NotebookPreview, type NotebookModel } from "design-system/preview";
 
 export function LivePreview({ appearance, model }: { appearance: ResolvedAppearance; model: NotebookModel }) {
   const { mode, name, values, tokens } = appearance;
@@ -25,7 +26,8 @@ export function LivePreview({ appearance, model }: { appearance: ResolvedAppeara
               {scheme}
             </span>
           </div>
-          <PreviewChoices
+          <SegmentedControl
+            size="sm"
             label="预览场景"
             options={{ library: "知识库", chat: "对话", form: "表单" }}
             value={model.scene}

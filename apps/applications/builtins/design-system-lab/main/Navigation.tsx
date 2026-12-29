@@ -1,22 +1,22 @@
 import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { APP_DISPLAY_NAME } from "@mewvis/product-config";
 import {
-  Activity,
-  ArrowUpRight,
+  Columns2,
+  FolderOpen,
+  FileText,
+  Settings2,
   ChartNoAxesColumn,
   ChevronDown,
   ChevronRight,
   Compass,
   Grid2X2,
   Layers2,
-  LayoutDashboard,
+  Table2,
   LayoutPanelLeft,
-  ListFilter,
   Menu,
   MessageCircle,
   Monitor,
   Moon,
-  PanelsTopLeft,
   Shapes,
   SlidersHorizontal,
   SquareStack,
@@ -46,27 +46,25 @@ import type { Pair } from "./samples";
 import { collections, foundations, pages, type Page } from "./catalog";
 import { presets, type Preset } from "./appearance";
 import { useMedia } from "./ui";
+import { groups } from "./library/catalog";
+import { patterns } from "./patterns/catalog";
 import type { LabNavigation } from "./useLabNavigation";
 
 const categoryIcons: Record<string, LucideIcon> = {
   通用: Shapes,
-  表单: TextCursorInput,
+  数据录入: TextCursorInput,
   导航: Compass,
   数据展示: ChartNoAxesColumn,
   反馈: MessageCircle,
   浮层: SquareStack,
   布局: LayoutPanelLeft,
-  工作台: PanelsTopLeft,
-  输入与筛选: ListFilter,
-  状态反馈: Activity,
-  表单与设置: SlidersHorizontal,
 };
 
 type NavigationProps = { navigation: LabNavigation; close?: () => void };
 
 function CollectionSwitch({ page, navigate }: Pick<LabNavigation, "page" | "navigate">) {
   return (
-    <div className="lab-collections" role="group" aria-label="组件类型">
+    <div className="lab-collections" role="group" aria-label="组件与范例">
       {collections.map((key) => (
         <button
           type="button"
@@ -83,7 +81,7 @@ function CollectionSwitch({ page, navigate }: Pick<LabNavigation, "page" | "navi
 }
 
 export function Navigation({ navigation, close }: NavigationProps) {
-  const { page, expanded, setExpanded, catalog, collection, currentGroup, searching, detail } = navigation;
+  const { page, expanded, setExpanded, pattern, collection, currentGroup, searching, detail } = navigation;
   const groupId = useId();
   const Chevron = expanded ? ChevronDown : ChevronRight;
   function visit(target: Page, category?: string) {
@@ -108,9 +106,9 @@ export function Navigation({ navigation, close }: NavigationProps) {
   const categories = [
     {
       title: "",
-      count: catalog.reduce((sum, group) => sum + group.items.length, 0),
+      count: groups.reduce((sum, group) => sum + group.items.length, 0),
     },
-    ...catalog.map(({ title, items }) => ({ title, count: items.length })),
+    ...groups.map(({ title, items }) => ({ title, count: items.length })),
   ];
   return (
     <nav className="lab-nav" aria-label="设计系统">
@@ -157,11 +155,11 @@ export function Navigation({ navigation, close }: NavigationProps) {
         <div className="lab-collection-nav">
           <CollectionSwitch page={page} navigate={visit} />
         </div>
-        {collection && (
+        {collection === "components" && (
           <div role="group" aria-label="组件分类" className="lab-categories">
             {categories.map(({ title, count }) => {
               const Icon = categoryIcons[title] ?? Grid2X2;
-              const active = detail !== "scene" && (!searching || detail !== null) && currentGroup === title;
+              const active = (!searching || detail !== null) && currentGroup === title;
               return (
                 <button
                   type="button"
@@ -178,21 +176,31 @@ export function Navigation({ navigation, close }: NavigationProps) {
                 </button>
               );
             })}
-            {collection === "compositions" && (
-              <button
-                type="button"
-                className="app-control-focus app-touch-target lab-nav-item mt-2"
-                aria-current={detail === "scene" ? "page" : undefined}
-                onClick={() => {
-                  navigation.open("scene");
-                  close?.();
-                }}
-              >
-                <LayoutDashboard aria-hidden />
-                联动预览
-                <ArrowUpRight aria-hidden className="ml-auto size-icon-sm" />
-              </button>
-            )}
+          </div>
+        )}
+        {collection === "patterns" && (
+          <div role="group" aria-label="范例分类" className="lab-categories">
+            {patterns.map(({ id, title }) => {
+              const Icon = {
+                management: Table2,
+                split: Columns2,
+                settings: Settings2,
+                files: FolderOpen,
+                detail: FileText,
+              }[id];
+              return (
+                <button
+                  type="button"
+                  key={id}
+                  className="app-control-focus app-touch-target lab-nav-item"
+                  aria-current={pattern.id === id ? "page" : undefined}
+                  onClick={() => visit("patterns", id)}
+                >
+                  <Icon aria-hidden />
+                  {title}
+                </button>
+              );
+            })}
           </div>
         )}
       </div>

@@ -80,13 +80,16 @@ function InputGroupButton({
   variant = "ghost",
   size = "xs",
   ...props
-}: Omit<React.ComponentProps<typeof Button>, "size"> & VariantProps<typeof inputGroupButtonVariants>) {
+}: React.ComponentProps<typeof Button> & VariantProps<typeof inputGroupButtonVariants>) {
+  // Preserve the input group's own sizing unless Button needs the matching loading layout.
+  const hasLoadingState = props.loading !== undefined || props.loadingText !== undefined;
   return (
     <Button
       type={type}
       data-size={size}
+      size={hasLoadingState ? size : "default"}
       variant={variant}
-      className={cn(inputGroupButtonVariants({ size }), className)}
+      className={cn(inputGroupButtonVariants({ size }), hasLoadingState && size === "sm" && "gap-1", className)}
       {...props}
     />
   );

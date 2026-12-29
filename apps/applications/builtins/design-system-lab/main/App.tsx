@@ -14,6 +14,7 @@ import { ColorGuide } from "./Colors";
 import { MotionGuide, ShapeGuide, SpacingGuide, TypeGuide } from "./Foundations";
 import { Compare, Overview } from "./Examples";
 import { Components } from "./library/Components";
+import { Patterns } from "./patterns/Patterns";
 import "./styles.css";
 
 const readHost = () => getApplicationHost().getHost();
@@ -67,7 +68,7 @@ export default function App() {
       if (
         event.key === "Escape" &&
         !event.defaultPrevented &&
-        !document.querySelector('[role="dialog"],[role="listbox"],[role="menu"]')
+        !document.querySelector('[role="dialog"],[role="alertdialog"],[role="listbox"],[role="menu"]')
       )
         close();
     };
@@ -92,8 +93,9 @@ export default function App() {
       case "motion":
         return <MotionGuide samples={samples} />;
       case "components":
-      case "compositions":
         return <Components navigation={navigation} model={model} mode={mode} />;
+      case "patterns":
+        return <Patterns key={navigation.pattern.id} navigation={navigation} />;
     }
   };
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { ArrowLeft, ChevronRight, LayoutGrid, List, Search, X } from "lucide-react";
-import { Input } from "design-system/components/ui/input";
+import { ArrowLeft, ChevronRight, LayoutGrid, List } from "lucide-react";
+import { SearchInput } from "design-system/components/search-input";
 import { Kbd } from "design-system/components/ui/kbd";
 import { pages } from "../catalog";
 import type { LabNavigation } from "../useLabNavigation";
@@ -35,40 +35,22 @@ function SearchBox({ navigation }: { navigation: LabNavigation }) {
 
   return (
     <div className="library-search">
-      <Search aria-hidden className="pointer-events-none absolute left-3 size-icon" />
-      <Input
+      <SearchInput
         ref={input}
-        className="border-border/60 bg-background px-9 shadow-none"
-        aria-label="搜索组件"
+        label="搜索组件"
+        clearLabel="清空组件搜索"
         aria-keyshortcuts="/"
-        placeholder="搜索组件"
-        autoComplete="off"
         value={query}
-        onChange={(event) => search(event.target.value)}
+        className="border-border/60 bg-background px-9 shadow-none"
+        onChange={search}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
-          if (event.key === "Escape" && query) {
-            event.preventDefault();
-            search("");
-          } else if (event.key === "Enter" && query.trim() && results[0]) {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing && query.trim() && results[0]) {
             event.preventDefault();
             open(results[0]);
           }
         }}
       />
-      {query ? (
-        <button
-          type="button"
-          aria-label="清空组件搜索"
-          className="app-control-focus library-action absolute right-0"
-          onClick={() => {
-            search("");
-            input.current?.focus();
-          }}
-        >
-          <X aria-hidden />
-        </button>
-      ) : (
+      {!query && (
         <Kbd className="absolute right-2 border bg-card pointer-coarse:hidden" aria-hidden>
           /
         </Kbd>
@@ -89,7 +71,7 @@ export function LibraryToolbar({ navigation }: { navigation: LabNavigation }) {
         <span className="h-4 w-px bg-border" />
         {pages[page].label}
         <ChevronRight aria-hidden className="size-icon-sm" />
-        <span className="text-foreground">{detail === "scene" ? "联动预览" : currentGroup}</span>
+        <span className="text-foreground">{currentGroup}</span>
       </div>
     );
   }
