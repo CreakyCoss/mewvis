@@ -56,6 +56,9 @@ const names: Record<string, string> = {
   reset: "重置",
   resume: "继续",
 };
+export function optionLabel(value: string) {
+  return Object.hasOwn(names, value) ? names[value] : value;
+}
 export function options(ctx: RuleContext, f: FieldSpec): Option[] {
   const { snap, scene, domain } = ctx;
   const { game } = snap;
@@ -67,7 +70,7 @@ export function options(ctx: RuleContext, f: FieldSpec): Option[] {
   if (f.kind === "enum")
     return (f.choices ?? []).map((value) => ({
       value,
-      name: names[value] ?? value,
+      name: optionLabel(value),
     }));
   if (f.kind === "scene")
     return game.scenes.map((s) => ({

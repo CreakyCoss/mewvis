@@ -3,6 +3,7 @@ import { hasCode, type FileInfo, type Files } from "../host/files";
 import { child } from "../host/workspaces";
 import { assetIssues, sameBytes } from "./assets";
 import { decode, encode, PROJECT_FILE } from "./codec";
+import { projectArt } from "./artwork";
 import {
   ProjectError,
   type Asset,
@@ -81,10 +82,29 @@ async function loadAssets(files: Files, path: string, list: ProjectAsset[]) {
   }
   return assets;
 }
+/** Browsing the strip never reads unrelated project assets or creates a save baseline. */
+export async function readPoster(editor: Editor, files: Files, path: string) {
+  const file = await readMain(files, path);
+  const { game, name, cover, assets } = decode(editor, file.raw);
+  const picture = projectArt(game, cover);
+  const visible = assets.filter(
+    (a) =>
+      a.type.startsWith("image/") &&
+      (a.id === picture.background || a.id === picture.sprites?.asset),
+  );
+  return {
+    game,
+    name,
+    cover,
+    assets: await loadAssets(files, path, visible),
+    modifiedAt: file.modifiedAt,
+  };
+}
 export async function readContent(editor: Editor, files: Files, path: string) {
   const file = await readMain(files, path);
   const {
     name,
+    cover,
     assets: list,
     game,
     diagnostics,
@@ -94,7 +114,7 @@ export async function readContent(editor: Editor, files: Files, path: string) {
   const problems = assetIssues(editor.validate(game).assetUses, assets);
   return {
     base: { ...file, assets },
-    content: Object.freeze({ name, game, assets }),
+    content: Object.freeze({ name, game, assets, ...(cover ? { cover } : {}) }),
     diagnostics: [...diagnostics, ...problems],
     readOnly,
   };

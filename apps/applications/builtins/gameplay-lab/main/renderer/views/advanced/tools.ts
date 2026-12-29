@@ -1,13 +1,10 @@
 import {
-  byId,
-  isObject,
   nodes,
   type Attribute,
   type EditCommand,
   type EditTarget,
   type FieldSpec,
   type Node,
-  type Rule,
   type Scene,
   type Value,
 } from "../../../editor/protocol";
@@ -118,36 +115,7 @@ export function makeNode(
   }
   return node;
 }
-export function labelRule(snap: EditSnapshot, r: Rule) {
-  const owner =
-    r.ownerId &&
-    byId(nodes(byId(snap.game.scenes, snap.sceneId)!.root), r.ownerId);
-  const event =
-    snap
-      .describe()
-      .definitions.find((d) => d.kind === "event" && d.type === r.on.type)
-      ?.label ?? r.on.type;
-  const title = r.on.args.label;
-  const label =
-    typeof title === "string"
-      ? title
-      : isObject(title) &&
-          Array.isArray(title.text) &&
-          typeof title.text[0] === "string"
-        ? title.text[0]
-        : "";
-  return label || (owner ? owner.name + " · " : "") + event;
-}
-export function ruleList(snap: EditSnapshot, t: EditTarget) {
-  return (
-    (t.prototypeId
-      ? byId(snap.game.prototypes, t.prototypeId)
-      : t.sceneId
-        ? byId(snap.game.scenes, t.sceneId)
-        : snap.game
-    )?.rules ?? []
-  );
-}
+export { labelRule, ruleList } from "../shared/rules";
 export function ruleOwner(snap: EditSnapshot, t: EditTarget = snap.target) {
   const prototypeId = t.kind === "prototype" ? t.id : t.prototypeId;
   return prototypeId

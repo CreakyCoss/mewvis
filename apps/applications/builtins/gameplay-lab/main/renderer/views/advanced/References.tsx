@@ -37,7 +37,7 @@ function LinkList({
                 : r.kind === "owner"
                   ? "归属"
                   : r.kind === "authoring"
-                    ? "简易编辑"
+                    ? "简单编辑"
                     : "配置";
         return (
           <div className="gs-inline" key={i}>
@@ -95,7 +95,7 @@ export function References({ ctx }: { ctx: InspectorProps }) {
       )}
       {bindings.length > 0 && (
         <details>
-          <summary>简易编辑入口 · {bindings.length}</summary>
+          <summary>简单编辑入口 · {bindings.length}</summary>
           <LinkList ctx={ctx} items={bindings} />
         </details>
       )}

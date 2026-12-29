@@ -47,7 +47,7 @@ export function Shortcut({
       });
     }
   }
-  const name = (found ? "从简易编辑移除" : "在简易编辑显示") + label;
+  const name = (found ? "从简单编辑移除" : "在简单编辑显示") + label;
   return (
     <button
       className="gs-icon"
@@ -321,7 +321,7 @@ export function FieldInspector({
           perform({ type: "removeAuthoringField", sceneId, id: field.id })
         }
       >
-        从简易编辑移除
+        从简单编辑移除
       </button>
     </>
   );

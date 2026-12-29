@@ -6,6 +6,21 @@
   "properties": {
     "formatVersion": { "const": 1 },
     "name": { "type": "string", "pattern": "\\S" },
+    "cover": {
+      "type": "object",
+      "properties": {
+        "source": { "enum": ["art", "scene", "asset"] },
+        "assetId": { "type": "string", "pattern": "\\S" },
+        "x": { "type": "number", "minimum": 0, "maximum": 100 },
+        "y": { "type": "number", "minimum": 0, "maximum": 100 },
+        "zoom": { "type": "number", "minimum": 100, "maximum": 210 }
+      },
+      "required": ["source", "x", "y", "zoom"],
+      "if": { "properties": { "source": { "const": "asset" } } },
+      "then": { "properties": { "assetId": true }, "required": ["assetId"] },
+      "else": { "properties": { "assetId": false } },
+      "additionalProperties": false
+    },
     "assets": { "type": "array", "items": { "$ref": "#/$defs/Asset" } },
     "game": { "$ref": "../../editor/protocol/game.schema.json" }
   },

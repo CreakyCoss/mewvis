@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { BookOpen, ChevronRight } from "lucide-react";
+import { nodes, byId } from "../../../editor/protocol";
 import { entries, planEntry, type EntryKey } from "../../rule-library";
 import type { EditReceipt } from "../../contracts";
 import { feedback } from "../shared/Input";
-import { labelRule, type InspectorProps } from "./tools";
+import { nodeTarget, labelRule, type InspectorProps } from "./tools";
 import { Sheet } from "./Sheet";
 export function RuleLibrary({
   snap,
@@ -17,18 +18,31 @@ export function RuleLibrary({
   const [examining, review] = useState<EntryKey>();
   const [values, choose] = useState<Record<string, Record<string, string>>>({});
   const [error, notify] = useState("");
+  const allNodes = nodes(scene.root);
+  const current = snap.target;
+  const [owner, select] = useState(() =>
+    current.kind === "node"
+      ? current.id
+      : current.kind === "rule" && current.sceneId === scene.id
+        ? (byId(scene.rules, current.id)?.ownerId ?? "")
+        : "",
+  );
   const cards = useMemo(
     () =>
       entries.map((item) => ({
         ...item,
-        plan: planEntry(snap, item.id, values[item.id]),
+        plan: planEntry(
+          owner ? { ...snap, target: nodeTarget(scene.id, owner) } : snap,
+          item.id,
+          values[item.id],
+        ),
       })),
-    [snap, values],
+    [snap, values, owner, scene.id],
   );
   const visible = cards.filter((c) =>
     search.trim()
       ? (c.label + c.summary).includes(search.trim())
-      : all || c.plan.state !== "unavailable",
+      : !owner || all || c.plan.state !== "unavailable",
   );
   const view = (id: string) => {
     close();
@@ -40,6 +54,28 @@ export function RuleLibrary({
   }
   return (
     <Sheet title="从规则库添加" close={close}>
+      <label className="gs-field">
+        添加到组件
+        <select
+          aria-label="添加到组件"
+          value={owner}
+          onChange={(e) => {
+            select(e.target.value);
+            review(undefined);
+            choose({});
+            notify("");
+          }}
+        >
+          <option value="" disabled>
+            请选择场景内的组件
+          </option>
+          {allNodes.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.name} · {n.id}
+            </option>
+          ))}
+        </select>
+      </label>
       <input
         aria-label="搜索规则库"
         type="search"
@@ -56,7 +92,14 @@ export function RuleLibrary({
           />
           显示不适用的条目
         </label>
-        <button onClick={custom}>自定义规则</button>
+        <button
+          onClick={() => {
+            if (owner) host.focus(nodeTarget(scene.id, owner));
+            custom();
+          }}
+        >
+          自定义规则
+        </button>
       </div>
       {error && <p role="alert">{error}</p>}
       {!visible.length && (

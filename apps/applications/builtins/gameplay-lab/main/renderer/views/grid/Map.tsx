@@ -47,6 +47,24 @@ export function GridMap({
       (e.parent === map.id || routes.some((r) => r.id === e.parent)) &&
       e.type !== "grid.route",
   );
+  const paths = routes.map((route) =>
+    entities
+      .filter((e) => e.parent === route.id && e.type === "grid.tile")
+      .map((tile) => [
+        Number(tile.state.x ?? tile.props.x) + 0.5,
+        Number(tile.state.y ?? tile.props.y) + 0.5,
+      ])
+      .filter(([x, y]) => Number.isFinite(x) && Number.isFinite(y))
+      .map(([x, y]) => x + "," + y)
+      .join(" "),
+  );
+  // Only an illustrated, read-only player may crop unoccupied rows. The
+  // board itself keeps square cells, including the radius overlay and movement.
+  const edge = pieces.reduce((padding, piece) => {
+    const y = Number(piece.state.y ?? piece.props.y);
+    return Number.isFinite(y) ? Math.min(padding, y, height - 1 - y) : padding;
+  }, height / 4);
+  const viewRows = height - 2 * Math.max(0, edge - 0.65);
   const selectedItem = pieces.find((p) => p.id === selected);
   const radius = Number(selectedItem?.props.radius ?? 0);
   const drag = useRef<Drag | undefined>(undefined),
@@ -99,7 +117,16 @@ export function GridMap({
     };
   }, []);
   return (
-    <div className="gs-board-frame">
+    <div
+      className="gs-board-frame"
+      data-painted={!!art || undefined}
+      style={
+        {
+          "--art": art ? "url(" + art + ")" : "none",
+          "--view-rows": viewRows,
+        } as CSSProperties
+      }
+    >
       <div
         ref={board}
         className={"gs-board" + (art ? " with-art" : "")}
@@ -109,13 +136,38 @@ export function GridMap({
             aspectRatio: width + "/" + height,
             "--cols": width,
             "--rows": height,
-            "--art": art ? "url(" + art + ")" : "none",
           } as CSSProperties
         }
         onPointerMove={moving}
         onPointerUp={() => end()}
         onPointerCancel={() => end(true)}
       >
+        {!!paths.length && (
+          <svg
+            className="gs-paths"
+            viewBox={"0 0 " + width + " " + height}
+            preserveAspectRatio="none"
+            fill="none"
+            aria-hidden
+          >
+            {paths.map((points, i) => (
+              <g key={i} strokeLinejoin="round" strokeLinecap="round">
+                <polyline
+                  points={points}
+                  stroke="#72482099"
+                  strokeWidth=".44"
+                />
+                <polyline points={points} stroke="#e6c579" strokeWidth=".34" />
+                <polyline
+                  points={points}
+                  stroke="#fff3c8"
+                  strokeDasharray=".12 .15"
+                  strokeWidth=".06"
+                />
+              </g>
+            ))}
+          </svg>
+        )}
         {selectedItem &&
           radius > 0 &&
           width * height <= 5000 &&
@@ -162,10 +214,12 @@ export function GridMap({
               aria-label={
                 piece.name + " · 第 " + (x + 1) + " 列，第 " + (y + 1) + " 行"
               }
-              title={piece.name}
+              title={piece.name + (badge ? " · " + badge : "")}
+              data-count={badge || undefined}
               className={
                 "gs-piece " +
                 (tile ? "tile" : "actor") +
+                (piece.state.route && !move ? " traveling" : "") +
                 (dot ? " dot" : "") +
                 (sprite ? " illustrated" : "") +
                 (active ? " selected" : "") +
@@ -218,12 +272,7 @@ export function GridMap({
               ) : (
                 <PersonStanding aria-hidden />
               )}
-              {!dot && (
-                <span>
-                  {marker}
-                  {badge && " · " + badge}
-                </span>
-              )}
+              {!dot && <span>{marker}</span>}
             </button>
           );
         })}

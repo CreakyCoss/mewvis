@@ -3,7 +3,7 @@ import { Copy, FileInput } from "lucide-react";
 import type { Editor } from "../../editor";
 import { writeClipboardText } from "../host";
 import { message } from "../host/files";
-import { Dialog } from "../projects/Dialog";
+import { Dialog } from "../ui/Dialog";
 import type { EditSession, SessionView } from "./edit-session";
 
 type Props = {

@@ -4,6 +4,8 @@ import {
   useEffect,
   useRef,
   useContext,
+  useMemo,
+  useCallback,
 } from "react";
 import { Box, Plus, X, Settings2, ArrowRight } from "lucide-react";
 import {
@@ -13,7 +15,7 @@ import {
   type Parameter,
   type Global,
 } from "../../../editor/protocol";
-import type { EditorProps } from "../../contracts";
+import type { EditorSurface } from "../shared/EditorSurface";
 import type { ViewRegistry } from "../../registry";
 import { Input, InputScope, feedback, useFinishAll } from "../shared/Input";
 import { EditingViews } from "../shared/Widget";
@@ -25,6 +27,8 @@ import { AddChildren, NodeInspector } from "./NodeInspector";
 import { Shortcut, FieldInspector, ValueControl } from "./Values";
 import { DefinitionSheet, type DefKind } from "./DefinitionSheet";
 import { RuleEditor } from "./RuleEditor";
+import { ruleLinks } from "./rule-flow";
+import { RuleList, RuleFlow } from "./RuleFlow";
 import { RuleInspector } from "./RuleInspector";
 import { References } from "./References";
 import { RuleLibrary } from "./RuleLibrary";
@@ -71,7 +75,7 @@ function Definition({
             }
           />
           <div className="gs-between">
-            <span>简易编辑入口</span>
+            <span>简单编辑入口</span>
             <Shortcut
               ctx={ctx}
               label={current.label}
@@ -128,9 +132,11 @@ function Definition({
 }
 function Inspector({
   ctx,
+  links,
   show,
 }: {
   ctx: InspectorProps;
+  links: ReturnType<typeof ruleLinks>;
   show: (d: Dialog, editing?: boolean) => void;
 }) {
   const { snap, host, scene, perform } = ctx;
@@ -178,14 +184,41 @@ function Inspector({
       rule: "规则",
       asset: "资源",
       prototype: "实例原型",
-      field: "简易字段",
+      field: "简单字段",
     }[t.kind];
   const panel = useRef<HTMLElement>(null);
+  const [rules, setRules] = useState(!!rule);
+  const finish = useFinishAll();
+  const properties = () => {
+    if (!finish()) return;
+    if (!rule) {
+      setRules(false);
+      return;
+    }
+    if (t.prototypeId) host.focus({ kind: "prototype", id: t.prototypeId });
+    else if (rule.ownerId && t.sceneId)
+      host.focus(nodeTarget(t.sceneId, rule.ownerId));
+    else if (t.sceneId) host.focus({ kind: "scene", id: t.sceneId });
+    else host.focus({ kind: "game", id: "game" });
+  };
   useEffect(() => {
     if (panel.current) panel.current.scrollTop = 0;
   }, [t]);
   return (
-    <aside className="gs-inspector" ref={panel}>
+    <aside className="gs-inspector gs-properties" ref={panel}>
+      <div className="gs-categories" role="group" aria-label="高级编辑面板">
+        <button onClick={properties} aria-pressed={!rules}>
+          属性
+        </button>
+        <button
+          onClick={() => {
+            if (finish()) setRules(true);
+          }}
+          aria-pressed={rules}
+        >
+          规则
+        </button>
+      </div>
       <div className="gs-between">
         <h2>
           <Box />
@@ -198,162 +231,183 @@ function Inspector({
           {d.message}
         </p>
       ))}
-      {Panel ? (
-        <ViewBoundary
-          fallback={<small>扩展面板加载失败，可使用下方通用编辑。</small>}
-        >
-          <Panel host={host} snapshot={snap} />
-        </ViewBoundary>
-      ) : id === "ambiguous" ? (
-        <small>多个面板适用，已使用通用编辑。</small>
-      ) : id === "route-properties" && node ? (
-        <RoutePanel host={host} snapshot={snap} node={node} />
-      ) : null}
-      {node && (
-        <NodeInspector
-          ctx={ctx}
-          node={node}
-          library={() => show("library")}
-          addRule={() => show("new-rule")}
-          addDef={() => show("attribute")}
-        />
-      )}
-      {field && <FieldInspector ctx={ctx} field={field} />}
-      {definition && (
-        <Definition
-          ctx={ctx}
-          current={definition}
-          open={() => show(t.kind as DefKind, true)}
-        />
-      )}
-      {rule && <RuleInspector ctx={ctx} r={rule} open={() => show("rule")} />}
-      {t.kind === "game" && (
-        <>
-          <Input
-            name="游戏标题"
-            host={host}
-            group="title"
-            value={game.title}
-            disabled={disabled}
-            submit={(v) =>
-              host.submit(host.read().stamp, {
-                type: "setTitle",
-                title: String(v),
-              })
-            }
+      {rules ? (
+        rule ? (
+          <>
+            <RuleInspector ctx={ctx} r={rule} open={() => show("rule")} />
+            <References ctx={ctx} />
+          </>
+        ) : (
+          <RuleList
+            ctx={ctx}
+            links={links}
+            library={() => show("library")}
+            add={() => show("new-rule")}
           />
-          <label className="gs-field">
-            入口场景
-            <select
-              value={game.entrySceneId}
-              disabled={disabled}
-              onChange={(e) =>
-                perform({ type: "setEntryScene", sceneId: e.target.value })
-              }
+        )
+      ) : (
+        <>
+          {Panel ? (
+            <ViewBoundary
+              fallback={<small>扩展面板加载失败，可使用下方通用编辑。</small>}
             >
-              {game.scenes.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="gs-field">
-            启用逻辑时钟
-            <input
-              type="checkbox"
-              disabled={disabled}
-              checked={!!game.clock}
-              onChange={(e) =>
-                perform({
-                  type: "setClock",
-                  ticksPerSecond: e.target.checked ? 10 : undefined,
-                })
-              }
-            />
-          </label>
-          {game.clock && (
-            <Input
-              name="每秒逻辑刻"
-              host={host}
-              group="clock"
-              value={game.clock.ticksPerSecond}
-              disabled={disabled}
-              submit={(v) =>
-                host.submit(host.read().stamp, {
-                  type: "setClock",
-                  ticksPerSecond: Number(v),
-                })
-              }
+              <Panel host={host} snapshot={snap} />
+            </ViewBoundary>
+          ) : id === "ambiguous" ? (
+            <small>多个面板适用，已使用通用编辑。</small>
+          ) : id === "route-properties" && node ? (
+            <RoutePanel host={host} snapshot={snap} node={node} />
+          ) : null}
+          {node && (
+            <NodeInspector
+              ctx={ctx}
+              node={node}
+              addDef={() => show("attribute")}
             />
           )}
-          <div className="gs-button-row">
-            <button disabled={disabled} onClick={() => show("global")}>
-              <Plus />
-              全局变量
-            </button>
-            <button disabled={disabled} onClick={() => show("prototype")}>
-              <Plus />
-              实例原型
-            </button>
-          </div>
+          {field && <FieldInspector ctx={ctx} field={field} />}
+          {definition && (
+            <Definition
+              ctx={ctx}
+              current={definition}
+              open={() => show(t.kind as DefKind, true)}
+            />
+          )}
+          {t.kind === "game" && (
+            <>
+              <Input
+                name="游戏标题"
+                host={host}
+                group="title"
+                value={game.title}
+                disabled={disabled}
+                submit={(v) =>
+                  host.submit(host.read().stamp, {
+                    type: "setTitle",
+                    title: String(v),
+                  })
+                }
+              />
+              <label className="gs-field">
+                入口场景
+                <select
+                  value={game.entrySceneId}
+                  disabled={disabled}
+                  onChange={(e) =>
+                    perform({ type: "setEntryScene", sceneId: e.target.value })
+                  }
+                >
+                  {game.scenes.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="gs-field">
+                启用逻辑时钟
+                <input
+                  type="checkbox"
+                  disabled={disabled}
+                  checked={!!game.clock}
+                  onChange={(e) =>
+                    perform({
+                      type: "setClock",
+                      ticksPerSecond: e.target.checked ? 10 : undefined,
+                    })
+                  }
+                />
+              </label>
+              {game.clock && (
+                <Input
+                  name="每秒逻辑刻"
+                  host={host}
+                  group="clock"
+                  value={game.clock.ticksPerSecond}
+                  disabled={disabled}
+                  submit={(v) =>
+                    host.submit(host.read().stamp, {
+                      type: "setClock",
+                      ticksPerSecond: Number(v),
+                    })
+                  }
+                />
+              )}
+              <div className="gs-button-row">
+                <button disabled={disabled} onClick={() => show("global")}>
+                  <Plus />
+                  全局变量
+                </button>
+                <button disabled={disabled} onClick={() => show("prototype")}>
+                  <Plus />
+                  实例原型
+                </button>
+              </div>
+            </>
+          )}
+          {t.kind === "scene" && (
+            <>
+              <Input
+                name="场景名称"
+                host={host}
+                group="scene-name"
+                value={scene.name}
+                disabled={disabled}
+                submit={(v) =>
+                  host.submit(host.read().stamp, {
+                    type: "renameScene",
+                    sceneId,
+                    name: String(v),
+                  })
+                }
+              />
+              <AddChildren ctx={ctx} parent={scene.root} />
+              <button
+                onClick={() => host.focus(nodeTarget(sceneId, scene.root.id))}
+              >
+                查看根组件
+                <ArrowRight />
+              </button>
+            </>
+          )}
+          {(t.kind === "scene" || t.kind === "game") && (
+            <div className="gs-button-row">
+              <button onClick={() => show("param")} disabled={disabled}>
+                <Plus />
+                共享参数
+              </button>
+              <button onClick={() => show("attribute")} disabled={disabled}>
+                <Plus />
+                对象属性
+              </button>
+            </div>
+          )}
+          <References ctx={ctx} />
         </>
       )}
-      {t.kind === "scene" && (
-        <>
-          <Input
-            name="场景名称"
-            host={host}
-            group="scene-name"
-            value={scene.name}
-            disabled={disabled}
-            submit={(v) =>
-              host.submit(host.read().stamp, {
-                type: "renameScene",
-                sceneId,
-                name: String(v),
-              })
-            }
-          />
-          <AddChildren ctx={ctx} parent={scene.root} />
-          <button
-            onClick={() => host.focus(nodeTarget(sceneId, scene.root.id))}
-          >
-            查看根组件
-            <ArrowRight />
-          </button>
-        </>
-      )}
-      {(t.kind === "scene" || t.kind === "game") && (
-        <div className="gs-button-row">
-          <button onClick={() => show("param")} disabled={disabled}>
-            <Plus />
-            共享参数
-          </button>
-          <button onClick={() => show("attribute")} disabled={disabled}>
-            <Plus />
-            对象属性
-          </button>
-          <button onClick={() => show("new-rule")} disabled={disabled}>
-            <Plus />
-            {t.kind === "game" ? "整局规则" : "自定义规则"}
-          </button>
-        </div>
-      )}
-      <References ctx={ctx} />
     </aside>
   );
 }
 
 function Workspace({
   host,
+  stage,
+  trial,
+  dialog,
+  set,
   registry,
-}: Omit<EditorProps, "activate"> & { registry: ViewRegistry }) {
+}: Omit<EditorSurface, "activate"> & {
+  registry: ViewRegistry;
+  dialog?: Dialog;
+  set: (v?: Dialog) => void;
+}) {
   const snap = useSyncExternalStore(host.subscribe, host.read, host.read);
   const { game, target: t } = snap;
   const scene = byId(game.scenes, snap.sceneId)!;
-  const [notice, setNotice] = useState(""),
-    [dialog, set] = useState<Dialog>();
+  const [notice, setNotice] = useState("");
+  const links = useMemo(() => ruleLinks(snap), [snap]);
+  const [expanded, expand] = useState(false);
+  const diagram = expanded && links.length > 0;
   const [pane, select] = useState("properties");
   const finish = useFinishAll();
   const [editing, edit] = useState(false);
@@ -393,12 +447,16 @@ function Workspace({
     select("properties");
     setNotice("");
   }, [JSON.stringify(t)]);
+  const playing = !!stage;
+  useEffect(() => {
+    if (playing) select("canvas");
+  }, [playing]);
   return (
     <div className="gs-renderer gs-advanced" data-pane={pane} key={scene.id}>
       <div className="gs-pane-tabs">
         {[
           ["tree", "游戏结构"],
-          ["canvas", "画布"],
+          ["canvas", stage ? "实时试玩" : "画布"],
           ["properties", "属性和规则"],
         ].map(([id, label]) => (
           <button
@@ -414,15 +472,30 @@ function Workspace({
       </div>
       <Explorer {...ctx} select={() => select("properties")} add={show} />
       <div className="gs-design">
-        <SceneCanvas
-          host={host}
-          snapshot={snap}
-          registry={registry}
-          advanced
-          notify={setNotice}
-        />
+        {stage ?? (
+          <>
+            {!diagram && (
+              <SceneCanvas
+                host={host}
+                snapshot={snap}
+                registry={registry}
+                advanced
+                notify={setNotice}
+              />
+            )}
+            <RuleFlow
+              key={JSON.stringify(t)}
+              ctx={ctx}
+              links={links}
+              expanded={diagram}
+              expand={expand}
+              edit={() => show("rule")}
+              trial={trial}
+            />
+          </>
+        )}
       </div>
-      <Inspector key={JSON.stringify(t)} ctx={ctx} show={show} />
+      <Inspector key={JSON.stringify(t)} ctx={ctx} links={links} show={show} />
       {notice && (
         <div role="alert" className="gs-inspector-error">
           {notice}
@@ -453,11 +526,16 @@ function Workspace({
 export function AdvancedEditor({
   activate,
   ...props
-}: EditorProps & { registry: ViewRegistry }) {
+}: EditorSurface & { registry: ViewRegistry }) {
+  const [dialog, set] = useState<Dialog>();
+  const activateTools = useCallback<EditorSurface["activate"]>(
+    (api) => activate({ ...api, openRuleLibrary: () => set("library") }),
+    [activate],
+  );
   return (
-    <InputScope activate={activate}>
+    <InputScope activate={activateTools}>
       <EditingViews.Provider value={props.registry}>
-        <Workspace {...props} />
+        <Workspace {...props} dialog={dialog} set={set} />
       </EditingViews.Provider>
     </InputScope>
   );

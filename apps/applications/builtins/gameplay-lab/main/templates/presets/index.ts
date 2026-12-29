@@ -96,6 +96,7 @@ export function single(
     values: InputValues,
     request?: SceneRequest,
   ) => { scene: Scene; shared?: Partial<SharedDefinitions> },
+  advise?: Template["advise"],
 ): Template {
   function content(id: string, values: InputValues, request?: SceneRequest) {
     const out = build(id, values, request);
@@ -111,6 +112,7 @@ export function single(
   }
   return {
     manifest,
+    advise,
     game: {
       build: (req) => {
         const { shared, scene } = content(manifest.id, req.inputs);

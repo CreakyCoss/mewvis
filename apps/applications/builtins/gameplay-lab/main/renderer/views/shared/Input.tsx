@@ -12,6 +12,7 @@ import type {
   EditReceipt,
   EditorProps,
 } from "../../contracts";
+import { Minus, Plus } from "lucide-react";
 import type { Attribute, Scalar } from "../../../editor/protocol";
 
 type Finish = ActiveEditor["finishInput"];
@@ -74,6 +75,7 @@ type FieldProps = {
   help?: string;
   disabled?: boolean;
   multiline?: boolean;
+  stepper?: boolean;
 };
 export function Input({
   host,
@@ -85,6 +87,7 @@ export function Input({
   help,
   disabled,
   multiline,
+  stepper = false,
 }: FieldProps) {
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState("");
@@ -96,6 +99,17 @@ export function Input({
     setDraft(next);
   };
   const number = typeof value === "number";
+  const adjust = stepper && number;
+  const starting = useRef<number | undefined>(undefined);
+  const finishAll = useFinishAll();
+  function step(delta: number) {
+    if (!number || !finishAll()) return;
+    const next = Math.min(
+      def?.max ?? Number.MAX_SAFE_INTEGER,
+      Math.max(def?.min ?? Number.MIN_SAFE_INTEGER, value + delta),
+    );
+    if (send(next)) host.endGroup(group);
+  }
   function send(v: Scalar) {
     const message = feedback(submit(v));
     setError(message);
@@ -121,8 +135,10 @@ export function Input({
   }
   useFinish(() => flush());
   const Tag = multiline ? "textarea" : "input";
+  const Wrapper = adjust ? "div" : "label";
+  const Contents = adjust ? "div" : "span";
   return (
-    <label className="gs-field">
+    <Wrapper className="gs-field">
       <span>{name}</span>
       {typeof value === "boolean" ? (
         <input
@@ -142,45 +158,88 @@ export function Input({
           ))}
         </select>
       ) : (
-        <Tag
-          ref={(node: HTMLInputElement | HTMLTextAreaElement | null) => {
-            ref.current = node;
-          }}
-          value={draft ?? String(value)}
-          aria-label={name}
-          inputMode={number ? "decimal" : "text"}
-          disabled={disabled}
-          aria-invalid={!!error}
-          onChange={(e) => {
-            pending(e.target.value);
-            setError("");
-          }}
-          onCompositionStart={() => {
-            composing.current = true;
-          }}
-          onCompositionEnd={() => {
-            composing.current = false;
-          }}
-          onBlur={() => {
-            flush(true);
-            host.endGroup(group);
-          }}
-          onKeyDown={(e) => {
-            if (composing.current || e.nativeEvent.isComposing) return;
-            if (e.key === "Enter" && (!multiline || e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              if (flush() === "settled") e.currentTarget.blur();
-            }
-            if (e.key === "Escape") {
-              pending();
+        <Contents className={adjust ? "gs-number-control" : "gs-text-control"}>
+          {adjust && (
+            <button
+              type="button"
+              aria-label={"减少" + name}
+              disabled={
+                disabled || value <= (def?.min ?? Number.MIN_SAFE_INTEGER)
+              }
+              onClick={() => step(-1)}
+            >
+              <Minus />
+            </button>
+          )}
+          <Tag
+            ref={(node: HTMLInputElement | HTMLTextAreaElement | null) => {
+              ref.current = node;
+            }}
+            value={draft ?? String(value)}
+            aria-label={name}
+            inputMode={number ? "decimal" : "text"}
+            disabled={disabled}
+            aria-invalid={!!error}
+            onChange={(e) => {
+              const raw = e.target.value;
+              pending(raw);
               setError("");
-              host.endGroup(group);
-            }
-          }}
-        />
+              if (adjust && !composing.current && raw.trim()) {
+                const n = Number(raw);
+                if (
+                  Number.isFinite(n) &&
+                  (def?.type !== "integer" || Number.isSafeInteger(n)) &&
+                  n >= (def?.min ?? -Infinity) &&
+                  n <= (def?.max ?? Infinity)
+                ) {
+                  starting.current ??= value;
+                  send(n);
+                }
+              }
+            }}
+            onCompositionStart={() => {
+              composing.current = true;
+            }}
+            onCompositionEnd={() => {
+              composing.current = false;
+            }}
+            onBlur={() => {
+              if (flush(true) === "settled") {
+                starting.current = undefined;
+                host.endGroup(group);
+              }
+            }}
+            onKeyDown={(e) => {
+              if (composing.current || e.nativeEvent.isComposing) return;
+              if (e.key === "Enter" && (!multiline || e.metaKey || e.ctrlKey)) {
+                e.preventDefault();
+                if (flush() === "settled") e.currentTarget.blur();
+              }
+              if (e.key === "Escape") {
+                if (starting.current !== undefined) send(starting.current);
+                starting.current = undefined;
+                pending();
+                setError("");
+                host.endGroup(group);
+              }
+            }}
+          />
+          {adjust && (
+            <button
+              type="button"
+              aria-label={"增加" + name}
+              disabled={
+                disabled || value >= (def?.max ?? Number.MAX_SAFE_INTEGER)
+              }
+              onClick={() => step(1)}
+            >
+              <Plus />
+            </button>
+          )}
+        </Contents>
       )}
       {help && <small>{help}</small>}
       {error && <small role="alert">{error}，按 Esc 恢复。</small>}
-    </label>
+    </Wrapper>
   );
 }

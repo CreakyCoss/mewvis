@@ -2,7 +2,7 @@ import { X, ArrowRight } from "lucide-react";
 import { useState } from "react";
 import type { EditTarget } from "../../editor/protocol";
 import { ledger } from "./ledger";
-import type { ReplayResult } from "./replay";
+import { stopMessage, type ReplayResult } from "./replay";
 import type { RunSession } from "./run-session";
 export function LedgerPanel({
   session,
@@ -13,7 +13,7 @@ export function LedgerPanel({
   session: RunSession;
   comparison?: ReplayResult;
   close: () => void;
-  locate: (t: EditTarget) => void;
+  locate?: (t: EditTarget) => void;
 }) {
   const [limit, more] = useState(40);
   const history = session.history();
@@ -30,7 +30,12 @@ export function LedgerPanel({
         </button>
       </header>
       <small>起始种子 {session.seed}</small>
-      {!history.length && <p>操作后，记录会显示在这里。</p>}
+      {comparison?.blocked && (
+        <p className="gs-danger">复测在{stopMessage(comparison.blocked)}</p>
+      )}
+      {!history.length && !comparison?.blocked && (
+        <p>操作后，记录会显示在这里。</p>
+      )}
       {offset > 0 && (
         <button onClick={() => more(limit + 40)}>显示更早的记录</button>
       )}
@@ -62,7 +67,7 @@ export function LedgerPanel({
                     </small>
                   )}
                 </div>
-                {now?.rule && (
+                {now?.rule && locate && (
                   <button
                     aria-label={"定位规则 " + now.rule.id}
                     title="返回编辑并定位规则"

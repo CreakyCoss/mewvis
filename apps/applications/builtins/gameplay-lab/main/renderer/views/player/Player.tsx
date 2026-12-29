@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowRight, CheckCircle2, Flag, MapPin } from "lucide-react";
 import type {
   Command,
@@ -66,9 +66,11 @@ function commandId(command: Command) {
 export function Controls({
   host,
   state,
+  selected,
 }: {
   host: PlayHost;
   state: PlaySnapshot;
+  selected?: EntityId;
 }) {
   const [pending, setChoice] = useState<{
     command: Command;
@@ -145,6 +147,7 @@ export function Controls({
           <button
             type="button"
             className="gs-command"
+            data-selected={command.input.owner.id === selected || undefined}
             key={commandId(command)}
             disabled={!!command.disabled}
             onClick={() => {
@@ -173,6 +176,8 @@ export function Controls({
 export function Player({
   host,
   textOnly,
+  inline,
+  onFocusEntity,
   registry,
 }: PlayerProps & { registry: ViewRegistry }) {
   const state = useSyncExternalStore(host.subscribe, host.read, host.read);
@@ -193,94 +198,190 @@ export function Player({
       (textOnly || x.props.compact !== true),
   );
   const latest = state.reports;
-  return (
-    <div className="gs-renderer gs-player">
-      <div className="gs-play-stage">
-        {!!instructions && (
-          <p className="gs-instructions">{String(instructions)}</p>
-        )}
-        {textOnly || !regions.length
-          ? root && <TextRegion region={root} projection={p} />
-          : regions.map(({ entity: e, view }) => {
-              const Custom = registry.widget("player", view);
-              return (
-                <ViewBoundary
-                  key={JSON.stringify([e.id, p.generation, p.sceneId, view])}
-                  fallback={<TextRegion region={e} projection={p} />}
-                >
-                  {Custom ? (
-                    <Custom
-                      host={host}
-                      snapshot={state}
-                      entity={e}
-                      select={inspect}
-                    />
-                  ) : view === "map" ? (
-                    <GridMap
-                      map={e}
-                      entities={p.entities}
-                      assets={assets}
-                      selected={picked}
-                      select={inspect}
-                    />
-                  ) : view === "story" ? (
-                    <Passage flow={e} entities={p.entities} assets={assets} />
-                  ) : (
-                    <TextRegion region={e} projection={p} />
-                  )}
-                </ViewBoundary>
-              );
-            })}
-        {object && (
-          <div className="gs-selection">
-            <MapPin size={15} />
-            <strong>{object.name}</strong>
-            {Object.entries(object.attrs).map(([id, v]) => (
-              <span key={id}>
-                {p.labels[id] ?? id} {String(v)}
-              </span>
-            ))}
-            {typeof object.props.radius === "number" && (
-              <span>参考半径 {object.props.radius} 格</span>
-            )}
-            {object.props.description && (
-              <span>{String(object.props.description)}</span>
-            )}
-          </div>
-        )}
-      </div>
-      <aside className="gs-play-controls">
-        <div className="gs-pane-title">
-          <span>当前状态</span>
-          <span>{p.name}</span>
-        </div>
-        {!!Object.keys(p.globals).length && stats(p.globals, p.labels)}
-        {activePlayers.map((e) => overview(e, p))}
-        {p.result ? (
-          <div className="gs-result" role="status">
-            {p.result.outcome === "success" ? <CheckCircle2 /> : <Flag />}
-            <h2>
-              {p.result.outcome === "success"
-                ? "挑战成功"
-                : p.result.outcome === "failure"
-                  ? "本局结束"
-                  : p.result.outcome === "draw"
-                    ? "平局"
-                    : "已完成"}
-            </h2>
-            <p>{p.result.message}</p>
-          </div>
+  const single = !textOnly && regions.length === 1 ? regions[0] : undefined;
+  const standard =
+    single && !registry.widget("player", single.view) ? single : undefined;
+  const story = standard?.view === "story" ? standard.entity : undefined;
+  const map = standard?.view === "map" ? standard.entity : undefined;
+  const oneRoute =
+    map &&
+    p.entities.filter((e) => e.parent === map.id && e.type === "grid.route")
+      .length === 1;
+  const travelers = oneRoute
+    ? p.entities.filter(
+        (e) => e.parent === map.id && e.type === "grid.actor" && e.state.route,
+      )
+    : [];
+  const traveler = travelers.length === 1 ? travelers[0] : undefined;
+  const tile =
+    traveler &&
+    p.entities.find(
+      (e) =>
+        e.type === "grid.tile" &&
+        e.parent === traveler.state.route &&
+        e.props.x === traveler.state.x &&
+        e.props.y === traveler.state.y,
+    );
+  const chapter = story && p.entities.find((e) => e.id === story.state.current);
+  const focused = (object ?? chapter ?? tile)?.id;
+  useEffect(() => {
+    onFocusEntity?.(focused);
+  }, [onFocusEntity, focused]);
+  const layout = story
+    ? "dialogue"
+    : map && (oneRoute || inline)
+      ? "bottom"
+      : "side";
+  const statsPanel = (
+    <div className="gs-score" aria-label="当前状态">
+      {!!Object.keys(p.globals).length && stats(p.globals, p.labels)}
+      {activePlayers.map((e) =>
+        textOnly || !standard ? (
+          overview(e, p)
         ) : (
-          <Controls key={sceneKey} host={host} state={state} />
-        )}
-        <div aria-live="polite">
-          {latest.map((line, i) => (
-            <p className="gs-report" key={i}>
-              {line}
-            </p>
-          ))}
+          <section key={e.id} aria-label={e.name}>
+            {activePlayers.length > 1 && <h3>{e.name}</h3>}
+            {stats(e.attrs, p.labels)}
+          </section>
+        ),
+      )}
+    </div>
+  );
+  const actions = (
+    <div className="gs-decisions">
+      {p.result ? (
+        <div className="gs-result" role="status">
+          {p.result.outcome === "success" ? <CheckCircle2 /> : <Flag />}
+          <h2>
+            {p.result.outcome === "success"
+              ? "挑战成功"
+              : p.result.outcome === "failure"
+                ? "本局结束"
+                : p.result.outcome === "draw"
+                  ? "平局"
+                  : "已完成"}
+          </h2>
+          <p>{p.result.message}</p>
         </div>
-      </aside>
+      ) : (
+        <Controls selected={picked} key={sceneKey} host={host} state={state} />
+      )}
+      <div aria-live="polite" className="gs-reports">
+        {latest.map((line, i) => (
+          <p className="gs-report" key={i}>
+            {line}
+          </p>
+        ))}
+      </div>
+    </div>
+  );
+  return (
+    <div
+      className="gs-renderer gs-player"
+      data-layout={layout}
+      data-inline={inline || undefined}
+    >
+      {story ? (
+        <div className="gs-play-stage">
+          <ViewBoundary
+            fallback={
+              <>
+                <TextRegion projection={p} region={story} />
+                {actions}
+              </>
+            }
+          >
+            <Passage
+              flow={story}
+              entities={p.entities}
+              assets={assets}
+              status={statsPanel}
+            >
+              {actions}
+            </Passage>
+          </ViewBoundary>
+        </div>
+      ) : (
+        <>
+          {layout === "bottom" && statsPanel}
+          <div className="gs-play-stage">
+            {textOnly || !regions.length
+              ? root && <TextRegion region={root} projection={p} />
+              : regions.map(({ entity: e, view }) => {
+                  const Custom = registry.widget("player", view);
+                  return (
+                    <ViewBoundary
+                      key={JSON.stringify([
+                        e.id,
+                        p.generation,
+                        p.sceneId,
+                        view,
+                      ])}
+                      fallback={<TextRegion region={e} projection={p} />}
+                    >
+                      {Custom ? (
+                        <Custom
+                          host={host}
+                          snapshot={state}
+                          entity={e}
+                          select={inspect}
+                        />
+                      ) : view === "map" ? (
+                        <GridMap
+                          map={e}
+                          entities={p.entities}
+                          assets={assets}
+                          selected={picked}
+                          select={inspect}
+                        />
+                      ) : view === "story" ? (
+                        <Passage
+                          flow={e}
+                          entities={p.entities}
+                          assets={assets}
+                        />
+                      ) : (
+                        <TextRegion region={e} projection={p} />
+                      )}
+                    </ViewBoundary>
+                  );
+                })}
+            {object && (
+              <div className="gs-selection">
+                <MapPin size={15} />
+                <strong>{object.name}</strong>
+                {Object.entries(object.attrs).map(([id, v]) => (
+                  <span key={id}>
+                    {p.labels[id] ?? id} {String(v)}
+                  </span>
+                ))}
+                {typeof object.props.radius === "number" && (
+                  <span>参考半径 {object.props.radius} 格</span>
+                )}
+                {object.props.description && (
+                  <span>{String(object.props.description)}</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <aside className="gs-play-controls">
+            {layout === "side" && (
+              <>
+                <div className="gs-pane-title">
+                  <span>当前状态</span>
+                  <span>{p.name}</span>
+                </div>
+                {statsPanel}
+              </>
+            )}
+            {actions}
+            {!!instructions && (
+              <p className="gs-instructions">{String(instructions)}</p>
+            )}
+          </aside>
+        </>
+      )}
     </div>
   );
 }

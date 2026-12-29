@@ -24,14 +24,30 @@ export type Entry = {
   label: string;
   bindings?: { id: string; label: string; kind: "scene"; required: boolean }[];
 };
+/** A named set of creation inputs, entirely resolved before the game is made. */
+export type Opening = {
+  id: string;
+  title: string;
+  summary: string;
+  hint: string;
+  inputs: InputValues;
+};
 export type TemplateManifest = {
   id: string;
   version: string;
   title: string;
   summary: string;
   tags: string[];
+  guide?: {
+    tagline: string;
+    pitch: string;
+    steps: string[];
+    editable: string;
+  };
+  openings?: Opening[];
   cover?: string;
   coverSprites?: {
+    composition?: "trail" | "crossing";
     asset: string;
     columns: number;
     rows: number;
@@ -52,13 +68,18 @@ export type SceneOutput = {
 } & SceneFragment;
 type GameEntry = { build: (req: Readonly<GameRequest>) => GameOutput };
 type SceneEntry = { build: (req: Readonly<SceneRequest>) => SceneOutput };
-export type Template = { manifest: TemplateManifest } & (
+export type Advice = { message: string; caution?: boolean };
+export type Template = {
+  manifest: TemplateManifest;
+  advise?: (inputs: Readonly<InputValues>) => Advice;
+} & (
   | { game: GameEntry; scene?: SceneEntry }
   | { scene: SceneEntry; game?: GameEntry }
 );
 export type Catalog = {
   list(kind?: "game" | "scene"): TemplateManifest[];
   get(id: string): TemplateManifest;
+  openingAdvice?(id: string, inputs: InputValues): Advice | undefined;
   game(id: string, inputs?: InputValues, seed?: number): GameOutput;
   scene(
     id: string,

@@ -6,7 +6,7 @@ import {
   type Workspace,
 } from "../host/workspaces";
 import type { StoragePort } from "../host/storage";
-import { commitContent, isProjectFile, readContent } from "./disk";
+import { commitContent, isProjectFile, readContent, readPoster } from "./disk";
 import {
   ProjectError,
   type Content,
@@ -110,6 +110,9 @@ export function createRepository(
   return {
     list,
     open,
+    async poster(id: string) {
+      return readPoster(editor, files, (await workspaces.get(id)).path);
+    },
     reserve,
     reveal: files.reveal ? (path: string) => files.reveal!(path) : undefined,
     selectDirectory: () => workspaces.selectDirectory(),

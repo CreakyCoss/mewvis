@@ -1,5 +1,4 @@
 import {
-  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
@@ -9,18 +8,20 @@ import {
   ArrowLeft,
   RotateCcw,
   Undo2,
-  Pause,
-  Play,
+  PencilLine,
   Text,
   Map as MapIcon,
   X,
-  StepForward,
   History,
+  CircleHelp,
 } from "lucide-react";
 import type { AssetReader, PlayerProps } from "../../renderer/contracts";
 import type { RunSession } from "./run-session";
-import type { ReplayResult } from "./replay";
+import { stopMessage, type ReplayResult } from "./replay";
 import type { EditTarget } from "../../editor/protocol";
+import { Dialog } from "../ui/Dialog";
+import { RestartDialog } from "./RestartDialog";
+import { AutoAction, Playback } from "./Playback";
 import { LedgerPanel } from "./LedgerPanel";
 import { createPlayHost } from "./play-host";
 
@@ -30,11 +31,12 @@ export type PlayPageProps = {
   Player: ComponentType<PlayerProps>;
   title: string;
   back: () => void;
-  close: () => void;
+  close?: () => void;
+  template?: { label: string; steps?: string[]; adapt: () => void };
   restart: () => void;
   comparison?: ReplayResult;
   previousVersion: boolean;
-  locate: (t: EditTarget) => void;
+  locate?: (t: EditTarget) => void;
 };
 export function PlayPage({
   session,
@@ -43,6 +45,7 @@ export function PlayPage({
   title,
   back,
   close,
+  template,
   restart,
   comparison,
   previousVersion,
@@ -55,48 +58,36 @@ export function PlayPage({
   );
   const [text, toggle] = useState(false),
     [ledger, showLedger] = useState(false);
+  const [prompt, ask] = useState<"help" | "restart">();
   const clock = !!session.plan.game.clock;
-  useEffect(() => {
-    function pause() {
-      if (!session.read().paused) session.pause();
-    }
-    function visibility() {
-      if (document.hidden) pause();
-    }
-    window.addEventListener("blur", pause);
-    document.addEventListener("visibilitychange", visibility);
-    return () => {
-      window.removeEventListener("blur", pause);
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, [session]);
-  useEffect(() => {
-    if (state.paused || state.projection.result || (!clock && !state.auto))
-      return;
-    let id = 0;
-    const loop = (time: number) => {
-      session.frame(time);
-      id = requestAnimationFrame(loop);
-    };
-    id = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(id);
-  }, [session, state.paused, state.projection.result, clock, state.auto]);
-  const available = state.commands.filter((c) => !c.disabled && !c.manual);
   return (
     <main className="gs-workspace gs-playing">
-      <header className="gs-bar">
-        <button onClick={back}>
+      <header className="gs-bar gs-player-header">
+        <button
+          aria-label={template ? "返回探索" : "返回工作台"}
+          onClick={back}
+        >
           <ArrowLeft size={16} />
-          返回编辑
+          <span>{template ? "返回" : "返回工作台"}</span>
         </button>
         <div className="gs-title">
           <strong>{title}</strong>
           <small>
-            {previousVersion ? "原局快照" : "试玩"} · {state.steps} 步
-            {clock ? " · " + state.projection.tick + " 刻" : ""}
+            {template?.label ?? (previousVersion ? "原局快照" : "试玩")} ·{" "}
+            {state.steps} 步{clock ? " · " + state.projection.tick + " 刻" : ""}
           </small>
         </div>
         <div className="gs-actions">
+          <AutoAction session={session} />
+          {!!template?.steps?.length && (
+            <button
+              aria-label="玩法说明"
+              title="玩法说明"
+              onClick={() => ask("help")}
+            >
+              <CircleHelp />
+            </button>
+          )}
           <button
             aria-label={text ? "切换画面" : "文字视图"}
             title={text ? "切换画面" : "文字视图"}
@@ -112,7 +103,12 @@ export function PlayPage({
             <Undo2 />
             <span>退一步</span>
           </button>
-          <button onClick={restart} aria-label="重新运行">
+          <button
+            onClick={() =>
+              state.canRewind || comparison ? ask("restart") : restart()
+            }
+            aria-label="重新运行"
+          >
             <RotateCcw />
             <span>重新运行</span>
           </button>
@@ -123,85 +119,28 @@ export function PlayPage({
           >
             <History />
           </button>
-          <button className="gs-icon" onClick={close} aria-label="关闭项目">
-            <X />
-          </button>
+          {template && (
+            <button
+              className="gs-primary"
+              aria-label="改成我的游戏"
+              onClick={template.adapt}
+            >
+              <PencilLine />
+              改成我的游戏
+            </button>
+          )}
+          {close && (
+            <button className="gs-icon" onClick={close} aria-label="关闭项目">
+              <X />
+            </button>
+          )}
         </div>
       </header>
-      {(state.paused || clock || available.length === 1 || state.auto) &&
-        !state.projection.result && (
-          <div className="gs-subbar">
-            {state.paused ? (
-              <>
-                <button
-                  className="gs-primary"
-                  onClick={() => session.pause(false)}
-                >
-                  <Play />
-                  继续游戏
-                </button>
-                {clock && (
-                  <>
-                    <button
-                      onClick={() => session.stepBackTick()}
-                      disabled={!state.latest?.ticks}
-                    >
-                      退一刻
-                    </button>
-                    <button onClick={() => session.stepTick()}>
-                      <StepForward />
-                      推进一刻
-                    </button>
-                  </>
-                )}
-              </>
-            ) : (
-              <>
-                {clock && (
-                  <>
-                    <button onClick={() => session.pause()}>
-                      <Pause />
-                      暂停
-                    </button>
-                    <select
-                      aria-label="播放速度"
-                      value={state.speed}
-                      onChange={(e) => session.speed(Number(e.target.value))}
-                    >
-                      {[0.5, 1, 2, 4].map((x) => (
-                        <option key={x} value={x}>
-                          {x} 倍速
-                        </option>
-                      ))}
-                    </select>
-                  </>
-                )}
-                {state.auto ? (
-                  <button onClick={() => session.automate()}>
-                    <Pause />
-                    停止自动操作
-                  </button>
-                ) : (
-                  available.length === 1 && (
-                    <button
-                      onClick={() => session.automate(available[0].input)}
-                    >
-                      <Play />
-                      自动执行「{available[0].label}」
-                    </button>
-                  )
-                )}
-              </>
-            )}
-          </div>
-        )}
-      {comparison && (
+      <Playback session={session} />
+      {comparison && state.latest === comparison.comparison.at(-1)?.entry && (
         <div className="gs-message" role="status">
           {comparison.blocked
-            ? "复测在第 " +
-              comparison.blocked.step +
-              " 步停止 · " +
-              comparison.blocked.reason
+            ? "复测在" + stopMessage(comparison.blocked)
             : "已复测 " + state.steps + " 步，原局记录已保留。"}
           <button onClick={() => showLedger(true)}>查看对照</button>
         </div>
@@ -211,7 +150,34 @@ export function PlayPage({
           {state.fault}
         </p>
       )}
-      <Player host={host} textOnly={text} />
+      <Player key={session.initial.run.runId} host={host} textOnly={text} />
+      {prompt === "restart" && (
+        <RestartDialog
+          cancel={() => ask(undefined)}
+          restart={() => {
+            ask(undefined);
+            showLedger(false);
+            restart();
+          }}
+        />
+      )}
+      {prompt === "help" && (
+        <Dialog title="玩法说明" close={() => ask(undefined)}>
+          <h3>
+            {title} · {template?.label}
+          </h3>
+          <ol className="gs-guide">
+            {template?.steps?.map((step, index) => (
+              <li key={index}>{step}</li>
+            ))}
+          </ol>
+          <footer>
+            <button className="gs-primary" onClick={() => ask(undefined)}>
+              返回本局
+            </button>
+          </footer>
+        </Dialog>
+      )}
       {ledger && (
         <LedgerPanel
           session={session}

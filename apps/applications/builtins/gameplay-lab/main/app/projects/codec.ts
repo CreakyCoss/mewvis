@@ -1,11 +1,44 @@
 import type { Editor } from "../../editor";
 import { isObject } from "../../editor/protocol";
 import { checkManifest, manifest } from "./assets";
-import { ProjectError, type Content, type ProjectFile } from "./project";
+import {
+  ProjectError,
+  type Content,
+  type ProjectFile,
+  type ProjectAsset,
+  type ProjectCover,
+} from "./project";
 export const PROJECT_FILE = "project.json";
 function validName(name: unknown): asserts name is string {
   if (typeof name !== "string" || !name.trim())
     throw new ProjectError("FORMAT", "项目需要名称");
+}
+export function readCover(
+  raw: unknown,
+  assets: readonly ProjectAsset[],
+): ProjectCover | undefined {
+  if (raw === undefined) return;
+  const within = (value: unknown, min: number, max: number) =>
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= min &&
+    value <= max;
+  if (
+    !isObject(raw) ||
+    !within(raw.x, 0, 100) ||
+    !within(raw.y, 0, 100) ||
+    !within(raw.zoom, 100, 210) ||
+    typeof raw.source !== "string" ||
+    !["art", "scene", "asset"].includes(raw.source) ||
+    Object.keys(raw).some(
+      (key) => !["source", "x", "y", "zoom", "assetId"].includes(key),
+    ) ||
+    (raw.source === "asset"
+      ? !assets.some((a) => a.id === raw.assetId && a.type.startsWith("image/"))
+      : raw.assetId !== undefined)
+  )
+    throw new ProjectError("FORMAT", "项目封面取景或图片引用无效。");
+  return Object.freeze({ ...raw }) as ProjectCover;
 }
 export function decode(editor: Editor, raw: string) {
   let file: unknown;
@@ -17,7 +50,10 @@ export function decode(editor: Editor, raw: string) {
   if (
     !isObject(file) ||
     file.formatVersion !== 1 ||
-    Object.keys(file).length !== 4 ||
+    Object.keys(file).some(
+      (key) =>
+        !["formatVersion", "name", "assets", "game", "cover"].includes(key),
+    ) ||
     !Object.hasOwn(file, "game")
   )
     throw new ProjectError(
@@ -29,7 +65,13 @@ export function decode(editor: Editor, raw: string) {
   const parsed = editor.parse(file.game);
   if (!parsed.ok)
     throw new ProjectError("DOCUMENT", parsed.diagnostics[0].message);
-  return { name: file.name, assets: file.assets, ...parsed };
+  const cover = readCover(file.cover, file.assets);
+  return {
+    name: file.name,
+    assets: file.assets,
+    ...(cover ? { cover } : {}),
+    ...parsed,
+  };
 }
 export function encode(editor: Editor, content: Content) {
   validName(content.name);
@@ -38,6 +80,7 @@ export function encode(editor: Editor, content: Content) {
   const file: ProjectFile = {
     formatVersion: 1,
     name: content.name,
+    cover: readCover(content.cover, assets),
     assets,
     game: editor.serialize(content.game),
   };

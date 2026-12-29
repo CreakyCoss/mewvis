@@ -82,9 +82,49 @@ export const towerDefense = single(
     version: "1.0.0",
     requires: { core: 1, grid: 1 },
     summary: "在南北两岸布置防塔，抵挡三波来袭的敌人，守住峡谷城门。",
+    guide: {
+      tagline: "策略塔防 · 三波来袭",
+      pitch: "北岸传来马蹄声。第一笔补给，是建一座弩塔，还是留给中线炮塔？",
+      steps: [
+        "选中塔位查看射程，花费补给建塔。第一波敌人从北路来。",
+        "开启一波后逐轮推进。击败敌人会得到补给，每漏过一人损失 1 点城防。",
+        "三波之后城防仍有剩余，即可获胜。",
+      ],
+      editable:
+        "起始补给、城防、击败奖励、防塔造价与射程、伤害和每波敌人的生命",
+    },
+    openings: [
+      {
+        id: "regular",
+        title: "标准守城",
+        summary: "三个塔位都能选。",
+        hint: "建造中线炮塔需要 4 补给，建好后还剩 1。",
+        inputs: {},
+      },
+      {
+        id: "shortage",
+        title: "补给紧缺",
+        summary: "开局只够建一座弩塔。",
+        hint: "中线炮塔还差 1 补给。第一波从北路来，可以先建北岸弩塔。",
+        inputs: { starting: 3 },
+      },
+      {
+        id: "last-stand",
+        title: "背水一战",
+        summary: "城防只剩 1 点，击败奖励更高。",
+        hint: "击败一名敌人就能补回 3 点，正好够再建一座弩塔。",
+        inputs: { starting: 3, gate: 1, reward: 3 },
+      },
+    ],
     tags: ["塔防", "策略"],
     cover: background,
-    coverSprites: { asset: "forts", columns: 2, rows: 2, frames: [0] },
+    coverSprites: {
+      composition: "crossing",
+      asset: "forts",
+      columns: 2,
+      rows: 2,
+      frames: [0, 3, 1, 2, 0],
+    },
     entries: { game: { label: "创建游戏" }, scene: { label: "添加防线" } },
     inputs: [
       {
@@ -350,13 +390,13 @@ export const towerDefense = single(
         integer("built", "已建造", 1),
       ],
       authoring: {
-        fields: expose(parameters, (p) =>
-          p.id.includes("-tower-")
-            ? "防塔设置"
-            : p.id.includes("-life-")
-              ? "敌人生命"
-              : "防线设置",
-        ),
+        fields: expose(parameters, (p) => {
+          const tower = towers.find((t) => p.id.startsWith(t.id + "-"));
+          if (tower) return "防塔 / " + tower.name;
+          if (p.id.includes("-life-"))
+            return "波次 / 第 " + p.id.split("-").at(-1) + " 波";
+          return "开局";
+        }),
       },
     };
     return {
@@ -365,6 +405,29 @@ export const towerDefense = single(
         attributes: [integer("life", "生命", 99)],
         prototypes: [raider],
       },
+    };
+  },
+  ({ starting, gate, reward }) => {
+    const funds = Number(starting);
+    if (funds < towers[0].cost)
+      return {
+        caution: true,
+        message:
+          "建第一座弩塔还差 " +
+          (towers[0].cost - funds) +
+          " 补给，可提高起始补给或调整造价。",
+      };
+    const tower = funds >= towers[2].cost ? towers[2] : towers[0];
+    return {
+      message:
+        "建好" +
+        tower.name +
+        "后余 " +
+        (funds - tower.cost) +
+        " 补给。" +
+        (gate === 1
+          ? "不能漏过任何敌人。"
+          : "每次击败敌人可获得 " + reward + " 补给。"),
     };
   },
 );

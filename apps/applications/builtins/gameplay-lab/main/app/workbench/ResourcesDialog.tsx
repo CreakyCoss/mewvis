@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { ImagePlus, ImageOff, Trash2 } from "lucide-react";
 import type { Editor } from "../../editor";
 import type { EditSession, SessionView, SubmitResult } from "./edit-session";
-import { Dialog } from "../projects/Dialog";
+import { Dialog } from "../ui/Dialog";
 import { message } from "../host/files";
 
 function Thumbnail({ blob }: { blob?: Blob }) {

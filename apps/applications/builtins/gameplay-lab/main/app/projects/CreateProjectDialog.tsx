@@ -1,8 +1,9 @@
+import { TemplateInputs } from "./TemplateInputs";
 import { useState, useRef } from "react";
 import { FolderOpen } from "lucide-react";
 import type { InputValues, TemplateManifest } from "../../templates/contracts";
 import type { Repository } from "./repository";
-import { Dialog } from "./Dialog";
+import { Dialog } from "../ui/Dialog";
 import { message } from "../host/files";
 
 export type SaveTarget = { name: string; parent: string; folder: string };
@@ -11,78 +12,20 @@ type Props = {
   repository: Repository;
   initialName?: string;
   templates?: TemplateManifest[];
-  initialTemplate?: string;
   close: () => void;
   title: string;
   submit: (target: SaveTarget, options: Options) => Promise<void>;
 };
-export function TemplateInputs({
-  manifest,
-  values,
-  set,
-}: {
-  manifest: TemplateManifest;
-  values: InputValues;
-  set: (value: InputValues) => void;
-}) {
-  return (
-    <>
-      {manifest.inputs.map((f) => (
-        <label key={f.id} className="gs-field">
-          <span>{f.label}</span>
-          {f.type === "enum" ? (
-            <select
-              aria-label={f.label}
-              value={String(values[f.id] ?? f.default)}
-              onChange={(e) => set({ ...values, [f.id]: e.target.value })}
-            >
-              {f.choices?.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          ) : f.type === "boolean" ? (
-            <input
-              type="checkbox"
-              checked={!!(values[f.id] ?? f.default)}
-              onChange={(e) => set({ ...values, [f.id]: e.target.checked })}
-            />
-          ) : (
-            <input
-              required
-              type={f.type === "string" ? "text" : "number"}
-              min={f.min}
-              max={f.max}
-              step={f.type === "integer" ? 1 : "any"}
-              value={String(values[f.id] ?? f.default)}
-              onChange={(e) =>
-                set({
-                  ...values,
-                  [f.id]:
-                    f.type === "string" || !e.target.value
-                      ? e.target.value
-                      : Number(e.target.value),
-                })
-              }
-            />
-          )}
-        </label>
-      ))}
-    </>
-  );
-}
 export function CreateProjectDialog({
   repository,
   templates,
-  initialTemplate,
   initialName,
   title,
   submit,
   close,
 }: Props) {
   const [name, setName] = useState(initialName ?? "");
-  const [id, setId] = useState(initialTemplate ?? "");
+  const [id, setId] = useState("");
   const [directory, setDir] = useState(""),
     [inputs, setInputs] = useState<InputValues>({});
   const [error, setError] = useState(""),

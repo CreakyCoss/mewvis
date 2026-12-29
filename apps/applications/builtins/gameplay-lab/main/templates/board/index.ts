@@ -29,13 +29,47 @@ export const board = single(
     title: "河岸棋盘",
     tags: ["棋盘", "经营"],
     summary: "沿河运货，交齐两张运单，在商期结束前攒够资金。",
+    guide: {
+      tagline: "棋盘经营 · 两张运单",
+      pitch: "沿河收货，穿过集市。商期有限，每一格都要算好路费。",
+      steps: [
+        "稳走一格或赶路两格，也可以免费掷骰。只有停靠才会交易。",
+        "从果园运果箱到码头，从木场运木料到商会。一次只能运一件货。",
+        "在商期内交齐两张运单，让资金达到目标。",
+      ],
+      editable: "行走费用、货物进价与收入、各站点收支、目标和商期",
+    },
+    openings: [
+      {
+        id: "regular",
+        title: "标准商路",
+        summary: "10 回合交货，能多绕几站。",
+        hint: "稳走到果园要花 3 资金，装上果箱后还剩 45。",
+        inputs: {},
+      },
+      {
+        id: "market",
+        title: "七回合赶集",
+        summary: "商期缩至 7 回合，目标不变。",
+        hint: "赶路可以跳过沿途的支出，也会错过装货和交货。",
+        inputs: { turns: 7 },
+      },
+      {
+        id: "sprint",
+        title: "六回合冲刺",
+        summary: "只有 6 回合，得提前规划路线。",
+        hint: "先稳走到果园，再连续赶路两次就能交付第一单。",
+        inputs: { turns: 6 },
+      },
+    ],
     version: "1.0.0",
     cover: background,
     coverSprites: {
+      composition: "trail",
       asset: "landmarks",
       columns: 4,
       rows: 4,
-      frames: [1, 2, 0, 5],
+      frames: [1, 11, 5, 4, 2],
     },
     requires: { core: 1, grid: 1 },
     entries: { game: { label: "创建游戏" }, scene: { label: "添加商路" } },
@@ -258,15 +292,46 @@ export const board = single(
       ],
       rules,
       authoring: {
-        fields: expose(parameters, (p) =>
-          p.id.startsWith("stop-")
-            ? "站点收支"
-            : p.id.includes("-")
-              ? "货物交易"
-              : "商路规则",
-        ),
+        fields: expose(parameters, (p) => {
+          const stop = stops.find((s) => p.id === "stop-" + s.id);
+          if (stop) return "站点 / " + stop.name;
+          const contract = contracts.find((c) =>
+            p.id.startsWith(c.cargo + "-"),
+          );
+          if (contract) return "交易 / " + contract.name;
+          return p.id === "fee" || p.id === "hurryFee" ? "行动" : "开局";
+        }),
       },
     };
     return { scene };
+  },
+  ({ turns, funds, goal }) => {
+    const balance = Number(funds) - 3;
+    const left = balance - contracts[0].cost;
+    if (balance < 0)
+      return {
+        caution: true,
+        message: "稳走一步还差 " + -balance + " 资金，可以尝试掷骰。",
+      };
+    if (left < 0)
+      return {
+        caution: true,
+        message:
+          "稳走到果园后余 " + balance + "，还差 " + -left + " 资金装货。",
+      };
+    if (Number(turns) < 6)
+      return {
+        caution: true,
+        message: "商期短于六回合冲刺，先试玩确认能否交齐运单。",
+      };
+    return {
+      message:
+        "稳走到果园装货后还剩 " +
+        left +
+        " 资金，" +
+        (left >= Number(goal)
+          ? "仍需交齐运单。"
+          : "离目标还差 " + (Number(goal) - left) + "。"),
+    };
   },
 );

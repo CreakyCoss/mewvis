@@ -65,6 +65,7 @@ export function createTemplateCatalog(items: Template[]): Catalog {
       m.inputs,
       m.assets,
       m.entries.scene?.bindings ?? [],
+      m.openings ?? [],
     ]) {
       if (
         fields.some((f) => !f.id) ||
@@ -72,7 +73,18 @@ export function createTemplateCatalog(items: Template[]): Catalog {
       )
         throw new TemplateError("DUPLICATE_FIELD", "模板字段重复 · " + m.title);
     }
-    normalize(m, {});
+    const standard = normalize(m, {});
+    for (const [i, entry] of (m.openings ?? []).entries()) {
+      const values = normalize(m, entry.inputs);
+      if (
+        !entry.title.trim() ||
+        (i === 0 && m.inputs.some((f) => values[f.id] !== standard[f.id]))
+      )
+        throw new TemplateError(
+          "BAD_OPENING",
+          "首个玩法版本应使用默认开局，版本名称不能为空",
+        );
+    }
     entries.set(m.id, { ...item, manifest: m });
   }
   function lookup(id: string) {
@@ -88,6 +100,11 @@ export function createTemplateCatalog(items: Template[]): Catalog {
     },
     get(id) {
       return lookup(id).manifest;
+    },
+    openingAdvice(id, inputs) {
+      const t = lookup(id);
+      const normalized = normalize(t.manifest, inputs);
+      return t.advise?.(normalized);
     },
     game(id, v = {}, seed) {
       const t = lookup(id);

@@ -64,7 +64,7 @@ export function replay(editor: Editor, source: Content, baseline: RunSession) {
       if (commands.length !== 1)
         return stop("找不到唯一对应的操作 · " + old.label);
       const { input, disabled } = commands[0];
-      if (disabled) return stop(old.label + " · " + disabled);
+      if (disabled) return stop(commands[0].label + " · " + disabled);
       const options = session.options(input);
       if (
         !old.candidates ||
@@ -113,3 +113,10 @@ export function replay(editor: Editor, source: Content, baseline: RunSession) {
   return { session, comparison, blocked: undefined };
 }
 export type ReplayResult = ReturnType<typeof replay>;
+export function stopMessage(blocked: NonNullable<ReplayResult["blocked"]>) {
+  return (
+    (blocked.step ? "第 " + blocked.step + " 步停止" : "开局停止") +
+    " · " +
+    blocked.reason
+  );
+}

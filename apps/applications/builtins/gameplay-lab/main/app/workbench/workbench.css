@@ -1,0 +1,422 @@
+.gs-workspace .gs-edit-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  gap: 16px;
+  min-height: 68px;
+}
+.gs-edit-header button.gs-brand {
+  justify-content: flex-start;
+  justify-self: start;
+  text-align: start;
+  font-size: 15px;
+}
+.gs-edit-header .gs-brand .gs-poster {
+  width: 58px;
+  height: 43px;
+  border-radius: 7px;
+  flex: none;
+}
+.gs-edit-header .gs-work-title,
+.gs-work-title strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-edit-header .gs-work-title small {
+  display: block;
+  margin-top: 2px;
+}
+.gs-edit-header .gs-switch {
+  display: flex;
+  padding: 4px;
+  border-radius: 11px;
+  gap: 4px;
+  background: var(--gs-soft);
+  border: 1px solid var(--gs-line);
+}
+.gs-edit-header .gs-switch button {
+  min-height: 34px;
+  padding: 4px 16px;
+}
+.gs-edit-header
+  .gs-actions
+  button:is([aria-label="撤销"], [aria-label="重做"]) {
+  border-color: transparent;
+  background: transparent;
+  padding-inline: 6px;
+}
+.gs-edit-header button.gs-leave-live {
+  border-color: var(--gs-accent);
+  color: var(--gs-accent);
+}
+.gs-edit-tools {
+  padding-block: 5px;
+  gap: 4px;
+  scrollbar-width: thin;
+}
+.gs-edit-tools button {
+  padding: 5px 10px;
+  border-color: transparent;
+  min-height: 34px;
+  color: var(--gs-muted);
+}
+.gs-edit-tools select {
+  padding: 4px 8px;
+  min-height: 32px;
+}
+.gs-edit-tools .gs-check {
+  margin-left: auto;
+}
+.gs-edit-tools .gs-check:not(.gs-danger) svg {
+  color: var(--gs-good);
+}
+.gs-live {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  position: relative;
+  container: live / inline-size;
+}
+.gs-live-game:not([hidden]) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.gs-live-bar,
+.gs-live-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 7px 14px;
+  font-size: 13px;
+  background: var(--gs-panel);
+}
+.gs-live-bar {
+  border-bottom: 1px solid var(--gs-line);
+  white-space: nowrap;
+  min-height: 50px;
+}
+.gs-live-bar .gs-actions {
+  margin-left: auto;
+  gap: 4px;
+}
+.gs-live-bar strong,
+.gs-live-bottom > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.gs-live-bar strong {
+  font-size: 14px;
+  color: var(--gs-good);
+}
+.gs-live-bar button,
+.gs-live-bottom button {
+  padding: 4px 7px;
+  min-height: 32px;
+  background: transparent;
+  border-color: transparent;
+  flex: none;
+}
+.gs-live-bar button svg,
+.gs-live-bottom svg {
+  width: 16px;
+  height: 16px;
+}
+.gs-live-bar .gs-fold {
+  display: none;
+}
+.gs-live-bottom {
+  border-top: 1px solid var(--gs-line);
+  color: var(--gs-muted);
+  background: var(--gs-soft);
+  min-height: 46px;
+}
+.gs-live-bottom > span {
+  overflow-wrap: anywhere;
+}
+.gs-live-bottom[data-status="changed"] {
+  color: var(--gs-good);
+  background: color-mix(in srgb, var(--gs-good) 9%, var(--gs-panel));
+}
+.gs-live-bottom[data-status="warning"] {
+  color: var(--gs-danger);
+  background: color-mix(in srgb, var(--gs-danger) 9%, var(--gs-panel));
+}
+.gs-live .gs-ledger {
+  top: 50px;
+  max-height: min(75vh, calc(100% - 54px));
+  z-index: 12;
+}
+.gs-test-hold {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex: 1;
+  padding: 24px;
+}
+.gs-player-header {
+  gap: 12px;
+}
+.gs-player-header .gs-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 1px;
+  flex-direction: column;
+}
+.gs-player-header .gs-title strong {
+  font-size: 16px;
+}
+.gs-player-header .gs-actions {
+  flex-wrap: nowrap;
+}
+.gs-player-header button {
+  white-space: nowrap;
+}
+.gs-player-header button:not(.gs-primary) {
+  background: transparent;
+  border-color: transparent;
+}
+.gs-playing > .gs-subbar,
+.gs-live-game > .gs-subbar {
+  padding-block: 4px;
+}
+.gs-playing > .gs-subbar button,
+.gs-live-game > .gs-subbar button {
+  min-height: 32px;
+  padding: 4px 8px;
+}
+@container live (max-width:560px) {
+  .gs-live-bar,
+  .gs-live-bottom {
+    gap: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+  }
+  .gs-live-bar .gs-actions button span,
+  .gs-live-bar > button > span,
+  .gs-live-bar > button > svg:last-child {
+    display: none;
+  }
+  .gs-live-bar .gs-actions {
+    gap: 0;
+  }
+  .gs-live-bar button {
+    padding-inline: 6px;
+  }
+  .gs-live-bottom button {
+    gap: 3px;
+  }
+}
+@media (max-width: 1100px) {
+  .gs-edit-header .gs-switch button {
+    padding: 4px 11px;
+    font-size: 13px;
+  }
+  .gs-workspace .gs-edit-header {
+    gap: 10px;
+  }
+  .gs-edit-header .gs-actions {
+    gap: 4px;
+  }
+  .gs-player-header .gs-actions button:not(.gs-primary) span {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .gs-edit-header .gs-switch svg {
+    display: none;
+  }
+  .gs-edit-header .gs-brand .gs-poster {
+    width: 42px;
+    height: 36px;
+  }
+  .gs-edit-header .gs-actions button span {
+    display: none;
+  }
+  .gs-workspace .gs-edit-header {
+    padding: 8px 10px;
+    min-height: 58px;
+    gap: 6px;
+  }
+  .gs-edit-header .gs-brand {
+    gap: 5px;
+  }
+  .gs-edit-header .gs-actions button {
+    padding: 6px 8px;
+  }
+  .gs-player-header .gs-actions {
+    gap: 2px;
+  }
+}
+@media (max-width: 800px) {
+  .gs-live .gs-fold {
+    display: inline-flex;
+  }
+  .gs-live-game:not([hidden]) {
+    display: block;
+  }
+  .gs-live-bottom {
+    position: relative;
+  }
+  .gs-live[data-folded="true"] .gs-ledger {
+    position: fixed;
+    top: 18vh;
+    max-height: 74vh;
+  }
+  .gs-player-header .gs-title small {
+    display: block;
+  }
+  .gs-player-header .gs-actions button {
+    padding-inline: 6px;
+  }
+  .gs-edit-tools {
+    gap: 0;
+  }
+}
+@media (max-width: 735px) {
+  .gs-workspace .gs-edit-header {
+    display: flex;
+    flex-wrap: wrap;
+    padding: 6px 10px;
+    gap: 5px;
+  }
+  .gs-edit-header .gs-switch {
+    order: 3;
+    width: 100%;
+    padding: 1px;
+  }
+  .gs-edit-header .gs-switch button {
+    flex: 1;
+    min-height: 31px;
+  }
+  .gs-edit-header .gs-brand {
+    flex: 1;
+  }
+  .gs-edit-header .gs-brand .gs-poster {
+    display: none;
+  }
+  .gs-edit-header .gs-brand .gs-work-title {
+    max-width: 100%;
+  }
+  .gs-edit-header .gs-work-title strong {
+    font-size: 14px;
+  }
+  .gs-edit-header .gs-actions button {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .gs-player-header .gs-title {
+    display: none;
+  }
+  .gs-player-header > button > span {
+    display: none;
+  }
+  .gs-edit-tools select {
+    max-width: 140px;
+  }
+  .gs-workspace .gs-edit-tools {
+    padding-block: 4px;
+  }
+}
+@media (max-width: 420px) {
+  .gs-workspace .gs-edit-header,
+  .gs-workspace .gs-player-header {
+    padding-inline: 6px;
+  }
+  .gs-player-header button,
+  .gs-player-header .gs-actions button {
+    padding: 5px 6px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  .gs-edit-header .gs-actions,
+  .gs-player-header .gs-actions {
+    gap: 1px;
+  }
+  .gs-edit-header button.gs-primary svg,
+  .gs-edit-header .gs-leave-live svg {
+    display: none;
+  }
+}
+.gs-current-project {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 600;
+}
+.gs-picker-item span:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+.gs-workspace button.gs-automation {
+  color: var(--gs-accent);
+  background: var(--gs-tint);
+}
+.gs-workspace .gs-automation span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-guide {
+  margin: 0;
+  padding-left: 22px;
+}
+.gs-guide li {
+  padding: 5px 0 5px 3px;
+  line-height: 1.7;
+}
+@container live (max-width:660px) {
+  .gs-live-bar .gs-actions button span {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .gs-player-header .gs-actions {
+    gap: 1px;
+  }
+  .gs-player-header .gs-actions button {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 385px) {
+  .gs-player-header .gs-actions button.gs-primary svg {
+    display: none;
+  }
+  .gs-player-header .gs-actions button {
+    padding-inline: 4px;
+  }
+  .gs-player-header {
+    gap: 2px;
+  }
+}
+.gs-live-links {
+  display: flex;
+  min-width: 0;
+  flex: 0 0 auto;
+  gap: 3px;
+}
+.gs-live-links button span {
+  overflow: hidden;
+  max-width: min(200px, 28cqw);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@container live (max-width:620px) {
+  .gs-live-bottom:has(.gs-live-links button + button) {
+    flex-wrap: wrap;
+  }
+  .gs-live-links {
+    margin-left: auto;
+  }
+  .gs-live-links button span {
+    max-width: 45cqw;
+  }
+}

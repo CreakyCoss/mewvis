@@ -289,6 +289,9 @@ export function createRunSession(
     rewind,
     pause,
     frame,
+    resetFrame() {
+      previousTime = undefined;
+    },
     // A replay entry can contain many ticks. Reject the entire entry when a
     // draw or target diverges, including ticks merged with an idle checkpoint.
     checkpoint() {

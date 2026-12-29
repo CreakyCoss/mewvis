@@ -86,6 +86,7 @@ export function createCreation(editor: Editor, catalog: Catalog) {
   }
   return {
     templates: catalog.list,
+    openingAdvice: catalog.openingAdvice,
     async create(options: NewGame = {}): Promise<Content> {
       const { templateId, inputs, seed } = options;
       const template = templateId ? manifest(templateId) : undefined;

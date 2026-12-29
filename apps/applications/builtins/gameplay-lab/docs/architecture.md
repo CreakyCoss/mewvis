@@ -10,7 +10,7 @@
 | --------------------------------------- | ------------------------------------------------------ | -------------------------------------------------- |
 | [editor](../main/editor/index.ts)       | 文档、引用、编辑命令、编译、查询、逻辑时间、执行和事务 | 内核依赖协议和扩展接口。各逻辑模块只使用公开接口   |
 | [templates](../main/templates/index.ts) | 模板清单、创建输入、游戏工厂、场景工厂和资源来源       | editor 公开协议与自身的构造函数                    |
-| [renderer](../main/renderer/index.ts)   | 简易和高级编辑、玩家视图、规则库、试算面板             | editor 数据协议、自己的接入契约与视图库            |
+| [renderer](../main/renderer/index.ts)   | 简单和高级编辑、玩家视图、规则库、试算面板             | editor 数据协议、自己的接入契约与视图库            |
 | [app](../main/app/App.tsx)              | 页面、项目库、创建流程、存储、会话、历史和资源版本     | 按职责使用前三者的公开入口。只有 host 访问宿主 SDK |
 
 ```text
@@ -37,8 +37,9 @@ main/
   app/
     bootstrap/                选择模块、模板和界面，注入服务
     host/                     SDK 与目录、文件、存储接口
-    projects/                 项目库、模板入口、创建、登记、编解码、读写
-    workbench/                工作台、编辑会话、恢复与编辑适配
+    ui/                       应用层共用对话框
+    projects/                 探索与详情、项目库、封面、创建、登记、编解码、读写
+    workbench/                工作台、切换项目、实时试玩、编辑会话与恢复
     play/                     运行会话、复测、对照、玩家与试算适配
     App.tsx                   页面组合和会话切换
 ```
@@ -71,11 +72,13 @@ const visible = editor.query(plan, opening.run);
 
 ## 从创建到保存
 
-[模板契约](../main/templates/contracts.ts) 将整局工厂和场景工厂分开。清单给出两类入口、输入限制、封面、依赖及资源来源。编辑副本、立即试玩和新建项目共用 [creation](../main/app/projects/creation.ts)。保存与复测读取已接收的内容，打开目录不调用模板工厂。
+[模板契约](../main/templates/contracts.ts) 将整局工厂和场景工厂分开。清单给出两类入口、输入限制、封面、依赖及资源来源。可选的 `guide` 说明玩法和可编辑范围，`openings` 为同一组输入提供多种取值。首项使用标准值，目录在注册时验证标识、类型和范围。自定义开局沿用相同输入约束。用模板创作、立即试玩和新建本地项目共用 [creation](../main/app/projects/creation.ts)。保存与复测读取已接收的内容，打开目录不调用模板工厂。
 
 插入场景时，工作台取得编辑版本，规划场景 ID，创建服务读取片段与图片，分配本项目资源身份。引擎通过 `importScene` 一次性重连引用。工作台保存这次生成的候选和相同的资源版本，确认后合为一条历史。取消或过期的确认不会重新执行生成。普通界面提交不能绕开带资源的导入流程。
 
-[项目格式](../main/app/projects/project.schema.json) 只包含 `formatVersion: 1`、`name`、`assets` 和 `game`。`name` 用于项目库，`game.title` 用于游戏。物理目录属于宿主工作区，改名不会自动搬移目录。参见[空白样例](../test/fixtures/blank-project/project.json)和[含图片样例](../test/fixtures/template-project/project.json)。
+[项目格式](../main/app/projects/project.schema.json) 要求 `formatVersion: 1`、`name`、`assets` 和 `game`，可选的 `cover` 保存来源、焦点及缩放。`name` 用于项目库，`game.title` 用于游戏。物理目录属于宿主工作区，改名不会自动搬移目录。参见[空白样例](../test/fixtures/blank-project/project.json)和[含图片样例](../test/fixtures/template-project/project.json)。
+
+[封面](../main/app/projects/artwork.ts) 从入口场景推导默认构图和场景取景。也可用 `assetId` 引用项目清单中的图片。项目只记 `art`、`scene` 或 `asset` 这三种来源，焦点坐标范围为 0 到 100，缩放范围为 100% 到 210%。封面读取不依赖模板目录。项目库只为当前展示的至多三个项目加载封面所需的资源，读取封面不更新最近使用时间。打开和保存使用完整资源清单。
 
 [仓库](../main/app/projects/repository.ts) 将登记现有目录与独占创建分开。首次保存使用 `reserve → publish`，已有项目使用 `open → save`。打开时 [codec](../main/app/projects/codec.ts) 解析项目封装，引擎校验其中的游戏值。使用 [disk](../main/app/projects/disk.ts) 核对原文、文件状态和资源内容，先写新资源，再以预期修改时间提交主文件。写入回执丢失时先读取核对。不能证明是否成功时提示核实，禁止盲目覆盖。最近列表更新失败不会抹掉已成功的保存。
 
@@ -91,9 +94,14 @@ const visible = editor.query(plan, opening.run);
 | `ActiveEditor.finishInput`           | 组合输入尚未结束、正在拖动或字段无效时先中止页面切换                         |
 | `AssetReader.acquire`                | 用逻辑 ID 取得当前版本的临时 URL。取消或卸载时释放，旧局仍持有自己的图片版本 |
 | `PlayHost.read / subscribe / send`   | 只发布可见状态、命令、合法手选候选和操作回执。玩家无法读取完整文档或触发编辑 |
+| `EditSnapshot.opening`               | 提供入口场景可选操作与独立的首步试算，从相同开局检查每次操作                 |
+| `EditorSurface.stage / trial`        | 工作台传入实时画面和试算入口。简单与高级视图共用画面位置和编辑会话           |
+| `ActiveEditor.openRuleLibrary`       | 高级视图向工作台提供规则库入口，规则模板由 renderer 管理                     |
 | `TrialHost`                          | 在独立运行会话中记录观察值、对照操作和回退。关闭试算不会写回主局             |
 
-[简易视图](../main/renderer/views/simple/SimpleEditor.tsx) 读取作者公开的参数、初值和配置。直接绑定参数时编辑参数源。高级编辑支持单独解除某个引用。流程图排版存入 `authoring.positions`，地图实际位置通过游戏命令修改。视图按精确类型、声明能力和通用回退匹配，冲突由显式偏好或通用视图处理。
+[简单视图](../main/renderer/views/simple/SimpleEditor.tsx) 读取作者公开的参数、初值和配置。直接绑定参数时编辑参数源。高级编辑支持单独解除某个引用。流程图排版存入 `authoring.positions`，地图实际位置通过游戏命令修改。视图按精确类型、声明能力和通用回退匹配，冲突由显式偏好或通用视图处理。
+
+简单编辑按 `authoring.fields` 中的组名排列。形如「防塔 / 中线炮塔」的组名可分成页签和对象，普通组名直接展示。选择对象时通过绑定和引用报告查找相关字段和规则。[开局试算](../main/app/play/opening-probe.ts) 只查看引擎发布的命令和可见变化，标注随机示例，手动选目标留给详细试算。调整建议只针对可验证的必需条件和可编辑参数，经正常编辑命令提交。
 
 [高级规则库](../main/renderer/rule-library/index.ts) 和 [模板构造函数](../main/templates/presets/index.ts) 互不导入。应用预设后写入可独立编辑的普通规则。规则库会识别已经存在的等价规则，遇到不同实现时可以先比较再添加。
 
@@ -105,9 +113,15 @@ const visible = editor.query(plan, opening.run);
 
 整局和场景各有任务队列。整局任务只使用全局数据。场景任务跟随本关进度，离开时暂停，重置时清除。首次进入和重置时依次处理进入事件与组件初始事件，恢复场景时不重建实例。目标选择区分固定节点、原型实例和容器成员。手选在提交时重新检查，按候选顺序结算。批量结算先汇总整数增减，再统一处理边界。
 
+[应用入口](../main/app/App.tsx) 为每个模板保留一局临时试玩，匹配模板版本和开局输入。转入工作台时移交这局游戏，首次保存前不创建项目目录。项目切换时暂停离开的会话，保留各自的撤销历史和运行状态。关闭应用后可恢复已落盘的编辑草稿，运行进度只保存在内存中。
+
+[玩家视图](../main/renderer/views/player/Player.tsx) 按可见区域选择布局。单一剧情区域使用对话布局，单路线地图和嵌入式地图使用底部操作区，多路线地图宽屏使用侧栏。自定义区域保留注册视图。玩家可回报选中的可见对象标识，工作台在用户点击编辑时定位节点或原型。玩家没有编辑能力。
+
 [运行会话](../main/app/play/run-session.ts) 冻结本局内容，负责计时、暂停、自动操作、命令历史与检查点。退一步从旧状态派生新运行身份。相邻逻辑刻可共享状态检查点，变化和抽样仍按发生顺序保留。
 
 [复测](../main/app/play/replay.ts) 从原始种子启动当前版本，按规则来源、场景代次、对象身份和可验证的实例来源重新匹配。比较候选、选择方式、数量、顺序及随机抽样。遇到命令缺失、不可用或抽样分歧时停在首个差异，保留旧局和已经通过的步骤。收支记录按来源、对象、字段与出现次序对照。
+
+[实时试玩](../main/app/workbench/LiveStage.tsx) 和独立画面共用运行会话与计时控制。工作台接受影响玩法或资源的变更后，使用[自动复测](../main/app/play/retest.ts) 保留完整基准记录，包括本次未能重放的后续步骤。修正或撤销后可以重新跑这些步骤。玩家继续操作或回退后，下次复测采用新路线。更换封面、修改编辑器排版不会触发复测。
 
 ## 扩展入口
 

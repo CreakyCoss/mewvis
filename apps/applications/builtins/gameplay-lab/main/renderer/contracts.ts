@@ -4,6 +4,7 @@ import type {
   Diagnostic,
   EditCommand,
   EditTarget,
+  EntityId,
   Game,
   IdRequest,
   Inspection,
@@ -21,6 +22,15 @@ export type AssetReader = {
 };
 type Source<T> = { read: () => T; subscribe: (fn: () => void) => () => void };
 export type EditStamp = { sessionId: string; revision: number; epoch: number };
+export type OpeningProbe = {
+  projection: Projection;
+  commands: readonly Command[];
+  inspect: (
+    command: Command,
+  ) =>
+    | { changes: string[]; message?: string; sampled: boolean; fault?: string }
+    | undefined;
+};
 export type EditSnapshot = {
   readonly stamp: EditStamp;
   readonly game: Game;
@@ -28,6 +38,7 @@ export type EditSnapshot = {
   target: EditTarget;
   diagnostics: Diagnostic[];
   readOnly: boolean;
+  opening?: () => OpeningProbe | undefined;
   describe: () => Catalog;
   inspect: (target: EditTarget) => Inspection;
   references: (target: EditTarget) => ReferenceReport;
@@ -72,13 +83,20 @@ export type PlayHost = Source<PlaySnapshot> & {
   send: (input: PlayerInput) => PlayReceipt;
 };
 export type ActiveEditor = {
+  openRuleLibrary?: () => void;
   finishInput: () => "settled" | "pending" | "invalid";
 };
 export type EditorProps = {
   host: EditHost;
   activate: (api: ActiveEditor) => () => void;
 };
-export type PlayerProps = { host: PlayHost; textOnly?: boolean };
+export type PlayerProps = {
+  host: PlayHost;
+  textOnly?: boolean;
+  inline?: boolean;
+  /** Optional observation only. The player never receives an edit host. */
+  onFocusEntity?: (id: EntityId | undefined) => void;
+};
 
 export type Observation = {
   id: string;

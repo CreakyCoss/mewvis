@@ -162,7 +162,7 @@ export function Explorer({
         kind === "rule" && !local && !prototypeId,
       )}
       {group(
-        "简易字段",
+        "简单字段",
         [
           ...(game.authoring?.fields?.map((f) =>
             item({ kind: "field", id: f.id }, f.label),

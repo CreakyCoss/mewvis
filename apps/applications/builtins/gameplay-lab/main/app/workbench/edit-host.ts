@@ -2,6 +2,7 @@ import type { Editor } from "../../editor";
 import type { EditHost, EditSnapshot } from "../../renderer/contracts";
 import { assetReader } from "../projects/assets";
 import type { EditSession, SessionView } from "./edit-session";
+import { openingProbe } from "../play/opening-probe";
 
 export function createEditHost(
   editor: Editor,
@@ -9,6 +10,10 @@ export function createEditHost(
   beforeFocus: () => boolean = () => true,
 ): EditHost {
   let prior: SessionView | undefined, snapshot: EditSnapshot;
+  const probes = new WeakMap<
+    EditSnapshot["game"],
+    ReturnType<typeof openingProbe>
+  >();
   function read() {
     const state = session.read();
     if (prior !== state) {
@@ -21,6 +26,11 @@ export function createEditHost(
         target: state.target,
         diagnostics: state.diagnostics,
         readOnly: state.readOnly,
+        opening() {
+          if (!state.canPlay || state.sceneId !== game.entrySceneId) return;
+          if (!probes.has(game)) probes.set(game, openingProbe(editor, game));
+          return probes.get(game);
+        },
         assetIds: assets.map((a) => a.id),
         assets:
           prior?.current.assets === assets

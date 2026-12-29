@@ -1,5 +1,5 @@
 import { byId, type EditTarget } from "../../editor/protocol";
-import { Dialog } from "../projects/Dialog";
+import { Dialog } from "../ui/Dialog";
 import type { EditSession, SessionView, SubmitResult } from "./edit-session";
 const labels: Record<EditTarget["kind"], string> = {
   scene: "场景",
@@ -7,7 +7,7 @@ const labels: Record<EditTarget["kind"], string> = {
   node: "组件",
   param: "参数",
   rule: "规则",
-  field: "简易字段",
+  field: "简单字段",
   attribute: "属性",
   global: "全局变量",
   prototype: "实例原型",

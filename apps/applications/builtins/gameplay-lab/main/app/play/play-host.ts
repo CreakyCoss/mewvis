@@ -44,7 +44,10 @@ export function createPlayHost(
       snapshot = {
         projection,
         commands: state.paused
-          ? commands.map((c) => ({ ...c, disabled: "游戏已暂停" }))
+          ? commands.map((c) => ({
+              ...c,
+              disabled: c.disabled ?? "游戏已暂停",
+            }))
           : commands,
         reports: [...reports],
         assets: key === keys ? snapshot.assets : allowed(reader, ids),

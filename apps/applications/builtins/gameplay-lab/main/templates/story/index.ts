@@ -32,6 +32,39 @@ export const story = single(
     version: "1.0.0",
     requires: { core: 1, graph: 1 },
     summary: "涨潮前找出假航标的秘密。每一次选择都会改变渡船和镇民的命运。",
+    guide: {
+      tagline: "剧情冒险 · 四种结局",
+      pitch: "真正的灯塔熄灭了。雾里那盏晃动的灯，正把最后一班船引向浅滩。",
+      steps: [
+        "在码头选择要调查的地方。行动会消耗潮汐余量。",
+        "找来灯油点亮灯塔，或是收集证据揭穿假航标。",
+        "留意每个选项所需的物品和时间，赶在涨潮前护送镇民。",
+      ],
+      editable: "开场段落、段落正文、选项文案、消耗与去向",
+    },
+    openings: [
+      {
+        id: "regular",
+        title: "雾夜启程",
+        summary: "点亮灯塔或追查假航标。",
+        hint: "从码头出发，点灯和查证都来得及。",
+        inputs: {},
+      },
+      {
+        id: "stairs",
+        title: "陡峭石阶",
+        summary: "登塔多消耗 1 点潮汐。",
+        hint: "上山要留 2 点潮汐，也可以先去仓库调查货单。",
+        inputs: { stairs: 2 },
+      },
+      {
+        id: "leisure",
+        title: "从容探访",
+        summary: "多留 1 点潮汐给调查。",
+        hint: "从石阶登塔后还剩 5 点潮汐，比标准开局多 1 点。",
+        inputs: { tide: 6 },
+      },
+    ],
     tags: ["剧情", "分支选择"],
     cover: harbor,
     entries: { game: { label: "创建游戏" }, scene: { label: "添加故事" } },
@@ -78,7 +111,7 @@ export const story = single(
       fields.push({
         id: id + "-body",
         label: name,
-        group: "段落正文",
+        group: "段落 / " + name,
         target: { kind: "prop", nodeId: id, key: "body" },
       });
       if (ending)
@@ -140,18 +173,26 @@ export const story = single(
               caption: label,
             }),
           );
+          const group = "选项 / " + name + " · " + label;
           fields.push({
             id: caption,
             label: name + " · " + label,
-            group: "选项文字",
+            group,
             target: { kind: "prop", nodeId: key, key: "caption" },
           });
           fields.push({
             id: key + "-target",
             label,
-            group: "选项去向",
+            group,
             target: { kind: "prop", nodeId: key, key: "target" },
           });
+          if (cost)
+            fields.push(
+              ...expose(
+                parameters.filter((p) => p.id === price),
+                () => group,
+              ),
+            );
         }
       return content;
     });
@@ -181,14 +222,15 @@ export const story = single(
       ],
       authoring: {
         fields: [
-          ...expose(parameters, (p) =>
-            p.id === "stairs" || p.id === "tide" ? "潮汐设置" : "行动消耗",
+          ...expose(
+            parameters.filter((p) => p.id === "tide"),
+            () => "开局",
           ),
           {
             id: "entry",
             label: "开场段落",
             target: { kind: "prop", nodeId: "story", key: "entry" },
-            group: "潮汐设置",
+            group: "开局",
           },
           ...fields,
         ],
@@ -196,5 +238,30 @@ export const story = single(
       },
     };
     return { scene };
+  },
+  ({ tide, stairs, entry }) => {
+    if (entry !== "jetty") {
+      const start = passages.find((p) => p.id === entry)!;
+      return {
+        message:
+          "从「" +
+          start.name +
+          "」开始。" +
+          (start.ending ? "开场即结局。" : "可用潮汐 " + tide + " 点。"),
+        caution: !!start.ending,
+      };
+    }
+    const left = Number(tide) - Number(stairs);
+    if (left < 0)
+      return {
+        caution: true,
+        message: "走石阶还差 " + -left + " 点潮汐，可以先调查仓库。",
+      };
+    return {
+      caution: !left,
+      message: left
+        ? "沿石阶登塔后还剩 " + left + " 点潮汐。"
+        : "走完石阶将耗尽潮汐，记得留出调查的时间。",
+    };
   },
 );

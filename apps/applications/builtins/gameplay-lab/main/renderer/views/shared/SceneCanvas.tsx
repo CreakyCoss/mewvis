@@ -9,6 +9,7 @@ import {
 import type { EditHost, EditSnapshot } from "../../contracts";
 import type { ViewRegistry } from "../../registry";
 import { useRef } from "react";
+import { PassagePreview } from "../graph/PassagePreview";
 import { FlowCanvas } from "../graph/FlowCanvas";
 import { feedback, useFinish, useFinishAll } from "./Input";
 import { GridMap } from "../grid/Map";
@@ -61,12 +62,14 @@ export function SceneCanvas({
   snapshot,
   registry,
   advanced = false,
+  highlight,
   notify,
 }: {
   host: EditHost;
   snapshot: EditSnapshot;
   registry: ViewRegistry;
   advanced?: boolean;
+  highlight?: string;
   notify?: (s: string) => void;
 }) {
   const { game, sceneId, target, assets } = snapshot;
@@ -146,7 +149,10 @@ export function SceneCanvas({
                     map={item}
                     assets={assets}
                     entities={list}
-                    selected={target.kind === "node" ? target.id : undefined}
+                    selected={
+                      highlight ??
+                      (target.kind === "node" ? target.id : undefined)
+                    }
                     select={focus}
                     dragChanged={(v) => {
                       dragging.current = v;
@@ -206,39 +212,13 @@ export function SceneCanvas({
                     }
                   />
                 ) : (
-                  <div className="gs-flow-preview">
-                    {list
-                      .filter((p) => p.parent === item.id)
-                      .map((p) => (
-                        <div className="gs-flow-node" key={p.id}>
-                          <button
-                            onClick={() => focus(p)}
-                            aria-pressed={target.id === p.id}
-                          >
-                            {p.name}
-                          </button>
-                          <p>{String(p.props.body ?? "")}</p>
-                          {list
-                            .filter((c) => c.parent === p.id)
-                            .map((c) => {
-                              const link = c.props.target,
-                                dest =
-                                  isObject(link) &&
-                                  list.find((x) => x.id === link.id);
-                              return (
-                                <button
-                                  key={c.id}
-                                  onClick={() => focus(c)}
-                                  aria-pressed={target.id === c.id}
-                                >
-                                  {String(c.props.caption ?? c.name)} →{" "}
-                                  {dest ? dest.name : "未连接"}
-                                </button>
-                              );
-                            })}
-                        </div>
-                      ))}
-                  </div>
+                  <PassagePreview
+                    flow={item}
+                    entities={list}
+                    assets={assets}
+                    selected={highlight}
+                    focus={focus}
+                  />
                 )}
               </ViewBoundary>
             );

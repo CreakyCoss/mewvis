@@ -10,7 +10,9 @@ import {
 } from "./registry";
 import { SimpleEditor } from "./views/simple/SimpleEditor";
 import { AdvancedEditor } from "./views/advanced/AdvancedEditor";
-import type { EditorProps, PlayerProps, TrialProps } from "./contracts";
+import type { EditorSurface } from "./views/shared/EditorSurface";
+export type { EditorSurface } from "./views/shared/EditorSurface";
+import type { PlayerProps, TrialProps } from "./contracts";
 import "./theme/editor.css";
 
 export type * from "./contracts";
@@ -29,17 +31,17 @@ export function createRenderer({
 }: { views?: readonly View[]; preferences?: Preference } = {}) {
   const registry = createViewRegistry(views, preferences);
   return {
-    SimpleEditor: (props: EditorProps) =>
+    SimpleEditor: (props: EditorSurface) =>
       createElement(SimpleEditor, { ...props, registry }),
-    AdvancedEditor: (props: EditorProps) =>
+    AdvancedEditor: (props: EditorSurface) =>
       createElement(AdvancedEditor, { ...props, registry }),
     Player: createPlayer(views, preferences),
     TrialPanel,
   };
 }
 export type Renderer = {
-  SimpleEditor: ComponentType<EditorProps>;
-  AdvancedEditor: ComponentType<EditorProps>;
+  SimpleEditor: ComponentType<EditorSurface>;
+  AdvancedEditor: ComponentType<EditorSurface>;
   Player: ComponentType<PlayerProps>;
   TrialPanel?: ComponentType<TrialProps>;
 };

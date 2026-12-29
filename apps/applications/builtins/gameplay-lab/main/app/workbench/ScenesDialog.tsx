@@ -4,8 +4,8 @@ import type { Creation, SceneAddition } from "../projects/creation";
 type TemplateManifest = ReturnType<Creation["templates"]>[number];
 type InputValues = NonNullable<SceneAddition["inputs"]>;
 type Bindings = NonNullable<SceneAddition["bindings"]>;
-import { Dialog } from "../projects/Dialog";
-import { TemplateInputs } from "../projects/CreateProjectDialog";
+import { Dialog } from "../ui/Dialog";
+import { TemplateInputs } from "../projects/TemplateInputs";
 import { message } from "../host/files";
 import type { EditSession, SessionView, SubmitResult } from "./edit-session";
 

@@ -68,7 +68,7 @@ export function FlowCanvas({
     ? Math.min(
         1,
         Math.max(
-          0.48,
+          0.25,
           Math.min(room.width / (right - left), room.height / (bottom - top)),
         ),
       )

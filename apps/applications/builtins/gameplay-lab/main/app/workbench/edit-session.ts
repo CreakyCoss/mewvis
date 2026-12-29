@@ -14,12 +14,14 @@ import {
   sameContent,
   type Asset,
   type Content,
+  type ProjectCover,
   type OpenedProject,
   type DiskBase,
   type Receipt,
   type Reservation,
 } from "../projects/project";
 import { assetIssues, newAsset } from "../projects/assets";
+import { readCover } from "../projects/codec";
 import type { Repository } from "../projects/repository";
 import type { PreparedEdit } from "../projects/creation";
 import { recoveryQueue, type RecoveryStore } from "./recovery";
@@ -372,6 +374,10 @@ export function createEditSession(editor: Editor, setup: Setup) {
       propose(base, c, content.assets, true),
     prepare: (base: Stamp, edit: PreparedEdit) =>
       propose(base, edit.command, edit.assets, true, undefined, true),
+    setCover(base: Stamp, cover: ProjectCover): SubmitResult {
+      if (!isCurrent(base) || readOnly) return { status: "stale" };
+      return record({ ...content, cover: readCover(cover, content.assets) });
+    },
     addAsset(base: Stamp, assetId: string, blob: Blob): SubmitResult {
       if (
         !isCurrent(base) ||
@@ -396,15 +402,18 @@ export function createEditSession(editor: Editor, setup: Setup) {
         kind: "asset",
         id: assetId,
       }).uses;
-      if (impact.length)
+      const usedAsCover = content.cover?.assetId === assetId;
+      if (impact.length || usedAsCover)
         return {
           status: "needsResolution",
           impact,
           diagnostics: [
             {
               code: "ASSET_IN_USE",
-              path: impact[0].path,
-              message: "资源仍被引用，请先解除绑定。",
+              path: usedAsCover ? ["cover", "assetId"] : impact[0].path,
+              message: usedAsCover
+                ? "此图片是项目封面，请先换一张封面。"
+                : "资源仍被引用，请先解除绑定。",
               severity: "error",
               blocks: ["commit"],
             },
@@ -422,6 +431,20 @@ export function createEditSession(editor: Editor, setup: Setup) {
         !content.assets.some((a) => a.id === assetId)
       )
         return { status: "stale" };
+      if (content.cover?.assetId === assetId && !blob.type.startsWith("image/"))
+        return {
+          status: "rejected",
+          impact: [],
+          diagnostics: [
+            {
+              code: "COVER_IMAGE_REQUIRED",
+              path: ["cover", "assetId"],
+              message: "封面只能替换为图片。请先更换项目封面。",
+              severity: "error",
+              blocks: ["commit"],
+            },
+          ],
+        };
       return record({
         ...content,
         assets: Object.freeze(

@@ -2,11 +2,11 @@ import { useMemo, useState, type ComponentType } from "react";
 import type { Editor } from "../../editor";
 import type { TrialProps } from "../../renderer/contracts";
 import { createRunSession, type RunSession } from "../play/run-session";
-import { replay } from "../play/replay";
+import { replay, stopMessage } from "../play/replay";
 import { createTrialHost } from "../play/trial-host";
 import { assetReader } from "../projects/assets";
 import { message } from "../host/files";
-import { Dialog } from "../projects/Dialog";
+import { Dialog } from "../ui/Dialog";
 
 type Props = {
   start: RunSession;
@@ -30,11 +30,7 @@ export function TrialDialog({ start, baseline, editor, close, Panel }: Props) {
       const next =
         result?.session ?? createRunSession(editor, start.source, start.seed);
       session.dispose();
-      warn(
-        result?.blocked
-          ? "第 " + result.blocked.step + " 步停止 · " + result.blocked.reason
-          : "",
-      );
+      warn(result?.blocked ? stopMessage(result.blocked) : "");
       set(next);
     } catch (e) {
       warn(message(e));

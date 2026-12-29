@@ -1,4 +1,4 @@
-import { Plus, ArrowUp, ArrowDown, Copy, Trash2, BookOpen } from "lucide-react";
+import { Plus, ArrowUp, ArrowDown, Copy, Trash2 } from "lucide-react";
 import {
   byId,
   isObject,
@@ -12,7 +12,6 @@ import {
 import { Input } from "../shared/Input";
 import {
   defaultValue,
-  labelRule,
   makeNode,
   nodeTarget,
   type InspectorProps,
@@ -347,22 +346,14 @@ function Initials({
 export function NodeInspector({
   ctx,
   node,
-  addRule,
-  library,
   addDef,
 }: {
   ctx: InspectorProps;
   node: Node | Prototype;
-  addRule: () => void;
-  library: () => void;
   addDef: () => void;
 }) {
   const { snap, scene, host, perform } = ctx;
   const prototype = "rules" in node;
-  const rules = prototype
-    ? node.rules
-    : scene.rules.filter((r) => r.ownerId === node.id);
-  const owner = prototype ? { prototypeId: node.id } : { sceneId: scene.id };
   const disabled = snap.readOnly;
   return (
     <>
@@ -395,36 +386,6 @@ export function NodeInspector({
         <p>这里的修改会影响各场景中新生成的同类实例。</p>
       ) : (
         <AddChildren ctx={ctx} parent={node} />
-      )}
-      <div className="gs-button-row">
-        {!prototype && (
-          <button disabled={disabled} onClick={library}>
-            <BookOpen />
-            从规则库添加
-          </button>
-        )}
-        <button disabled={disabled} onClick={addRule}>
-          <Plus />
-          自定义规则
-        </button>
-      </div>
-      {rules.length > 0 && (
-        <details open={rules.length <= 4}>
-          <summary>所属规则 · {rules.length}</summary>
-          {rules.map((r) => (
-            <button
-              className="gs-ref"
-              key={r.id}
-              onClick={() => host.focus({ kind: "rule", ...owner, id: r.id })}
-            >
-              {labelRule(snap, r)}
-              <small>{r.id}</small>
-            </button>
-          ))}
-        </details>
-      )}
-      {!prototype && node.type === "graph.choice" && !rules.length && (
-        <p>选项还没有操作。可从规则库添加「点击选项跳转」。</p>
       )}
       <Properties ctx={ctx} node={node} prototype={prototype} />
       <Initials ctx={ctx} node={node} prototype={prototype} addDef={addDef} />

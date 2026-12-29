@@ -5,23 +5,11 @@ import {
   useRef,
   useSyncExternalStore,
   useEffect,
+  useLayoutEffect,
   type ComponentType,
 } from "react";
-import {
-  Blocks,
-  Images,
-  FileJson,
-  Copy,
-  FilePlus2,
-  Play,
-  Redo2,
-  RotateCcw,
-  Save,
-  Undo2,
-  X,
-  ChevronDown,
-} from "lucide-react";
-import { byId, type Editor } from "../../editor";
+import { Copy, X } from "lucide-react";
+import { byId, type Editor, type EditTarget } from "../../editor";
 import type { Renderer, ActiveEditor } from "../../renderer";
 import { assetReader } from "../projects/assets";
 import type { Creation } from "../projects/creation";
@@ -30,14 +18,20 @@ import {
   CreateProjectDialog,
   type SaveTarget,
 } from "../projects/CreateProjectDialog";
-import { Dialog } from "../projects/Dialog";
+import { Dialog } from "../ui/Dialog";
 import { hasCode, message } from "../host/files";
 import {
   createRunSession,
   samePlaySource,
   type RunSession,
 } from "../play/run-session";
-import { replay, type ReplayResult } from "../play/replay";
+import { retest, disposeTest, type TestRun } from "../play/retest";
+import { RestartDialog } from "../play/RestartDialog";
+import { WorkbenchToolbar } from "./WorkbenchToolbar";
+import { CoverDialog } from "../projects/CoverDialog";
+import { ProjectSwitch, type ProjectChange } from "./ProjectSwitch";
+import { LiveStage } from "./LiveStage";
+import "./workbench.css";
 import type { PlayPageProps } from "../play/PlayPage";
 import type { EditSession, SubmitResult } from "./edit-session";
 import { ScenesDialog } from "./ScenesDialog";
@@ -56,7 +50,14 @@ type Props = {
   repository: Repository;
   creation: Creation;
   recovery: RecoveryStore;
-  initialRun?: RunSession;
+  initialTest?: TestRun;
+  initialLive?: boolean;
+  others: EditSession[];
+  switchProject: (
+    next: ProjectChange,
+    state: { test?: TestRun; live: boolean },
+  ) => void;
+  initialFull?: boolean;
   recovered?: string;
   leave: () => void;
 };
@@ -68,22 +69,36 @@ export function WorkbenchPage({
   repository,
   creation,
   recovery,
-  initialRun,
+  initialTest,
+  initialLive = false,
+  others,
+  switchProject,
+  initialFull = false,
   recovered,
   leave,
 }: Props) {
   const view = useSyncExternalStore(session.subscribe, session.read);
-  const { current, sceneId, target, dirty, mode } = view;
+  const { current, mode } = view;
   const { game } = current;
   const [error, setError] = useState(""),
     [dialog, show] = useState<
-      "save" | "close" | "scenes" | "settings" | "issues" | "files" | "json"
+      | "save"
+      | "close"
+      | "scenes"
+      | "settings"
+      | "issues"
+      | "files"
+      | "json"
+      | "cover"
+      | "switch"
+      | "restart"
     >();
-  const [run, setRun] = useState<RunSession | undefined>(initialRun),
-    [playing, setPlaying] = useState(!!initialRun);
+  const [test, setTest] = useState<TestRun | undefined>(initialTest);
+  const [live, setLive] = useState(initialLive);
+  const [playing, setPlaying] = useState(!!initialTest && initialFull);
   const [trial, startTrial] = useState<RunSession>();
-  const [comparison, setComparison] = useState<ReplayResult>();
-  const baseline = useRef<RunSession | undefined>(undefined);
+  const run = test?.session,
+    comparison = test?.comparison;
   const active = useRef<ActiveEditor | undefined>(undefined);
   const settingsName = useRef<HTMLInputElement>(null);
   const closeOnSave = useRef(false);
@@ -186,8 +201,7 @@ export function WorkbenchPage({
     await session.close(discard);
     if (recovered && discard)
       await recovery.discard(recovered).catch((e) => setError(message(e)));
-    run?.dispose();
-    baseline.current?.dispose();
+    disposeTest(test);
     leave();
   }
   async function save(as?: SaveTarget) {
@@ -201,11 +215,9 @@ export function WorkbenchPage({
       const receipt = await session.save(as);
       if (!receipt) return;
       if (switching) {
-        run?.dispose();
-        baseline.current?.dispose();
-        baseline.current = undefined;
-        setRun(undefined);
-        setComparison(undefined);
+        disposeTest(test);
+        setTest(undefined);
+        setLive(false);
         setPlaying(false);
       }
       show(undefined);
@@ -225,34 +237,79 @@ export function WorkbenchPage({
       });
     }
   }
+  function fresh(source = session.read().current) {
+    const next = createRunSession(editor, source);
+    disposeTest(test);
+    setTest({ session: next });
+  }
   function launch(action: "play" | "resume" | "replay" | "restart") {
     if (!finish()) return;
+    if (
+      action === "play" &&
+      dialog !== "restart" &&
+      (run?.read().canRewind || test?.original?.read().canRewind)
+    ) {
+      show("restart");
+      return;
+    }
     try {
       if (action === "resume" && run) run.pause(false);
-      else if (action === "replay" && run) {
-        const result = replay(
-          editor,
-          session.read().current,
-          baseline.current ?? run,
+      else if (action === "replay" && test)
+        setTest(retest(editor, session.read().current, test));
+      else
+        fresh(
+          action === "restart" && run ? run.source : session.read().current,
         );
-        baseline.current ??= run;
-        if (baseline.current !== run) run.dispose();
-        setComparison(result);
-        setRun(result.session);
-      } else {
-        const source =
-          action === "restart" && run ? run.source : session.read().current;
-        const next = createRunSession(editor, source);
-        run?.dispose();
-        baseline.current?.dispose();
-        baseline.current = undefined;
-        setComparison(undefined);
-        setRun(next);
-      }
+      show(undefined);
       setPlaying(true);
     } catch (e) {
       setError(message(e));
     }
+  }
+  function toggleLive() {
+    if (!finish()) return;
+    try {
+      if (live) run?.pause();
+      else if (!run) fresh();
+      else if (!comparison?.blocked || test?.checkpoint !== run.current())
+        run.pause(false);
+      setLive(!live);
+    } catch (e) {
+      setError(message(e));
+    }
+  }
+  const outdated = useMemo(
+    () => !!run && !samePlaySource(run.source, current),
+    [run, current],
+  );
+  useLayoutEffect(() => {
+    if (!live || playing || !test) return;
+    if (!view.canPlay) {
+      test.session.pause();
+      return;
+    }
+    if (!outdated) return;
+    try {
+      setTest(retest(editor, current, test));
+    } catch (e) {
+      test.session.pause();
+      setError(message(e));
+    }
+  }, [current, outdated, test, view.canPlay, live, playing, editor]);
+  function locate(target: EditTarget) {
+    if (!finish()) return;
+    const owner = target.prototypeId
+      ? byId(game.prototypes, target.prototypeId)
+      : target.sceneId
+        ? byId(game.scenes, target.sceneId)
+        : game;
+    if (!byId(owner?.rules ?? [], target.id)) {
+      setError("当前版本已经移除此规则。");
+      return;
+    }
+    if (!live) run?.pause();
+    setPlaying(false);
+    session.focus(target, "advanced");
   }
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
@@ -297,6 +354,20 @@ export function WorkbenchPage({
   const begin = (type: NonNullable<typeof dialog>) => {
     if (finish()) show(type);
   };
+  function simulate() {
+    if (!finish()) return;
+    try {
+      startTrial(
+        createRunSession(
+          editor,
+          session.read().current,
+          (test?.original ?? run)?.seed,
+        ),
+      );
+    } catch (e) {
+      setError(message(e));
+    }
+  }
   const title = current.name;
   return (
     <>
@@ -307,23 +378,10 @@ export function WorkbenchPage({
           reader={reader}
           title={run.source.game.title}
           comparison={comparison}
-          locate={(target) => {
-            const owner = target.prototypeId
-              ? byId(game.prototypes, target.prototypeId)
-              : target.sceneId
-                ? byId(game.scenes, target.sceneId)
-                : game;
-            if (!byId(owner?.rules ?? [], target.id)) {
-              setError("当前版本已经移除此规则。");
-              return;
-            }
-            run.pause();
-            setPlaying(false);
-            session.focus(target, "advanced");
-          }}
-          previousVersion={!samePlaySource(run.source, current)}
+          locate={locate}
+          previousVersion={outdated}
           back={() => {
-            run.pause();
+            if (!live) run.pause();
             setPlaying(false);
           }}
           restart={() => launch("restart")}
@@ -331,197 +389,79 @@ export function WorkbenchPage({
         />
       ) : (
         <main className="gs-workspace">
-          <header className="gs-bar">
-            <button
-              className="gs-brand"
-              title="项目设置"
-              onClick={() => begin("settings")}
-            >
-              <Blocks />
-              <span>{title}</span>
-              <ChevronDown />
-            </button>
-            <span className="gs-save-state">
-              {view.readOnly
-                ? "只读"
-                : view.saving
-                  ? "保存中…"
-                  : dirty
-                    ? "未保存"
-                    : view.binding
-                      ? "已保存"
-                      : "编辑副本"}
-            </span>
-            <div className="gs-actions">
-              <button
-                disabled={!view.past}
-                onClick={() => {
-                  if (finish()) session.undo();
-                }}
-                title="撤销"
-                aria-label="撤销"
-              >
-                <Undo2 />
-              </button>
-              <button
-                disabled={!view.future}
-                onClick={() => {
-                  if (finish()) session.redo();
-                }}
-                title="重做"
-                aria-label="重做"
-              >
-                <Redo2 />
-              </button>
-              <button
-                disabled={!view.canSave || view.saving}
-                onClick={() => void save()}
-                aria-label="保存项目"
-              >
-                <Save />
-                <span>保存</span>
-              </button>
-              <button
-                className="gs-primary"
-                disabled={!view.canPlay}
-                onClick={() => launch("play")}
-              >
-                <Play fill="currentColor" />
-                试玩
-              </button>
-              <button
-                onClick={() => void close()}
-                className="gs-icon"
-                aria-label="关闭项目"
-              >
-                <X />
-              </button>
-            </div>
-          </header>
-          <div className="gs-subbar">
-            <div className="gs-switch">
-              <button
-                aria-pressed={mode === "simple"}
-                onClick={() => host.reveal("simple", target)}
-              >
-                简易编辑
-              </button>
-              <button
-                aria-pressed={mode === "advanced"}
-                onClick={() => host.reveal("advanced", target)}
-              >
-                高级编辑
-              </button>
-            </div>
-            <select
-              aria-label="当前编辑场景"
-              value={sceneId}
-              onChange={(e) =>
-                host.focus({ kind: "scene", id: e.target.value })
-              }
-            >
-              {game.scenes.map((s) => (
-                <option value={s.id} key={s.id}>
-                  {s.id === game.entrySceneId ? "入口 · " : ""}
-                  {s.name}
-                </option>
-              ))}
-            </select>
-            <button
-              title="管理场景"
-              aria-label="管理场景"
-              onClick={() => begin("scenes")}
-            >
-              <FilePlus2 />
-              <span>管理场景</span>
-            </button>
-            <button
-              aria-label="项目资源"
-              title="项目资源"
-              onClick={() => begin("files")}
-            >
-              <Images />
-              <span>资源</span>
-            </button>
-            {mode === "advanced" && (
-              <button
-                aria-label="游戏文档 JSON"
-                title="游戏文档 JSON"
-                onClick={() => begin("json")}
-              >
-                <FileJson />
-                <span>文档</span>
-              </button>
-            )}
-            {renderer.TrialPanel && (
-              <button
-                disabled={!view.canPlay}
-                onClick={() => {
-                  if (finish())
-                    try {
-                      startTrial(
-                        createRunSession(
-                          editor,
-                          session.read().current,
-                          (baseline.current ?? run)?.seed,
-                        ),
-                      );
-                    } catch (e) {
-                      setError(message(e));
-                    }
-                }}
-              >
-                操作试算
-              </button>
-            )}
-            {run && (
-              <>
-                {!run.current().result && (
-                  <button onClick={() => launch("resume")}>继续原局</button>
-                )}
-                <button
-                  disabled={!view.canPlay}
-                  onClick={() => launch("replay")}
-                >
-                  <RotateCcw />
-                  复测上局
-                </button>
-                {comparison && baseline.current && (
-                  <button
-                    onClick={() => {
+          <WorkbenchToolbar
+            view={view}
+            host={host}
+            live={live}
+            test={test}
+            begin={begin}
+            openLibrary={() => {
+              if (finish()) active.current?.openRuleLibrary?.();
+            }}
+            undo={() => {
+              if (finish()) session.undo();
+            }}
+            redo={() => {
+              if (finish()) session.redo();
+            }}
+            save={() => void save()}
+            close={() => void close()}
+            simulate={renderer.TrialPanel ? simulate : undefined}
+            toggleLive={toggleLive}
+            launch={launch}
+            restore={() => {
+              if (!finish() || !test?.original) return;
+              test.session.dispose();
+              setTest({ session: test.original });
+              setLive(false);
+            }}
+            adopt={() => {
+              if (!finish() || !test) return;
+              test.original?.dispose();
+              setTest({ session: test.session });
+            }}
+          />
+          <Editing
+            host={host}
+            trial={renderer.TrialPanel && view.canPlay ? simulate : undefined}
+            activate={activate}
+            stage={
+              live && test ? (
+                !view.canPlay || outdated ? (
+                  <div className="gs-test-hold" role="status">
+                    <strong>试玩已暂停</strong>
+                    <p>
+                      {view.canPlay
+                        ? "等待复测当前版本。"
+                        : "修正项目中的问题后会自动复测。"}
+                    </p>
+                    <button onClick={() => begin("issues")}>
+                      查看项目检查
+                    </button>
+                  </div>
+                ) : (
+                  <LiveStage
+                    test={test}
+                    reader={reader}
+                    Player={renderer.Player}
+                    focus={host.focus}
+                    locate={locate}
+                    restart={() => {
                       if (!finish()) return;
-                      run.dispose();
-                      setRun(baseline.current);
-                      baseline.current = undefined;
-                      setComparison(undefined);
+                      try {
+                        fresh();
+                      } catch (e) {
+                        setError(message(e));
+                      }
                     }}
-                  >
-                    恢复基准局
-                  </button>
-                )}
-                {comparison && !comparison.blocked && (
-                  <button
-                    onClick={() => {
-                      baseline.current?.dispose();
-                      baseline.current = undefined;
-                      setComparison(undefined);
+                    expand={() => {
+                      if (finish()) setPlaying(true);
                     }}
-                  >
-                    以本次为基准
-                  </button>
-                )}
-              </>
-            )}
-            {view.diagnostics.length > 0 && (
-              <button
-                className={view.canPlay ? "" : "gs-danger"}
-                onClick={() => begin("issues")}
-              >
-                检查 · {view.diagnostics.length}
-              </button>
-            )}
-          </div>
-          <Editing host={host} activate={activate} />
+                  />
+                )
+              ) : undefined
+            }
+          />
           {view.notice && (
             <small className="gs-status" role="status">
               {view.notice}
@@ -558,6 +498,13 @@ export function WorkbenchPage({
           </footer>
         </Dialog>
       )}
+      {dialog === "restart" && (
+        <RestartDialog
+          cancel={closeDialog}
+          restart={() => launch("play")}
+          currentProject
+        />
+      )}
       {dialog === "save" && (
         <CreateProjectDialog
           title={view.binding ? "另存为新项目" : "保存为项目"}
@@ -589,6 +536,27 @@ export function WorkbenchPage({
             </button>
           </footer>
         </Dialog>
+      )}
+      {dialog === "switch" && (
+        <ProjectSwitch
+          current={view}
+          others={others}
+          repository={repository}
+          close={closeDialog}
+          action={show}
+          switchTo={(next) => switchProject(next, { test, live })}
+        />
+      )}
+      {dialog === "cover" && (
+        <CoverDialog
+          content={current}
+          close={closeDialog}
+          apply={(value) => {
+            const r = report(session.setCover(view.stamp, value));
+            if (r.status !== "accepted" && r.status !== "unchanged")
+              throw Error("无法更新封面，请重新选择。");
+          }}
+        />
       )}
       {dialog === "settings" && (
         <Dialog title="项目设置" close={closeDialog}>
@@ -645,6 +613,7 @@ export function WorkbenchPage({
       )}
       {dialog === "issues" && (
         <Dialog title="项目检查" close={closeDialog}>
+          {!view.diagnostics.length && <p>项目检查通过，可以保存和试玩。</p>}
           {view.diagnostics.map((d, i) => (
             <button
               className="gs-ref"
@@ -689,7 +658,7 @@ export function WorkbenchPage({
         <TrialDialog
           editor={editor}
           start={trial}
-          baseline={baseline.current ?? run}
+          baseline={test?.original ?? run}
           close={() => startTrial(undefined)}
           Panel={renderer.TrialPanel}
         />

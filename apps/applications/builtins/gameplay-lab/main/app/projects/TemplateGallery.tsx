@@ -1,100 +1,83 @@
-import { PencilLine, Play, SquareDashed } from "lucide-react";
+import { ArrowRight, PencilLine, Play } from "lucide-react";
 import type { TemplateManifest } from "../../templates/contracts";
-function Cover({ item }: { item: TemplateManifest }) {
-  const art = item.coverSprites;
-  const source = item.assets.find((a) => a.id === art?.asset)?.source;
-  if (!art || !source || !art.frames.length) return null;
-  const { columns, rows, frames } = art;
-  return (
-    <div
-      aria-hidden
-      className={"gs-cover-sprites" + (frames.length === 1 ? " single" : "")}
-    >
-      {frames.length > 1 && (
-        <svg viewBox="0 0 600 170" preserveAspectRatio="none">
-          <path
-            fill="none"
-            d="M -10 107 Q 75 34 140 86 T 305 76 T 472 69 Q 516 95 562 162"
-            stroke="#fff4cb"
-            strokeWidth={4}
-            strokeDasharray="8 9"
-          />
-        </svg>
-      )}
-      {frames.map((frame, i) => (
-        <i
-          key={i}
-          style={{
-            backgroundImage: "url(" + source + ")",
-            backgroundSize: columns * 100 + "% " + rows * 100 + "%",
-            backgroundPosition:
-              ((frame % columns) * 100) / Math.max(1, columns - 1) +
-              "% " +
-              (Math.floor(frame / columns) * 100) / Math.max(1, rows - 1) +
-              "%",
-          }}
-        />
-      ))}
-    </div>
-  );
-}
+import { TemplatePoster } from "./Poster";
+import { FilmStrip } from "./FilmStrip";
+import { opening, type Selection } from "./openings";
+
 export function TemplateGallery({
   items,
+  item,
+  choices,
+  select,
   busy,
-  open,
+  resumeKeys,
+  detail,
+  launch,
 }: {
   items: TemplateManifest[];
+  item: TemplateManifest;
+  choices: Record<string, Selection>;
+  select: (id: string) => void;
   busy: boolean;
-  open: (id: string | undefined, play: boolean) => void;
+  resumeKeys: string[];
+  detail: () => void;
+  launch: (play: boolean) => void;
 }) {
+  const chosen = choices[item.id];
+  const options = opening(item, chosen);
+  const canContinue = (m: TemplateManifest) =>
+    resumeKeys.includes(opening(m, choices[m.id]).key);
   return (
-    <section className="gs-showcase">
-      <div className="gs-between">
-        <div>
-          <h1>从模板开始</h1>
-          <p>先试玩，随时改规则。保存后成为你的独立项目。</p>
-        </div>
-        <button onClick={() => open(undefined, false)} disabled={busy}>
-          <SquareDashed />
-          从空白开始
+    <section className="gs-showcase" aria-label="探索游戏">
+      <article className="gs-banner" key={item.id} aria-label={item.title}>
+        <button
+          className="gs-banner-art"
+          aria-label={"查看" + item.title + "详情"}
+          onClick={detail}
+          disabled={busy}
+        >
+          <TemplatePoster item={item} />
         </button>
-      </div>
-      <div className="gs-gallery" data-trio={items.length === 3}>
-        {items.map((t) => (
-          <article
-            key={t.id}
-            aria-label={t.title}
-            style={{
-              backgroundImage: t.cover ? "url(" + t.cover + ")" : undefined,
-            }}
-          >
-            <Cover item={t} />
-            <div className="gs-cover-content">
-              <span>{t.tags.join(" · ")}</span>
-              <h2>{t.title}</h2>
-              <p>{t.summary}</p>
-              <div className="gs-cover-actions">
-                <button
-                  aria-label={"试玩" + t.title}
-                  disabled={busy}
-                  onClick={() => open(t.id, true)}
-                >
-                  <Play fill="currentColor" />
-                  立即试玩
-                </button>
-                <button
-                  aria-label={"编辑" + t.title + "副本"}
-                  disabled={busy}
-                  onClick={() => open(t.id, false)}
-                >
-                  <PencilLine />
-                  编辑副本
-                </button>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
+        <div className="gs-banner-copy">
+          <span className="gs-kicker">
+            {chosen?.custom || chosen?.index
+              ? item.tags[0] + " · " + options.label
+              : (item.guide?.tagline ?? item.tags.join(" · "))}
+          </span>
+          <h1>{item.title}</h1>
+          <p>{item.guide?.pitch ?? item.summary}</p>
+          <div className="gs-hero-actions">
+            <button
+              className="gs-primary"
+              disabled={busy}
+              onClick={() => launch(true)}
+            >
+              <Play fill="currentColor" />
+              {canContinue(item) ? "继续试玩" : "立即试玩"}
+            </button>
+            <button disabled={busy} onClick={() => launch(false)}>
+              <PencilLine />
+              用它创作
+            </button>
+          </div>
+          <button className="gs-more" onClick={detail} disabled={busy}>
+            查看玩法与版本
+            <ArrowRight />
+          </button>
+        </div>
+      </article>
+      <FilmStrip
+        items={items.map((t) => ({
+          id: t.id,
+          title: t.title,
+          subtitle: canContinue(t) ? "上次试玩" : t.tags.join(" · "),
+          poster: <TemplatePoster item={t} />,
+        }))}
+        current={item.id}
+        select={select}
+        label="切换游戏"
+        disabled={busy}
+      />
     </section>
   );
 }
