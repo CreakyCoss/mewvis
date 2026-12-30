@@ -18,7 +18,7 @@ import {
 } from "./packages.js";
 import { ApplicationData } from "./data.js";
 import { ApplicationHost } from "./host.js";
-import { readApplicationIcon } from "./icon.js";
+import { readApplicationImage } from "./images.js";
 import { ApplicationMedia } from "../media/service.js";
 
 import { Serial } from "../../shared/serial.js";
@@ -290,7 +290,15 @@ export class Applications {
       list_application_ui: () => this.host.invoke("catalog"),
       get_application_icon: async (i: JsonObject) => {
         const application = await this.packages.get(i.applicationId);
-        return readApplicationIcon(application.path, application.icon);
+        return readApplicationImage(application.path, application.icon, "icon");
+      },
+      get_application_cover: async (i: JsonObject) => {
+        const application = await this.packages.get(i.applicationId);
+        return readApplicationImage(
+          application.path,
+          application.cover,
+          "cover",
+        );
       },
       execute_application_ui_tool: (i: JsonObject) =>
         this.host.invoke("execute", i),

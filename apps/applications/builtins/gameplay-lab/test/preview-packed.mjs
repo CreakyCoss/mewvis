@@ -13,7 +13,7 @@ const compiled = await build({
   entryPoints: [
     join(
       root,
-      "apps/client/src/workbench/pages/applications/sandbox-document.ts",
+      "apps/client/src/workbench/pages/applications/run/sandbox-document.ts",
     ),
   ],
   bundle: true,

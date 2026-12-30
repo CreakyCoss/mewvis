@@ -5,7 +5,7 @@ import { build } from "esbuild";
 // Run the actual client sandbox bridge and CSP without loading the workbench.
 const result = await build({
   entryPoints: [
-    fileURLToPath(new URL("../../../src/workbench/pages/applications/sandbox-document.ts", import.meta.url)),
+    fileURLToPath(new URL("../../../src/workbench/pages/applications/run/sandbox-document.ts", import.meta.url)),
   ],
   bundle: true,
   write: false,

@@ -15,6 +15,7 @@ React 项目可使用 [应用工程工具链](development.md)：页面从 `main/
   "mewvis": {
     "app": { "version": 1, "entry": "./index.js" },
     "icon": "./assets/icon.png",
+    "cover": "./assets/cover.svg",
     "ui": {
       "version": 1,
       "kind": "sandbox",
@@ -30,7 +31,7 @@ React 项目可使用 [应用工程工具链](development.md)：页面从 `main/
 
 路径必须以 `./` 开头，解析后位于包内，不得经符号链接越界。
 
-`mewvis.icon` 是可选的应用图标，与自带 UI 独立；支持包内 SVG、PNG、WebP、JPEG，大小不超过 256 KiB。未提供或加载失败时，应用列表与管理页显示默认图标。React 项目可在 `app.config.ts` 声明 `icon`，打包时自动带上图片，详见[应用图标](development.md#应用图标)。
+`mewvis.icon` 和 `mewvis.cover` 分别指定应用图标和画廊封面。两者均可省略，支持包内 SVG、PNG、WebP、JPEG。图标上限为 256 KiB，封面上限为 1 MiB。React 项目可在 `app.config.ts` 中声明这两个字段，打包时工具链会自动复制文件，详见[应用图标和封面](development.md#应用图标和封面)。
 
 内置与外部应用的自带界面默认全屏，`mewvis.ui.layout` 可省略或设为 `"fullscreen"`。宿主收起侧栏，让应用占满窗口工作区，并在顶部保留全屏切换和返回应用列表的入口；退出和重新进入全屏不会重载应用，离开应用或声明失效后恢复导航。需要默认保留导航栏的应用可以声明 `"layout": "workspace"`。已有安装包未声明布局时也使用全屏。此声明不触发操作系统或浏览器的原生全屏。
 

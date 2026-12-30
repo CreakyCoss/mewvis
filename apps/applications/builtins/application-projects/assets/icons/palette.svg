@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-palette" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#fffefe"/>
+<stop offset="0.5" stop-color="#f0f1f9"/>
+<stop offset="1" stop-color="#d2d6e9"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-palette" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-palette)"/>
+<g clip-path="url(#appshape)">
+<g opacity=".94">
+<ellipse rx="13" ry="22" fill="#ff4b66" cx="50" cy="33" transform="rotate(0 50 50)" opacity=".86"/>
+<ellipse rx="13" ry="22" fill="#fc892e" cx="50" cy="33" transform="rotate(45 50 50)" opacity=".86"/>
+<ellipse rx="13" ry="22" fill="#ffcf2d" cx="50" cy="33" transform="rotate(90 50 50)" opacity=".86"/>
+<ellipse rx="13" ry="22" fill="#6cd34e" cx="50" cy="33" transform="rotate(135 50 50)" opacity=".86"/>
+<ellipse rx="13" ry="22" fill="#10c8b6" cx="50" cy="33" transform="rotate(180 50 50)" opacity=".86"/>
+<ellipse rx="13" ry="22" fill="#2f99fb" cx="50" cy="33" transform="rotate(225 50 50)" opacity=".86"/>
+<ellipse rx="13" ry="22" fill="#7051f3" cx="50" cy="33" transform="rotate(270 50 50)" opacity=".86"/>
+<ellipse rx="13" ry="22" fill="#cd54e4" cx="50" cy="33" transform="rotate(315 50 50)" opacity=".86"/>
+</g>
+<circle cx="50" cy="50" r="10" fill="#fff"/>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-palette"/>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256">
+<defs>
+<linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#fffba4"/>
+<stop offset="0.5" stop-color="#ffc349"/>
+<stop offset="1" stop-color="#fc7e36"/>
+</linearGradient>
+<linearGradient id="ocean" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#7dfeff"/>
+<stop offset="0.5" stop-color="#299cfe"/>
+<stop offset="1" stop-color="#3f3cdc"/>
+</linearGradient>
+</defs>
+<rect x="0" y="0" width="480" height="256" rx="0" fill="#f3f5fb"/>
+<rect x="8" y="8" width="132" height="240" rx="9" fill="#fff"/>
+<text x="20" y="40" font-size="17" font-weight="650" fill="#198879" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">学习工坊</text>
+<rect x="21" y="74" width="93" height="6" rx="3" fill="#e1e3ec"/>
+<rect x="21" y="94" width="83.7" height="6" rx="3" fill="#e1e3ec"/>
+<rect x="21" y="114" width="91.14" height="6" rx="3" fill="#e1e3ec"/>
+<rect x="21" y="134" width="74.4" height="6" rx="3" fill="#e1e3ec"/>
+<rect x="21" y="154" width="89.28" height="6" rx="3" fill="#e1e3ec"/>
+<rect x="21" y="174" width="60.45" height="6" rx="3" fill="#e1e3ec"/>
+<rect x="21" y="194" width="93" height="6" rx="3" fill="#e1e3ec"/>
+<text x="161" y="41" font-size="18" font-weight="600" fill="#33354b" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">最近更新</text>
+<rect x="156" y="55" width="309" height="56" rx="7" fill="white"/>
+<rect x="167" y="64" width="39" height="39" rx="8" fill="#198879"/>
+<text x="221" y="81" font-size="15" font-weight="600" fill="#282b3a" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">日语入门</text>
+<rect x="221" y="89" width="136" height="5" rx="2" fill="#e5e5f2"/>
+<rect x="156" y="118" width="309" height="56" rx="7" fill="white"/>
+<rect x="167" y="127" width="39" height="39" rx="8" fill="url(#gold)"/>
+<text x="221" y="144" font-size="15" font-weight="600" fill="#282b3a" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">色彩与构成</text>
+<rect x="221" y="152" width="136" height="5" rx="2" fill="#e5e5f2"/>
+<rect x="156" y="181" width="309" height="56" rx="7" fill="white"/>
+<rect x="167" y="190" width="39" height="39" rx="8" fill="url(#ocean)"/>
+<text x="221" y="207" font-size="15" font-weight="600" fill="#282b3a" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">城市建筑史</text>
+<rect x="221" y="215" width="136" height="5" rx="2" fill="#e5e5f2"/>
+</svg>

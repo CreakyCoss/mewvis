@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
+import { sandboxDocument } from "./sandbox-fixture.mjs";
+import { mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -68,9 +69,7 @@ try {
   });
 
   // Execute the actual injected iframe script and reject forged host messages.
-  const source = readFileSync(resolve("src/workbench/pages/applications/application-frame.tsx"), "utf8").match(
-    /const BRIDGE_SOURCE = String\.raw`([\s\S]*?)`;/,
-  )[1];
+  const source = sandboxDocument({ style: "", script: "" }).match(/<script>([\s\S]*?)<\/script>/)[1];
   const listeners = new Map(),
     sent = [];
   const parent = {

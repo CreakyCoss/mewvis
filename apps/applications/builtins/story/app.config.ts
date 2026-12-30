@@ -2,7 +2,8 @@ import { defineConfig } from "@mewvis/app-dev";
 
 export default defineConfig({
   displayName: "故事工坊",
-  icon: "./assets/icon.png",
+  icon: "./assets/icon.svg",
+  cover: "./assets/cover.svg",
   defaultEnabled: true,
   permissions: ["application-workspaces", "application-data", "chat", "chat-knowledge"],
   agentAccess: {

@@ -11,6 +11,11 @@
       "pattern": "^\\./",
       "description": "Package-local SVG, PNG, WebP or JPEG image, at most 256 KiB."
     },
+    "cover": {
+      "type": "string",
+      "pattern": "^\\./",
+      "description": "Package-local SVG, PNG, WebP or JPEG gallery cover, at most 1 MiB."
+    },
     "defaultEnabled": { "type": "boolean" },
     "permissions": {
       "type": "array",

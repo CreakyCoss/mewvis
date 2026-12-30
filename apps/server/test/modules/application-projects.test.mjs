@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import {
+  applicationDirectory,
+  Packages,
+} from "../../dist/modules/applications/packages.js";
+
+test("local application projects can only use the host's bundled service", async (t) => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), "mewvis-project-service-")),
+  );
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const id = "@mewvis/application-projects";
+  const bundled = join(root, "builtins");
+  const installed = join(root, "data");
+  const packages = new Packages(installed, bundled);
+  const fixture = async (path, name) => {
+    await mkdir(path, { recursive: true });
+    await writeFile(
+      join(path, "package.json"),
+      JSON.stringify({
+        name,
+        version: "0.1.0",
+        type: "module",
+        mewvis: {
+          app: { version: 1, entry: "./index.js" },
+          permissions: [],
+          defaultEnabled: true,
+        },
+      }),
+    );
+    await writeFile(join(path, "index.js"), "export default () => {};");
+    return path;
+  };
+  const source = await fixture(join(root, "source"), id);
+  await assert.rejects(packages.install(source, true), /宿主保留/);
+
+  // An already installed package cannot shadow the project service after an upgrade.
+  await fixture(join(applicationDirectory(installed, id), "package"), id);
+  assert.equal((await packages.list()).length, 0);
+  await fixture(join(bundled, "application-projects"), id);
+  assert.equal((await packages.get(id)).source, "bundled");
+  assert.equal((await packages.get(id)).enabled, true);
+  const regular = "@example/ordinary";
+  await fixture(join(bundled, "ordinary"), regular);
+  await fixture(
+    join(applicationDirectory(installed, regular), "package"),
+    regular,
+  );
+  assert.equal((await packages.get(regular)).source, "installed");
+});

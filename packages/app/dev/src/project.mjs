@@ -62,6 +62,7 @@ export async function readProject(root) {
   const allowed = [
     "displayName",
     "icon",
+    "cover",
     "permissions",
     "agentAccess",
     "defaultEnabled",

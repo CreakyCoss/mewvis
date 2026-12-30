@@ -471,6 +471,37 @@ importers:
         specifier: ^7.0.4
         version: 7.0.4(@types/node@22.0.0)
 
+  apps/applications/builtins/application-projects:
+    dependencies:
+      '@mewvis/app-sdk':
+        specifier: workspace:*
+        version: link:../../../../packages/app/sdk
+      '@mewvis/product-config':
+        specifier: workspace:*
+        version: link:../../../../packages/product-config
+      design-system:
+        specifier: workspace:*
+        version: link:../../../../packages/design-system
+      react:
+        specifier: ^19.1.0
+        version: 19.1.0
+      react-dom:
+        specifier: ^19.1.0
+        version: 19.1.0(react@19.1.0)
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+    devDependencies:
+      '@mewvis/app-dev':
+        specifier: workspace:*
+        version: link:../../../../packages/app/dev
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.0.0
+      esbuild:
+        specifier: ^0.28.0
+        version: 0.28.1
+
   apps/applications/builtins/chat-playground:
     dependencies:
       '@mewvis/app-sdk':

@@ -15,4 +15,5 @@ packages:
   - "apps/applications/builtins/design-studio"
   - "apps/applications/builtins/learning"
   - "apps/applications/builtins/app-workshop"
+  - "apps/applications/builtins/application-projects"
   - "apps/applications/builtins/rss-reader"

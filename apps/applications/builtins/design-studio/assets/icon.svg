@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-studio" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#333c59"/>
+<stop offset="0.5" stop-color="#191930"/>
+<stop offset="1" stop-color="#12112a"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="ocean" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#7dfeff"/>
+<stop offset="0.5" stop-color="#299cfe"/>
+<stop offset="1" stop-color="#3f3cdc"/>
+</linearGradient>
+<linearGradient id="plum" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#f1bcff"/>
+<stop offset="0.5" stop-color="#a556ff"/>
+<stop offset="1" stop-color="#4e2cce"/>
+</linearGradient>
+<linearGradient id="rose" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#ffcded"/>
+<stop offset="0.5" stop-color="#ff59b6"/>
+<stop offset="1" stop-color="#e93459"/>
+</linearGradient>
+<linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#fffba4"/>
+<stop offset="0.5" stop-color="#ffc349"/>
+<stop offset="1" stop-color="#fc7e36"/>
+</linearGradient>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-studio" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-studio)"/>
+<g clip-path="url(#appshape)">
+<g transform="rotate(-12 50 50)">
+<path d="M16 35Q13 26 24 23L64 14Q73 12 76 20L84 52 26 69Z" fill="url(#ocean)"/>
+<path d="M18 29Q20 23 28 25L78 35Q87 36 85 45L78 78Q76 87 67 85L21 74Q13 72 14 63Z" fill="url(#plum)"/>
+<path d="M14 59Q25 41 45 39C68 37 74 47 86 39L79 73C63 86 40 69 14 70Z" fill="url(#rose)"/>
+<path d="M14 66C34 56 49 65 64 54C74 47 76 39 85 37L81 59Q78 80 61 84L21 75Q14 74 14 66Z" fill="url(#gold)"/>
+<path d="M14 66Q28 51 53 55Q36 58 35 78L21 75Q14 74 14 66Z" fill="#ff835a"/>
+</g>
+<path transform="translate(73 22) scale(1)" fill="#fff" d="M0-10Q1.4-1.4 10 0 1.4 1.4 0 10-1.4 1.4-10 0-1.4-1.4 0-10Z"/>
+<path transform="translate(84 14) scale(0.4)" fill="#ffedc6" d="M0-10Q1.4-1.4 10 0 1.4 1.4 0 10-1.4 1.4-10 0-1.4-1.4 0-10Z"/>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-studio"/>
+</svg>

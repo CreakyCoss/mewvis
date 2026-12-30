@@ -38,7 +38,8 @@
       ]
     },
     "displayName": "RSS 阅读器",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon.svg",
+    "cover": "./assets/cover.svg",
     "defaultEnabled": true,
     "permissions": [
       "network",

@@ -21,7 +21,8 @@
       "entry": "./index.js"
     },
     "displayName": "文档中心",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon.svg",
+    "cover": "./assets/cover.svg",
     "defaultEnabled": true,
     "permissions": [
       "open-external"

@@ -22,6 +22,7 @@ export type ApplicationDescriptor = {
   id: string;
   name: string;
   icon?: string | null;
+  cover?: string | null;
   version: string;
   description: string;
   source: "bundled" | "installed";
@@ -100,6 +101,7 @@ export type ApplicationUiApplication = {
   id: string;
   name: string;
   icon?: string | null;
+  cover?: string | null;
   version: string;
   description: string;
   source: "bundled" | "installed";
@@ -188,6 +190,10 @@ export async function listApplicationUi() {
 
 export async function getApplicationIcon(applicationId: string) {
   return invoke<string | null>("get_application_icon", { input: { applicationId } });
+}
+
+export async function getApplicationCover(applicationId: string) {
+  return invoke<string | null>("get_application_cover", { input: { applicationId } });
 }
 
 export async function executeApplicationUiTool(applicationId: string, toolName: string, args: unknown = {}) {

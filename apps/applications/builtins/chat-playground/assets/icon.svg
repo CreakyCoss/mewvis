@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-debug" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#575e79"/>
+<stop offset="0.5" stop-color="#2a2f45"/>
+<stop offset="1" stop-color="#15192d"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-debug" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-debug)"/>
+<g clip-path="url(#appshape)">
+<rect x="12" y="18" width="76" height="65" fill="#101328" rx="11" stroke="#737c94" stroke-width="2"/>
+<path d="M26 42L39 54 26 66" fill="none" stroke="#8bf3bf" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M49 67H70" stroke="#ddd7fa" stroke-width="5" stroke-linecap="round"/>
+<circle cx="23" cy="28" r="2.5" fill="#ff777e"/>
+<circle cx="32" cy="28" r="2.5" fill="#ffcc66"/>
+<circle cx="41" cy="28" r="2.5" fill="#67d69f"/>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-debug"/>
+</svg>

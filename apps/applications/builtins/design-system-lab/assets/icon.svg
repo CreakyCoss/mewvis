@@ -1,12 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96">
-  <defs>
-    <linearGradient id="paper" x1="0" y1="0" x2=".78" y2="1">
-      <stop stop-color="#8384ff"/>
-      <stop offset="1" stop-color="#4843be"/>
-    </linearGradient>
-  </defs>
-  <rect x="2" y="2" width="92" height="92" rx="22" fill="url(#paper)"/>
-  <path d="m17 61 6-3 21 11q4 2 8 0l21-11 6 3q4 2.5 0 5L51 80q-3 1.5-6 0L17 66q-4-2.5 0-5" fill="#c7caff"/>
-  <path d="m17 46 6-3 21 11q4 2 8 0l21-11 6 3q4 2.5 0 5L51 65q-3 1.5-6 0L17 51q-4-2.5 0-5" fill="#e4e6ff"/>
-  <path fill-rule="evenodd" d="M45 17q3-1.5 6 0l28 14q4 2.5 0 5L51 50q-3 1.5-6 0L17 36q-4-2.5 0-5Zm3 10L35 33.5 48 40l13-6.5Z" fill="white"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-system" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#f3efff"/>
+<stop offset="0.5" stop-color="#dfdcff"/>
+<stop offset="1" stop-color="#c8beff"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="wave" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#5472fc"/>
+<stop offset="0.5" stop-color="#b655fd"/>
+<stop offset="1" stop-color="#ff71b4"/>
+</linearGradient>
+<linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#fffba4"/>
+<stop offset="0.5" stop-color="#ffc349"/>
+<stop offset="1" stop-color="#fc7e36"/>
+</linearGradient>
+<linearGradient id="ocean" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#7dfeff"/>
+<stop offset="0.5" stop-color="#299cfe"/>
+<stop offset="1" stop-color="#3f3cdc"/>
+</linearGradient>
+<linearGradient id="plum" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#f1bcff"/>
+<stop offset="0.5" stop-color="#a556ff"/>
+<stop offset="1" stop-color="#4e2cce"/>
+</linearGradient>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-system" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-system)"/>
+<g clip-path="url(#appshape)">
+<g transform="rotate(-8 50 50)">
+<rect x="16" y="17" width="32" height="32" rx="8" fill="url(#wave)"/>
+<circle cx="66" cy="33" r="16" fill="url(#gold)"/>
+<path d="M32 51L49 81H14Z" fill="url(#ocean)"/>
+<path d="M54 53H68Q85 53 85 67T68 81H54Z" fill="url(#plum)"/>
+</g>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-system"/>
 </svg>

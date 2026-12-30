@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import { ApplicationFrame } from "../../../src/workbench/pages/applications/application-frame";
+import { ApplicationFrame } from "../../../src/workbench/pages/applications/run/application-frame";
 import { FilePreview, FilePreviewHost } from "../../../src/workbench/shell/files";
 const fixture = (
   window as unknown as {

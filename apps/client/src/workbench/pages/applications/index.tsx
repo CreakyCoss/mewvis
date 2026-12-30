@@ -1,317 +1,319 @@
-import { APP_DISPLAY_NAME, PRODUCT_NAMESPACE } from "@mewvis/product-config";
-import {
-  AlertCircle,
-  ArrowRight,
-  Blocks,
-  LayoutGrid,
-  Loader2,
-  RefreshCw,
-  Settings2,
-  TriangleAlert,
-} from "lucide-react";
-import { useEffect, useId, useMemo, useRef } from "react";
-import { NavLink, useParams } from "react-router";
-import type { ApplicationUiApplication } from "@/api/applications";
-import { Alert, AlertDescription, AlertTitle } from "design-system/components/ui/alert";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router";
+import { Grid3X3, LoaderCircle, PanelsTopLeft, Plus, Search, X } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "design-system/components/ui/button";
-import { cn } from "design-system/lib/utils";
-import { PageHeader } from "design-system/components/page-header";
-import { useWorkspaceFullscreen } from "@/workbench/shell/layout/workspace";
-import { useApplicationCatalogStore } from "./catalog-store";
-import { ApplicationFrame } from "./application-frame";
-import { ApplicationIcon } from "./application-icon";
-import { ApplicationPermissionSummary } from "./permission-summary";
-import { ApplicationToolWorkbench } from "./tool-workbench";
+import { TooltipProvider } from "design-system/components/ui/tooltip";
+import { listApplicationTools, saveApplicationToolPolicy } from "@/api/applications/tools";
+import { browsing, useApplicationCatalogStore, type Tab } from "./catalog-store";
+import { applicationItem, matchesQuery, editPath, projectItem, projectKey, runPath, type CatalogItem } from "./catalog";
+import { Hint } from "./components/application-card";
+import { ApplicationDetails, type ToolState } from "./components/application-details";
+import { HomeTab } from "./tabs/home";
+import { LibraryTab } from "./tabs/library";
+import { MineTab } from "./tabs/mine";
+import { CreateApplicationDialog } from "./create";
+import "./launcher.css";
 
-const applicationStatus = (application: ApplicationUiApplication) => {
-  if (application.error) {
-    return {
-      label: "加载失败",
-      icon: AlertCircle,
-      className: "text-destructive",
-    };
-  }
-  if (application.uiError) {
-    return {
-      label: "界面已降级",
-      icon: TriangleAlert,
-      className: "text-warning",
-    };
-  }
-  return null;
-};
+const tabs = [
+  ["home", "首页"],
+  ["library", "应用库"],
+  ["mine", "我的应用"],
+] as const;
+const modes = [
+  ["grid", "网格视图", Grid3X3],
+  ["gallery", "画廊视图", PanelsTopLeft],
+] as const;
 
-const LoadingState = () => (
-  <div className="flex min-h-72 items-center justify-center gap-2 text-sm text-muted-foreground">
-    <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
-    正在读取应用
-  </div>
-);
-
-const ApplicationCard = ({ application }: { application: ApplicationUiApplication }) => {
-  const titleId = useId();
-  const status = applicationStatus(application);
-  const StatusIcon = status?.icon;
-  return (
-    <article
-      aria-labelledby={titleId}
-      className="grid min-h-26 min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-xl border border-border/70 bg-card/50 px-3 py-3 transition-colors duration-150 hover:border-primary/20 hover:bg-card/75 focus-within:border-primary/30 focus-within:bg-card/75 motion-reduce:transition-none sm:gap-x-4 sm:px-4"
-    >
-      <ApplicationIcon application={application} className="size-11 rounded-xl sm:size-14" iconClassName="size-7" />
-      <div className="min-w-0">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
-          <h2 id={titleId} className="truncate text-base font-semibold tracking-[-0.01em]" title={application.name}>
-            {application.name}
-          </h2>
-          <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-[11px] leading-4 text-muted-foreground">
-            {application.source === "bundled" ? "内置" : "外部"}
-          </span>
-        </div>
-        <p
-          className="mt-1 line-clamp-2 text-sm leading-5 text-muted-foreground"
-          title={application.description || undefined}
-        >
-          {application.description || "该应用没有提供描述。"}
-        </p>
-        <ApplicationPermissionSummary
-          permissions={application.permissions}
-          agentAccess={application.agentAccess}
-          status={application.permissionStatus}
-          compact
-          trigger="link"
-          triggerLabel={`查看 ${application.name} 的权限声明`}
-          className="mt-0.5 min-h-6 text-xs"
-        />
-        {status && StatusIcon ? (
-          <span className={cn("mt-1 flex items-center gap-1.5 text-xs", status.className)}>
-            <StatusIcon className="size-3.5 shrink-0" aria-hidden="true" />
-            {status.label}
-          </span>
-        ) : null}
-      </div>
-      <Button
-        asChild
-        variant="ghost"
-        size="sm"
-        className="min-w-18 gap-1.5 bg-accent px-3 text-primary hover:bg-primary/15"
-      >
-        <NavLink to={`/apps/${encodeURIComponent(application.id)}`} aria-label={`打开应用 ${application.name}`}>
-          打开
-          <ArrowRight className="size-3.5" />
-        </NavLink>
-      </Button>
-    </article>
-  );
-};
-
-const ApplicationCatalog = ({
-  applications,
-  isLoading,
-  error,
-  refresh,
-}: {
-  applications: ApplicationUiApplication[];
-  isLoading: boolean;
-  error: string;
-  refresh: () => Promise<void>;
-}) => (
-  <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-background text-foreground">
-    <PageHeader
-      title="应用"
-      description="为你的创作，选一件顺手的工具。"
-      icon={<LayoutGrid />}
-      variant="plain"
-      actions={
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="text-muted-foreground"
-            disabled={isLoading}
-            onClick={() => void refresh()}
-            aria-label="刷新应用列表"
-            title="刷新应用列表"
-          >
-            <RefreshCw className={cn("size-3.5", isLoading && "animate-spin motion-reduce:animate-none")} />
-          </Button>
-          <Button asChild type="button" variant="ghost" className="text-muted-foreground hover:text-foreground">
-            <NavLink to="/apps/manage">
-              <Settings2 className="size-3.5" />
-              管理应用
-            </NavLink>
-          </Button>
-        </>
-      }
-    />
-
-    <main
-      id="application-main"
-      className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-6 focus:outline-none"
-      tabIndex={-1}
-    >
-      <div className="w-full">
-        {error ? (
-          <Alert variant="destructive" className="mt-6 mb-2" role="alert">
-            <AlertCircle />
-            <AlertTitle>Application UI Host 不可用</AlertTitle>
-            <AlertDescription className="break-words">{error}</AlertDescription>
-          </Alert>
-        ) : null}
-
-        {isLoading && applications.length === 0 ? (
-          <LoadingState />
-        ) : applications.length > 0 ? (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {applications.map((application) => (
-              <ApplicationCard key={application.id} application={application} />
-            ))}
-          </div>
-        ) : (
-          <div className="flex min-h-80 flex-col items-center justify-center gap-4 p-8 text-center">
-            <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
-              <Blocks className="size-6" />
-            </span>
-            <div>
-              <h2 className="font-semibold">没有已启用的应用</h2>
-              <p className="mt-1 text-sm text-muted-foreground">前往应用管理安装或启用应用，之后会在这里统一查看。</p>
-            </div>
-            <Button asChild className="min-h-11">
-              <NavLink to="/apps/manage">打开应用管理</NavLink>
-            </Button>
-          </div>
-        )}
-      </div>
-    </main>
-  </section>
-);
-
-const ApplicationDetail = ({
-  application,
-  isLoading,
-  error,
-  refresh,
-}: {
-  application: ApplicationUiApplication | undefined;
-  isLoading: boolean;
-  error: string;
-  refresh: () => Promise<void>;
-}) => {
-  const registerFullscreen = useWorkspaceFullscreen();
-  const hasSandboxUi = Boolean(
-    application && !application.error && !application.uiError && application.ui?.kind === "sandbox",
-  );
+export const ApplicationUiPage = () => {
+  const navigate = useNavigate();
+  const {
+    catalog,
+    images,
+    projects,
+    isLoading,
+    error,
+    projectError,
+    loadingProjects,
+    defaultDirectory,
+    views,
+    pins,
+    savePreferences,
+    refresh,
+    loadImages,
+    loadProjects,
+  } = useApplicationCatalogStore();
+  const [tab, setTab] = useState<Tab>(browsing.tab);
+  const [queries, setQueries] = useState({ ...browsing.queries });
+  const [creating, setCreating] = useState(false);
+  const [details, setDetails] = useState<CatalogItem | null>(null);
+  const [policy, setPolicy] = useState<ToolState | null>(null);
+  const policyRequest = useRef(0);
+  const search = useRef<HTMLInputElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const query = queries[tab];
+  const normalizedQuery = query.trim().toLowerCase();
+  const view = views[tab];
+  const apps = catalog.applications.map((app) => applicationItem(app, images[app.id]));
+  const mine = projects.map((project) => projectItem(project, images[projectKey(project.id)]));
+  const library = [...apps, ...mine.filter((item) => !!item.version && !item.error)];
+  const pinned = pins ?? apps.map((item) => item.id);
+  const busy = tab === "mine" ? loadingProjects : isLoading;
+  const failure =
+    tab === "mine"
+      ? projectError
+      : error || (tab === "library" || pinned.some((id) => id.startsWith("project:")) ? projectError : "");
+  useEffect(() => {
+    const wanted = tab === "home" && pins ? new Set(pins) : null;
+    const visible = (item: CatalogItem) => (!wanted || wanted.has(item.id)) && matchesQuery(item, normalizedQuery);
+    if (tab !== "mine") {
+      for (const app of catalog.applications) if (visible(applicationItem(app))) loadImages(app, view === "gallery");
+    }
+    for (const project of projects) {
+      if ((tab === "mine" || project.savedVersionId) && visible(projectItem(project)))
+        loadImages(project, view === "gallery");
+    }
+  }, [tab, view, pins, normalizedQuery, catalog, projects, loadImages]);
 
   useEffect(() => {
-    if (hasSandboxUi && application?.ui?.layout !== "workspace")
-      return registerFullscreen?.({ immersive: application?.ui?.immersive === true });
-  }, [application?.id, application?.ui?.layout, application?.ui?.immersive, hasSandboxUi, registerFullscreen]);
+    void refresh();
+    void loadProjects();
+    const shortcut = (event: KeyboardEvent) => {
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        (event.target as HTMLElement)?.closest("input,textarea,[contenteditable=true],[role=dialog],[role=menu]")
+      )
+        return;
+      event.preventDefault();
+      search.current?.focus();
+    };
+    document.addEventListener("keydown", shortcut);
+    return () => document.removeEventListener("keydown", shortcut);
+  }, [refresh, loadProjects]);
 
+  useLayoutEffect(() => {
+    if (viewport.current) viewport.current.scrollTop = browsing.offsets[tab];
+  }, [tab, view, query, apps.length, mine.length]);
+
+  const switchTab = (next: Tab) => {
+    browsing.tab = next;
+    setTab(next);
+  };
+  const changeQuery = (text: string) => {
+    browsing.queries[tab] = text;
+    browsing.offsets[tab] = 0;
+    setQueries({ ...browsing.queries });
+  };
+  const togglePin = (item: CatalogItem) => {
+    const index = pinned.indexOf(item.id);
+    if (index < 0) {
+      savePreferences({ pins: [...pinned, item.id] });
+      toast.success(`已添加到首页 · ${item.name}`);
+      return;
+    }
+    savePreferences({ pins: pinned.filter((id) => id !== item.id) });
+    toast(`已从首页移除 · ${item.name}`, {
+      action: {
+        label: "撤销",
+        onClick: () => {
+          const next = [...(useApplicationCatalogStore.getState().pins ?? [])];
+          if (!next.includes(item.id)) {
+            next.splice(index, 0, item.id);
+            savePreferences({ pins: next });
+          }
+        },
+      },
+    });
+  };
+  const loadPolicy = async () => {
+    if (!details?.application) return;
+    const request = ++policyRequest.current;
+    setPolicy({});
+    try {
+      const tools = await listApplicationTools(details.id);
+      if (request === policyRequest.current) setPolicy({ tools });
+    } catch (error) {
+      if (request === policyRequest.current) setPolicy({ error: String(error) });
+    }
+  };
+  const savePolicy = async () => {
+    if (!details?.application || !policy?.tools || policy.saving) return;
+    setPolicy({ ...policy, saving: true, error: undefined });
+    try {
+      await saveApplicationToolPolicy(
+        details.id,
+        policy.tools.filter((t) => t.enabled).map((t) => t.name),
+      );
+      setPolicy(null);
+      setDetails(null);
+      toast.success("工具授权已保存");
+    } catch (error) {
+      setPolicy({ ...policy, saving: false, error: String(error) });
+    }
+  };
+  const common = {
+    pins: pinned,
+    query: normalizedQuery,
+    view,
+    onOpen: (item: CatalogItem) => navigate(runPath(item.id)),
+    onDetails: (item: CatalogItem) => {
+      setPolicy(null);
+      setDetails(item);
+    },
+    onPin: togglePin,
+    onClear: () => changeQuery(""),
+  };
   return (
-    <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-surface/45">
-      <main id="application-main" className="min-h-0 flex-1 overflow-hidden focus:outline-none" tabIndex={-1}>
-        <div className={cn("relative h-full w-full", !hasSandboxUi && "space-y-4 overflow-y-auto p-6 max-sm:p-4")}>
-          {error ? (
-            <Alert
-              variant="destructive"
-              className={hasSandboxUi ? "absolute inset-x-4 top-4 z-20 shadow-sm" : undefined}
-              role="alert"
+    <TooltipProvider delayDuration={350}>
+      <section className="app-launcher" aria-label="应用">
+        <header className="launcher-header">
+          <h1>应用</h1>
+          <div className="launcher-search">
+            <Search size={15} aria-hidden />
+            <input
+              type="text"
+              ref={search}
+              aria-label="搜索应用"
+              value={query}
+              autoComplete="off"
+              onChange={(e) => changeQuery(e.target.value)}
+              placeholder={tab === "mine" ? "搜索我的应用" : tab === "library" ? "搜索应用库" : "搜索应用"}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  changeQuery("");
+                  search.current?.blur();
+                }
+              }}
+            />
+            {query ? (
+              <button
+                aria-label="清空搜索"
+                onClick={() => {
+                  changeQuery("");
+                  search.current?.focus();
+                }}
+              >
+                <X size={14} />
+              </button>
+            ) : (
+              <kbd>/</kbd>
+            )}
+          </div>
+          <button type="button" className="launcher-create" onClick={() => setCreating(true)}>
+            <Plus size={15} />
+            创建应用
+          </button>
+        </header>
+        <nav className="launcher-nav" aria-label="浏览应用">
+          {tabs.map(([key, name]) => (
+            <button
+              key={key}
+              type="button"
+              className="launcher-tab"
+              aria-pressed={key === tab}
+              onClick={() => switchTab(key)}
             >
-              <AlertCircle />
-              <AlertTitle>Application UI Host 不可用</AlertTitle>
-              <AlertDescription className="break-words">
-                {error}
-                <Button variant="outline" size="sm" disabled={isLoading} onClick={() => void refresh()}>
-                  重新加载
-                </Button>
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          {isLoading && !application ? (
-            <LoadingState />
-          ) : application ? (
-            <>
-              {application.error ? (
-                <Alert variant="destructive" role="alert">
-                  <AlertCircle />
-                  <AlertTitle>应用加载失败</AlertTitle>
-                  <AlertDescription className="break-words">{application.error}</AlertDescription>
-                </Alert>
-              ) : (
-                <>
-                  {application.uiError ? (
-                    <Alert variant="destructive" role="alert">
-                      <AlertCircle />
-                      <AlertTitle>应用 UI 声明无效，已回退到通用页面</AlertTitle>
-                      <AlertDescription className="break-words">{application.uiError}</AlertDescription>
-                    </Alert>
-                  ) : null}
-                  {application.compatibility.some((item) => item.adapter === "dsh" && "clientPlatform" in item) &&
-                  !application.ui ? (
-                    <Alert role="status">
-                      <AlertCircle />
-                      <AlertTitle>检测到 DeepSeek Web Client</AlertTitle>
-                      <AlertDescription>
-                        该界面依赖 DeepSeek 自己的 Client Runtime；{APP_DISPLAY_NAME}{" "}
-                        当前使用通用工具页面。应用可以同时声明 {PRODUCT_NAMESPACE}.ui 以提供可移植界面。
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
-                  {!application.uiError && application.ui?.kind === "sandbox" ? (
-                    <ApplicationFrame key={application.id} application={application} />
-                  ) : (
-                    <ApplicationToolWorkbench application={application} />
-                  )}
-                </>
-              )}
-            </>
-          ) : (
-            <div className="flex min-h-72 flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border/80 bg-card/30 p-8 text-center">
-              <span className="flex size-12 items-center justify-center rounded-xl bg-accent text-primary">
-                <AlertCircle className="size-6" />
-              </span>
-              <div>
-                <h2 className="font-semibold">没有找到这个应用</h2>
-                <p className="mt-1 text-sm text-muted-foreground">它可能已被停用、移除，或者链接已经失效。</p>
-              </div>
-              <Button asChild variant="outline" className="min-h-11">
-                <NavLink to="/apps">返回应用列表</NavLink>
+              {name}
+            </button>
+          ))}
+          <div role="group" aria-label="显示方式">
+            {modes.map(([value, label, Icon]) => (
+              <Hint key={value} text={label}>
+                <button
+                  type="button"
+                  aria-label={label}
+                  aria-pressed={value === view}
+                  onClick={() => {
+                    if (view !== value) {
+                      browsing.offsets[tab] = 0;
+                      savePreferences({ views: { ...views, [tab]: value } });
+                    }
+                  }}
+                >
+                  <Icon size={16} />
+                </button>
+              </Hint>
+            ))}
+          </div>
+        </nav>
+        <div
+          className="launcher-results"
+          id="application-main"
+          ref={viewport}
+          data-tab={tab}
+          role="region"
+          aria-label={tabs.find(([key]) => key === tab)?.[1]}
+          aria-busy={busy}
+          onScroll={(e) => {
+            browsing.offsets[tab] = e.currentTarget.scrollTop;
+          }}
+        >
+          {failure && (
+            <div
+              role="alert"
+              className="mt-4 flex items-center justify-between gap-2 text-sm break-words text-destructive"
+            >
+              {failure}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => void (failure === projectError ? loadProjects() : refresh())}
+              >
+                重新加载
               </Button>
             </div>
           )}
+          {busy && !(tab === "mine" ? mine.length : library.length) ? (
+            <div className="launcher-empty">
+              <LoaderCircle className="animate-spin" />
+              正在读取应用
+            </div>
+          ) : tab === "home" ? (
+            <HomeTab
+              {...common}
+              items={library}
+              onLibrary={() => switchTab("library")}
+              onOrder={(pins) => savePreferences({ pins })}
+            />
+          ) : tab === "library" ? (
+            <LibraryTab {...common} items={library} />
+          ) : (
+            <MineTab {...common} items={mine} onEdit={(item) => navigate(editPath(item.project!.id))} />
+          )}
         </div>
-      </main>
-    </section>
-  );
-};
-
-export const ApplicationUiPage = () => {
-  const { applicationId } = useParams();
-  const catalog = useApplicationCatalogStore((state) => state.catalog);
-  const isLoading = useApplicationCatalogStore((state) => state.isLoading);
-  const error = useApplicationCatalogStore((state) => state.error);
-  const refresh = useApplicationCatalogStore((state) => state.refresh);
-  const hasRequestedCatalog = useRef(false);
-  const selected = useMemo(
-    () => catalog.applications.find((application) => application.id === applicationId),
-    [catalog.applications, applicationId],
-  );
-
-  useEffect(() => {
-    if (!hasRequestedCatalog.current && catalog.applications.length === 0 && !isLoading) {
-      hasRequestedCatalog.current = true;
-      void refresh();
-    }
-  }, [catalog.applications.length, isLoading, refresh]);
-
-  useEffect(() => {
-    document.querySelector<HTMLElement>("#application-main")?.focus({ preventScroll: true });
-  }, [applicationId]);
-
-  return applicationId ? (
-    <ApplicationDetail application={selected} isLoading={isLoading} error={error} refresh={refresh} />
-  ) : (
-    <ApplicationCatalog applications={catalog.applications} isLoading={isLoading} error={error} refresh={refresh} />
+        {creating && (
+          <CreateApplicationDialog
+            defaultDirectory={defaultDirectory}
+            onClose={() => setCreating(false)}
+            onCreated={(project) => {
+              setCreating(false);
+              void loadProjects();
+              browsing.queries.mine = "";
+              browsing.offsets.mine = 0;
+              switchTab("mine");
+              navigate(editPath(project.id));
+            }}
+          />
+        )}
+        {details && (
+          <ApplicationDetails
+            item={{ ...details, ...images[details.id] }}
+            policy={policy}
+            onLoad={loadPolicy}
+            onChange={(tools) => setPolicy({ tools, dirty: true })}
+            onSave={savePolicy}
+            onClose={() => {
+              policyRequest.current++;
+              setDetails(null);
+              setPolicy(null);
+            }}
+          />
+        )}
+      </section>
+    </TooltipProvider>
   );
 };

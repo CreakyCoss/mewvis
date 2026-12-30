@@ -16,7 +16,7 @@ const compiled = await build({
   entryPoints: [
     join(
       repositoryRoot,
-      "apps/client/src/workbench/pages/applications/sandbox-document.ts",
+      "apps/client/src/workbench/pages/applications/run/sandbox-document.ts",
     ),
   ],
   bundle: true,

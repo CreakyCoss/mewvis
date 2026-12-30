@@ -199,6 +199,7 @@ export const validateApplication = async (source) => {
       app: { version: 1, entry: "./index.js" },
       displayName: config.displayName,
       ...(config.icon === undefined ? {} : { icon: config.icon }),
+      ...(config.cover === undefined ? {} : { cover: config.cover }),
       defaultEnabled: config.defaultEnabled ?? false,
       permissions: config.permissions,
       ...(config.agentAccess === undefined
@@ -286,11 +287,16 @@ export const validateApplication = async (source) => {
 
   const assets = new Set(["./README.md", "./LICENSE"]);
   const requiredAssets = new Set();
-  if (mewvis?.icon !== undefined) {
+  for (const [key, maxKiB] of [
+    ["icon", 256],
+    ["cover", 1024],
+  ]) {
+    const entry = mewvis?.[key];
+    if (entry === undefined) continue;
     try {
-      const label = productId(".icon");
-      const path = containedPath(root, mewvis.icon, label);
-      if (mewvis.icon.includes("\\") || mewvis.icon.split("/").includes(".."))
+      const label = productId("." + key);
+      const path = containedPath(root, entry, label);
+      if (entry.includes("\\") || entry.split("/").includes(".."))
         throw new Error(`${label} 必须使用正斜杠，且不能包含 .. 路径段。`);
       if (
         ![".svg", ".png", ".webp", ".jpg", ".jpeg"].includes(
@@ -303,11 +309,13 @@ export const validateApplication = async (source) => {
       if (
         !metadata.isFile() ||
         metadata.size === 0 ||
-        metadata.size > 256 * 1024
+        metadata.size > maxKiB * 1024
       )
-        throw new Error(`${label} 必须是非空图片文件，且不能超过 256 KiB。`);
-      assets.add(mewvis.icon);
-      requiredAssets.add(mewvis.icon);
+        throw new Error(
+          `${label} 必须是非空图片文件，且不能超过 ${maxKiB} KiB。`,
+        );
+      assets.add(entry);
+      requiredAssets.add(entry);
     } catch (error) {
       problems.push(error instanceof Error ? error.message : String(error));
     }

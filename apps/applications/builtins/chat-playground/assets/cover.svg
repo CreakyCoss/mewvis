@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256">
+<rect x="0" y="0" width="480" height="256" rx="0" fill="#25273a"/>
+<text x="23" y="46" font-size="16" font-weight="500" fill="#a7adcc" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">●   ●   ●      terminal</text>
+<text x="28" y="85" font-size="17" font-weight="500" fill="#fff" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">›  mewvis dev</text>
+<text x="28" y="116" font-size="17" font-weight="500" fill="#71e8bd" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">  App SDK        ready</text>
+<text x="28" y="147" font-size="17" font-weight="500" fill="#71e8bd" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">  Chat service     connected</text>
+<text x="28" y="178" font-size="17" font-weight="500" fill="#71e8bd" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">  Workspace      mounted</text>
+<text x="28" y="209" font-size="17" font-weight="500" fill="#fff" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">›  _</text>
+</svg>

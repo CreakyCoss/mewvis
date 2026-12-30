@@ -18,7 +18,7 @@ import { token } from "../support/helpers.mjs";
 const svg =
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#5a56d6"/></svg>';
 
-async function fixture(t, icon) {
+async function fixture(t, icon, cover) {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), "mewvis-app-icons-")),
   );
@@ -54,6 +54,10 @@ async function fixture(t, icon) {
   await mkdir(join(source, "assets"), { recursive: true });
   await writeFile(join(source, "assets/icon.svg"), svg);
   await writeFile(
+    join(source, "assets/cover.svg"),
+    svg.replace("#5a56d6", "#112233"),
+  );
+  await writeFile(
     join(source, "index.js"),
     'export default { name: "icon", apply() {} };',
   );
@@ -67,6 +71,7 @@ async function fixture(t, icon) {
         app: { version: 1, entry: "./index.js" },
         permissions: [],
         ...(icon === undefined ? {} : { icon }),
+        ...(cover === undefined ? {} : { cover }),
       },
     }),
   );
@@ -102,8 +107,27 @@ test("application icon metadata survives installation and icons load separately 
   );
 });
 
+test("cover-only applications can load a local image without an icon", async (t) => {
+  const { call, installed } = await fixture(t, undefined, "./assets/cover.svg");
+  const args = { applicationId: installed.id };
+  assert.equal(installed.icon, null);
+  assert.equal(installed.cover, "./assets/cover.svg");
+  assert.equal((await call("list_applications"))[0].cover, installed.cover);
+  assert.equal(await call("get_application_icon", args), null);
+  assert.equal(
+    await call("get_application_cover", args),
+    "data:image/svg+xml;base64," +
+      Buffer.from(svg.replace("#5a56d6", "#112233")).toString("base64"),
+  );
+});
+
 test("old apps without icon declarations use the default without breaking the catalog", async (t) => {
   const { call, installed } = await fixture(t);
+  assert.equal(installed.cover, null);
+  assert.equal(
+    await call("get_application_cover", { applicationId: installed.id }),
+    null,
+  );
   assert.equal(installed.icon, null);
   assert.equal(
     await call("get_application_icon", { applicationId: installed.id }),
@@ -111,38 +135,39 @@ test("old apps without icon declarations use the default without breaking the ca
   );
 });
 
-test("bad optional icons never expose package-external files or prevent listing applications", async (t) => {
-  const { root, call, installed } = await fixture(t, "./assets/icon.svg");
-  const manifestPath = join(installed.path, "package.json");
-  const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-  const outside = join(root, "outside.svg");
-  await writeFile(outside, svg);
-  await symlink(outside, join(installed.path, "assets/link.svg"));
-  await writeFile(
-    join(installed.path, "assets/large.png"),
-    Buffer.alloc(256 * 1024 + 1),
-  );
-  await mkdir(join(installed.path, "assets/directory.svg"));
-  for (const icon of [
-    true,
-    "https://example.com/icon.png",
-    outside,
-    "./../../outside.svg",
-    "./assets/../assets/icon.svg",
-    "./assets\\icon.svg",
-    "./assets/missing.png",
-    "./index.js",
-    "./assets/large.png",
-    "./assets/directory.svg",
-    "./assets/link.svg",
-  ]) {
-    manifest.mewvis.icon = icon;
-    await writeFile(manifestPath, JSON.stringify(manifest));
-    assert.equal((await call("list_applications")).length, 1);
-    assert.equal(
-      await call("get_application_icon", { applicationId: installed.id }),
-      null,
-      String(icon),
+for (const key of ["icon", "cover"])
+  test(`invalid ${key} never exposes external files or prevents listing applications`, async (t) => {
+    const { root, call, installed } = await fixture(t, "./assets/icon.svg");
+    const manifestPath = join(installed.path, "package.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    const outside = join(root, "outside.svg");
+    await writeFile(outside, svg);
+    await symlink(outside, join(installed.path, "assets/link.svg"));
+    await writeFile(
+      join(installed.path, "assets/large.png"),
+      Buffer.alloc((key === "icon" ? 256 : 1024) * 1024 + 1),
     );
-  }
-});
+    await mkdir(join(installed.path, "assets/directory.svg"));
+    for (const entry of [
+      true,
+      "https://example.com/icon.png",
+      outside,
+      "./../../outside.svg",
+      "./assets/../assets/icon.svg",
+      "./assets\\icon.svg",
+      "./assets/missing.png",
+      "./index.js",
+      "./assets/large.png",
+      "./assets/directory.svg",
+      "./assets/link.svg",
+    ]) {
+      manifest.mewvis[key] = entry;
+      await writeFile(manifestPath, JSON.stringify(manifest));
+      assert.equal((await call("list_applications")).length, 1);
+      assert.equal(
+        await call("get_application_" + key, { applicationId: installed.id }),
+        null,
+        String(entry),
+      );
+    }
+  });

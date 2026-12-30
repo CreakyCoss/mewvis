@@ -18,7 +18,7 @@ import {
   jsonWrite,
 } from "../../infrastructure/filesystem/json.js";
 import { invalid, nonempty, ServiceError } from "../../shared/validation.js";
-import { applicationIconEntry } from "./icon.js";
+import { applicationImageEntry } from "./images.js";
 
 export function applicationDirectory(root: string, id: string) {
   const component = (s: string) =>
@@ -132,7 +132,8 @@ export async function readPackage(
   return {
     id,
     name: mewvis.displayName ?? id,
-    icon: applicationIconEntry(mewvis.icon),
+    icon: applicationImageEntry(mewvis.icon),
+    cover: applicationImageEntry(mewvis.cover),
     version: manifest.version ?? "",
     description: manifest.description ?? "",
     source,
@@ -153,7 +154,12 @@ export function descriptor(application: Application) {
   const { patchPath, ...value } = application;
   return value;
 }
+// The host sends user-selected directories and project source directly to this service.
+// Its identity must stay bound to the bundled implementation.
+const projectServiceId = "@mewvis/application-projects";
 export function installable(a: Application) {
+  if (a.id === projectServiceId && a.source !== "bundled")
+    invalid("本地应用项目服务是宿主保留的内置应用，不能通过外部包替换");
   if (a.permissionStatus === productId("-upgrade-required"))
     invalid(
       `请为 ${APP_DISPLAY_NAME} 应用声明 ${PRODUCT_NAMESPACE}.permissions，没有额外权限时声明空数组`,
@@ -246,7 +252,7 @@ export class Packages {
           const p = await readPackage(join(child, "package"));
           if (applicationDirectory(this.path, p.id) !== child)
             invalid("应用 ID 与安装目录不一致");
-          found.set(p.id, p);
+          if (p.id !== projectServiceId) found.set(p.id, p);
         } else if (
           e.name.startsWith("@") ||
           e.name === ".ids" ||

@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 import { build } from "esbuild";
 
 const compiled = await build({
-  entryPoints: [new URL("../../../src/workbench/pages/applications/file-request-queue.ts", import.meta.url).pathname],
+  entryPoints: [new URL("../../../src/workbench/pages/applications/run/file-request-queue.ts", import.meta.url).pathname],
   bundle: true,
   write: false,
   format: "esm",

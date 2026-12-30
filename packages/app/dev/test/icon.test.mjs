@@ -28,11 +28,12 @@ async function fixture(t, project) {
     app: { version: 1, entry: "./index.js" },
     permissions: [],
     icon: "./assets/icon.svg",
+    cover: "./assets/cover.svg",
   };
   if (project) {
     await writeFile(
       join(source, "app.config.ts"),
-      'export default { displayName: "Icon app", permissions: [], ui: false, icon: "./assets/icon.svg" };',
+      'export default { displayName: "Icon app", permissions: [], ui: false, icon: "./assets/icon.svg", cover: "./assets/cover.svg" };',
     );
   } else {
     manifest.mewvis = declaration;
@@ -43,11 +44,15 @@ async function fixture(t, project) {
   }
   await writeFile(join(source, "package.json"), JSON.stringify(manifest));
   await writeFile(join(source, "assets/icon.svg"), svg);
+  await writeFile(
+    join(source, "assets/cover.svg"),
+    svg.replace("#5a56d6", "#112233"),
+  );
   return { directory, source, manifest, declaration };
 }
 
 for (const project of [false, true]) {
-  test(`${project ? "app.config.ts" : "package.json"} icons ship automatically in both distribution targets`, async (t) => {
+  test(`${project ? "app.config.ts" : "package.json"} icons and covers ship automatically in both distribution targets`, async (t) => {
     const { directory, source } = await fixture(t, project);
     for (const target of ["mewvis", "dsh"]) {
       const { outputRoot, manifest } = await packApplication({
@@ -61,44 +66,54 @@ for (const project of [false, true]) {
         await readFile(join(outputRoot, "assets/icon.svg"), "utf8"),
         svg,
       );
+      assert.equal(manifest.mewvis.cover, "./assets/cover.svg");
+      assert.equal(
+        await readFile(join(outputRoot, "assets/cover.svg"), "utf8"),
+        svg.replace("#5a56d6", "#112233"),
+      );
       await validateApplication(outputRoot);
     }
   });
 }
 
-test("icon validation rejects missing, oversized, unsupported and escaping assets; omission stays compatible", async (t) => {
-  const { directory, source, manifest } = await fixture(t, false);
-  const outside = join(directory, "outside.svg");
-  await writeFile(outside, svg);
-  await writeFile(
-    join(source, "assets/large.png"),
-    Buffer.alloc(256 * 1024 + 1),
-  );
-  await mkdir(join(source, "assets/directory.svg"));
-  await symlink(outside, join(source, "assets/link.svg"));
-  for (const icon of [
-    true,
-    "https://example.com/icon.png",
-    outside,
-    "./../outside.svg",
-    "./assets/../assets/icon.svg",
-    "./assets\\icon.svg",
-    "./assets/missing.png",
-    "./index.js",
-    "./assets/large.png",
-    "./assets/directory.svg",
-    "./assets/link.svg",
-  ]) {
-    manifest.mewvis.icon = icon;
+for (const key of ["icon", "cover"])
+  test(`${key} rejects missing, oversized, unsupported and escaping assets, omission stays compatible`, async (t) => {
+    const { directory, source, manifest } = await fixture(t, false);
+    const outside = join(directory, "outside.svg");
+    await writeFile(outside, svg);
+    await writeFile(
+      join(source, "assets/large.png"),
+      Buffer.alloc((key === "icon" ? 256 : 1024) * 1024 + 1),
+    );
+    await mkdir(join(source, "assets/directory.svg"));
+    await symlink(outside, join(source, "assets/link.svg"));
+    for (const entry of [
+      true,
+      "https://example.com/icon.png",
+      outside,
+      "./../outside.svg",
+      "./assets/../assets/icon.svg",
+      "./assets\\icon.svg",
+      "./assets/missing.png",
+      "./index.js",
+      "./assets/large.png",
+      "./assets/directory.svg",
+      "./assets/link.svg",
+    ]) {
+      manifest.mewvis[key] = entry;
+      await writeFile(join(source, "package.json"), JSON.stringify(manifest));
+      await assert.rejects(
+        validateApplication(source),
+        undefined,
+        String(entry),
+      );
+    }
+    delete manifest.mewvis[key];
     await writeFile(join(source, "package.json"), JSON.stringify(manifest));
-    await assert.rejects(validateApplication(source), undefined, String(icon));
-  }
-  delete manifest.mewvis.icon;
-  await writeFile(join(source, "package.json"), JSON.stringify(manifest));
-  const { manifest: output } = await packApplication({
-    source,
-    outDir: join(directory, "without-icon"),
-    quiet: true,
+    const { manifest: output } = await packApplication({
+      source,
+      outDir: join(directory, "without-icon"),
+      quiet: true,
+    });
+    assert.equal(output.mewvis[key], undefined);
   });
-  assert.equal(output.mewvis.icon, undefined);
-});

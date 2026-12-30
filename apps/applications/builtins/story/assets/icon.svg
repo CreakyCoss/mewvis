@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-story" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#9483ff"/>
+<stop offset="0.5" stop-color="#7157ee"/>
+<stop offset="1" stop-color="#462ab6"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="paper" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#fff"/>
+<stop offset="1" stop-color="#e0e2ff"/>
+</linearGradient>
+<linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#fffba4"/>
+<stop offset="0.5" stop-color="#ffc349"/>
+<stop offset="1" stop-color="#fc7e36"/>
+</linearGradient>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-story" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-story)"/>
+<g clip-path="url(#appshape)">
+<circle cx="47" cy="22" r="28" fill="#b9a1ff" opacity=".23"/>
+<path d="M4 76Q40 53 98 50L100 101H0Z" fill="#3e25b4" opacity=".4"/>
+<path d="M13 39Q34 38 50 49Q69 38 87 39L88 76Q72 73 50 82Q27 73 12 76Z" fill="#281588"/>
+<path d="M12 35Q33 31 50 44Q64 31 88 35V71Q68 70 50 78Q32 70 12 71Z" fill="#bdaafe"/>
+<path d="M18 29Q37 29 50 43V76Q34 65 18 66Z" fill="url(#paper)"/>
+<path d="M82 29Q62 29 50 43V76Q67 65 82 66Z" fill="#fff"/>
+<path d="M51 74Q58 50 78 35L69 51H63L67 55Z" fill="#dfd4ff"/>
+<path d="M50 73Q61 36 83 15Q91 28 80 44L68 48 75 50Q65 60 57 60Z" fill="url(#gold)"/>
+<path d="M48 79Q58 52 78 25" fill="none" stroke="#fff0ae" stroke-width="2" stroke-linecap="round"/>
+<path transform="translate(49 23) scale(1)" fill="#fff6ad" d="M0-10Q1.4-1.4 10 0 1.4 1.4 0 10-1.4 1.4-10 0-1.4-1.4 0-10Z"/>
+<path transform="translate(27 17) scale(0.45)" fill="#fff" d="M0-10Q1.4-1.4 10 0 1.4 1.4 0 10-1.4 1.4-10 0-1.4-1.4 0-10Z"/>
+<path transform="translate(65 12) scale(0.3)" fill="#fff" d="M0-10Q1.4-1.4 10 0 1.4 1.4 0 10-1.4 1.4-10 0-1.4-1.4 0-10Z"/>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-story"/>
+</svg>

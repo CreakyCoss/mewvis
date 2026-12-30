@@ -2,7 +2,8 @@ import { defineConfig } from "@mewvis/app-dev";
 
 export default defineConfig({
   displayName: "游戏沙盘",
-  icon: "./assets/icon-sandbox.png",
+  icon: "./assets/icon.svg",
+  cover: "./assets/cover.svg",
   defaultEnabled: true,
   permissions: [
     "application-data",

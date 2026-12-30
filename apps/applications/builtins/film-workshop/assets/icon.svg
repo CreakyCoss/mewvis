@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-film" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#57c6ff"/>
+<stop offset="0.5" stop-color="#247bfc"/>
+<stop offset="1" stop-color="#2545d7"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="wave" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#5472fc"/>
+<stop offset="0.5" stop-color="#b655fd"/>
+<stop offset="1" stop-color="#ff71b4"/>
+</linearGradient>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-film" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-film)"/>
+<g clip-path="url(#appshape)">
+<path d="M0 28L100 67V100H0Z" fill="#7774f3" opacity=".42"/>
+<rect x="15" y="33" width="70" height="50" rx="9" fill="#132678" opacity=".45"/>
+<rect x="15" y="31" width="70" height="48" rx="8" fill="#f5f7ff"/>
+<path d="M15 36H85V46H15Z" fill="#242553"/>
+<g transform="rotate(-12 15 36)">
+<path d="M15 34V26Q15 22 19 22H81Q85 22 85 26V34Z" fill="#272647"/>
+<path d="M17 34l9-12h12l-9 12Z" fill="#f7fbff"/>
+<path d="M40 34l9-12h12l-9 12Z" fill="#f7fbff"/>
+<path d="M63 34l9-12h12l-9 12Z" fill="#f7fbff"/>
+</g>
+<path d="M17 36l8 10h12l-8-10Z" fill="#fff"/>
+<path d="M40 36l8 10h12l-8-10Z" fill="#fff"/>
+<path d="M63 36l8 10h12l-8-10Z" fill="#fff"/>
+<path d="M44 54Q44 50 48 52L63 61Q66 63 62 65L48 73Q44 75 44 71Z" fill="url(#wave)"/>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-film"/>
+</svg>

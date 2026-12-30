@@ -19,6 +19,8 @@ export interface ApplicationConfig {
   displayName: string;
   /** Optional package-local SVG, PNG, WebP or JPEG icon (./ path, at most 256 KiB). */
   icon?: string;
+  /** Optional package-local gallery image, approximately 1.9:1 (./ path, at most 1 MiB). */
+  cover?: string;
   permissions: ApplicationPermission[];
   /** Hard ceiling for Agent operations. Omitted capabilities are denied, including in full mode. */
   agentAccess?: AgentAccess;

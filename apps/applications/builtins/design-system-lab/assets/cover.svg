@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 256">
+<rect x="0" y="0" width="480" height="256" rx="0" fill="#f5f4fc"/>
+<text x="28" y="45" font-size="21" font-weight="600" fill="#292943" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">设计系统</text>
+<rect x="24" y="69" width="56" height="56" rx="9" fill="#5e56d6"/>
+<rect x="87" y="69" width="56" height="56" rx="9" fill="#a099f6"/>
+<rect x="150" y="69" width="56" height="56" rx="9" fill="#c6bcfa"/>
+<rect x="213" y="69" width="56" height="56" rx="9" fill="#e6dcff"/>
+<rect x="276" y="69" width="56" height="56" rx="9" fill="#ffd4df"/>
+<rect x="339" y="69" width="56" height="56" rx="9" fill="#ffa685"/>
+<rect x="402" y="69" width="56" height="56" rx="9" fill="#ffd880"/>
+<rect x="24" y="138" width="212" height="99" rx="10" fill="#fff"/>
+<text x="41" y="208" font-size="65" font-weight="650" fill="#26253b" text-anchor="start" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">A a</text>
+<rect x="244" y="138" width="212" height="99" rx="10" fill="#fff"/>
+<rect x="267" y="164" width="79" height="34" rx="8" fill="#5e56d6"/>
+<text x="307" y="187" font-size="15" font-weight="500" fill="white" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,Arial,PingFang SC,sans-serif">按钮</text>
+<rect x="362" y="166" width="57" height="30" rx="16" fill="#6e66ea"/>
+<circle cx="404" cy="181" r="11" fill="white"/>
+</svg>

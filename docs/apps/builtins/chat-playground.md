@@ -54,7 +54,7 @@ pnpm build:runtime
 
 现有的 `chat_playground_echo`、`chat_playground_inspect_text` 都声明为 `low`。新增的 `chat_playground_medium_risk` 声明为 `medium`，复用回显逻辑，仅用于验证审批，不读写文件或访问网络。在「权限与审批」点击「刷新授权」可查看工具的授权状态和声明风险。
 
-测试中风险审批时，先在应用管理的工具权限中确认 `chat_playground_medium_risk` 已开启；已有的自定义工具勾选不会自动包含新工具。在「权限与审批」选择 `ask` 档位，点击「在对话中体验」，连接会话后点击「填入此示例」再发送，预期出现宿主审批；选择 `auto` 或 `full` 档位时，预期直接执行。「填入此示例」会先通过 SDK 设置该档位，成功后填入草稿，不自动发送。默认界面也可以发送“请调用 chat_playground_medium_risk，text 设为中风险审批测试”。审批测试应通过聊天中的 Agent 工具调用进行；总览中的 SDK 直接调用按钮用于测试工具执行，不经过 Agent 审批。
+测试中风险审批时，先在「应用库 → 调试台 → 详情与权限 → 工具授权」中确认 `chat_playground_medium_risk` 已开启；已有的自定义工具勾选不会自动包含新工具。在「权限与审批」选择 `ask` 档位，点击「在对话中体验」，连接会话后点击「填入此示例」再发送，预期出现宿主审批；选择 `auto` 或 `full` 档位时，预期直接执行。「填入此示例」会先通过 SDK 设置该档位，成功后填入草稿，不自动发送。默认界面也可以发送“请调用 chat_playground_medium_risk，text 设为中风险审批测试”。审批测试应通过聊天中的 Agent 工具调用进行；总览中的 SDK 直接调用按钮用于测试工具执行，不经过 Agent 审批。
 
 技能示例 `chat-playground-text-inspection` 在 `host.skills` 中声明，工具链自动注册到宿主。新建对话后，打开「体验示例」并选择“技能示例”填入请求，再手动发送；默认界面也可以使用该入口，或直接输入“请使用 chat-playground-text-inspection 技能分析文本 Hello Mewvis 👋 的字符数、UTF-8 字节数和 SHA-256”。技能指导模型使用 `chat_playground_inspect_text` 并解释结果，不会自动调用工具或扩大工具权限。
 

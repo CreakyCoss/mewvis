@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-game" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#bb9aff"/>
+<stop offset="0.5" stop-color="#835df4"/>
+<stop offset="1" stop-color="#572ec3"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="paper" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#fff"/>
+<stop offset="1" stop-color="#e0e2ff"/>
+</linearGradient>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-game" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-game)"/>
+<g clip-path="url(#appshape)">
+<path transform="translate(23 24) scale(0.6)" fill="#f8e3ff" d="M0-10Q1.4-1.4 10 0 1.4 1.4 0 10-1.4 1.4-10 0-1.4-1.4 0-10Z"/>
+<path transform="translate(79 19) scale(0.4)" fill="#fff" d="M0-10Q1.4-1.4 10 0 1.4 1.4 0 10-1.4 1.4-10 0-1.4-1.4 0-10Z"/>
+<circle cx="70" cy="78" r="9" fill="#4832ae" opacity=".35"/>
+<g transform="rotate(-9 50 50)">
+<path d="M12 65L19 43Q24 28 38 32Q49 36 62 32Q77 28 82 44L89 66Q93 90 76 83L62 69H38L24 83Q7 89 12 65Z" fill="#35227a"/>
+<path d="M12 58L19 36Q24 21 38 25Q49 29 62 25Q77 21 82 37L89 59Q93 83 76 76L62 62H38L24 76Q7 82 12 58Z" fill="url(#paper)"/>
+<path d="M32 36V54M23 45H41" stroke="#433971" stroke-width="6" stroke-linecap="round"/>
+<circle cx="66" cy="49" r="5" fill="#7154db"/>
+<circle cx="75" cy="39" r="5" fill="#ff6d9f"/>
+<rect x="45" y="55" width="10" height="3" rx="1.5" fill="#b6a5f1"/>
+</g>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-game"/>
+</svg>

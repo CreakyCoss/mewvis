@@ -24,6 +24,7 @@ type RuntimeApplication = Readonly<{
   id: string;
   name: string;
   icon?: string | null;
+  cover?: string | null;
   version: string;
   description: string;
   source: string;
@@ -54,6 +55,7 @@ type UiApplication = Readonly<{
   id: string;
   name: string;
   icon: string | null;
+  cover: string | null;
   version: string;
   description: string;
   source: string;
@@ -189,6 +191,7 @@ const configure = async (value: unknown) => {
         id: application.id,
         name: application.name,
         icon: application.icon ?? null,
+        cover: application.cover ?? null,
         version: application.version,
         description: application.description,
         source: application.source,

@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { build } from "esbuild";
 
 const result = await build({
-  entryPoints: [new URL("../../../src/workbench/pages/applications/sandbox-document.ts", import.meta.url).pathname],
+  entryPoints: [new URL("../../../src/workbench/pages/applications/run/sandbox-document.ts", import.meta.url).pathname],
   bundle: true,
   write: false,
   format: "esm",

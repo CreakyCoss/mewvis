@@ -8,7 +8,7 @@ Mewvis 中具有独立业务界面、设置、数据和会话的功能以**应�
 
 | 层次              | 名称                                                                     |
 | ----------------- | ------------------------------------------------------------------------ |
-| 导航与路由        | 应用；`/apps`、`/apps/manage`、`/apps/:applicationId`                    |
+| 导航与路由        | 应用浏览 `/apps`、运行 `/apps/:applicationId`、编辑 `/apps/projects/:projectId/edit`                    |
 | 公共开发包        | `@mewvis/app-sdk`、`@mewvis/app-dev`                                     |
 | CLI               | `mewvis-app`；桌面工程中的 `app:create`、`app:validate`、`app:pack`      |
 | SDK 工厂与类型    | `defineApplication`、`MewvisApplicationContext`、`ApplicationChatClient` |

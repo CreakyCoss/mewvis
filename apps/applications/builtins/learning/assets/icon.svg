@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-learn" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#6fe1c9"/>
+<stop offset="0.5" stop-color="#12b497"/>
+<stop offset="1" stop-color="#087974"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="paper" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#fff"/>
+<stop offset="1" stop-color="#e0e2ff"/>
+</linearGradient>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-learn" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-learn)"/>
+<g clip-path="url(#appshape)">
+<path d="M0 76Q52 49 110 63V100H0Z" fill="#06937c"/>
+<path d="M22 42V63Q49 89 78 63V42Z" fill="url(#paper)"/>
+<path d="M22 42V55L50 69 78 55V42Z" fill="#94e3dd"/>
+<path d="M7 38L48 18Q50 17 53 18L93 38V43L50 64 7 43Z" fill="#253e65"/>
+<path d="M7 38L48 18Q50 17 53 18L93 38 50 58Z" fill="#fff"/>
+<path d="M51 37L81 47V65" fill="none" stroke="#ffb032" stroke-width="3" stroke-linecap="round"/>
+<path d="M81 59L86 73Q81 77 76 73Z" fill="#ffcd53"/>
+<ellipse cx="50" cy="37" rx="6" ry="3" fill="#eeb047"/>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-learn"/>
+</svg>

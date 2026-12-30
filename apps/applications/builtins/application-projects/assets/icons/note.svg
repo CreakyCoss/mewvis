@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-note" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#ffe493"/>
+<stop offset="0.5" stop-color="#ffc744"/>
+<stop offset="1" stop-color="#f39421"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="rose" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#ffcded"/>
+<stop offset="0.5" stop-color="#ff59b6"/>
+<stop offset="1" stop-color="#e93459"/>
+</linearGradient>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-note" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-note)"/>
+<g clip-path="url(#appshape)">
+<g transform="rotate(-8 50 50)">
+<rect x="21" y="19" width="58" height="68" rx="8" fill="#9f5a1d" opacity=".45"/>
+<rect x="21" y="15" width="58" height="68" rx="8" fill="#fffdf4"/>
+<path d="M32 15V83" stroke="#ffb9a0" stroke-width="2.2"/>
+<path d="M40 32H68" stroke="#e2d6b9" stroke-width="3" stroke-linecap="round"/>
+<path d="M40 43H68" stroke="#e2d6b9" stroke-width="3" stroke-linecap="round"/>
+<path d="M40 54H68" stroke="#e2d6b9" stroke-width="3" stroke-linecap="round"/>
+<path d="M40 65H52" stroke="#e2d6b9" stroke-width="3" stroke-linecap="round"/>
+<path d="M17 28H25" stroke="#8b5c24" stroke-width="4" stroke-linecap="round"/>
+<path d="M17 42H25" stroke="#8b5c24" stroke-width="4" stroke-linecap="round"/>
+<path d="M17 56H25" stroke="#8b5c24" stroke-width="4" stroke-linecap="round"/>
+<path d="M17 70H25" stroke="#8b5c24" stroke-width="4" stroke-linecap="round"/>
+</g>
+<g transform="rotate(33 72 60)">
+<rect x="66" y="27" width="13" height="45" rx="3" fill="url(#rose)"/>
+<path d="M66 34H79V70H66Z" fill="#39345f"/>
+<path d="M66 70L72 85 79 70Z" fill="#ffcd97"/>
+<path d="M70 80L72 85 75 80Z" fill="#39345f"/>
+</g>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-note"/>
+</svg>

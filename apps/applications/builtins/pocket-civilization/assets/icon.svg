@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-pocket" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#89ebfc"/>
+<stop offset="0.5" stop-color="#37bcf0"/>
+<stop offset="1" stop-color="#0079bf"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="leaf" x1="0%" y1="0%" x2="100%" y2="100%">
+<stop offset="0" stop-color="#e8fc84"/>
+<stop offset="0.5" stop-color="#83d749"/>
+<stop offset="1" stop-color="#26945b"/>
+</linearGradient>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-pocket" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-pocket)"/>
+<g clip-path="url(#appshape)">
+<circle cx="26" cy="21" r="10" fill="#ffe89a"/>
+<path d="M-5 54L24 28 43 42 70 22 100 51Z" fill="#e1feff" opacity=".72"/>
+<path d="M-1 63L50 45 101 63 50 97Z" fill="#107897"/>
+<path d="M7 56L50 63 93 56V69L50 91 7 69Z" fill="#995840"/>
+<path d="M7 56L50 63V91L7 69Z" fill="#df9055"/>
+<path d="M7 52L50 36 93 52V61L50 82 7 61Z" fill="#4a952d"/>
+<path d="M7 52L50 33 93 52 50 74Z" fill="url(#leaf)"/>
+<path d="M42 51L50 51 70 64 62 68Z" fill="#ffe8a7"/>
+<g transform="translate(21 56) scale(0.91)">
+<path d="M-1 0L-1-8H2V0Z" fill="#66384a"/>
+<path d="M0-24L-8-5 0-2 8-5Z" fill="#13856d"/>
+<path d="M0-24L-8-5 0-2Z" fill="#74bf55"/>
+<path d="M0-26L-6-12 0-10 5-12Z" fill="#31a972"/>
+</g>
+<g transform="translate(75 52) scale(1.05)">
+<path d="M-1 0L-1-8H2V0Z" fill="#66384a"/>
+<path d="M0-24L-8-5 0-2 8-5Z" fill="#13856d"/>
+<path d="M0-24L-8-5 0-2Z" fill="#74bf55"/>
+<path d="M0-26L-6-12 0-10 5-12Z" fill="#31a972"/>
+</g>
+<g transform="translate(47 55) scale(.98)">
+<g>
+<path d="M-12 0V-21H12V0Z" fill="#ffe2a1"/>
+<path d="M1 0V-21H12V0Z" fill="#ffb861"/>
+<path d="M-16-21L0-36 15-21Z" fill="#ff654b"/>
+<path d="M0-36L15-21H4Z" fill="#c94347"/>
+<path d="M-4 0V-7A4 4 0 0 1 4-7V0Z" fill="#873956"/>
+<path d="M-1-34V-46H1V-34Z" fill="#69506c"/>
+<path d="M0-46L11-43 0-39Z" fill="#fc4e60"/>
+<g transform="translate(-13 1)">
+<path d="M-5 0V-16H6V0Z" fill="#fff3cb"/>
+<path d="M1 0V-16H6V0Z" fill="#efac62"/>
+<path d="M-7-16L0-27 8-16Z" fill="#fe574d"/>
+<path d="M0-13V-8" stroke="#78475d" stroke-width="2.4"/>
+</g>
+<g transform="translate(13 1)">
+<path d="M-5 0V-16H6V0Z" fill="#fff3cb"/>
+<path d="M1 0V-16H6V0Z" fill="#efac62"/>
+<path d="M-7-16L0-27 8-16Z" fill="#fe574d"/>
+<path d="M0-13V-8" stroke="#78475d" stroke-width="2.4"/>
+</g>
+</g>
+</g>
+<g transform="translate(33 64) scale(0.64)">
+<path d="M-1 0L-1-8H2V0Z" fill="#66384a"/>
+<path d="M0-24L-8-5 0-2 8-5Z" fill="#13856d"/>
+<path d="M0-24L-8-5 0-2Z" fill="#74bf55"/>
+<path d="M0-26L-6-12 0-10 5-12Z" fill="#31a972"/>
+</g>
+<g transform="translate(80 60) scale(0.55)">
+<path d="M-1 0L-1-8H2V0Z" fill="#66384a"/>
+<path d="M0-24L-8-5 0-2 8-5Z" fill="#13856d"/>
+<path d="M0-24L-8-5 0-2Z" fill="#74bf55"/>
+<path d="M0-26L-6-12 0-10 5-12Z" fill="#31a972"/>
+</g>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-pocket"/>
+</svg>

@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+<linearGradient id="bg-clock" x1="0%" y1="0%" x2="0%" y2="100%">
+<stop offset="0" stop-color="#ff8974"/>
+<stop offset="0.5" stop-color="#ff5a52"/>
+<stop offset="1" stop-color="#ed3f56"/>
+</linearGradient>
+<clipPath id="appshape">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z"/>
+</clipPath>
+<linearGradient id="glow" x1="0" x2="0" y1="0" y2="1">
+<stop stop-color="#fff" stop-opacity=".42"/>
+<stop offset=".35" stop-color="#fff" stop-opacity="0"/>
+<stop offset="1" stop-color="#0b1235" stop-opacity=".18"/>
+</linearGradient>
+<symbol id="app-clock" viewBox="0 0 100 100">
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="url(#bg-clock)"/>
+<g clip-path="url(#appshape)">
+<circle cx="50" cy="53" r="37" fill="#af102a" opacity=".4"/>
+<circle cx="50" cy="50" r="36" fill="#fffaf1"/>
+<path d="M50 20A30 30 0 0 1 76 65L50 50Z" fill="#ffcaba"/>
+<path d="M50 21V25" transform="rotate(0 50 50)" fill="none" stroke="#51353e" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V23" transform="rotate(30 50 50)" fill="none" stroke="#b9a9a7" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V23" transform="rotate(60 50 50)" fill="none" stroke="#b9a9a7" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V25" transform="rotate(90 50 50)" fill="none" stroke="#51353e" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V23" transform="rotate(120 50 50)" fill="none" stroke="#b9a9a7" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V23" transform="rotate(150 50 50)" fill="none" stroke="#b9a9a7" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V25" transform="rotate(180 50 50)" fill="none" stroke="#51353e" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V23" transform="rotate(210 50 50)" fill="none" stroke="#b9a9a7" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V23" transform="rotate(240 50 50)" fill="none" stroke="#b9a9a7" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V25" transform="rotate(270 50 50)" fill="none" stroke="#51353e" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V23" transform="rotate(300 50 50)" fill="none" stroke="#b9a9a7" stroke-width="3" stroke-linecap="round"/>
+<path d="M50 21V23" transform="rotate(330 50 50)" fill="none" stroke="#b9a9a7" stroke-width="3" stroke-linecap="round"/>
+<path d="M32 38L50 50 65 34" stroke="#31263d" fill="none" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M50 50L62 70" stroke="#fd5a56" stroke-width="2.5" stroke-linecap="round"/>
+<circle cx="50" cy="50" r="4.5" fill="#f4514f"/>
+</g>
+<path d="M50 1C68 1 78 1 86 6Q94 11 97 22C99 28 99 38 99 50S99 72 97 78Q94 89 86 94C78 99 68 99 50 99S22 99 14 94Q6 89 3 78C1 72 1 62 1 50S1 28 3 22Q6 11 14 6C22 1 32 1 50 1Z" fill="none" stroke="url(#glow)" stroke-width="1.7"/>
+</symbol>
+</defs>
+<use href="#app-clock"/>
+</svg>

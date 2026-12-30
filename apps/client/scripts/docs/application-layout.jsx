@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route, NavLink } from "react-router";
 import { platform } from "../../src/platform";
 import { AppWorkspace } from "../../src/workbench/shell/layout/workspace";
 import { ApplicationUiPage } from "../../src/workbench/pages/applications";
+import { ApplicationRunPage } from "../../src/workbench/pages/applications/run";
 import { useApplicationCatalogStore } from "../../src/workbench/pages/applications/catalog-store";
 import script from "../../../applications/builtins/docs-reader/app-ui.js?raw";
 import style from "../../../applications/builtins/docs-reader/app-ui.css?raw";
@@ -71,7 +72,9 @@ window.fetch = async (input, init) => {
       style: `${style}\n.sidebar, .reading-pane { padding-top: var(--mewvis-safe-area-top, 0px); }`,
     });
   if (command === "execute_application_ui_tool") {
-    const { toolName, arguments: args } = payload.input;
+    const { applicationId, toolName, arguments: args } = payload.input;
+    if (applicationId === "@mewvis/application-projects" && toolName === "app_project_list")
+      return Response.json({ value: { projects: [], defaultDirectory: "" }, content: [], meta: {} });
     if (!Object.hasOwn(tools, toolName)) throw new Error("未知工具");
     return Response.json({ value: tools[toolName](args), content: [], meta: {} });
   }
@@ -102,7 +105,8 @@ createRoot(document.getElementById("root")).render(
   <MemoryRouter initialEntries={[`/apps/${encodeURIComponent(applications[0].id)}`]}>
     <AppWorkspace sidebar={sidebar}>
       <Routes>
-        <Route path="/apps/:applicationId?" element={<ApplicationUiPage />} />
+        <Route path="/apps" element={<ApplicationUiPage />} />
+        <Route path="/apps/:applicationId" element={<ApplicationRunPage />} />
         <Route path="/home" element={<div>其他应用页面</div>} />
       </Routes>
     </AppWorkspace>

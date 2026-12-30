@@ -11,7 +11,7 @@ const app = fileURLToPath(new URL("../", import.meta.url));
 const reviewFixture = process.argv.includes("--review-fixture");
 const port = reviewFixture ? 5188 : 5187;
 const compiled = await build({
-  entryPoints: [join(root, "apps/client/src/workbench/pages/applications/sandbox-document.ts")],
+  entryPoints: [join(root, "apps/client/src/workbench/pages/applications/run/sandbox-document.ts")],
   bundle: true, write: false, format: "esm", target: "es2022",
   plugins: [{ name: "theme-css", setup(builder) {
     builder.onResolve({ filter: /tokens\.css\?raw$/ }, () => ({ path: join(root, "packages/design-system/tokens.css"), namespace: "theme" }));

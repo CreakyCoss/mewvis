@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { packApplication, validateApplication } from "@mewvis/app-dev/tooling";
 import { loadRegistrations } from "../../scripts/registrations.mjs";
 import { buildBook } from "./docs/book.mjs";
+import { prepareRuntime as prepareProjectRuntime } from "../builtins/application-projects/scripts/runtime.mjs";
 import { prepareRuntime } from "../builtins/app-workshop/scripts/runtime.mjs";
 import { buildRssUi } from "../builtins/rss-reader/scripts/build-ui.mjs";
 import { buildDocsUi } from "../builtins/docs-reader/scripts/build-ui.mjs";
@@ -20,6 +21,7 @@ const builtinApplications = await loadRegistrations(
 await buildBook();
 await buildDocsUi();
 await prepareRuntime();
+await prepareProjectRuntime();
 await buildRssUi();
 
 await rm(outputRoot, { recursive: true, force: true });

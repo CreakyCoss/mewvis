@@ -2,7 +2,8 @@ import { defineConfig } from "@mewvis/app-dev";
 
 export default defineConfig({
   displayName: "调试台",
-  icon: "./assets/icon.png",
+  icon: "./assets/icon.svg",
+  cover: "./assets/cover.svg",
   defaultEnabled: true,
   permissions: [
     "chat",
