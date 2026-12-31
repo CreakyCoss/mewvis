@@ -63,6 +63,19 @@ export function createPreviewChat(options: {
           return { ok: true, value: [...businessData.keys()] };
         case "workspaces.list":
           return { ok: true, value: structuredClone(workspaces) };
+        case "workspaces.selectDirectory":
+          return {
+            ok: false,
+            error: { code: "CAPABILITY_UNAVAILABLE", message: `请在 ${APP_DISPLAY_NAME} 中选择真实目录` },
+          };
+        case "workspaces.remove": {
+          const index = workspaces.findIndex((item) => item.id === request.params.id);
+          if (index === -1) return { ok: false, error: { code: "WORKSPACE_NOT_FOUND", message: "未找到预览工作区" } };
+          if (workspaces[index].isDefault)
+            return { ok: false, error: { code: "INVALID_ARGUMENT", message: "默认工作区不能移除" } };
+          workspaces.splice(index, 1);
+          return { ok: true, value: null };
+        }
         case "workspaces.get": {
           const workspace = workspaces.find((item) => item.id === request.params.id);
           return workspace

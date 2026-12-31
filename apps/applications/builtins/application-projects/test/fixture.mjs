@@ -19,6 +19,7 @@ export async function fixture(t) {
   );
   t.after(() => rm(root, { recursive: true, force: true }));
   const tools = new Map();
+  const skills = new Map();
   const records = new Map();
   const workspaces = {
     async list() {
@@ -66,7 +67,11 @@ export async function fixture(t) {
         tools.set(tool.name, tool);
       },
     },
-    skills: { register() {} },
+    skills: {
+      register(skill) {
+        skills.set(skill.name, skill);
+      },
+    },
   });
   const run = (key, args = {}) => tools.get("app_project_" + key).execute(args);
   const inspect = (path) => run("inspect_folder", { path });
@@ -79,5 +84,5 @@ export async function fixture(t) {
         icon: "note",
       })
     ).project;
-  return { root, records, run, inspect, create };
+  return { root, records, run, inspect, create, skills };
 }

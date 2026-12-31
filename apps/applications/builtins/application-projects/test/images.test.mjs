@@ -87,7 +87,7 @@ test("预设和上传可混用，切换版本及重开不会丢失图片，更�
   const updated = await call("update_images", { cover: png });
   assert.equal(updated.icon, project.icon);
   assert.equal(await url(root, updated.cover, "png"), png);
-  assert.equal((await readMeta(root)).revision, saved.revision);
+  assert.equal((await readMeta(root)).revision, saved.revision + 1);
   assert.equal((await readMeta(root)).savedVersionId, saved.savedVersionId);
   assert.equal(
     (await call("read_build", { mode: "saved" })).artifact.id,
@@ -95,14 +95,18 @@ test("预设和上传可混用，切换版本及重开不会丢失图片，更�
   );
   const next = await call("update_images", { icon: "travel" });
   assert.equal(next.cover, updated.cover);
+  assert.deepEqual((await call("read_project")).project.changedFiles, []);
   assert.equal((await readdir(join(root, "assets"))).length, 2);
   await call("restore_version", {
     versionId: saved.savedVersionId,
-    baseRevision: saved.revision,
+    baseRevision: (await readMeta(root)).revision,
   });
   records.clear();
   const reopened = (await run("open", { id: workspaceId, path: root })).project;
   assert.equal(reopened.cover, next.cover);
+  assert.deepEqual(reopened.changedFiles, []);
+  const config = await readFile(join(root, "app.config.ts"), "utf8");
+  assert.ok(config.includes(next.cover) && config.includes(next.icon));
   assert.equal(await read(run, workspaceId, "icon"), presets.icon.travel);
   assert.equal(await read(run, workspaceId, "cover"), png);
 });

@@ -1,0 +1,70 @@
+@import "tailwindcss" source(none);
+@import "design-system/theme.css";
+@source ".";
+
+body {
+  margin: 0;
+  color: var(--foreground);
+  background: var(--background);
+}
+.tasks {
+  width: min(100%, 760px);
+  margin: auto;
+  padding: clamp(20px, 6vw, 56px) clamp(16px, 4vw, 32px);
+}
+.tasks header,
+.tasks .toolbar,
+.tasks li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tasks header,
+.tasks .toolbar {
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.tasks .toolbar {
+  flex-wrap: wrap;
+}
+.tasks .toolbar input[type="search"] {
+  flex: 1 1 160px;
+  max-width: 260px;
+}
+.tasks h1 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  line-height: 1.35;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.tasks p,
+.tasks .done {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.tasks li {
+  padding: 12px 2px;
+  border-bottom: 1px solid var(--border);
+}
+.tasks li > span {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.tasks .done {
+  text-decoration: line-through;
+}
+.tasks .empty {
+  text-align: center;
+  padding: 52px 0;
+  border-block: 1px solid var(--border);
+}
+[role="form"] {
+  display: grid;
+  gap: 20px;
+}
+[role="alert"] {
+  color: var(--destructive);
+  font-size: 14px;
+}

@@ -36,7 +36,7 @@ import { PaneResizer } from "./pane-resizer";
 import { AssistantChat } from "./assistant/chat";
 import { AssistantHistory } from "./assistant/history";
 import { getVersionNumber, VersionsDialog } from "./versions-dialog";
-import { api, APP_ENTRY, MAIN_ENTRY, STYLE_ENTRY } from "@/api/applications/projects";
+import { api, REQUIRED_FILES, STYLE_ENTRY } from "@/api/applications/projects";
 import type { BuildArtifact, Diagnostic, ProjectDetail, SourceFile } from "@/api/applications/projects";
 
 import { useNavigate, useParams } from "react-router";
@@ -91,10 +91,11 @@ function Editor({
   );
   const pinned = useApplicationCatalogStore((state) => state.pins?.includes(projectKey(initial.id)));
   const [project, setProject] = useState(initial);
-  const [path, setPath] = useState(initial.files.includes(APP_ENTRY) ? APP_ENTRY : initial.files[0]);
+  const [path, setPath] = useState(initial.files.includes(initial.entry) ? initial.entry : initial.files[0]);
   const [source, setSource] = useState<SourceFile | null>(null);
   const [value, setValue] = useState("");
   const [artifact, setArtifact] = useState<BuildArtifact | null>(null);
+  const [runtimeError, setRuntimeError] = useState("");
   const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
   const [pending, setPending] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
@@ -117,8 +118,8 @@ function Editor({
   const [saveError, setSaveError] = useState("");
   const live = useRef(true);
   const action = useRef("");
-  const current = useRef({ project, source, value, path });
-  current.current = { project, source, value, path };
+  const current = useRef({ project, source, value, path, artifact });
+  current.current = { project, source, value, path, artifact };
   const dirty = !!source && source.content !== value;
   const dirtyRef = useRef(dirty);
   dirtyRef.current = dirty;
@@ -181,6 +182,7 @@ function Editor({
     const next = await api.project(initial.id);
     if (!live.current) return;
     const previous = current.current.project;
+    if (next.revision < previous.revision) return;
     update(next);
     if (next.revision !== previous.revision || current.current.source?.revision !== next.revision) {
       if (dirtyRef.current)
@@ -193,9 +195,11 @@ function Editor({
         else await loadFile(nextPath);
       }
     }
+    // Keep the last working frame during edits. Only transfer a new bundle once.
+    if (!next.hasDraftBuild || current.current.artifact?.sourceRevision === next.revision) return;
     const built = await api.artifact(initial.id, "draft");
-    if (live.current) {
-      if (built) setDiagnostics([]);
+    if (live.current && built && built.sourceRevision === current.current.project.revision) {
+      setDiagnostics([]);
       setArtifact(built);
     }
   }
@@ -282,7 +286,12 @@ function Editor({
     const next = await api.project(initial.id);
     update(next);
     const result = await session!.setContext({
-      requestContext: projectContext(next),
+      requestContext: projectContext(next, {
+        currentFile: current.current.path,
+        diagnostics: diagnostics.slice(0, 10),
+        previewRevision: artifact?.sourceRevision,
+        runtimeError: artifact?.sourceRevision === next.revision ? runtimeError.slice(0, 1200) : undefined,
+      }),
     });
     if (!result.ok) throw new Error(result.error);
   };
@@ -333,6 +342,7 @@ function Editor({
       if (!initial.hasDraftBuild) {
         const result = await api.build(initial.id);
         if (!active) return;
+        update(result.project);
         setDiagnostics(result.diagnostics);
         if (!result.ok) return;
       }
@@ -418,7 +428,12 @@ function Editor({
           title="更换图标和封面"
           disabled={!!pending}
           className="shrink-0 rounded-md hover:ring-2 hover:ring-primary/35"
-          onClick={() => setModal("images")}
+          onClick={() =>
+            void perform("正在保存…", async () => {
+              await saveSource();
+              setModal("images");
+            })
+          }
         >
           <ProjectIcon className="size-[26px]" project={project} />
         </button>
@@ -618,7 +633,7 @@ function Editor({
                     </button>
                     <button
                       className="wk-icon-button"
-                      disabled={disabled || [MAIN_ENTRY, "package.json", "tsconfig.json"].includes(path)}
+                      disabled={disabled || path === project.entry || REQUIRED_FILES.includes(path)}
                       aria-label="删除当前文件"
                       title="删除当前文件"
                       onClick={() => setModal("delete")}
@@ -722,7 +737,7 @@ function Editor({
                     ))}
                   </div>
                 ) : artifact ? (
-                  <ProjectView projectId={project.id} artifact={artifact} />
+                  <ProjectView artifact={artifact} onRuntimeError={setRuntimeError} />
                 ) : (
                   <Empty
                     title={aiBusy ? "AI 正在更新应用" : "正在准备预览"}
@@ -799,7 +814,12 @@ function Editor({
             />
           </header>
           {guarded ? (
-            <AssistantChat key={guarded.identity.id} session={guarded} projectId={project.id} name={project.name} />
+            <AssistantChat
+              key={guarded.identity.id}
+              session={guarded}
+              project={project}
+              hasError={!!diagnostics.length || !!(runtimeError && artifact?.sourceRevision === project.revision)}
+            />
           ) : sessionError ? (
             <div className="wk-empty">
               <ErrorNotice>{sessionError}</ErrorNotice>
@@ -832,6 +852,10 @@ function Editor({
           onSaved={(images) => {
             update({ ...current.current.project, ...images });
             setModal(null);
+            void perform("正在更新…", async () => {
+              await refresh();
+              await rebuildPreview();
+            });
           }}
         />
       )}
@@ -877,11 +901,11 @@ function Editor({
               id="wk-file-name"
               value={newPath}
               onChange={(event) => setNewPath(event.target.value)}
-              placeholder="例如 src/components/Counter.tsx"
+              placeholder="例如 main/components/Counter.tsx"
               maxLength={128}
               autoFocus
             />
-            <p>路径相对于 source/，支持 JS、TS、CSS、JSON 和文本文件。</p>
+            <p>在 main/ 或 test/ 下创建 JS、TS、CSS、JSON 或文本文件。</p>
           </div>
           <footer>
             <button className="wk-button" disabled={!!pending} onClick={() => setModal(null)}>

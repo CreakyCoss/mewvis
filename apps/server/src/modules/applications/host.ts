@@ -301,6 +301,7 @@ export class ApplicationHost {
         await this.rpc("configure", {
           settingsPath: this.packages.path,
           applications: configured,
+          projects: [...this.packages.projects.values()],
         });
       } catch (e) {
         await this.stop();

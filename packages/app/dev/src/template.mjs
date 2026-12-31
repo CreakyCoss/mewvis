@@ -8,6 +8,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { exists } from "./project.mjs";
+import { writeAuthoringFiles } from "./templates.mjs";
 
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export async function createReactApplication({ destination, name, local }) {
@@ -81,6 +82,7 @@ export async function createReactApplication({ destination, name, local }) {
     }
   }
   await copy(join(packageRoot, "templates/react"), root);
+  await writeAuthoringFiles(root);
   await writeFile(
     join(root, "package.json"),
     JSON.stringify(manifest, null, 2) + "\n",

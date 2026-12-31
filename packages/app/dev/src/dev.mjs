@@ -5,6 +5,7 @@ import {
   productId,
 } from "@mewvis/product-config";
 import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer, searchForWorkspaceRoot } from "vite";
@@ -62,6 +63,16 @@ export async function createDevServer(
       `React 开发预览需要 ${PRODUCT_CONFIG.files.appConfig} 和 UI 入口`,
     );
   const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+  const allowedPaths = [searchForWorkspaceRoot(root), packageRoot];
+  // With --local the theme's font assets are outside the project. Expose
+  // only the font files, never the linked repository or its dependency tree.
+  if (manifest.dependencies?.["design-system"]) {
+    const theme = createRequire(resolve(root, "package.json")).resolve(
+      "design-system/theme.css",
+    );
+    const font = createRequire(theme).resolve("@fontsource-variable/inter");
+    allowedPaths.push(resolve(dirname(font), "files"));
+  }
   if (!(await exists(resolve(packageRoot, "dist/chat-ui.js"))))
     throw new Error(
       `应用开发运行时缺失；在 ${APP_DISPLAY_NAME} 仓库执行 pnpm --filter client build:chat-ui，或安装包含 dist 的工具包`,
@@ -156,7 +167,7 @@ if (import.meta.hot) import.meta.hot.dispose(dispose);`;
       strictPort: true,
       middlewareMode,
       ...(middlewareMode ? { hmr: false, watch: null } : {}),
-      fs: { allow: [searchForWorkspaceRoot(root), packageRoot] },
+      fs: { allow: allowedPaths },
     },
   });
   const close = server.close.bind(server);

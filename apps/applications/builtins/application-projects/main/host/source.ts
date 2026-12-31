@@ -11,10 +11,12 @@ import {
 } from "node:fs/promises";
 import { dirname, join, sep } from "node:path";
 import { randomUUID } from "node:crypto";
+import { authoringPaths } from "@mewvis/app-dev/scaffold";
 import {
   FILE_LIMIT,
   PROJECT_LIMIT,
-  SOURCE_DIRECTORY,
+  ROOT_FILES,
+  SOURCE_FOLDERS,
   SOURCE_LIMIT,
   validateFileName,
   type FileMap,
@@ -50,16 +52,11 @@ async function checkedDirectory(path: string) {
     throw new Error("源码目录不能是符号链接或普通文件。");
 }
 
-export async function sourceDirectory(workshop: string, create = false) {
-  const workspace = dirname(workshop);
-  const path = join(workspace, SOURCE_DIRECTORY);
-  if (create) await mkdir(path, { recursive: true });
-  await checkedDirectory(path);
-  if (
-    (await realpath(path)) !== join(await realpath(workspace), SOURCE_DIRECTORY)
-  )
-    throw new Error("源码目录不能越过当前工作区。");
-  return path;
+async function sourceDirectory(workshop: string) {
+  const root = dirname(workshop);
+  await checkedDirectory(root);
+  if ((await realpath(root)) !== root) throw new Error("项目目录不能越界。");
+  return root;
 }
 
 async function readText(path: string) {
@@ -98,11 +95,19 @@ export async function readSource(
     await checkedDirectory(directory);
     for (const name of (await readdir(directory)).sort()) {
       if (ignored.has(name)) continue;
+      if (
+        !prefix &&
+        !ROOT_FILES.includes(name) &&
+        !SOURCE_FOLDERS.includes(name)
+      )
+        continue;
       const path = join(directory, name);
       const relative = prefix + name;
       const stat = await lstat(path);
       if (stat.isSymbolicLink())
         throw new Error(`源码不能包含符号链接：${relative}`);
+      if (!prefix && stat.isDirectory() !== SOURCE_FOLDERS.includes(name))
+        throw new Error("应用目录结构无效：" + name);
       if (stat.isDirectory()) {
         if (!/^[a-zA-Z0-9_-]+$/.test(name) || relative.length > 128)
           throw new Error(`源码目录名无效：${relative}`);
@@ -115,6 +120,12 @@ export async function readSource(
     }
   }
   await visit(root, "");
+  // Read only the named guides, never traverse a project's unrelated docs.
+  for (const path of authoringPaths) {
+    const content = await currentText(root, path);
+    if (content !== undefined) files[path] = content;
+  }
+  validateFiles(files);
   return files;
 }
 
@@ -194,8 +205,7 @@ export async function applySource(
     if (value !== before[name] && value !== after[name])
       throw new Error(`源码在保存期间被外部修改，已保留内容：${name}`);
   }
-  const root = await sourceDirectory(workshop, true);
-  await mkdir(join(root, "public"), { recursive: true });
+  const root = await sourceDirectory(workshop);
   for (const [name, content] of Object.entries(after))
     if (current[name] !== content)
       await writeText(workshop, root, name, content, before[name]);
@@ -206,13 +216,12 @@ export async function applySource(
     if (latest !== undefined && latest !== before[name])
       throw new Error(`源码在保存期间被外部修改，已保留内容：${name}`);
     await rm(path);
-    // Remove only empty source folders; preserve public/, .git and user data.
+    // Only remove empty folders under the managed source roots.
     for (
       let parent = dirname(path);
       parent !== root;
       parent = dirname(parent)
     ) {
-      if (parent === join(root, "public")) break;
       await checkedDirectory(parent);
       try {
         await rmdir(parent);

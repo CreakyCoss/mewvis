@@ -129,6 +129,21 @@ const disposeHost = async () => {
   nativeData.dispose();
 };
 
+// These sandbox-only registrations do not provide executable host modules.
+const projectCatalog = (input: Record<string, unknown>) => {
+  const projects = input.projects ?? [];
+  if (
+    !Array.isArray(projects) ||
+    projects.some((p) => p.source !== "project" || p.tools.length)
+  )
+    throw new Error("项目应用声明无效。");
+  applications = Object.freeze([
+    ...applications.filter((app) => app.source !== "project"),
+    ...projects,
+  ]);
+  return { ok: true };
+};
+
 const configure = async (value: unknown) => {
   const input = asObject(value, "Application Host 配置");
   const settingsPath = requiredString(input, "settingsPath");
@@ -216,6 +231,7 @@ const configure = async (value: unknown) => {
     }
     host = nextHost;
     applications = Object.freeze(nextApplications);
+    projectCatalog(input);
     return { applications };
   } catch (error) {
     await nextHost.dispose();
@@ -250,6 +266,7 @@ const runtimeResources = async (value: unknown) => {
   if (!application) throw new Error(`应用未启用或不存在：${id}`);
   if (application.error)
     throw new Error(`应用 ${application.name} 加载失败：${application.error}`);
+  if (application.source === "project") return { id, tools: [], skills: [] };
   const resources = await host.runtimeResources(
     id,
     typeof input.cwd === "string" ? { cwd: input.cwd } : undefined,
@@ -334,6 +351,8 @@ const dispatch = async (request: RpcRequest) => {
         ? readToolPolicy(applicationSettingsRoot, id)
         : writeToolPolicy(applicationSettingsRoot, id, input.policy);
     }
+    case "projectCatalog":
+      return projectCatalog(asObject(request.params, "项目运行配置"));
     case "configure":
       return configure(request.params);
     case "catalog":

@@ -20,8 +20,11 @@ export default function ProjectRun({ id }: { id: string }) {
   useEffect(() => {
     if (!project) void useApplicationCatalogStore.getState().loadProjects();
     document.getElementById("application-main")?.focus({ preventScroll: true });
-    return fullscreen?.();
-  }, [fullscreen, id]);
+  }, [id]);
+  const ui = artifact?.manifest.ui;
+  useEffect(() => {
+    if (ui && ui.layout !== "workspace") return fullscreen?.({ immersive: ui.immersive === true });
+  }, [fullscreen, ui]);
 
   useEffect(
     () =>
@@ -69,7 +72,7 @@ export default function ProjectRun({ id }: { id: string }) {
           {error}
         </Empty>
       ) : artifact ? (
-        <ProjectView artifact={artifact} projectId={id} scope="live" />
+        <ProjectView artifact={artifact} scope="live" />
       ) : (
         <Busy text="正在读取应用…" />
       )}

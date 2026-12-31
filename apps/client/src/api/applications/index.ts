@@ -25,7 +25,7 @@ export type ApplicationDescriptor = {
   cover?: string | null;
   version: string;
   description: string;
-  source: "bundled" | "installed";
+  source: "bundled" | "installed" | "project";
   enabled: boolean;
   defaultEnabled: boolean;
   path: string;
@@ -104,7 +104,7 @@ export type ApplicationUiApplication = {
   cover?: string | null;
   version: string;
   description: string;
-  source: "bundled" | "installed";
+  source: "bundled" | "installed" | "project";
   tools: ApplicationUiTool[];
   error: string | null;
   ui: { kind: "sandbox"; title?: string; layout?: "workspace" | "fullscreen"; immersive?: boolean } | null;

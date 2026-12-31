@@ -1,8 +1,4 @@
-import {
-  PRODUCT_CONFIG,
-  APP_DISPLAY_NAME,
-  PRODUCT_NAMESPACE,
-} from "@mewvis/product-config";
+import { PRODUCT_CONFIG, APP_DISPLAY_NAME } from "@mewvis/product-config";
 import "./styles.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {

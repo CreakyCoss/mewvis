@@ -1,3 +1,4 @@
+import type { ProjectDetail } from "@/api/applications/projects";
 import type { ChatMessagesProps } from "@/chat/react/messages";
 import type { ApplicationChatSession } from "@mewvis/app-sdk/chat";
 import { Chat, useChatComposer, type ComposerBinding } from "@/chat/react";
@@ -206,40 +207,43 @@ const composerSlots = {
   actions: AssistantActions,
 };
 
-function AssistantComposer({ name }: { name: string }) {
+type SuggestionContext = { project: ProjectDetail; hasError: boolean };
+
+function AssistantComposer({ project, hasError }: SuggestionContext) {
   const binding = useChatComposer();
-  const timer = /计时|专注|timer|focus/i.test(name);
+  const first = project.revision === 0 && !project.savedVersionId && project.template;
+  const suggestions = hasError
+    ? [
+        ["修复错误", "请检查当前预览反馈，定位错误并修复，然后重新构建。"],
+        ["解释原因", "请解释当前错误和修复方案，先不要修改代码。"],
+      ]
+    : first
+      ? [
+          [
+            project.description ? "根据描述生成" : "完善主要功能",
+            project.description
+              ? "请根据以下应用描述开发第一版，替换不相关的模板示例。\n" + project.description
+              : "请基于当前模板完善「" + project.name + "」的主要功能。",
+          ],
+          ["先讨论设计", "请结合当前应用分析需求并设计界面和交互，先不要修改代码。"],
+        ]
+      : [
+          ["完善应用功能", "请先了解现有功能，再帮我完善主要使用流程。"],
+          ["调整界面", "请优化当前应用的界面布局和样式，保留现有功能。"],
+        ];
   return (
     <>
       <div className="wk-chat-suggestions" aria-label="需求建议">
-        <button
-          type="button"
-          disabled={binding.disabled}
-          onClick={() => {
-            const text = timer
-              ? "请把专注时长调整为 45 分钟，保留开始、暂停和重置功能。"
-              : "请帮我完善这个应用的主要功能，让它更方便使用。";
-            binding.setDraft({
-              text,
-              blocks: [{ type: "text", content: text }],
-            });
-          }}
-        >
-          {timer ? "调整专注时长" : "完善应用功能"}
-        </button>
-        <button
-          type="button"
-          disabled={binding.disabled}
-          onClick={() => {
-            const text = "请换一个更简洁的界面风格，保留现有功能。";
-            binding.setDraft({
-              text,
-              blocks: [{ type: "text", content: text }],
-            });
-          }}
-        >
-          换个界面风格
-        </button>
+        {suggestions.map(([label, text]) => (
+          <button
+            key={label}
+            type="button"
+            disabled={binding.disabled}
+            onClick={() => binding.setDraft({ text, blocks: [{ type: "text", content: text }] })}
+          >
+            {label}
+          </button>
+        ))}
       </div>
       <Chat.Composer className="wk-chat-composer" placeholder="描述你想要的应用或调整…" slots={composerSlots} />
     </>
@@ -248,21 +252,19 @@ function AssistantComposer({ name }: { name: string }) {
 
 export function AssistantChat({
   session,
-  projectId,
-  name,
-}: {
+  project,
+  hasError,
+}: SuggestionContext & {
   session: ApplicationChatSession;
-  projectId: string;
-  name: string;
 }) {
   return (
-    <Chat.Provider session={session} viewId={`app-project:${projectId}`}>
+    <Chat.Provider session={session} viewId={`app-project:${project.id}`}>
       <Chat.Layout className="wk-chat">
         <Chat.Messages className="wk-chat-messages" renderMessage={renderMessage} />
         <Chat.Footer className="wk-chat-footer">
           <Chat.Error />
           <Chat.Question />
-          <AssistantComposer name={name} />
+          <AssistantComposer project={project} hasError={hasError} />
         </Chat.Footer>
       </Chat.Layout>
     </Chat.Provider>

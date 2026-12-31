@@ -30,6 +30,8 @@ function extension(kind: ImageKind, ref: unknown): Extension | undefined {
   const match =
     /^\.\/assets\/(icon|cover)-[0-9a-f]{16}\.(png|jpg|webp|svg)$/.exec(ref);
   if (match?.[1] === kind) return match[2] as Extension;
+  const local = /^\.\/assets\/[\w-][\w.-]*\.(png|jpe?g|webp|svg)$/.exec(ref);
+  if (local) return local[1] === "jpeg" ? "jpg" : (local[1] as Extension);
 }
 
 export function imagePaths(record: ProjectImages): ProjectImages {

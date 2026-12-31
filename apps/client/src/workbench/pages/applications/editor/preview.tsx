@@ -1,132 +1,82 @@
-import { useEffect, useRef, useState } from "react";
-import { createApplicationDataClient } from "@mewvis/app-sdk/data";
-import { createApplicationFileClient } from "@mewvis/app-sdk/files";
-import type { ApplicationViewValue } from "@mewvis/app-sdk/views";
-import { applicationViewIdentity, createApplicationViewHost } from "@mewvis/app-sdk/views/runtime";
-import { createBackendApplicationDataTransport } from "@/api/applications/data";
-import { createBackendApplicationFileTransport } from "@/api/applications/files";
-import { APPLICATION_ID, type BuildArtifact } from "@/api/applications/projects";
-import { readApplicationTheme } from "../run/sandbox-document";
-import { createFileExports, saveExportFile } from "./exports";
+import { useCallback, useEffect, useState } from "react";
+import { Button } from "design-system/components/ui/button";
+import { api, type BuildArtifact } from "@/api/applications/projects";
+import type { ApplicationUiApplication } from "@/api/applications";
+import { ApplicationPermissionSummary } from "../components/permission-summary";
+import { ApplicationFrame } from "../run/application-frame";
 import { Busy, ErrorNotice } from "./components";
 
-export function ProjectView({
-  artifact,
-  projectId,
-  scope = "preview",
-}: {
-  artifact: BuildArtifact | null;
-  projectId: string;
+type ViewProps = {
+  artifact: BuildArtifact;
   scope?: "preview" | "live";
-}) {
-  const ref = useRef<HTMLDivElement>(null);
+  onRuntimeError?: (error: string) => void;
+};
+
+// Changing the build unmounts the old iframe and its authenticated connections.
+export function ProjectView(props: ViewProps) {
+  const { id, sourceHash, createdAt } = props.artifact;
+  return <ProjectSandbox key={id + sourceHash + createdAt} {...props} />;
+}
+
+function ProjectSandbox({ artifact, scope = "preview", onRuntimeError }: ViewProps) {
+  const [application, setApplication] = useState<ApplicationUiApplication>();
+  const [review, setReview] = useState("");
+  const [approval, setApproval] = useState("");
   const [error, setError] = useState("");
   const [retry, setRetry] = useState(0);
-  const [loading, setLoading] = useState(!!artifact);
+  const [build] = useState(artifact);
+  const loadDocument = useCallback(async () => ({ script: build.script, style: build.style }), [build]);
   useEffect(() => {
-    setError("");
-    setLoading(!!artifact);
-    if (!artifact || !ref.current) return;
-    const data = createBackendApplicationDataTransport(APPLICATION_ID);
-    const { storage } = createApplicationDataClient(data);
-    const files = createBackendApplicationFileTransport(APPLICATION_ID);
-    const fileClient = createApplicationFileClient(files);
-    const views = createApplicationViewHost({
-      getTheme: () => {
-        const { theme, themeTokens } = readApplicationTheme();
-        return { theme: theme === "dark" ? "dark" : "light", themeTokens };
-      },
-    });
-    const observer = new MutationObserver(() => window.dispatchEvent(new Event(applicationViewIdentity.themeEvent)));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
-    const viewId = `${projectId}-${scope}`;
-    const fileExports = createFileExports({
-      viewId,
-      passive: false,
-      save: (bytes, name, signal) => saveExportFile(fileClient, viewId, bytes, name, signal),
-    });
-    const key = (params: Readonly<Record<string, ApplicationViewValue>>) => {
-      if (typeof params.key !== "string" || !/^[a-zA-Z0-9_-]{1,64}$/.test(params.key))
-        throw new Error("状态键须为 1–64 个字母、数字、下划线或连字符。");
-      return `mini:${projectId}:${scope}:${params.key}`;
-    };
     let active = true;
-    const dispose = () => {
-      active = false;
-      observer.disconnect();
-      views.dispose();
-      fileExports.dispose();
-      files.dispose();
-      data.dispose();
-    };
-    try {
-      const view = views.mount(ref.current, {
-        id: viewId,
-        title: scope === "live" ? "应用运行界面" : "应用预览",
-        script: artifact.script,
-        style: artifact.style,
-        methods: {
-          ...fileExports.methods,
-          "state.read": async (params, { viewId: actual, signal }) => {
-            if (actual !== viewId || Object.keys(params).some((field) => field !== "key"))
-              throw new Error("状态读取参数无效。");
-            signal.throwIfAborted();
-            return storage.getItem(key(params));
-          },
-          "state.write": async (params, { viewId: actual, signal }) => {
-            if (
-              actual !== viewId ||
-              !Object.prototype.hasOwnProperty.call(params, "value") ||
-              Object.keys(params).some((field) => field !== "key" && field !== "value")
-            )
-              throw new Error("状态写入参数无效。");
-            signal.throwIfAborted();
-            const stateKey = key(params);
-            await storage.setItem(stateKey, params.value);
-            return null;
-          },
-        },
-        onError: (value) => {
-          if (active) {
-            setError(value.message);
-            setLoading(false);
-          }
-        },
+    setReview("");
+    setError("");
+    onRuntimeError?.("");
+    void api
+      .activate(build, scope === "preview" ? "draft" : "saved", approval || undefined)
+      .then((result) => {
+        if (!active) return;
+        if ("approval" in result) setReview(result.approval);
+        else setApplication(result.application);
+      })
+      .catch((reason) => {
+        if (active) setError(reason instanceof Error ? reason.message : String(reason));
       });
-      void view.ready
-        .then(() => {
-          if (active) setLoading(false);
-        })
-        .catch((value) => {
-          if (active) {
-            const message = value instanceof Error ? value.message : String(value);
-            setError(message);
-            setLoading(false);
-          }
-        });
-    } catch (value) {
-      dispose();
-      setError(value instanceof Error ? value.message : String(value));
-      setLoading(false);
-      return;
-    }
-    return dispose;
-  }, [artifact?.id, artifact?.sourceHash, artifact?.createdAt, projectId, scope, retry]);
+    return () => {
+      active = false;
+    };
+  }, [build, scope, approval, retry, onRuntimeError]);
+
   return (
     <div className="wk-view">
-      <div ref={ref} className="wk-view-frame" />
-      {loading && (
-        <div className="wk-view-overlay">
-          <Busy text="正在启动应用…" />
-        </div>
-      )}
-      {error && (
+      {application ? (
+        <ApplicationFrame
+          application={application}
+          loadDocument={loadDocument}
+          preview={scope === "preview"}
+          onRuntimeError={onRuntimeError}
+        />
+      ) : error ? (
         <div className="wk-view-overlay">
           <ErrorNotice>{error}</ErrorNotice>
-          <button className="wk-button" onClick={() => setRetry((value) => value + 1)}>
-            重新运行
-          </button>
+          <Button onClick={() => setRetry((value) => value + 1)}>重试</Button>
         </div>
+      ) : review ? (
+        <div className="wk-view-overlay overflow-y-auto">
+          <div className="grid w-full max-w-md gap-4 text-sm">
+            <strong>确认「{build.manifest.displayName}」的运行权限</strong>
+            <ApplicationPermissionSummary
+              permissions={build.manifest.permissions}
+              agentAccess={build.manifest.agentAccess}
+              status="declared"
+            />
+            <p className="text-xs text-muted-foreground">授权适用于此项目的预览和正式运行，两者各自保存数据。</p>
+            <Button className="justify-self-end" onClick={() => setApproval(review)}>
+              允许并运行
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <Busy text="正在启动应用…" />
       )}
     </div>
   );

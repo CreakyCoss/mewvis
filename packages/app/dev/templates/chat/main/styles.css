@@ -1,0 +1,56 @@
+@import "tailwindcss" source(none);
+@import "design-system/theme.css";
+@source ".";
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+}
+.assistant {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.assistant > header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+}
+.assistant h1,
+.conversation-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.assistant h1 {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+}
+.conversation-title {
+  max-width: min(280px, 72vw);
+}
+.assistant > section {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.assistant > .welcome {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+}
+.welcome h2 {
+  font-size: clamp(20px, 4vw, 28px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.assistant > [role="alert"] {
+  margin: 12px 18px;
+  color: var(--destructive);
+}

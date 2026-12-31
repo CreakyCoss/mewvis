@@ -120,7 +120,7 @@ export const useApplicationCatalogStore = create<CatalogState>((set, get) => ({
     set({ isLoading: true, error: "" });
     try {
       const catalog = await listApplicationUi();
-      const applications = catalog.applications.filter((a) => a.id !== APPLICATION_ID);
+      const applications = catalog.applications.filter((a) => a.id !== APPLICATION_ID && a.source !== "project");
       set({ catalog: { applications } });
       if (get().pins === null && applications.length) {
         get().savePreferences({ pins: applications.filter((a) => !a.error).map((a) => a.id) });

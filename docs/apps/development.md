@@ -22,6 +22,10 @@ pnpm dev
 
 ```text
 my-application/
+├── AGENTS.md             # 开发入口和项目约定
+├── docs/mewvis/
+│   ├── sdk.md            # SDK 接入和权限
+│   └── ui.md             # 组件选择、主题和交互
 ├── package.json          # 身份、版本、依赖和命令
 ├── app.config.ts         # 权限、UI 和宿主能力配置
 ├── tsconfig.json         # 继承工具链提供的配置
@@ -37,6 +41,34 @@ my-application/
 页面可以自由拆分为 components、hooks、services；由宿主加载的工具实现和技能定义放在 host。
 纯 UI 应用可删除 host 配置及目录；纯工具或技能应用设置 `ui: false`；`host.tools` 和 `host.skills` 可以单独使用。
 package.json 不再维护一份重复的 `mewvis` 清单，构建时从 `app.config.ts` 生成。
+
+## 应用开发规范
+
+通用规范统一维护在 `packages/app/dev/authoring/`。宿主创建项目和 CLI 的 `data`、`chat`、`react`、`tools` 模板都会生成上面三份文档。外部开发助手从项目根目录的 `AGENTS.md` 开始，按需阅读 `docs/mewvis/sdk.md` 和 `docs/mewvis/ui.md`，无需安装额外的 Skill。具体接口从当前版本的 `@mewvis/app-sdk` 类型声明查阅，组件用法和示例从 `design-system/catalog` 查阅。
+
+这些文件是创建时的副本，可以直接补充项目约定。升级工具、打开已有项目或回退应用版本都不会替换或补齐它们。宿主开发助手自带构建时的通用规范，会将项目中有改动的规范作为本次开发的参考资料。请勿在规范中记录密钥等敏感内容。
+
+内置应用通过 `apps/applications/builtins/AGENTS.md` 引用同一套源文件。内置应用目录下只需记录该应用独有的业务约定。
+
+## 本地应用模板
+
+宿主编辑器和 `app:create` 共用 `packages/app/dev/templates/` 下的模板。命令行开发时可从仓库根目录执行以下任一命令。
+
+```sh
+pnpm --filter client app:create -- /absolute/path/my-tasks --name @example/my-tasks --template data --local
+pnpm --filter client app:create -- /absolute/path/my-chat --name @example/my-chat --template chat --local
+```
+
+| 模板 | 示例与入口 | 初始权限 |
+| --- | --- | --- |
+| `data` | 待办清单，`main/repository.ts` 通过 SDK 的 `storage` 读写应用数据 | `application-data` |
+| `chat` | 对话助手，`main/session.ts` 管理工作区和会话，`main/App.tsx` 挂载 SDK 的 `Chat` | `chat`、`application-workspaces` |
+
+两个模板均从 `main/App.tsx` 默认导出页面，使用 `main/styles.css` 引入设计系统主题。均未预授予 Agent 文件、网络和进程访问权限。项目名、版本和简介放在 `package.json`，展示名称、图标、封面、权限和页面设置放在 `app.config.ts`。
+
+在宿主中创建或打开项目无需安装依赖。编辑器只解析静态 `export default defineConfig({ ... })`，使用内置的 React、设计系统组件与浏览器 SDK 编译页面。工具可编辑上述三份开发规范、根目录的工程配置、README 和 `.gitignore`，以及 `main/`、`test/` 中的源码。其他 `docs/` 文件由项目自行管理。自定义样式写在 CSS 中，离线预览不执行项目脚本或 PostCSS 配置，也不按页面源码生成新的 Tailwind 工具类。
+
+需要本地命令行开发时，建议先使用上面的 `--local` 命令创建工程，再从宿主选择该目录。这样项目会链接当前仓库的 SDK、工具链和设计系统。进入项目执行 `pnpm install`、`pnpm check` 和 `pnpm build` 可以完成类型检查和安装包构建。包含 Node 宿主模块、额外 npm 依赖或自定义构建插件的应用使用这条开发路径。编辑器预览的语法和依赖检查不能代替完整类型检查。
 
 ## 全屏应用
 

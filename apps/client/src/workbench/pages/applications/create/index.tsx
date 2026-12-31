@@ -9,12 +9,14 @@ import {
   DialogDescription,
   DialogFooter,
 } from "design-system/components/ui/dialog";
+import { SegmentedControl } from "design-system/components/segmented-control";
 import { Input } from "design-system/components/ui/input";
 import { Textarea } from "design-system/components/ui/textarea";
 import { openSystemDialog } from "@/api/native";
 import {
   api,
   DEFAULT_PROJECT_IMAGES,
+  type ProjectTemplate,
   type ProjectImages,
   type FolderChoice,
   type ProjectDetail,
@@ -34,6 +36,7 @@ export const CreateApplicationDialog = ({
   const [name, setName] = useState("");
   const [edited, setEdited] = useState(false);
   const [description, setDescription] = useState("");
+  const [template, setTemplate] = useState<ProjectTemplate>("data");
   const [images, setImages] = useState<ProjectImages>(DEFAULT_PROJECT_IMAGES);
   const [reading, setReading] = useState(false);
   const [folder, setFolder] = useState<FolderChoice>();
@@ -74,7 +77,7 @@ export const CreateApplicationDialog = ({
     try {
       const project = existing
         ? await api.open(folder)
-        : await api.create({ name: name.trim(), description: description.trim(), ...images, folder });
+        : await api.create({ name: name.trim(), description: description.trim(), template, ...images, folder });
       onCreated(project);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -129,6 +132,23 @@ export const CreateApplicationDialog = ({
                   />
                 </label>
               </ProjectImagePicker>
+            )}
+            {!existing && (
+              <div className="grid min-w-0 gap-2">
+                <span className="font-medium">应用模板</span>
+                <SegmentedControl<ProjectTemplate>
+                  label="应用模板"
+                  options={{ data: "数据管理", chat: "AI 对话" }}
+                  value={template}
+                  onChange={setTemplate}
+                  disabled={!!busy || reading}
+                />
+                <p className="text-xs leading-[18px] text-muted-foreground" aria-live="polite">
+                  {template === "data"
+                    ? "待办清单，使用独立的应用数据存储。"
+                    : "对话助手，使用宿主聊天、模型和应用工作区。"}
+                </p>
+              </div>
             )}
             <div className="grid min-w-0 gap-2">
               <span className="font-medium">项目文件夹</span>

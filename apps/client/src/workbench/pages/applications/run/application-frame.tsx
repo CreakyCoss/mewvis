@@ -34,13 +34,18 @@ export const ApplicationFrame = ({
   application,
   chatHost = applicationChatHost,
   loadDocument = getApplicationUiDocument,
+  preview = false,
+  onRuntimeError,
 }: {
   application: ApplicationUiApplication;
   chatHost?: typeof applicationChatHost;
   loadDocument?: typeof getApplicationUiDocument;
+  preview?: boolean;
+  onRuntimeError?: (error: string) => void;
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const registerHeader = useWorkspaceHeader();
+  const header = useWorkspaceHeader();
+  const registerHeader = preview ? undefined : header;
   const viewport = useWorkspaceViewport();
   const viewportRef = useRef(viewport);
   viewportRef.current = viewport;
@@ -53,6 +58,7 @@ export const ApplicationFrame = ({
   const [chatRuntime, setChatRuntime] = useState<ApplicationUiDocument>();
   const [loadError, setLoadError] = useState("");
   const [runtimeError, setRuntimeError] = useState("");
+  useEffect(() => onRuntimeError?.(runtimeError || loadError), [runtimeError, loadError, onRuntimeError]);
   const [navigationBlocked, setNavigationBlocked] = useState(false);
   const [isFrameReady, setIsFrameReady] = useState(false);
   const embeddedViews =
@@ -245,6 +251,10 @@ export const ApplicationFrame = ({
         const url = message.url;
         if (typeof id !== "string" || !id || id.length > 128) return;
         const reject = (error: string) => post({ type: "host:result", id, error });
+        if (application.source === "project" && !application.permissions.includes("open-external")) {
+          reject("应用未声明打开外部链接的权限。");
+          return;
+        }
         if (typeof url !== "string" || url.length > MAX_EXTERNAL_URL_LENGTH) {
           reject("外部链接无效。");
           return;
@@ -522,7 +532,7 @@ export const ApplicationFrame = ({
       ) : (
         <iframe
           ref={iframeRef}
-          title={`${application.name} 应用界面`}
+          title={preview ? "应用预览" : `${application.name} 应用界面`}
           sandbox="allow-scripts"
           referrerPolicy="no-referrer"
           srcDoc={source}

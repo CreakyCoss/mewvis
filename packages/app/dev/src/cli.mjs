@@ -41,7 +41,7 @@ const parseArguments = (values) => {
   return { positionals, options };
 };
 
-const usage = `${APP_DISPLAY_NAME} application tooling\n\nUsage:\n  pnpm app:create -- <directory> [--name @scope/name] [--template react|tools] [--local]\n  pnpm app:validate -- [directory]\n  pnpm app:pack -- [directory] --target ${PRODUCT_NAMESPACE}|dsh [--out-dir directory]\n  ${PRODUCT_NAMESPACE}-app dev [directory] [--port 5173]\n  ${PRODUCT_NAMESPACE}-app check [directory]\n  ${PRODUCT_NAMESPACE}-app build [directory] [--target ${PRODUCT_NAMESPACE}|dsh]\n`;
+const usage = `${APP_DISPLAY_NAME} application tooling\n\nUsage:\n  pnpm app:create -- <directory> [--name @scope/name] [--template data|chat|react|tools] [--local]\n  pnpm app:validate -- [directory]\n  pnpm app:pack -- [directory] --target ${PRODUCT_NAMESPACE}|dsh [--out-dir directory]\n  ${PRODUCT_NAMESPACE}-app dev [directory] [--port 5173]\n  ${PRODUCT_NAMESPACE}-app check [directory]\n  ${PRODUCT_NAMESPACE}-app build [directory] [--target ${PRODUCT_NAMESPACE}|dsh]\n`;
 
 const main = async () => {
   const [command, ...values] = process.argv.slice(2);

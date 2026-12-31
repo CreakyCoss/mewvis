@@ -80,7 +80,10 @@ export class AgentRuntimeSupervisor {
     { lifecycle: ProcessLifecycle; stop: () => void }
   >();
   private closing = false;
-  private applicationToolHandler?: (call: JsonObject) => Promise<JsonObject>;
+  private applicationToolHandler?: (
+    call: JsonObject,
+    workspacePath: string,
+  ) => Promise<JsonObject>;
   private closePromise?: Promise<void>;
 
   constructor(readonly config: RuntimeConfig) {
@@ -89,7 +92,7 @@ export class AgentRuntimeSupervisor {
   }
 
   setApplicationToolHandler(
-    handler: (call: JsonObject) => Promise<JsonObject>,
+    handler: (call: JsonObject, workspacePath: string) => Promise<JsonObject>,
   ) {
     this.applicationToolHandler = handler;
   }
@@ -124,7 +127,7 @@ export class AgentRuntimeSupervisor {
         "APPLICATION_HOST_UNAVAILABLE",
         "应用宿主工具服务未连接",
       );
-    return this.applicationToolHandler(call);
+    return this.applicationToolHandler(call, task.workspacePath);
   }
 
   private assertOpen() {

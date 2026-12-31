@@ -4,10 +4,11 @@ import {
   type MewvisToolRisk,
 } from "@mewvis/app-sdk";
 import { createProjectService } from "./projects.js";
+import { authoringSkill, lookupReference } from "./authoring.js";
 import { imagePresets } from "./images.js";
 import {
   APPLICATION_ID,
-  AUTHORING_TOOLS,
+  projectTemplates,
   PROJECT_IMAGE_LIMITS,
 } from "../contracts.js";
 export default defineApplication({
@@ -52,10 +53,12 @@ export default defineApplication({
               {
                 type: "text",
                 text:
-                  name === "app_project_read_image" ||
-                  name === "app_project_image_presets"
-                    ? "已读取应用图片。"
-                    : JSON.stringify(value),
+                  name === "app_project_read_build"
+                    ? "已读取应用构建。"
+                    : name === "app_project_read_image" ||
+                        name === "app_project_image_presets"
+                      ? "已读取应用图片。"
+                      : JSON.stringify(value),
               },
             ],
           },
@@ -100,7 +103,7 @@ export default defineApplication({
       "打开用户选择的已有应用项目。",
       "medium",
       { path: string, id },
-      ["path", "id"],
+      ["path"],
       async (args) => ({ project: await projects.open(args.path, args.id) }),
     );
     register(
@@ -110,6 +113,7 @@ export default defineApplication({
       {
         name: { ...string, minLength: 1, maxLength: 32 },
         description: { ...string, maxLength: 140 },
+        template: { ...string, enum: [...projectTemplates] },
         ...images,
         folder: {
           type: "object",
@@ -122,10 +126,11 @@ export default defineApplication({
         },
       },
       ["name", "description"],
-      async ({ name, description, icon, cover, folder }) => ({
+      async ({ name, description, template, icon, cover, folder }) => ({
         project: await projects.create({
           name,
           description,
+          template,
           icon,
           cover,
           folder,
@@ -169,7 +174,7 @@ export default defineApplication({
     );
     register(
       "app_project_read_file",
-      "读取 source 内一个文件的完整内容与 revision。path 相对于 source，例如 src/App.tsx 或 package.json。",
+      "读取当前应用的源码文件和 revision。path 相对于项目根目录，例如 main/App.tsx 或 app.config.ts。",
       "low",
       { workspaceId: id, path: string },
       ["workspaceId", "path"],
@@ -178,8 +183,62 @@ export default defineApplication({
       }),
     );
     register(
+      "app_project_reference",
+      "按需查阅当前可用的设计系统组件说明与代码示例，或按模块名读取 SDK 类型声明。component 例如 表格、Button，sdk 例如 data、chat、chat/react，空字符串列出模块。",
+      "low",
+      {
+        topic: { ...string, enum: ["sdk", "component"] },
+        query: { ...string, maxLength: 120 },
+      },
+      ["topic", "query"],
+      async ({ topic, query }) => lookupReference(topic, query),
+    );
+    register(
+      "app_project_search",
+      "在当前项目的源码中按字面查找文本，返回位置和行内容。",
+      "low",
+      { workspaceId: id, query: { ...string, minLength: 1, maxLength: 120 } },
+      ["workspaceId", "query"],
+      async ({ workspaceId, query }) => projects.search(workspaceId, query),
+    );
+    register(
+      "app_project_edit_file",
+      "仅替换唯一匹配的一处源代码。使用读取时的 baseRevision，若有冲突请重新读取。",
+      "medium",
+      {
+        workspaceId: id,
+        path: string,
+        before: { ...string, minLength: 1, maxLength: 131072 },
+        after: { ...string, maxLength: 131072 },
+        baseRevision,
+      },
+      ["workspaceId", "path", "before", "after", "baseRevision"],
+      async ({ workspaceId, path, before, after, baseRevision }) => {
+        const file = await projects.readFile(workspaceId, path);
+        if (file.revision !== baseRevision)
+          throw new Error("源码已更新，请重新读取。");
+        if (
+          typeof before !== "string" ||
+          !before ||
+          typeof after !== "string" ||
+          !file.content.includes(before) ||
+          file.content.indexOf(before) !== file.content.lastIndexOf(before)
+        )
+          throw new Error("请提供只匹配一次的原文，包含必要的上下文。");
+        const content = file.content.replace(before, () => after);
+        return {
+          project: await projects.writeFile(
+            workspaceId,
+            path,
+            content,
+            baseRevision,
+          ),
+        };
+      },
+    );
+    register(
       "app_project_write_file",
-      "创建或完整替换 source 内的 JS/TS/CSS/JSON 或文本文件。path 相对于 source，不含 source/ 前缀；不能访问项目元数据或聊天目录。baseRevision 必须等于最新 revision，冲突后重新读取。",
+      "创建或完整替换 main/、test/ 内的源码或根目录的配置文件。不能访问项目元数据或聊天目录。baseRevision 必须等于最新 revision，冲突后重新读取。",
       "medium",
       {
         workspaceId: id,
@@ -199,7 +258,7 @@ export default defineApplication({
     );
     register(
       "app_project_delete_file",
-      "删除项目内一个源码文件；不能删除 src/main.tsx、package.json 或 tsconfig.json。",
+      "删除项目内一个源码文件；不能删除页面入口或必要的项目配置。",
       "medium",
       { workspaceId: id, path: string, baseRevision },
       ["workspaceId", "path", "baseRevision"],
@@ -231,14 +290,24 @@ export default defineApplication({
       "app_project_read_build",
       "读取当前内容或已保存版本的浏览器构建产物，仅用于宿主界面挂载。",
       "low",
-      { workspaceId: id, mode: { type: "string", enum: ["draft", "saved"] } },
+      {
+        workspaceId: id,
+        mode: { type: "string", enum: ["draft", "saved"] },
+        metadataOnly: { type: "boolean" },
+      },
       ["workspaceId", "mode"],
       async (args) => {
         if (args.mode !== "draft" && args.mode !== "saved")
           throw new Error("构建模式无效。");
-        return {
-          artifact: await projects.readArtifact(args.workspaceId, args.mode),
-        };
+        const artifact = await projects.readArtifact(
+          args.workspaceId,
+          args.mode,
+        );
+        if (artifact && args.metadataOnly) {
+          const { script, style, ...meta } = artifact;
+          return { artifact: meta };
+        }
+        return { artifact };
       },
     );
     register(
@@ -275,12 +344,6 @@ export default defineApplication({
         ),
       }),
     );
-    ctx.skills.register({
-      name: "app-project-authoring",
-      source: "bundled",
-      description:
-        "在应用编辑器中开发 React 小应用，读写源码、编译和修复预览。",
-      content: `先用 app_project_read_project 读取当前项目的 revision 与文件列表，再用 app_project_read_file 读取需要修改的源码。每次 app_project_write_file 或 app_project_delete_file 使用最新 baseRevision；使用返回的 revision 继续下一次修改。最后调用 app_project_build，若有 diagnostics 则修复并再次构建。所有源码工具路径相对于 source/，例如 src/App.tsx；入口为 src/main.tsx。package.json 和 tsconfig.json 属于应用源码，但不会执行包脚本或编译插件。禁止访问 .workshop 或宿主聊天目录。支持 React、react/jsx-runtime、react-dom/client、@mewvis/app-sdk/views，以及项目内 JS/TS/TSX/CSS/JSON。样式中的 @import 和 url() 不支持；不要安装依赖、运行命令、访问网络或修改宿主。通过 getApplicationViewClient().request('state.read', {key:'state'}) 和 request('state.write', {key:'state',value:JSON值}) 保存小应用状态。主题使用 var(--background)、var(--foreground)、var(--primary) 等公共令牌。只开发当前项目，生成代码只在浏览器沙箱运行。保存运行版本由用户点击「保存版本」完成。可用工具：${AUTHORING_TOOLS.join("、")}。`,
-    });
+    ctx.skills.register(authoringSkill);
   },
 });

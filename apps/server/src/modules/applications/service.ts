@@ -11,11 +11,13 @@ import * as fs from "node:fs/promises";
 import { join, dirname } from "node:path";
 import {
   Packages,
+  projectServiceId,
   descriptor,
   readPackage,
   applicationDirectory,
   assertApplicationPath,
 } from "./packages.js";
+import { activateProject } from "./project-runtime.js";
 import { ApplicationData } from "./data.js";
 import { ApplicationHost } from "./host.js";
 import { readApplicationImage } from "./images.js";
@@ -25,6 +27,7 @@ import { Serial } from "../../shared/serial.js";
 import { jsonWrite } from "../../infrastructure/filesystem/json.js";
 import {
   invalid,
+  object,
   nonempty,
   ServiceError,
   type JsonObject,
@@ -104,8 +107,19 @@ export class Applications {
       this.files,
       this.media,
     );
-    supervisor.setApplicationToolHandler(async (call) => {
+    supervisor.setApplicationToolHandler(async (call, workspacePath) => {
       await this.packages.authorize(call.applicationId, "chat");
+      // Authoring tools receive a model-provided workspaceId. Bind it to the
+      // actual session even when several projects are open at the same time.
+      if (
+        call.applicationId === projectServiceId &&
+        call.toolName !== "app_project_reference"
+      )
+        await this.data.requireWorkspace(
+          projectServiceId,
+          object(call.arguments).workspaceId,
+          workspacePath,
+        );
       return this.host.invoke("execute", call);
     });
   }
@@ -152,7 +166,7 @@ export class Applications {
       },
     };
   }
-  private async revoke(id: string) {
+  private async revokeAccess(id: string) {
     await this.media.revoke(id);
     await this.files.revoke(id);
     this.data.revoke(id);
@@ -160,6 +174,14 @@ export class Applications {
     this.supervisor.events.publish("application-chat:revoke", {
       applicationId: id,
     });
+  }
+  private async revoke(id: string) {
+    if (id === projectServiceId) {
+      for (const runtime of this.packages.projects.keys())
+        await this.revokeAccess(runtime);
+      this.packages.projects.clear();
+    }
+    await this.revokeAccess(id);
     await this.host.stop();
   }
   async search(i: JsonObject) {
@@ -252,7 +274,13 @@ export class Applications {
   commands() {
     return {
       list_applications: async () =>
-        (await this.packages.list()).map(descriptor),
+        (await this.packages.activeApplications()).map(descriptor),
+      activate_application_project: (i: JsonObject) =>
+        this.serial.run(() =>
+          activateProject(i, this.packages, this.host, (id) =>
+            this.revokeAccess(id),
+          ),
+        ),
       inspect_application: async (i: JsonObject) =>
         descriptor(await readPackage(nonempty(i.sourcePath, "sourcePath"))),
       install_application: (i: JsonObject) =>

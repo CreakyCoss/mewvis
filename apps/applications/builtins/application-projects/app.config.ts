@@ -3,13 +3,7 @@ import { defineConfig } from "@mewvis/app-dev";
 export default defineConfig({
   displayName: "应用项目",
   defaultEnabled: true,
-  permissions: [
-    "application-workspaces",
-    "application-data",
-    "workspace-files",
-    "chat",
-    "embedded-views",
-  ],
+  permissions: ["application-workspaces", "application-data", "chat"],
   agentAccess: {
     filesystem: {
       read: [{ base: "workspace" }],

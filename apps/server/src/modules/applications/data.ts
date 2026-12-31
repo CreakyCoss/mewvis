@@ -179,6 +179,13 @@ export class ApplicationData {
       db?.close();
     }
   }
+  async requireWorkspace(owner: string, id: unknown, path: string) {
+    const record = (await this.records(owner)).find(
+      (r) => r.id === id && r.path === path,
+    );
+    if (!record) fail("PERMISSION_DENIED", "只能操作当前应用会话的工作区。");
+    await this.validate(owner, record);
+  }
   /** Host-owned membership metadata, without creating a default workspace. */
   async fileWorkspaces(owner: string) {
     const records = await this.records(owner);

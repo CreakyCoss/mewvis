@@ -57,6 +57,7 @@ async function fixture(t) {
   );
   const packages = {
     path: join(root, "apps"),
+    projects: new Map(),
     async authorize(id, permission) {
       const app = registered.get(id);
       if (

@@ -72,8 +72,6 @@ export const ApplicationDetails = ({
           )}
           {item.project && (
             <>
-              <dt>所需权限</dt>
-              <dd>应用独立存储、导出文件</dd>
               <dt>项目位置</dt>
               <dd>{item.project.directory}</dd>
             </>
@@ -89,6 +87,13 @@ export const ApplicationDetails = ({
           <p className="text-sm break-words text-destructive" role="alert">
             {item.error || app?.uiError}
           </p>
+        )}
+        {item.project?.manifest && (
+          <ApplicationPermissionSummary
+            permissions={item.project.manifest.permissions}
+            agentAccess={item.project.manifest.agentAccess}
+            status="declared"
+          />
         )}
         {app && (
           <ApplicationPermissionSummary

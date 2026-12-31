@@ -11,6 +11,15 @@
       "types": "./src/config.d.ts",
       "default": "./src/config.mjs"
     },
+    "./project-contract": {
+      "types": "./src/project-contract.d.mts",
+      "default": "./src/project-contract.mjs"
+    },
+    "./templates": "./src/templates.mjs",
+    "./scaffold": {
+      "types": "./src/scaffold.d.mts",
+      "default": "./src/scaffold.mjs"
+    },
     "./tooling": "./src/tooling.mjs",
     "./preview": {
       "types": "./src/preview.d.ts",
@@ -24,6 +33,7 @@
     }
   },
   "files": [
+    "authoring",
     "src",
     "templates",
     "dist",
@@ -42,6 +52,7 @@
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "ajv": "^8.20.0",
+    "design-system": "workspace:*",
     "esbuild": "^0.28.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",

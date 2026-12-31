@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import { createServer } from "vite";
 import { startServer } from "../../../../server/dist/server.js";
 
 const playwright = await import(process.env.MEWVIS_PLAYWRIGHT_MODULE ?? "playwright");
+const customGuide = "本应用采用专属记账规则";
 
 // Exercise real Chat, tool authorization and the project compiler without a provider key.
 const localModel = async () => {
@@ -20,10 +21,20 @@ const localModel = async () => {
     for await (const chunk of req) chunks.push(chunk);
     const body = JSON.parse(Buffer.concat(chunks).toString());
     const prior = body.messages.filter((message) => message.role === "tool");
-    calls.push({ names: body.tools.map((tool) => tool.function.name), prior });
+    const messages = JSON.stringify(body.messages);
+    calls.push({
+      names: (body.tools ?? []).map((tool) => tool.function.name),
+      prior,
+      authoring: messages.includes("只处理当前 workspaceId"),
+      commonGuide: messages.includes("# Mewvis 应用开发规范"),
+      customGuide: messages.includes(customGuide),
+    });
     const step = [
       ["app_project_read_project", {}],
-      ["app_project_write_file", { path: "src/check.ts", content: "export const tag = 42;", baseRevision: 0 }],
+      ["app_project_reference", { topic: "component", query: "Button" }],
+      ["app_project_search", { query: "清单还是空的" }],
+      ["app_project_write_file", { path: "main/check.ts", content: "export const tag = 41;", baseRevision: 0 }],
+      ["app_project_edit_file", { path: "main/check.ts", before: "41", after: "42", baseRevision: 1 }],
       ["app_project_build", {}],
     ][calls.length - 1];
     const base = {
@@ -43,7 +54,12 @@ const localModel = async () => {
             index: 0,
             id: "project_" + calls.length,
             type: "function",
-            function: { name: step[0], arguments: JSON.stringify({ workspaceId: projectId, ...step[1] }) },
+            function: {
+              name: step[0],
+              arguments: JSON.stringify(
+                step[0] === "app_project_reference" ? step[1] : { workspaceId: projectId, ...step[1] },
+              ),
+            },
           },
         ],
       });
@@ -66,13 +82,13 @@ const localModel = async () => {
 };
 
 const counterSource = `import { useEffect,useState } from "react";
-import { getApplicationViewClient } from "@mewvis/app-sdk/views";
-const client=getApplicationViewClient();
+import { getApplicationDataClient } from "@mewvis/app-sdk/data";
+const {storage}=getApplicationDataClient();
 export default function App(){
   const [count,set]=useState(-1);
-  useEffect(()=>{client.request("state.read",{key:"count"}).then(n=>set(Number(n)||0))},[]);
+  useEffect(()=>{storage.getItem("count").then(n=>set(Number(n)||0))},[]);
   return <main><h1>第一版</h1><div>{count}</div><button onClick={async()=>{
-    await client.request("state.write",{key:"count",value:count+1});
+    await storage.setItem("count",count+1);
     set(count+1);
   }}>增加</button></main>;
 }`;
@@ -188,8 +204,27 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
       return image.getAttribute("src");
     };
     const first = page.locator(".launcher-title").first();
-    const frame = page.frameLocator(".wk-view-frame iframe");
-    const visible = (text) => frame.getByText(text, { exact: true }).waitFor();
+    const frame = page.frameLocator(".wk-view iframe");
+    const visible = (text) =>
+      frame
+        .getByText(text, { exact: true })
+        .waitFor()
+        .catch(async (error) => {
+          t.diagnostic("编辑器：" + (await page.locator("body").innerText()).slice(-650));
+          for (const child of page.frames().slice(1))
+            t.diagnostic(
+              "应用预览：" +
+                (
+                  await child
+                    .locator("body")
+                    .innerText({ timeout: 1200 })
+                    .catch(() => "未挂载")
+                ).slice(0, 350),
+            );
+          t.diagnostic("模型请求 " + model.calls.length);
+          t.diagnostic(errors.join("; ").slice(0, 500));
+          throw error;
+        });
     const exit = () => page.getByRole("link", { name: "退出应用，返回应用列表" }).click();
     const openEditor = async () => {
       await card.hover();
@@ -198,7 +233,8 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
       await menu("打开项目").click();
       await page.locator(".wk-editor").waitFor();
     };
-    await page.route("**/api/commands/open_system_dialog", (route) => route.fulfill({ json: folder }));
+    let selectedFolder = folder;
+    await page.route("**/api/commands/open_system_dialog", (route) => route.fulfill({ json: selectedFolder }));
     await page.goto(vite.resolvedUrls.local[0] + "#/apps", { waitUntil: "domcontentloaded" });
     await btn("打开 应用工坊").waitFor();
     assert.deepEqual(await page.locator(".launcher-nav .launcher-tab").allTextContents(), [
@@ -290,9 +326,38 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     await page.setViewportSize({ width: 1350, height: 740 });
     const note = await btn("选择应用图标").locator("img").getAttribute("src");
     const tide = await btn("选择应用封面").locator("img").getAttribute("src");
+    assert.equal(await dialog.getByRole("radio", { name: "数据管理" }).isChecked(), true);
     await btn("创建并编辑").click();
     await visible("随手记");
     const initial = (await projects())[0];
+    assert.deepEqual(initial.manifest.permissions, ["application-data"]);
+    const task = "测试应用独立存储";
+    await frame.getByRole("button", { name: "添加待办" }).click();
+    await frame.getByLabel("待办内容").fill(task);
+    await frame.getByRole("button", { name: "保存", exact: true }).click();
+    await visible(task);
+    await frame.getByRole("checkbox", { name: task }).click();
+    await visible("待完成 0 · 已完成 1");
+    await frame.getByRole("radio", { name: "待完成" }).check({ force: true });
+    await visible("没有符合条件的待办");
+    await frame.getByRole("radio", { name: "全部" }).check({ force: true });
+    await visible(task);
+    await frame.getByRole("button", { name: "添加待办" }).click();
+    await frame.getByLabel("待办内容").fill("待处理样例");
+    await frame.getByLabel("待办内容").press("Enter");
+    await visible("待处理样例");
+    const searchTasks = frame.getByLabel("搜索待办");
+    await searchTasks.fill("样例");
+    assert.equal(await frame.getByRole("listitem").count(), 1);
+    await frame.getByRole("button", { name: "编辑" }).click();
+    await frame.getByLabel("待办内容").fill("已修改的样例");
+    await frame.getByRole("button", { name: "保存", exact: true }).click();
+    await visible("已修改的样例");
+    await frame.getByRole("button", { name: "编辑" }).click();
+    await frame.getByRole("button", { name: "删除" }).click();
+    await visible("没有符合条件的待办");
+    await searchTasks.clear();
+    await visible(task);
     assert.ok(note === (await projectImage(initial.icon)));
     assert.ok(tide === (await projectImage(initial.cover)));
     await imageReady(btn("更换图标和封面").locator("img"), note);
@@ -322,16 +387,25 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
       await btn("发送需求").waitFor();
     };
     await send("检查第一个项目");
-    assert.equal(await readFile(join(folder, "source/src/check.ts"), "utf8"), "export const tag = 42;");
+    assert.equal(await readFile(join(folder, "main/check.ts"), "utf8"), "export const tag = 42;");
+    assert.equal(model.calls[0].authoring, true);
+    assert.equal(model.calls[0].commonGuide, true);
+    assert.equal(model.calls[0].customGuide, false);
     assert.deepEqual(model.calls[0].names.sort(), [
       "app_project_build",
       "app_project_delete_file",
+      "app_project_edit_file",
       "app_project_read_file",
       "app_project_read_project",
+      "app_project_reference",
+      "app_project_search",
       "app_project_write_file",
     ]);
-    assert.ok(model.calls[3].prior.some((result) => result.content.includes('"ok":true')));
-    assert.ok(!JSON.stringify(model.calls[3].prior).includes(folder));
+    const toolResults = model.calls.at(-1).prior;
+    assert.ok(toolResults.some((result) => result.content.includes("design-system/components/ui/button")));
+    assert.ok(toolResults.some((result) => result.content.includes('"matches"')));
+    assert.ok(toolResults.some((result) => result.content.includes('"ok":true')));
+    assert.ok(!JSON.stringify(toolResults).includes(folder));
     await btn("新建会话").click();
     await page.getByText("项目检查完成。", { exact: true }).waitFor({ state: "hidden" });
     await send("检查第二段会话");
@@ -345,12 +419,15 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     await btn("应用库").click();
     assert.equal(await card.count(), 0);
     await choose();
+    await btn("打开项目", dialog).waitFor();
+    assert.equal(await dialog.getByText("应用模板").count(), 0);
     await btn("打开项目", dialog).click();
     await visible("随手记");
+    await visible(task);
     assert.equal((await projects()).length, 1);
     await btn("分屏").click();
     await btn("收起 AI 助手").click();
-    const code = page.getByLabel("编辑 src/App.tsx", { exact: true });
+    const code = page.getByLabel("编辑 main/App.tsx", { exact: true });
     await code.fill("export default <");
     await btn("保存到应用库").click();
     await btn("保存", dialog).click();
@@ -368,7 +445,7 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     await page.unroute(writes, interruptWrite);
     await btn("保存失败，点击重试").click();
     await page.getByText("项目已保存", { exact: true }).waitFor();
-    assert.equal(await readFile(join(folder, "source/src/App.tsx"), "utf8"), counterSource);
+    assert.equal(await readFile(join(folder, "main/App.tsx"), "utf8"), counterSource);
     await btn("更新预览").click();
     await visible("第一版");
     await visible("0");
@@ -445,7 +522,7 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     assert.ok(iconUrl === (await projectImage(updated.icon)));
     assert.ok(coverUrl === (await projectImage(updated.cover)));
     assert.equal(previous.savedVersionId, updated.savedVersionId);
-    assert.equal(previous.revision, updated.revision);
+    assert.equal(previous.revision + 1, updated.revision);
     await imageReady(card.locator(".launcher-caption .launcher-icon > img"), iconUrl);
     await imageReady(card.locator(".launcher-cover > img"), coverUrl);
     await page.reload();
@@ -468,6 +545,86 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     assert.notEqual(afterEdit.cover, updated.cover);
     await btn("返回应用").click();
     await imageReady(card.locator(".launcher-cover > img"), await projectImage(afterEdit.cover));
+    selectedFolder = join(root, "对话项目");
+    await mkdir(selectedFolder);
+    await choose();
+    await dialog.locator("input[name=appname]").fill("对话项目");
+    await dialog.getByText("AI 对话", { exact: true }).click();
+    await btn("创建并编辑").click();
+    await visible("今天想聊点什么？");
+    const chat = (await projects()).find((project) => project.name === "对话项目");
+    assert.deepEqual(chat.manifest.permissions, ["chat", "application-workspaces"]);
+    assert.equal(chat.template, "chat");
+    await frame.getByRole("button", { name: "新建对话" }).click();
+    await frame.getByLabel("对话内容").fill("仅在预览中收到这条消息");
+    await frame.getByRole("button", { name: "发送消息" }).click();
+    await visible("项目检查完成。");
+    assert.deepEqual(model.calls.at(-1).names, []);
+    assert.equal(model.calls.at(-1).authoring, false);
+    assert.equal(model.calls.at(-1).commonGuide, false);
+    assert.equal(model.calls.at(-1).customGuide, false);
+    await btn("更新预览").click();
+    await page.getByText("应用预览已更新。").first().waitFor();
+    await visible("仅在预览中收到这条消息");
+    await frame.getByRole("button", { name: "历史对话" }).click();
+    await frame.getByRole("menuitem").first().waitFor();
+    assert.equal(await frame.getByRole("menuitem").count(), 1);
+    await page.keyboard.press("Escape");
+    await btn("保存到应用库").click();
+    await btn("保存", dialog).click();
+    await dialog.waitFor({ state: "hidden" });
+    await btn("返回应用").click();
+    await btn("打开 对话项目").click();
+    await visible("今天想聊点什么？");
+    await frame.getByRole("button", { name: "新建对话" }).click();
+    await frame.getByLabel("对话内容").click();
+    await page.keyboard.insertText("正式运行会话");
+    await frame.getByRole("button", { name: "发送消息" }).click();
+    await visible("项目检查完成。");
+    await page.reload();
+    await visible("正式运行会话");
+    assert.equal(await frame.getByText("仅在预览中收到这条消息").count(), 0);
+    await exit();
+    await btn("应用库").click();
+    assert.equal(await btn("打开 对话项目").count(), 1);
+    // A regular app-dev folder is opened in place and requires explicit consent.
+    selectedFolder = join(root, "已有项目");
+    await mkdir(join(selectedFolder, "main"), { recursive: true });
+    const config =
+      'import {defineConfig} from "@mewvis/app-dev"; export default defineConfig({displayName:"已有项目",permissions:["application-data"]});';
+    const source = "export default () => <main>已接入现有项目</main>";
+    await writeFile(join(selectedFolder, "app.config.ts"), config);
+    await writeFile(
+      join(selectedFolder, "package.json"),
+      JSON.stringify({ name: "@example/existing", type: "module", version: "1.0.0" }),
+    );
+    await writeFile(join(selectedFolder, "tsconfig.json"), "{}");
+    await writeFile(join(selectedFolder, "main/App.tsx"), source);
+    await writeFile(join(selectedFolder, "AGENTS.md"), customGuide);
+    await btn("我的应用").click();
+    await choose();
+    await btn("打开项目", dialog).waitFor();
+    assert.equal(await dialog.getByText("应用模板").count(), 0);
+    await btn("打开项目", dialog).click();
+    await btn("允许并运行").waitFor();
+    assert.equal(await page.locator(".wk-view iframe").count(), 0);
+    await btn("允许并运行").click();
+    await visible("已接入现有项目");
+    assert.equal(await readFile(join(selectedFolder, "main/App.tsx"), "utf8"), source);
+    await send("检查已有项目");
+    assert.equal(model.calls.at(-1).commonGuide, true);
+    assert.equal(model.calls.at(-1).customGuide, true);
+    assert.equal(await readFile(join(selectedFolder, "AGENTS.md"), "utf8"), customGuide);
+    await writeFile(
+      join(selectedFolder, "app.config.ts"),
+      config.replace('"application-data"', '"application-data","open-external"'),
+    );
+    await btn("更新预览").click();
+    await btn("允许并运行").waitFor();
+    assert.equal(await page.locator(".wk-view iframe").count(), 0);
+    await btn("允许并运行").click();
+    await visible("已接入现有项目");
+    await btn("返回应用").click();
     assert.deepEqual(errors, []);
   });
 }

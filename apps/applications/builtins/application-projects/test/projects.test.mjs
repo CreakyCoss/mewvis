@@ -15,7 +15,7 @@ test("空目录原地创建，检查和重复打开不会改写源码或重复�
   assert.match(project.icon, /^\.\/assets\/icon-[a-f0-9]+\.svg$/);
   assert.match(project.cover, /^\.\/assets\/cover-[a-f0-9]+\.svg$/);
   assert.equal(project.version, 0);
-  const source = join(root, "source", "src", "App.tsx");
+  const source = join(root, "main", "App.tsx");
   const original = await readFile(source, "utf8");
   const folder = await inspect(root);
   assert.deepEqual(folder, {
@@ -72,7 +72,7 @@ test("构建、自动保存、独立版本与回退分开，损坏的草稿不�
   assert.equal(await saved(), null);
   const first = (await exec("save_version")).project;
   assert.equal(first.version, 1);
-  const path = "src/App.tsx";
+  const path = "main/App.tsx";
   const file = (await exec("read_file", { path })).file;
   const next = {
     path,
@@ -83,7 +83,7 @@ test("构建、自动保存、独立版本与回退分开，损坏的草稿不�
   await assert.rejects(exec("write_file", next), /更新/);
   await assert.rejects(exec("save_version"), /构建/);
   assert.equal((await exec("build")).ok, true);
-  assert.match((await saved()).script, /第一版/);
+  assert.equal((await saved()).manifest.displayName, "第一版");
   const second = (await exec("create_version")).project;
   assert.equal(second.version, 2);
   assert.equal(second.versions.length, 2);
@@ -103,9 +103,9 @@ test("构建、自动保存、独立版本与回退分开，损坏的草稿不�
   });
   const broken = await exec("build");
   assert.ok(!broken.ok && broken.diagnostics.length > 0);
-  await writeFile(join(root, "source", path), "x".repeat(131073));
+  await writeFile(join(root, path), "x".repeat(131073));
   assert.equal((await run("list")).projects[0].version, 1);
-  assert.match((await saved()).script, /第一版/);
+  assert.equal((await saved()).manifest.displayName, "第一版");
 });
 
 test("并发确认同一个空文件夹只创建一个项目，不会撤销另一个窗口的登记", async (t) => {
@@ -123,6 +123,6 @@ test("并发确认同一个空文件夹只创建一个项目，不会撤销另�
   assert.ok(
     (
       await run("read_project", { workspaceId: saved.id })
-    ).project.files.includes("src/App.tsx"),
+    ).project.files.includes("main/App.tsx"),
   );
 });

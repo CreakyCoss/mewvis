@@ -1,3 +1,5 @@
+import { validateConfig } from "./project-contract.mjs";
+export { uiSource } from "./project-contract.mjs";
 import {
   PRODUCT_CONFIG,
   APP_DISPLAY_NAME,
@@ -57,66 +59,7 @@ export async function readProject(root) {
   const file = join(root, PRODUCT_CONFIG.files.appConfig);
   if (!(await exists(file))) return null;
   const { default: config } = await importSource(file);
-  if (!config || typeof config !== "object" || Array.isArray(config))
-    throw new Error(`${PRODUCT_CONFIG.files.appConfig} 必须默认导出应用配置`);
-  const allowed = [
-    "displayName",
-    "icon",
-    "cover",
-    "permissions",
-    "agentAccess",
-    "defaultEnabled",
-    "ui",
-    "host",
-  ];
-  for (const key of Object.keys(config))
-    if (!allowed.includes(key)) throw new Error(`未知应用配置：${key}`);
-  if (typeof config.displayName !== "string" || !config.displayName.trim())
-    throw new Error("displayName 不能为空");
-  if (
-    config.defaultEnabled !== undefined &&
-    typeof config.defaultEnabled !== "boolean"
-  )
-    throw new Error("defaultEnabled 必须是布尔值");
-  if (
-    config.host !== undefined &&
-    (!config.host ||
-      typeof config.host !== "object" ||
-      Array.isArray(config.host) ||
-      Object.keys(config.host).some(
-        (key) => !["entry", "tools", "skills"].includes(key),
-      ) ||
-      (!Object.hasOwn(config.host, "entry") &&
-        !Object.hasOwn(config.host, "tools") &&
-        !Object.hasOwn(config.host, "skills")) ||
-      (Object.hasOwn(config.host, "entry") &&
-        (Object.hasOwn(config.host, "tools") ||
-          Object.hasOwn(config.host, "skills"))))
-  )
-    throw new Error("host 必须声明 entry，或声明 tools/skills 模块");
-  const ui = config.ui === false ? undefined : (config.ui ?? {});
-  if (
-    ui &&
-    (typeof ui !== "object" ||
-      Array.isArray(ui) ||
-      Object.keys(ui).some(
-        (key) => !["entry", "title", "layout", "immersive"].includes(key),
-      ))
-  )
-    throw new Error("ui 配置无效");
-  if (
-    ui?.title !== undefined &&
-    (typeof ui.title !== "string" || !ui.title.trim() || ui.title.length > 100)
-  )
-    throw new Error("ui.title 必须为 1–100 个字符");
-  if (
-    ui?.layout !== undefined &&
-    ui.layout !== "workspace" &&
-    ui.layout !== "fullscreen"
-  )
-    throw new Error("ui.layout 只支持 workspace 或 fullscreen");
-  if (ui?.immersive !== undefined && typeof ui.immersive !== "boolean")
-    throw new Error("ui.immersive 必须是布尔值");
+  const ui = validateConfig(config);
   const uiEntry = ui
     ? await projectFile(root, ui.entry ?? "./main/App.tsx", "ui.entry")
     : undefined;
@@ -150,17 +93,6 @@ export default defineApplication({ name: ${JSON.stringify(name)}, inject: ${JSON
   for (const tool of tools) ctx.tools.register(tool);
   for (const skill of skills) ctx.skills.register({ ...skill, source: skill.source ?? "bundled" });
 }});`;
-}
-
-export function uiSource(project) {
-  return `import React from "react";
-import { createRoot } from "react-dom/client";
-import App from ${JSON.stringify(project.uiEntry)};
-const root = document.createElement("div");
-root.id = ${JSON.stringify(productId("-app-root"))};
-root.style.height = "100%";
-document.body.append(root);
-createRoot(root).render(React.createElement(React.StrictMode, null, React.createElement(App)));`;
 }
 
 export async function loadTools(project) {

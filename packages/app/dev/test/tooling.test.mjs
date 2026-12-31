@@ -11,9 +11,11 @@ import {
   symlink,
 } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Readable } from "node:stream";
+import { isFileServingAllowed } from "vite";
 import {
   createApplication,
   packApplication,
@@ -29,6 +31,18 @@ import { createApplicationDataClient } from "@mewvis/app-sdk/data";
 let temporary, source;
 const toolName = "example_scaffold_inspect_text";
 const skillName = "example-scaffold-text-inspection";
+// A real project install outside the monorepo, using the local unpublished packages.
+function installFixture(directory) {
+  execFileSync(
+    "pnpm",
+    ["install", "--prefer-offline", "--registry", "https://registry.npmjs.org"],
+    {
+      cwd: directory,
+      stdio: "pipe",
+      encoding: "utf8",
+    },
+  );
+}
 before(async () => {
   temporary = await mkdtemp(join(tmpdir(), "mewvis-react-scaffold-"));
   source = join(temporary, "my-application");
@@ -37,20 +51,66 @@ before(async () => {
     name: "@example/scaffold",
     local: true,
   });
-  // A real project install outside the monorepo, using the local unpublished packages.
-  execFileSync(
-    "pnpm",
-    ["install", "--prefer-offline", "--registry", "https://registry.npmjs.org"],
-    {
-      cwd: source,
-      stdio: "pipe",
-      encoding: "utf8",
-    },
-  );
+  installFixture(source);
 });
 after(async () => {
   if (temporary) await rm(temporary, { recursive: true, force: true });
 });
+
+for (const [template, permissions] of [
+  ["data", ["application-data"]],
+  ["chat", ["chat", "application-workspaces"]],
+]) {
+  test(
+    template + " starter checks and builds as a standard UI application",
+    async () => {
+      const directory = join(temporary, template);
+      const name = "@example/" + template;
+      await createApplication({
+        destination: directory,
+        name,
+        template,
+        local: true,
+      });
+      installFixture(directory);
+      await checkApplication(directory);
+      const { manifest, outputRoot } = await packApplication({
+        source: directory,
+        quiet: true,
+      });
+      assert.equal(manifest.name, name);
+      assert.deepEqual(manifest.mewvis.permissions, permissions);
+      assert.equal(manifest.mewvis.ui.entry, "./app-ui.js");
+      assert.equal(manifest.mewvis.agentAccess, undefined);
+      assert.equal(manifest.dependencies, undefined);
+      const ui = await readFile(join(outputRoot, "app-ui.js"), "utf8");
+      assert.match(ui, /mewvis-app-root/);
+      assert.doesNotMatch(ui, /node:fs|node:child_process/);
+      const preview = await createDevServer(directory, {
+        middlewareMode: true,
+      });
+      try {
+        const theme = createRequire(join(directory, "package.json")).resolve(
+          "design-system/theme.css",
+        );
+        const inter = dirname(
+          createRequire(theme).resolve("@fontsource-variable/inter"),
+        );
+        const font = join(inter, "files/inter-latin-wght-normal.woff2");
+        assert.ok(isFileServingAllowed(preview.config, font));
+        assert.ok(
+          !isFileServingAllowed(preview.config, join(inter, "package.json")),
+        );
+      } finally {
+        await preview.close();
+      }
+      await assert.rejects(
+        createApplication({ destination: directory, name, template }),
+        /已经存在/,
+      );
+    },
+  );
+}
 
 test("native applications require mewvis.app and never infer legacy or extension entries", async () => {
   const directory = join(temporary, "native-application-contract");
@@ -879,6 +939,16 @@ test("preview data uses declared permissions and virtual workspaces that Chat ca
       (await data.workspaces.get(workspace.id)).path,
       workspace.path,
     );
+    await assert.rejects(data.workspaces.selectDirectory(), {
+      code: "CAPABILITY_UNAVAILABLE",
+    });
+    await assert.rejects(data.workspaces.remove({ id: "preview" }), {
+      code: "INVALID_ARGUMENT",
+    });
+    await data.workspaces.remove({ id: workspace.id });
+    await assert.rejects(data.workspaces.get(workspace.id), {
+      code: "WORKSPACE_NOT_FOUND",
+    });
     assert.equal(host.stats().dispatches, 1);
   } finally {
     chat.dispose();

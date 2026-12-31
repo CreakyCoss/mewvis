@@ -156,8 +156,11 @@ export function descriptor(application: Application) {
 }
 // The host sends user-selected directories and project source directly to this service.
 // Its identity must stay bound to the bundled implementation.
-const projectServiceId = "@mewvis/application-projects";
+export const projectServiceId = "@mewvis/application-projects";
+export const projectScope = "@mewvis-project/";
 export function installable(a: Application) {
+  if (a.id.startsWith(projectScope))
+    invalid("本地应用项目的身份不能被安装包占用");
   if (a.id === projectServiceId && a.source !== "bundled")
     invalid("本地应用项目服务是宿主保留的内置应用，不能通过外部包替换");
   if (a.permissionStatus === productId("-upgrade-required"))
@@ -199,6 +202,8 @@ export async function copyPackage(
   await copy(source, dest);
 }
 export class Packages {
+  // UI-only project runtimes have no package path, and are never loaded into Node.
+  readonly projects = new Map<string, Application>();
   constructor(
     readonly path: string,
     private bundled?: string,
@@ -252,7 +257,8 @@ export class Packages {
           const p = await readPackage(join(child, "package"));
           if (applicationDirectory(this.path, p.id) !== child)
             invalid("应用 ID 与安装目录不一致");
-          if (p.id !== projectServiceId) found.set(p.id, p);
+          if (p.id !== projectServiceId && !p.id.startsWith(projectScope))
+            found.set(p.id, p);
         } else if (
           e.name.startsWith("@") ||
           e.name === ".ids" ||
@@ -278,7 +284,16 @@ export class Packages {
           a.id.localeCompare(b.id),
       );
   }
+  async activeApplications() {
+    return [...(await this.list()), ...this.projects.values()];
+  }
   async get(id: unknown) {
+    if (typeof id === "string" && id.startsWith(projectScope)) {
+      await this.authorize(projectServiceId);
+      const project = this.projects.get(id);
+      if (!project) throw new ServiceError(404, "NOT_FOUND", "项目尚未运行");
+      return project;
+    }
     const value = (await this.list()).find(
       (p) => p.id === nonempty(id, "applicationId"),
     );
@@ -301,6 +316,7 @@ export class Packages {
   }
   async enable(id: unknown, enabled: boolean): Promise<Application> {
     const p = await this.get(id);
+    if (p.source === "project") invalid("项目运行状态由应用编辑器管理");
     if (typeof enabled !== "boolean") invalid("enabled 必须是布尔值");
     if (enabled) installable(p);
     const r = await this.registry();

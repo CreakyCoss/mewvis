@@ -7,9 +7,11 @@ import type { ApplicationWorkspaces } from "@mewvis/app-sdk/data";
 import {
   APPLICATION_ID,
   APP_ENTRY,
-  MAIN_ENTRY,
-  SOURCE_DIRECTORY,
-  STYLE_ENTRY,
+  CONFIG,
+  REQUIRED_FILES,
+  projectTemplates,
+  type ProjectTemplate,
+  type ProjectManifest,
   validateFileName,
   type BuildArtifact,
   type BuildResult,
@@ -24,6 +26,14 @@ import {
   DEFAULT_PROJECT_IMAGES,
   projectNameError,
 } from "../contracts.js";
+import { authoringPaths, renderProject } from "@mewvis/app-dev/scaffold";
+import templates, { authoring } from "./generated/templates.js";
+import { customGuides } from "./authoring.js";
+import {
+  projectConfig,
+  validateManifest,
+  withProjectImages,
+} from "./config.js";
 import { compile, sourceHash } from "./compiler.js";
 import { imagePaths, prepareImages, readImage, saveImages } from "./images.js";
 import { applySource, readSource, validateFiles } from "./source.js";
@@ -37,7 +47,10 @@ import {
 } from "./files.js";
 
 interface ProjectMetadata extends ProjectImages {
-  format: 2;
+  format: 3;
+  template?: ProjectTemplate;
+  manifest?: ProjectManifest;
+  published?: ProjectManifest;
   id: string;
   name: string;
   description: string;
@@ -61,59 +74,27 @@ interface SourceTransaction {
 }
 interface ArtifactRecord extends BuildArtifact {
   files: FileMap;
-  sourceLayout: 2;
+  sourceLayout: 3;
 }
 const text = (value: unknown, max: number, label: string) => {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max)
     throw new Error(`${label}须为 1–${max} 个字符。`);
   return value.trim();
 };
-const projectFiles = (): FileMap => ({
-  "package.json":
-    JSON.stringify(
-      {
-        name: "local-app",
-        version: "0.1.0",
-        private: true,
-        type: "module",
-        dependencies: {
-          react: "19.1.0",
-          "react-dom": "19.1.0",
-          "@mewvis/app-sdk": "0.1.0",
-        },
-        devDependencies: { typescript: "5.8.3" },
-      },
-      null,
-      2,
-    ) + "\n",
-  "tsconfig.json":
-    JSON.stringify(
-      {
-        compilerOptions: {
-          target: "ES2022",
-          lib: ["ES2022", "DOM", "DOM.Iterable"],
-          module: "ESNext",
-          moduleResolution: "Bundler",
-          jsx: "react-jsx",
-          strict: true,
-          skipLibCheck: true,
-          esModuleInterop: true,
-          resolveJsonModule: true,
-          noEmit: true,
-        },
-        include: ["src"],
-      },
-      null,
-      2,
-    ) + "\n",
-  ".gitignore": "node_modules/\ndist/\n",
-});
-export const starterFiles = (name: string): FileMap => ({
-  ...projectFiles(),
-  [APP_ENTRY]: `export default function App() {\n  return <main className="app"><h1>{${JSON.stringify(name)}}</h1><p>从一个想法开始，告诉 AI 你想做什么。</p></main>;\n}\n`,
-  [MAIN_ENTRY]: `import { createRoot } from "react-dom/client";\nimport App from "./App";\nimport "./styles.css";\ncreateRoot(document.getElementById("root")!).render(<App />);\n`,
-  [STYLE_ENTRY]: `body { margin: 0; font-family: system-ui, sans-serif; background: var(--background); color: var(--foreground); }\n.app { max-width: 720px; margin: 0 auto; padding: 64px 32px; }\nh1 { font-size: 28px; }\np { color: var(--muted-foreground); line-height: 1.7; }\n`,
-});
+const syncConfig = (record: ProjectRecord) => {
+  // A partially typed config may be saved. Keep the last usable identity until the next successful parse.
+  try {
+    const { manifest, images } = projectConfig(record.files);
+    record.manifest = manifest;
+    record.name = manifest.displayName;
+    record.description = manifest.description;
+    record.icon = images.icon;
+    record.cover = images.cover;
+  } catch {
+    record.manifest = undefined;
+  }
+};
+
 const metadata = ({
   files: _files,
   ...record
@@ -149,9 +130,13 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     return internal;
   }
   function validate(record: ProjectMetadata, id: string): ProjectMetadata {
+    if (Number(record?.format) === 2)
+      throw new Error(
+        "该目录是旧版小应用项目，原文件已保留。请打开标准应用项目。",
+      );
     if (
       !record ||
-      record.format !== 2 ||
+      record.format !== 3 ||
       record.id !== id ||
       !Number.isSafeInteger(record.revision) ||
       record.revision < 0 ||
@@ -165,6 +150,13 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     )
       throw new Error("项目格式无效。");
     text(record.name, 80, "应用名称");
+    if (
+      record.template !== undefined &&
+      !projectTemplates.includes(record.template)
+    )
+      throw new Error("项目模板无效。");
+    if (record.manifest !== undefined) validateManifest(record.manifest);
+    if (record.published !== undefined) validateManifest(record.published);
     if (
       typeof record.description !== "string" ||
       record.description.length > 500
@@ -221,6 +213,7 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     next: ProjectRecord,
   ) {
     validateFiles(next.files);
+    syncConfig(next);
     if (sourceHash(next.files) !== next.sourceHash)
       throw new Error("源码事务校验失败。");
     await atomicJson(join(root, "source-transaction.json"), {
@@ -239,6 +232,7 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     const hash = sourceHash(files);
     const record: ProjectRecord = { ...stored, files };
     if (hash !== stored.sourceHash) {
+      syncConfig(record);
       record.sourceHash = hash;
       record.revision++;
       record.updatedAt = Date.now();
@@ -251,24 +245,44 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     record: ProjectMetadata,
   ): Omit<ProjectSummary, "directory"> => ({
     ...imagePaths(record),
+    ...(record.template && { template: record.template }),
+    ...((record.published ?? record.manifest) && {
+      manifest: record.published ?? record.manifest,
+    }),
     version: record.savedVersionId
       ? record.versions.length -
         record.versions.findIndex((v) => v.id === record.savedVersionId)
       : 0,
     id: record.id,
-    name: record.name,
-    description: record.description,
+    name: record.published?.displayName ?? record.name,
+    description: record.published?.description ?? record.description,
     revision: record.revision,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     savedVersionId: record.savedVersionId,
   });
+  // Artwork and authoring guidance belong to the project across app versions.
+  function versionFiles(files: FileMap, record: ProjectRecord) {
+    const restored: FileMap = {
+      ...files,
+      [CONFIG]: withProjectImages(files[CONFIG], imagePaths(record)),
+    };
+    for (const path of authoringPaths) {
+      if (Object.hasOwn(record.files, path))
+        restored[path] = record.files[path];
+      else delete restored[path];
+    }
+    return restored;
+  }
   async function savedFiles(
     root: string,
     record: ProjectRecord,
   ): Promise<FileMap> {
     return record.savedVersionId
-      ? (await artifact(root, record, record.savedVersionId)).files
+      ? versionFiles(
+          (await artifact(root, record, record.savedVersionId)).files,
+          record,
+        )
       : {};
   }
   async function detail(
@@ -276,11 +290,13 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     record: ProjectRecord,
   ): Promise<ProjectDetail> {
     const saved = await savedFiles(root, record);
+    const guides = customGuides(record.files);
     return {
-      ...summary(record),
-      sourceRoot: SOURCE_DIRECTORY,
-      entry: MAIN_ENTRY,
+      ...summary({ ...record, published: undefined }),
+      sourceRoot: ".",
+      entry: record.manifest?.ui.entry?.slice(2) ?? APP_ENTRY,
       files: Object.keys(record.files).sort(),
+      ...(guides && { customGuides: guides }),
       versions: record.versions,
       hasDraftBuild: !!record.draftBuildId,
       changedFiles: [
@@ -307,7 +323,7 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
       16 * 1024 * 1024,
     );
     if (
-      value.sourceLayout !== 2 ||
+      value.sourceLayout !== 3 ||
       value.id !== id ||
       value.projectId !== record.id ||
       typeof value.script !== "string" ||
@@ -319,6 +335,8 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     validateFiles(value.files);
     if (value.sourceHash !== sourceHash(value.files))
       throw new Error("构建源码校验失败。");
+    // The editable folder cannot supply a second permission manifest alongside the sources.
+    value.manifest = projectConfig(value.files).manifest;
     return value;
   }
   const publicArtifact = ({
@@ -335,8 +353,8 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
   async function initialize(
     path: string,
     exclusive: boolean,
-    { name, description }: CreateProjectInput,
-    images: ReturnType<typeof prepareImages>,
+    { name, description, template }: CreateProjectInput,
+    images?: ReturnType<typeof prepareImages>,
   ) {
     const workspace = await workspaces.create({ name, path, exclusive });
     if (!workspace) throw new Error("已取消创建项目。");
@@ -346,32 +364,48 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
       await mkdir(root);
       claimed = true;
       await mkdir(join(root, "builds"));
-      // Never merge initial files into an existing source tree.
-      await mkdir(join(workspace.path, SOURCE_DIRECTORY));
       const now = Date.now();
-      const files = starterFiles(name);
-      const record: ProjectRecord = {
-        format: 2,
-        id: workspace.id,
-        name,
-        description: description.trim(),
-        revision: 0,
-        createdAt: now,
-        updatedAt: now,
-        files,
-        sourceHash: sourceHash(files),
-        draftBuildId: null,
-        savedVersionId: null,
-        versions: [],
-      };
-      await applySource(root, {}, files);
-      await saveImages(root, {}, images, async (refs) => {
-        Object.assign(record, refs);
+      const register = async (files: FileMap) => {
+        const { manifest, images: refs } = projectConfig(files);
+        const record: ProjectRecord = {
+          format: 3,
+          id: workspace.id,
+          template,
+          manifest,
+          ...refs,
+          name: manifest.displayName,
+          description: manifest.description,
+          revision: 0,
+          createdAt: now,
+          updatedAt: now,
+          files,
+          sourceHash: sourceHash(files),
+          draftBuildId: null,
+          savedVersionId: null,
+          versions: [],
+        };
         await writeRecord(root, record);
+        return detail(root, record);
+      };
+      if (!template) return await register(await readSource(root));
+      if (Object.keys(await readSource(root)).length)
+        throw new Error("目标目录已有源码，请直接打开已有应用。");
+      await saveImages(root, {}, images!, async (refs) => {
+        const files = renderProject(
+          { ...templates[template], ...authoring },
+          {
+            name: "local-" + workspace.id,
+            displayName: name,
+            description: description.trim(),
+            ...refs,
+          },
+        );
+        await applySource(root, {}, files);
+        await register(files);
       });
-      return detail(root, record);
+      return await detail(root, await read(root, workspace.id));
     } catch (error) {
-      // Only detach the registration. A selected directory may belong to the user.
+      // Never remove user files when enrolling an existing project.
       if (claimed || exclusive || errorCode(error) !== "EEXIST")
         await workspaces.remove({ id: workspace.id });
       throw error;
@@ -385,9 +419,17 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     await directory(input);
     const path = await realpath(input);
     const names = await readdir(path);
-    if (!names.includes(".workshop"))
-      return { kind: names.length ? "parent" : "empty", path };
     const root = join(path, ".workshop");
+    if (!names.includes(".workshop")) {
+      if (names.includes(CONFIG) && names.includes("package.json")) {
+        const files = await readSource(root);
+        const { manifest } = projectConfig(files);
+        if (!Object.hasOwn(files, manifest.ui.entry.slice(2)))
+          throw new Error("项目缺少页面入口。");
+        return { kind: "project", name: manifest.displayName, path };
+      }
+      return { kind: names.length ? "parent" : "empty", path };
+    }
     await directory(root);
     await directory(join(path, APP_DATA_DIR_NAME));
     const marker = await readJson<{ id: string; version: number }>(
@@ -397,16 +439,22 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     if (marker.version !== 1 || !isId(marker.id))
       throw new Error("项目工作区标识无效。");
     const project = await readMetadata(root, marker.id);
-    await directory(join(path, SOURCE_DIRECTORY));
+    await directory(join(path, "main"));
     return { kind: "project", name: project.name, path, id: project.id };
   }
   return {
     defaultDirectory,
     inspectFolder,
-    async open(path: unknown, id: string) {
+    async open(path: unknown, id?: string) {
       const selected = await inspectFolder(path);
       if (selected.kind !== "project" || selected.id !== id)
         throw new Error("项目已变更，请重新选择文件夹。");
+      if (!selected.id || !id) {
+        return initialize(selected.path, false, {
+          name: selected.name,
+          description: "",
+        });
+      }
       const workspace = await workspaces.create({
         path: selected.path,
         name: selected.name,
@@ -455,12 +503,15 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
       if (problem) throw new Error(problem);
       const {
         description,
+        template = "data",
         folder,
         icon = DEFAULT_PROJECT_IMAGES.icon,
         cover = DEFAULT_PROJECT_IMAGES.cover,
       } = input;
       if (typeof description !== "string" || description.length > 140)
         throw new Error("应用描述最多 140 个字符。");
+      if (!projectTemplates.includes(template))
+        throw new Error("未知应用模板。");
       const images = prepareImages({ icon, cover });
       let path: string;
       if (folder !== undefined) {
@@ -492,7 +543,12 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
         throw new Error("正在此目录中创建项目，请稍后直接打开。");
       creating.add(path);
       try {
-        return await initialize(path, exclusive, { name, description }, images);
+        return await initialize(
+          path,
+          exclusive,
+          { name, description, template },
+          images,
+        );
       } finally {
         creating.delete(path);
       }
@@ -507,21 +563,47 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     async updateImages(id: string, input: ProjectImages) {
       if (input.icon === undefined && input.cover === undefined)
         throw new Error("请选择要更换的图标或封面。");
-      const root = await resolve(id);
-      return withDirectoryLock(root, async () => {
-        await recover(root, id);
-        const record = await readMetadata(root, id);
-        return saveImages(root, record, prepareImages(input), (refs) =>
-          atomicJson(join(root, "project.json"), {
+      return locked(id, async (root, record) => {
+        projectConfig(record.files);
+        return saveImages(root, record, prepareImages(input), async (refs) => {
+          const config = withProjectImages(record.files[CONFIG], refs);
+          if (config === record.files[CONFIG]) return;
+          const files = { ...record.files, [CONFIG]: config };
+          await commitSource(root, record.files, {
             ...record,
-            ...refs,
+            files,
+            revision: record.revision + 1,
+            sourceHash: sourceHash(files),
+            draftBuildId: null,
             updatedAt: Date.now(),
-          }),
-        );
+          });
+        });
       });
     },
     async inspect(id: string) {
       return locked(id, async (root, record) => detail(root, record));
+    },
+    async search(id: string, query: string) {
+      if (typeof query !== "string" || !query.trim() || query.length > 120)
+        throw new Error("请输入 1 至 120 个字符的搜索词。");
+      return locked(id, async (_root, record) => {
+        const matches: { path: string; line: number; text: string }[] = [];
+        for (const [path, content] of Object.entries(record.files)) {
+          const lines = content.split("\n");
+          for (let index = 0; index < lines.length; index++) {
+            const offset = lines[index].indexOf(query);
+            if (offset < 0) continue;
+            if (matches.length === 40)
+              return { revision: record.revision, matches, truncated: true };
+            matches.push({
+              path,
+              line: index + 1,
+              text: lines[index].slice(Math.max(0, offset - 70), offset + 190),
+            });
+          }
+        }
+        return { revision: record.revision, matches, truncated: false };
+      });
     },
     async readFile(id: string, name: unknown) {
       const path = validateFileName(name);
@@ -563,10 +645,12 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     },
     async deleteFile(id: string, name: unknown, expected: unknown) {
       const path = validateFileName(name);
-      if ([MAIN_ENTRY, "package.json", "tsconfig.json"].includes(path))
+      if (REQUIRED_FILES.includes(path))
         throw new Error("入口和项目配置文件不能删除。");
       return locked(id, async (root, record) => {
         revision(record, expected);
+        if (path === (record.manifest?.ui.entry?.slice(2) ?? APP_ENTRY))
+          throw new Error("应用入口文件不能删除。");
         if (!Object.hasOwn(record.files, path))
           throw new Error("源码文件不存在。");
         const files = { ...record.files };
@@ -586,7 +670,7 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
     async build(id: string): Promise<BuildResult> {
       return locked(id, async (root, record) => {
         const result = compile(record.files);
-        if (result.diagnostics.length)
+        if (!result.manifest || result.diagnostics.length)
           return {
             ok: false,
             project: await detail(root, record),
@@ -599,7 +683,8 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
           sourceHash: sourceHash(record.files),
           sourceRevision: record.revision,
           files: record.files,
-          sourceLayout: 2,
+          sourceLayout: 3,
+          manifest: result.manifest,
           script: result.script,
           style: result.style,
         };
@@ -671,6 +756,7 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
           ...record,
           versions,
           savedVersionId: saved.id,
+          published: saved.manifest,
           updatedAt: saved.createdAt,
         };
         await writeRecord(root, next);
@@ -683,7 +769,7 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
         if (!record.versions.some((v) => v.id === versionId))
           throw new Error("保存的版本不存在。");
         const built = await artifact(root, record, versionId);
-        const files = built.files;
+        const files = versionFiles(built.files, record);
         const next = {
           ...record,
           files,
@@ -691,11 +777,14 @@ export function createProjectService(workspaces: ApplicationWorkspaces) {
           revision: record.revision + 1,
           draftBuildId: null,
           savedVersionId: built.id,
+          published: built.manifest,
           updatedAt: Date.now(),
         };
         await commitSource(root, record.files, next);
         const draft: ArtifactRecord = {
           ...built,
+          files,
+          sourceHash: next.sourceHash,
           id: record.id,
           sourceRevision: next.revision,
           createdAt: next.updatedAt,

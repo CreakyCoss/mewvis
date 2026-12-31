@@ -1,4 +1,9 @@
 import {
+  PACKAGE_NAME,
+  packageErrors,
+  permissionErrors,
+} from "./project-contract.mjs";
+import {
   PRODUCT_CONFIG,
   APP_DISPLAY_NAME,
   PRODUCT_KEYS,
@@ -30,8 +35,6 @@ import {
   sep,
 } from "node:path";
 import { build } from "esbuild";
-import { Ajv } from "ajv";
-import accessSchema from "@mewvis/chat-contracts/agent-access.schema.json" with { type: "json" };
 import { dshBundleCompatibilityPlugin } from "./dsh.mjs";
 
 import {
@@ -44,27 +47,15 @@ import {
   loadTools,
   loadSkills,
 } from "./project.mjs";
+import {
+  createProjectTemplate,
+  projectTemplates,
+  writeAuthoringFiles,
+} from "./templates.mjs";
 import { createReactApplication } from "./template.mjs";
 
 const BUILD_MARKER = productDataName("-app-build.json");
-const accessValidator = new Ajv({ allErrors: true }).compile({
-  ...accessSchema,
-  anyOf: undefined,
-  $ref: "#/definitions/AgentAccess",
-});
-const PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
 const ENTRY_PATTERN = /^\.\/.*\.m?js$/;
-const PERMISSIONS = new Set([
-  "network",
-  "application-data",
-  "application-workspaces",
-  "workspace-files",
-  "open-external",
-  "process",
-  "chat",
-  "chat-knowledge",
-  "embedded-views",
-]);
 const sdkEntry = createRequire(import.meta.url).resolve("@mewvis/app-sdk");
 
 const mewvisSdkResolver = {
@@ -86,7 +77,7 @@ const mewvisSdkResolver = {
 };
 
 // One React instance per sandbox, supplied together with the shared Chat runtime.
-const applicationReactResolver = {
+export const applicationReactResolver = {
   name: productId("-shared-react"),
   setup(buildContext) {
     const modules = {
@@ -189,11 +180,8 @@ export const validateApplication = async (source) => {
   const root = await realpath(resolve(source));
   const manifest = await readManifest(root);
   const project = await readProject(root);
+  const problems = packageErrors(manifest, Boolean(project));
   if (project) {
-    if (manifest[PRODUCT_KEYS.applicationManifest] !== undefined)
-      throw new Error(
-        `使用 ${PRODUCT_CONFIG.files.appConfig} 的项目不应在 package.json 重复声明 ${PRODUCT_NAMESPACE}`,
-      );
     const { config, uiEntry } = project;
     manifest[PRODUCT_KEYS.applicationManifest] = {
       app: { version: 1, entry: "./index.js" },
@@ -223,13 +211,6 @@ export const validateApplication = async (source) => {
         : {}),
     };
   }
-  const problems = [];
-  const name = typeof manifest.name === "string" ? manifest.name.trim() : "";
-  if (!PACKAGE_NAME.test(name) || name.length > 214 || name !== manifest.name) {
-    problems.push("name 必须是安全且不含首尾空格的 npm 包名。");
-  }
-  if (manifest.type !== "module") problems.push('type 必须是 "module"。');
-
   const mewvis = isObject(manifest[PRODUCT_KEYS.applicationManifest])
     ? manifest[PRODUCT_KEYS.applicationManifest]
     : undefined;
@@ -263,27 +244,7 @@ export const validateApplication = async (source) => {
     }
   }
 
-  if (!Array.isArray(mewvis?.permissions)) {
-    problems.push(
-      productId(
-        ".permissions 必须是权限用途数组；没有额外能力时请声明空数组。",
-      ),
-    );
-  } else {
-    const unique = new Set(mewvis.permissions);
-    if (unique.size !== mewvis.permissions.length)
-      problems.push(productId(".permissions 不能包含重复项。"));
-    for (const permission of unique) {
-      if (typeof permission !== "string" || !PERMISSIONS.has(permission)) {
-        problems.push(`不支持的应用权限：${String(permission)}。`);
-      }
-    }
-  }
-
-  if (mewvis?.agentAccess !== undefined && !accessValidator(mewvis.agentAccess))
-    problems.push(
-      `${PRODUCT_NAMESPACE}.agentAccess 不符合权限协议：${JSON.stringify(accessValidator.errors)}`,
-    );
+  problems.push(...permissionErrors(mewvis));
 
   const assets = new Set(["./README.md", "./LICENSE"]);
   const requiredAssets = new Set();
@@ -662,13 +623,21 @@ export const createApplication = async ({
 }) => {
   if (template === "react")
     return createReactApplication({ destination, name, local });
-  if (template !== "tools") throw new Error("模板必须是 react 或 tools");
+  if (template !== "tools" && !projectTemplates.includes(template))
+    throw new Error("模板必须是 data、chat、react 或 tools");
   const root = resolve(destination);
   if (await fileExists(root)) throw new Error(`目标目录已经存在：${root}`);
   const slug = slugFromPath(root.split(sep).at(-1) ?? "");
   const packageName = name ?? `@${PRODUCT_NAMESPACE}/${slug}`;
   if (!PACKAGE_NAME.test(packageName))
     throw new Error(`应用包名无效：${packageName}`);
+  if (projectTemplates.includes(template))
+    return createProjectTemplate({
+      destination: root,
+      template,
+      name: packageName,
+      local,
+    });
   const toolName = packageId(packageName).replace(/-/g, "_");
   await mkdir(root, { recursive: true });
 
@@ -722,6 +691,7 @@ export default defineApplication({
     "utf8",
   );
   await writeFile(join(root, "index.js"), entry, "utf8");
+  await writeAuthoringFiles(root);
   await writeFile(
     join(root, "README.md"),
     `# ${packageName}\n\nCreated with ${APP_DISPLAY_NAME} application tooling.\n\nValidate with \`pnpm app:validate -- ${destination}\`.\n`,

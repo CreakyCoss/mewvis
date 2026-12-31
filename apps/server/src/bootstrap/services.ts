@@ -63,7 +63,8 @@ export class ServerServices {
             workspacePaths.push(path);
         } catch {}
       }
-      const applications = await this.applications.packages.list();
+      const applications =
+        await this.applications.packages.activeApplications();
       const applicationDataPaths = applications.map((app) =>
         applicationDirectory(this.applications.packages.path, app.id),
       );
@@ -96,7 +97,7 @@ export class ServerServices {
       async (workspacePath) =>
         hostProtectedPaths(
           config.dataDir,
-          (await this.applications.packages.list()).map((app) =>
+          (await this.applications.packages.activeApplications()).map((app) =>
             applicationDirectory(this.applications.packages.path, app.id),
           ),
           [workspacePath],
