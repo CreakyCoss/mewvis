@@ -1,4 +1,4 @@
-import { ApplicationFileError, type ApplicationFileResponse } from "@mewvis/app-sdk/files";
+import { ApplicationFileError, type ApplicationFileResponse } from "@mewvis/plugin-sdk/files";
 
 const MAX_ACTIVE = 4;
 const MAX_WAITING = 64;

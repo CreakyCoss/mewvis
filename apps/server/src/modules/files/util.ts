@@ -31,6 +31,7 @@ export function hostProtectedPaths(
   return [
     ...new Set([
       join(dataPath, "media"),
+      join(dataPath, "plugins.json"),
       join(dataPath, "apps", ".project-grants"),
       ...sqliteFilePaths(join(dataPath, "config.db")),
       ...applicationDataPaths.flatMap((directory) =>

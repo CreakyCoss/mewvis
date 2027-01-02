@@ -4,8 +4,8 @@ import { mkdtempSync, readFileSync, writeFileSync, existsSync, mkdirSync, rmSync
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
-import { createApplicationChatClient } from "@mewvis/app-sdk/chat";
-import { createApplicationDataClient } from "@mewvis/app-sdk/data";
+import { createApplicationChatClient } from "@mewvis/plugin-sdk/chat";
+import { createApplicationDataClient } from "@mewvis/plugin-sdk/data";
 
 // Real application Chat, SDK, directory resolver and playground preferences.
 // Only native IO and model execution are replaced; no user files or models are touched.
@@ -22,7 +22,6 @@ const state = {
   error: null,
   cancel: false,
   calls: [],
-  policy: null,
 };
 let bundle;
 const ok = (value) => ({ ok: true, value });
@@ -35,15 +34,12 @@ const write = (file, value) => {
 const chatFile = (path, id) => join(path, "chats", `${id}.json`);
 const savedChats = new Map();
 globalThis.__playgroundFixture = {
-  applications: () => [
-    { id: applicationId, enabled: state.enabled, permissions: state.permissions, permissionStatus: "declared" },
-  ],
+  applications: () => [{ id: applicationId, enabled: state.enabled, permissions: state.permissions }],
   workspaces: () => {
     throw new Error("应用不得读取宿主工作区注册表");
   },
   async invoke(command, args) {
     state.calls.push({ command, args });
-    if (command === "get_application_tool_policy") return structuredClone(state.policy);
     if (command === "connect_application_data") {
       assert.equal(args.applicationId, applicationId);
       if (!state.enabled) throw denied("PERMISSION_DENIED");
@@ -107,7 +103,7 @@ try {
     stdin: {
       contents: `export { chatService, applicationChatHost } from "./src/workbench/shell/chat-service";
         export { createBackendApplicationDataTransport } from "./src/api/applications/data";
-        export { createPlaygroundPreferences } from "../applications/builtins/chat-playground/main/preferences";
+        export { createPlaygroundPreferences } from "../plugins/builtins/chat-playground/main/preferences";
         export * as nativeFixture from "./scripts/chat/fixtures/api";`,
       resolveDir: desktop,
     },
@@ -127,22 +123,22 @@ try {
           build.onResolve(
             {
               filter:
-                /^(?:@\/transport$|@\/api\/(applications$|workspace$|agent-runtime$|extensions$)|@\/workbench\/pages\/stories\/)/,
+                /^(?:@\/transport$|@\/api\/(applications$|workspace$|agent-runtime$|plugins$)|@\/workbench\/pages\/stories\/)/,
             },
             ({ path }) => ({ path, namespace: "fixture" }),
           );
           build.onLoad({ filter: /.*/, namespace: "fixture" }, ({ path }) => ({
             contents:
               path === "@/transport"
-                ? "export const invoke = (...args) => globalThis.__playgroundFixture.invoke(...args);"
+                ? "export const listen=async()=>()=>{};export const invoke = (...args) => globalThis.__playgroundFixture.invoke(...args);"
                 : path === "@/api/applications"
-                  ? "export const listApplications = async () => globalThis.__playgroundFixture.applications(); export const listApplicationUi = async () => ({applications: [{id: '@mewvis/chat-playground', tools: [{name:'own', description:'Own tool', risk:'low'}]}, {id:'other-application',tools:[{name:'foreign-tool'}]}]});"
+                  ? "export const getApplicationRuntime=async(id)=>{const app=globalThis.__playgroundFixture.applications().find(a=>a.id===id&&a.enabled);return app&&{...app,tools:[{name:'own',description:'Own tool',risk:'low'}]};}"
                   : path === "@/api/workspace"
                     ? "export const listWorkspaces = async () => globalThis.__playgroundFixture.workspaces();"
                     : path === "@/api/agent-runtime"
                       ? "export const listAgentRuntimeTools = async () => ({tools:[{name:'host',label:'Host',description:'Host tool'}]}); export const releaseAgentRuntimeSession = async () => {}; export const listExtensionCommands = async () => [];"
-                      : path === "@/api/extensions"
-                        ? "export const listExtensions = async () => [];"
+                      : path === "@/api/plugins"
+                        ? "export const listPlugins = async () => [];"
                         : "export const loadStoryById = async () => null; export const prepareStoryChatProfile = () => {throw new Error('Unexpected story access')};",
           }));
         },
@@ -179,15 +175,11 @@ try {
     ],
     "SDK lists host tools and only the authenticated application's tools",
   );
-  state.policy = { allowedToolNames: ["own"] };
-  assert.deepEqual(
-    (await chat.listTools()).filter((tool) => tool.enabled).map((tool) => tool.name),
-    ["own"],
-  );
+  assert.ok(!state.calls.some(({ command }) => command === "get_application_tool_policy"));
   assert.equal("listWorkspaces" in chat, false, "workspace lookup belongs only to the data SDK");
   assert.deepEqual(await data.workspaces.list(), [own], "application listing must not expose the host default");
   const raw = bundle.applicationChatHost.connect(applicationId, [], () => {});
-  await assert.rejects(raw.request({ method: "workspaces" }), /@mewvis\/app-sdk\/data/);
+  await assert.rejects(raw.request({ method: "workspaces" }), /@mewvis\/plugin-sdk\/data/);
   raw.dispose();
   const nativeReads = () =>
     state.calls.filter(({ command }) => ["list_chats", "load_chat", "save_chat"].includes(command)).length;
@@ -210,7 +202,7 @@ try {
   const session = await chat.createSession({
     workspaceId: created.id,
     sceneId: "debug",
-    profile: { id: "debug", systemPrompt: "Test" },
+    profile: { id: "debug", systemPrompt: "Test", allowedToolNames: ["own"] },
   });
   assert.equal(
     bundle.chatService.getLocation(bundle.chatService.getSession(session.identity)).workspacePath,
@@ -223,7 +215,7 @@ try {
   assert.deepEqual(
     bundle.nativeFixture.fake.runs.at(-1).resources.tools.allowed,
     ["own"],
-    "production Chat applies user grants even when the scene omits allowedToolNames",
+    "Chat restricts dispatch to tools declared by the scene",
   );
   bundle.nativeFixture.fake.events.forEach((listener) =>
     listener({ taskId: sent.taskId, event: { type: "done", text: "已保存" } }),
@@ -242,7 +234,7 @@ try {
   const shared = await chat.createSession({
     workspaceId: admitted.id,
     sceneId: "debug",
-    profile: { id: "debug", systemPrompt: "Test" },
+    profile: { id: "debug", systemPrompt: "Test", allowedToolNames: ["own"] },
   });
   assert.equal(
     bundle.chatService.getLocation(bundle.chatService.getSession(shared.identity)).workspacePath,

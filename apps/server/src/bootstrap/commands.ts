@@ -1,4 +1,4 @@
-import { object, onlyKeys } from "../shared/validation.js";
+import { nonempty, object, onlyKeys } from "../shared/validation.js";
 import type { Services } from "./services.js";
 import { CommandRegistry } from "../transport/commands/registry.js";
 import { registerModule } from "../transport/commands/register.js";
@@ -20,7 +20,7 @@ export function registerCommands(services: Services) {
   );
   registerWorkspaceCommands(commands, services.workspaces);
   registerModule(commands, services.files.commands());
-  registerModule(commands, services.extensions.commands());
+  registerModule(commands, services.plugins.commands());
   registerModule(commands, services.chats.commands());
   registerModule(commands, services.versionControl.commands());
   registerModule(commands, services.skills.commands(), ["get_skills"]);
@@ -35,6 +35,27 @@ export function registerCommands(services: Services) {
     "rebuild_config_database",
   ]);
   registerModule(commands, services.applications.commands(), applicationsBare);
+  const frames = services.applications.pluginServices.frames;
+  commands.register("supports_application_service", (args) => {
+    onlyKeys(args, ["connection", "method"]);
+    return frames.supports(
+      nonempty(args.connection, "connection"),
+      args.method,
+    );
+  });
+  commands.register("read_application_service", (args, context) => {
+    onlyKeys(args, ["connection", "request"]);
+    return frames.read(
+      nonempty(args.connection, "connection"),
+      args.request,
+      context?.signal,
+    );
+  });
+  commands.register("disconnect_application_services", (args) => {
+    onlyKeys(args, ["connection"]);
+    frames.disconnect(nonempty(args.connection, "connection"));
+    return null;
+  });
   commands.register("get_knowledge_service_status", (args) => {
     onlyKeys(args, []);
     return services.managedKnowledge.status();

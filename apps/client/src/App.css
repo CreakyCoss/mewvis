@@ -1,4 +1,4 @@
 @import "tailwindcss";
 @import "design-system/theme.css";
 @import "./components/media/styles.css";
-@import "@mewvis/extension-host/ui/styles.css";
+@import "@mewvis/plugin-host/ui/styles.css";

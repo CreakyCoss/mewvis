@@ -1,8 +1,8 @@
 // Static preview on the already-running desktop Vite server. No extra service.
-import { mountPreview } from "@mewvis/app-dev/preview";
-import App from "../../../../applications/builtins/chat-playground/main/App";
-import config from "../../../../applications/builtins/chat-playground/app.config";
-import manifest from "../../../../applications/builtins/chat-playground/package.json";
+import { mountPreview } from "@mewvis/plugin-dev/preview";
+import App from "../../../../plugins/builtins/chat-playground/main/App";
+import config from "../../../../plugins/builtins/chat-playground/app.config";
+import manifest from "../../../../plugins/builtins/chat-playground/package.json";
 
 const dispose = await mountPreview(App, {
   ...config,

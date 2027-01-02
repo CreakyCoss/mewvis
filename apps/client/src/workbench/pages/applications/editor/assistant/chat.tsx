@@ -1,6 +1,6 @@
 import type { ProjectDetail } from "@/api/applications/projects";
 import type { ChatMessagesProps } from "@/chat/react/messages";
-import type { ApplicationChatSession } from "@mewvis/app-sdk/chat";
+import type { ApplicationChatSession } from "@mewvis/plugin-sdk/chat";
 import { Chat, useChatComposer, type ComposerBinding } from "@/chat/react";
 import {
   ChevronDown,

@@ -1,5 +1,5 @@
 import type { FilePreview as FilePreviewResource } from "@/api/applications/files";
-import type { FilePreviewOptions } from "@mewvis/app-sdk/files";
+import type { FilePreviewOptions } from "@mewvis/plugin-sdk/files";
 
 export type FilePreviewSource =
   | { filePath: string; applicationId?: string; previewId?: never }

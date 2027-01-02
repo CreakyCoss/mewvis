@@ -162,10 +162,15 @@ export function createDesktopChatService({ resolveRecord }: { resolveRecord?: Re
         if (saved && (saved.workspaceId !== input.workspaceId || !sameOrigin(saved.origin, input.origin)))
           throw new Error("已有聊天的工作区或来源不匹配");
         const readProfile = () => entry.input.profile;
-        const catalog = createDesktopCatalog(client, readProfile, {
-          workspacePath: input.workspacePath,
-          chatId: input.identity.id,
-        });
+        const catalog = createDesktopCatalog(
+          client,
+          readProfile,
+          {
+            workspacePath: input.workspacePath,
+            chatId: input.identity.id,
+          },
+          source.origin.kind === "builtin" && source.origin.sceneId === "chat",
+        );
         entry.catalog = catalog;
         const { runtime, context } = createDesktopRuntime(
           client,

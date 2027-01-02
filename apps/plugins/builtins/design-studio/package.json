@@ -1,0 +1,27 @@
+{
+  "name": "@mewvis/design-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "管理设计、图片与高清导出。",
+  "scripts": {
+    "dev": "pnpm build && node test/browser-smoke.mjs --preview",
+    "check": "mewvis-plugin check",
+    "build": "mewvis-plugin build",
+    "test": "node --test test/*.test.mjs",
+    "test:browser": "pnpm build && node test/browser-smoke.mjs"
+  },
+  "dependencies": {
+    "@mewvis/plugin-sdk": "workspace:*",
+    "lucide-react": "^0.500.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@mewvis/plugin-dev": "workspace:*",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "esbuild": "^0.28.0"
+  }
+}

@@ -1,4 +1,3 @@
-import { PRODUCT_NAMESPACE } from "@mewvis/product-config";
 import { join } from "node:path";
 import {
   jsonOptional,
@@ -7,18 +6,19 @@ import {
 import { invalid, nonempty, type JsonObject } from "../../shared/validation.js";
 import {
   assertApplicationPath,
-  projectServiceId,
-  projectScope,
-  type Packages,
-} from "./packages.js";
-import type { ApplicationHost } from "./host.js";
+  type PluginRegistry,
+} from "../plugins/registry.js";
+import type { PluginRuntime } from "../plugins/runtime.js";
+import { systemBindings } from "../plugins/system.js";
+const { id: projectServiceId, namespace: projectScope } =
+  systemBindings.projectEditor;
 
 // Only the trusted project's compiled snapshot can describe a sandbox. Neither the
 // caller nor package.json chooses the host identity or a Node entry point.
 export async function activateProject(
   input: JsonObject,
-  packages: Packages,
-  host: ApplicationHost,
+  packages: PluginRegistry,
+  host: PluginRuntime,
   revoke: (id: string) => Promise<void>,
 ) {
   const workspaceId = nonempty(input.workspaceId, "workspaceId");
@@ -62,18 +62,15 @@ export async function activateProject(
 
   const application = {
     id,
-    source: "project",
-    runtimeKind: PRODUCT_NAMESPACE,
+    source: "instance",
     name: manifest.displayName,
     description: manifest.description,
     version: manifest.version,
     enabled: true,
     defaultEnabled: false,
-    permissionStatus: "declared",
     permissions,
     agentAccess: agentAccess ?? null,
     tools: [],
-    compatibility: [],
     error: null,
     uiError: null,
     icon: null,
@@ -85,7 +82,7 @@ export async function activateProject(
       immersive: manifest.ui.immersive === true,
     },
   };
-  const previous = packages.projects.get(id);
+  const previous = packages.instances.get(id)?.plugin;
   if (previous && JSON.stringify(previous) === JSON.stringify(application))
     return { application };
   if (
@@ -94,16 +91,16 @@ export async function activateProject(
       JSON.stringify(previous.agentAccess) !==
         JSON.stringify(application.agentAccess))
   ) {
-    packages.projects.delete(id);
+    packages.instances.delete(id);
     await revoke(id);
   }
-  packages.projects.set(id, application);
+  packages.instances.register(provider.id, application);
   try {
-    await host.invoke("projectCatalog", {
-      projects: [...packages.projects.values()],
+    await host.invoke("instanceCatalog", {
+      instances: [...packages.instances.values()],
     });
   } catch (error) {
-    packages.projects.delete(id);
+    packages.instances.delete(id);
     throw error;
   }
   return { application };

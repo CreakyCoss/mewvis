@@ -1,8 +1,8 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Media, MediaProvider, type MediaProps, type MediaRuntime } from "../../src/components/media";
-import { renderFilePreview } from "@mewvis/app-sdk/files/view";
-import type { ApplicationFilePreviewResource } from "@mewvis/app-sdk/files";
+import { renderFilePreview } from "@mewvis/plugin-sdk/files/view";
+import type { ApplicationFilePreviewResource } from "@mewvis/plugin-sdk/files";
 import "../../src/App.css";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

@@ -1,4 +1,4 @@
-import type { ExtensionSource } from "@mewvis/extension-host";
+import type { ExtensionSource } from "@mewvis/plugin-host/native";
 import { createExtensionRuntime } from "../../../../extensions/index.js";
 import {
   executeAgentRunCommand,

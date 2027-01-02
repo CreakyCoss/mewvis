@@ -1,7 +1,7 @@
 import {
   resolveExtensionPackages,
-  loadExtensionSettingsSources,
-} from "@mewvis/extension-host/management";
+  loadPluginAgentSources,
+} from "@mewvis/plugin-host/management";
 import {
   createExtensionRuntime,
   type RuntimeExtensions,
@@ -66,6 +66,7 @@ export class NativeAgentRuntimeEngine extends AgentRuntimeEngine {
   private readonly emitResult: (result: AgentRuntimeResult) => void;
   private readonly agentSurface: NativeAgentRuntimeAgentSurface;
   private readonly commandRouter: NativeRuntimeCommandRouter;
+  private readonly supportsServiceTools: boolean;
   private readonly extensionRuntime = createExtensionRuntime();
 
   constructor({
@@ -75,13 +76,14 @@ export class NativeAgentRuntimeEngine extends AgentRuntimeEngine {
     runtimeAgents = [],
     extensions,
     extensionPackages,
-    extensionSettingsPath,
-    bundledExtensionsPath,
+    pluginSettingsPath,
+    bundledPluginsPath,
     reloadExtensionSettings = false,
   }: RuntimeEngineOptions = {}) {
     super();
 
     const profile = resolveNativeRuntimeProfile(profileId);
+    this.supportsServiceTools = profile.agentRuntimeId === "pi" && !!callbacks?.executeServiceTool;
     this.close = close;
     this.emitEvent = callbacks?.onEvent ?? (() => undefined);
     this.emitResult = callbacks?.onResult ?? (() => undefined);
@@ -90,6 +92,7 @@ export class NativeAgentRuntimeEngine extends AgentRuntimeEngine {
     const runtimeCallbacks: AgentRuntimeCallbacks = {
       ...userInput.callbacks,
       executeApplicationTool: callbacks?.executeApplicationTool,
+      executeServiceTool: callbacks?.executeServiceTool,
       onExtensionError: callbacks?.onExtensionError,
       onExtensionAdaptation: callbacks?.onExtensionAdaptation,
       requestUserInput:
@@ -113,8 +116,8 @@ export class NativeAgentRuntimeEngine extends AgentRuntimeEngine {
     const loadSources = () =>
       this.extensionRuntime.snapshotSources([
         ...directSources,
-        ...loadExtensionSettingsSources(extensionSettingsPath, {
-          bundledPath: bundledExtensionsPath,
+        ...loadPluginAgentSources(pluginSettingsPath, {
+          bundledPath: bundledPluginsPath,
         }),
       ]);
     const extensionSources = reloadExtensionSettings
@@ -186,7 +189,8 @@ export class NativeAgentRuntimeEngine extends AgentRuntimeEngine {
   }
 
   async ping(): Promise<PongResult> {
-    return createPongResult({});
+    const pong = createPongResult({});
+    return this.supportsServiceTools ? { ...pong, serviceTools: true } : pong;
   }
 
   async shutdown(): Promise<ShutdownAckResult> {

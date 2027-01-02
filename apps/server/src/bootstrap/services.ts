@@ -1,5 +1,8 @@
 import { hostProtectedPaths } from "../modules/files/util.js";
-import { applicationDirectory } from "../modules/applications/packages.js";
+import {
+  applicationDirectory,
+  PluginRegistry,
+} from "../modules/plugins/registry.js";
 import { lstat, realpath } from "node:fs/promises";
 import { SystemDialogs } from "../modules/system-dialogs/service.js";
 import type { NativePicker } from "../infrastructure/dialogs/native-picker.js";
@@ -28,7 +31,7 @@ import {
   createDesktopExtensionAdapter,
   resumeExtensionTask,
 } from "./extensions.js";
-import { Extensions } from "../modules/extensions/service.js";
+import { Plugins } from "../modules/plugins/service.js";
 
 /** Own resources even while initialization is incomplete, so failures follow the same cleanup path. */
 export class ServerServices {
@@ -47,40 +50,48 @@ export class ServerServices {
     this.dialogs = new SystemDialogs(nativePicker);
     this.supervisor = new AgentRuntimeSupervisor(config);
     this.files = new WorkspaceFiles(this.supervisor.events);
-    this.applications = new Applications(config, this.supervisor, async () => {
-      const paths =
-        this.database?.connection
-          .prepare("SELECT path FROM workspaces")
-          .all()
-          .map((row) => String(row.path)) ?? [];
-      const workspacePaths = [];
-      for (const path of paths) {
-        try {
-          if (
-            (await lstat(path)).isDirectory() &&
-            (await realpath(path)) === path
-          )
-            workspacePaths.push(path);
-        } catch {}
-      }
-      const applications =
-        await this.applications.packages.activeApplications();
-      const applicationDataPaths = applications.map((app) =>
-        applicationDirectory(this.applications.packages.path, app.id),
-      );
-      const protectedPaths = hostProtectedPaths(
-        config.dataDir,
-        applicationDataPaths,
-        workspacePaths,
-      );
-      return { dataPath: config.dataDir, workspacePaths, protectedPaths };
-    });
+    const registry = new PluginRegistry(
+      join(config.dataDir, "apps"),
+      config.bundledPluginsPath,
+    );
+    this.applications = new Applications(
+      config,
+      this.supervisor,
+      registry,
+      async () => {
+        const paths =
+          this.database?.connection
+            .prepare("SELECT path FROM workspaces")
+            .all()
+            .map((row) => String(row.path)) ?? [];
+        const workspacePaths = [];
+        for (const path of paths) {
+          try {
+            if (
+              (await lstat(path)).isDirectory() &&
+              (await realpath(path)) === path
+            )
+              workspacePaths.push(path);
+          } catch {}
+        }
+        const applications =
+          await this.applications.packages.activeApplications();
+        const applicationDataPaths = applications.map((app) =>
+          applicationDirectory(this.applications.packages.path, app.id),
+        );
+        const protectedPaths = hostProtectedPaths(
+          config.dataDir,
+          applicationDataPaths,
+          workspacePaths,
+        );
+        return { dataPath: config.dataDir, workspacePaths, protectedPaths };
+      },
+    );
   }
 
   async initialize() {
     const config = this.config;
     this.releaseLease = leaseDataDirectory(config.dataDir);
-    await this.applications.initialize();
     this.database = new ConfigDatabase(config.dataDir, true);
     const database = this.database;
     this.managedKnowledge = new ManagedKnowledge(
@@ -102,9 +113,12 @@ export class ServerServices {
           ),
           [workspacePath],
         ),
+      this.applications.chatReferences,
     );
     const llm = new LlmSettingsService(new LlmRepository(database));
-    const chats = new Chats(config.appDataDirName, this.files);
+    const chats = new Chats(config.appDataDirName, this.files, (path, id) =>
+      this.applications.chatReferences.revoke(agent.chatScope(path, id)),
+    );
     return {
       agent,
       settings: {
@@ -122,16 +136,20 @@ export class ServerServices {
         join(config.dataDir, config.defaultWorkspaceDirName),
       ),
       dialogs: this.dialogs,
-      extensions: new Extensions(config.dataDir, config.bundledExtensionsPath, {
-        host: createDesktopExtensionAdapter({
-          config,
-          agent,
-          supervisor: this.supervisor,
-          chats,
-          llm,
-        }),
-        changed: () => this.supervisor.events.publish("extensions_changed", {}),
-      }),
+      plugins: new Plugins(
+        this.applications.packages,
+        {
+          host: createDesktopExtensionAdapter({
+            config,
+            agent,
+            supervisor: this.supervisor,
+            chats,
+            llm,
+          }),
+          changed: () => this.supervisor.events.publish("plugins_changed", {}),
+        },
+        (id, enabled) => this.applications.pluginChanged(id, enabled),
+      ),
       files: this.files,
       chats,
       versionControl: new VersionControl(config.appDataDirName),

@@ -26,7 +26,7 @@
 
 这里的“直接使用 SDK”，指使用模型或 Agent SDK 自行搭建应用。不同 SDK 提供的能力有所不同，你需要选择并集成适合的组件。
 
-**Mewvis 应用开发也使用 SDK，区别在于宿主与基础能力已经完成集成。** 应用使用 `@mewvis/app-sdk`，扩展使用 `@mewvis/extension-sdk`；它们运行在 Mewvis 提供的环境中。
+**Mewvis 应用开发也使用 SDK，区别在于宿主与基础能力已经完成集成。** 应用使用 `@mewvis/plugin-sdk`，扩展使用 `@mewvis/plugin-sdk`；它们运行在 Mewvis 提供的环境中。
 
 | 比较项         | 直接用模型／Agent SDK 自建          | 基于 Mewvis 开发                        |
 | -------------- | ----------------------------------- | --------------------------------------- |
@@ -46,7 +46,7 @@
 
 | 方式                     | 源码位置                                | 构建与使用                   | 适合场景                         |
 | ------------------------ | --------------------------------------- | ---------------------------- | -------------------------------- |
-| 内置应用（首次实践推荐） | `apps/applications/builtins/<应用目录>` | 登记后随 Mewvis 构建和分发   | 功能试验、熟悉项目结构、贡献功能 |
+| 内置应用（首次实践推荐） | `apps/plugins/builtins/<应用目录>` | 登记后随 Mewvis 构建和分发   | 功能试验、熟悉项目结构、贡献功能 |
 | 外部应用                 | 仓库外的独立项目                        | 单独构建与打包 | 独立维护自己的作品               |
 
 > 外部应用的源码独立维护，仍然运行在 Mewvis 中。它并不因此成为可以独立运行的 Web 服务。当前 SDK 和开发工具尚未独立发布，外部项目通过 `--local` 链接当前仓库。
@@ -58,11 +58,11 @@ mewvis/
 ├── apps/client/                 共享前端与聊天界面
 ├── apps/desktop/                桌面宿主
 ├── apps/server/                 Node 后端与运行时进程管理
-├── apps/applications/builtins/  内置应用
-├── apps/extensions/             内置扩展／插件
+├── apps/plugins/builtins/  内置应用
+├── apps/plugins/builtins/             内置扩展／插件
 ├── apps/agent-runtime/          Agent 运行时
-├── packages/app/               应用 SDK、工具链与宿主
-├── packages/extension/         扩展 SDK、工具链与宿主
+├── packages/plugin/               应用 SDK、工具链与宿主
+├── packages/plugin/         扩展 SDK、工具链与宿主
 ├── ai/pi/                      上游模型与 Agent 依赖
 └── docs/                       中文开发文档
 ```
@@ -107,16 +107,16 @@ pnpm dev:web
 
 ```sh
 pnpm --filter client build:chat-ui
-pnpm --filter client app:create -- "$PWD/apps/applications/builtins/notes-assistant" --name @example/notes-assistant --local
+pnpm --filter client app:create -- "$PWD/apps/plugins/builtins/notes-assistant" --name @example/notes-assistant --local
 ```
 
 模板已经包含 React 页面、宿主工具、技能和聊天接入示例。
 
 ### 2. 登记到仓库
 
-- 在新应用的 `package.json` 中，将 `@mewvis/app-sdk`、`@mewvis/product-config`、`@mewvis/app-dev` 三项依赖从 `link:...` 改为 `workspace:*`，其余依赖保留。
-- 在根目录 `pnpm-workspace.yaml` 的 `packages` 列表追加 `apps/applications/builtins/notes-assistant`。
-- 在 `apps/applications/registry.json` 的 `applications` 数组追加目录名 `notes-assistant`。
+- 在新应用的 `package.json` 中，将 `@mewvis/plugin-sdk`、`@mewvis/product-config`、`@mewvis/plugin-dev` 三项依赖从 `link:...` 改为 `workspace:*`，其余依赖保留。
+- 在根目录 `pnpm-workspace.yaml` 的 `packages` 列表追加 `apps/plugins/builtins/notes-assistant`。
+- 在 `apps/plugins/registry.json` 的 `plugins` 数组追加目录名 `notes-assistant`。
 - 保留模板生成的 `README.md`，应用专属文档放在应用目录或其 `docs/` 中；需要加入统一文档的概览再写入根目录 `docs/` 并登记到 `docs/SUMMARY.md`。
 
 打包清单填写**目录名**；应用 ID 来自 `package.json` 的 `name`，本例是 `@example/notes-assistant`。
@@ -133,20 +133,20 @@ pnpm --filter @example/notes-assistant dev
 | 文件                  | 负责什么                     | 本次实践内容                   |
 | --------------------- | ---------------------------- | ------------------------------ |
 | `main/App.tsx`        | 业务界面和聊天接入           | 笔记列表、录入表单、摘要对话   |
-| `main/host/tools.ts`  | AI 可调用的业务工具          | 查询笔记、读取笔记详情         |
-| `main/host/skills.ts` | 工具使用规则和操作说明       | 先读取笔记，再生成摘要和要点   |
+| `plugin/tools.ts`  | AI 可调用的业务工具          | 查询笔记、读取笔记详情         |
+| `plugin/skills.ts` | 工具使用规则和操作说明       | 先读取笔记，再生成摘要和要点   |
 | `main/contracts.ts`   | 前端与宿主工具共享的数据类型 | 笔记、摘要、标签等类型         |
-| `app.config.ts`       | 权限、Agent 访问范围和入口   | 按需声明聊天、数据和工作区能力 |
+| `plugin.config.ts`       | 权限、Agent 访问范围和入口   | 按需声明聊天、数据和工作区能力 |
 
 建议按以下顺序实现：
 
 1. 完成录入、列表和详情界面。
-2. 使用 `@mewvis/app-sdk/data` 保存业务数据；在 `app.config.ts` 中增加 `application-data` 权限。
+2. 使用 `@mewvis/plugin-sdk/data` 保存业务数据；在 `plugin.config.ts` 中增加 `application-data` 权限。
 3. 定义查询笔记的宿主工具，并声明工具风险等级。
-4. 复用 `@mewvis/app-sdk/chat/react` 的 `Chat`，创建属于本应用的会话，并允许 AI 使用笔记查询工具。
+4. 复用 `@mewvis/plugin-sdk/chat/react` 的 `Chat`，创建属于本应用的会话，并允许 AI 使用笔记查询工具。
 5. 编写技能，指导 AI 依据工具返回的真实笔记生成摘要。
 
-应用工作区通过数据 SDK 查询或登记，相关接口需要 `application-workspaces` 权限。页面通过 SDK 调用宿主工具，避免直接导入 `main/host/` 的 Node 实现。
+应用工作区通过数据 SDK 查询或登记，相关接口需要 `application-workspaces` 权限。页面通过 SDK 调用宿主工具，避免直接导入 `main/server/` 的 Node 实现。
 
 ### 4. 构建并在宿主中验证
 
@@ -207,17 +207,17 @@ pnpm build
 ## 内置扩展：工具调用统计
 
 当需求是跨应用共用的会话处理、事件观察或任务组织能力时，可以编写扩展。应用自己的笔记管理工具仍放在应用内。
-
+练习目标是监听工具调用事件，记录调用次数，并通过命令查看统计结果。
 **练习目标：监听工具调用事件，记录调用次数，并通过命令查看统计结果。** 先运行模板中的问候命令，再逐步加入统计能力。
 
 ### 1. 创建并编写
 
 ```sh
-pnpm extension create apps/extensions/tool-stats --id example.tool-stats
+pnpm run plugin create apps/plugins/builtins/tool-stats --name @example/tool-stats --template data
 pnpm install --ignore-scripts
 ```
 
-模板生成 `package.json` 和 `src/index.ts`，包含一个命令示例。扩展使用 `@mewvis/extension-sdk`，按功能在 `mewvis.extension` 清单中声明能力：
+在 `plugin/agent.ts` 中通过 `@mewvis/plugin-sdk/agent` 实现模块。在 `plugin.config.ts` 中移除不需要的 `app` 并声明 `contributes`，参考[插件开发](../extensions/development.md)中的命令示例。
 
 | 实现内容         | API                              | 需要声明的能力  |
 | ---------------- | -------------------------------- | --------------- |
@@ -229,11 +229,11 @@ pnpm install --ignore-scripts
 
 ### 2. 登记、构建和验证
 
-`apps/extensions/*` 已包含在 pnpm 工作区中。将目录名 `tool-stats` 追加到 `apps/extensions/registry.json` 的 `extensions` 数组，然后执行：
+将目录名 `tool-stats` 追加到 `apps/plugins/registry.json` 的 `plugins` 数组，内置插件需使用工作区依赖。
 
 ```sh
-pnpm extension build apps/extensions/tool-stats
-pnpm extension validate apps/extensions/tool-stats/dist/plugin
+pnpm --filter @example/tool-stats check
+pnpm --filter @example/tool-stats build
 pnpm dev:web
 ```
 

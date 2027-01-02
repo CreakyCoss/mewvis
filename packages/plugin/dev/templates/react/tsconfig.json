@@ -1,0 +1,4 @@
+{
+  "extends": "@mewvis/plugin-dev/tsconfig.json",
+  "include": ["main", "plugin.config.ts"]
+}

@@ -1,6 +1,6 @@
 # 插件中间件
 
-Mewvis 插件通过 `ctx.use(type, handler)` 注册可改变执行的数据管道；`ctx.on` 仍只用于观察。处理器在隔离 worker 中运行，公共类型位于 `@mewvis/extension-sdk` 的 `ExtensionMiddlewareData`、`ExtensionMiddlewareResult` 和 `ExtensionMiddlewareHandler`，不依赖 Pi 类型。
+Mewvis 插件通过 `ctx.use(type, handler)` 注册可改变执行的数据管道；`ctx.on` 仍只用于观察。处理器在隔离 worker 中运行，公共类型位于 `@mewvis/plugin-sdk` 的 `ExtensionMiddlewareData`、`ExtensionMiddlewareResult` 和 `ExtensionMiddlewareHandler`，不依赖 Pi 类型。
 
 ## 已实现接口
 
@@ -64,7 +64,7 @@ interface ExtensionContextMessage {
 清单声明 `middleware.system_prompt`、`middleware.tool_call`：
 
 ```ts
-import { defineExtension } from "@mewvis/extension-sdk/agent";
+import { defineExtension } from "@mewvis/plugin-sdk/agent";
 
 export default defineExtension({
   id: "example.policy",

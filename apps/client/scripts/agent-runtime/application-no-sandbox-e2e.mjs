@@ -1,7 +1,6 @@
 import { applicationFixture } from "./application-fixture.mjs";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { dshBundleCompatibilityPlugin } from "@mewvis/app-dev/dsh";
 import { once } from "node:events";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -78,7 +77,7 @@ try {
     bundle: true,
     platform: "node",
     format: "esm",
-    plugins: [dshBundleCompatibilityPlugin],
+
     banner: {
       js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
     },
@@ -86,7 +85,7 @@ try {
   await build({
     stdin: {
       contents: `
-        import { defineApplication, defineTool } from ${JSON.stringify(resolve("../../packages/app/sdk/index.js"))};
+        import { defineApplication, defineTool } from ${JSON.stringify(resolve("../../packages/plugin/sdk/index.js"))};
         export default defineApplication({ name: 'scope-fixture', inject: ['tools'], apply(ctx) {
           for (const [name, risk, execute] of [
             ['scope_echo', 'low', (args) => args.text],
@@ -176,7 +175,7 @@ try {
   );
 
   for (const name of ["learning", "story", "chat-playground"]) {
-    const packageRoot = resolve("../applications/dist", name);
+    const packageRoot = resolve("../plugins/dist", name);
     const manifest = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8"));
     const fixture = await applicationFixture({ kind: "mewvis", id: manifest.name, packageRoot, entry: join(packageRoot, manifest.mewvis.app.entry) }, { cwd: workspace });
     hosts.push(fixture);

@@ -19,7 +19,7 @@ Node Server 提供桌面与 Web 共用的业务接口，使用 `POST /api/comman
 | 插件             | 安装、检查、启停、配置、移除、UI 与宿主服务                     |
 | 系统交互         | 本机文件与目录选择、应用工作区交互回复                          |
 
-请求封装由各命令定义，不能统一假设为 `{ "input": {...} }`。Agent、模型及工作区登记命令见 [服务说明](server.md)、[配置接口](server-settings.md)和[工作区管理](server-workspaces.md)；应用与知识库的部分顶层参数如下。插件命令以 [extensions/service.ts](../../apps/server/src/modules/extensions/service.ts) 为准。
+请求封装由各命令定义，不能统一假设为 `{ "input": {...} }`。Agent、模型及工作区登记命令见 [服务说明](server.md)、[配置接口](server-settings.md)和[工作区管理](server-workspaces.md)；应用与知识库的部分顶层参数如下。插件命令以 [plugins/service.ts](../../apps/server/src/modules/plugins/service.ts) 为准。
 
 | 命令                                                             | 顶层参数                                                                         |
 | ---------------------------------------------------------------- | -------------------------------------------------------------------------------- |
@@ -27,8 +27,8 @@ Node Server 提供桌面与 Web 共用的业务接口，使用 `POST /api/comman
 | `save_knowledge_service_settings` | `{ "input": { "mode": "managed", "port": 4318, "autoStart": false } }` |
 | `get_knowledge_service_connection` | `{ "sessionId": "..." }` |
 | `start_knowledge_service`、`stop_knowledge_service`、`restart_knowledge_service` | `{}` |
-| `get_application_tool_policy`、`connect_application_data`        | `{ "applicationId": "..." }`                                                     |
-| `set_application_tool_policy`                                    | `{ "applicationId": "...", "policy": { "allowedToolNames": [] } }`               |
+| `connect_application_data`        | `{ "applicationId": "..." }`                                                     |
+| `list_application_capabilities`                                  | `{}`                                                                             |
 | `request_application_data`                                       | `{ "connection": "...", "request": { "version": 1, "method": "storage.keys" } }` |
 | `disconnect_application_data`                                    | `{ "connection": "..." }`                                                        |
 
@@ -46,13 +46,26 @@ Git 使用系统命令行，以独立参数传递路径并禁用 hooks、外部 
 
 [知识库应用](../architecture/knowledge-app.md)通过 [SDK](../architecture/knowledge-sdk.md) 访问供应商连接、文档、任务和索引。[聊天检索](../architecture/rag.md)使用相同的服务连接。
 
-## 应用与技能
+## 插件、应用与技能
 
-应用包安装到 `<dataDir>/apps/<应用命名空间>/package`，配置、SDK 数据和应用工作区位于同一命名空间的独立位置。保留包 scope，其他特殊字符编码，防止路径碰撞。应用卸载保留配置和 SDK 数据。`registry.json`、`settings.yaml`、`storage.sqlite`、应用工作区和 `.mewvis/workspace.json` 均沿用原格式；启动时在原 `.layout.lock` 保护下执行同一个 `app-host/migrate-layout.mjs`，处理原后端已有的历史目录升级。
+应用页和插件页读取同一份静态目录。插件页展示全部条目，应用页按 `enabled && hasPage` 筛选。`category` 用于展示分类。项目预览不登记插件。发布后的项目按 `workspaceId` 关联到原有卡片。
 
-本地安装接受已构建应用目录，检查清单、入口和权限声明，不自动执行源码工程构建脚本。市场 `provider` 使用 `dsh-community`，通过随 Runtime 分发的 pnpm（缺少时使用运行环境中的 pnpm）下载依赖，始终使用 `--ignore-scripts`。市场安装默认不启用。本地 Mewvis 应用按原接口默认启用，可传 `enable: false`。
+| 命令 | 请求体 | 结果 |
+| --- | --- | --- |
+| `list_plugins` | `{ "input": {} }` | 按包名标识的插件清单，含页面、权限、模块、配置和对外能力摘要 |
+| `inspect_plugin` | `{ "input": { "sourcePath": "/path/to/dist/mewvis" } }` | 安装前的静态清单和内容摘要 `review` |
+| `install_plugin` | `{ "input": { "sourcePath": "/path/to/dist/mewvis", "review": "...", "enabled": true } }` | 已安装的插件 |
+| `configure_plugin` | `{ "input": { "id": "@example/reader", "enabled": false } }` | 更新后的插件，可同时传入 `config` |
+| `remove_plugin` | `{ "input": { "id": "@example/reader" } }` | 删除的包名和安装路径 |
+| `inspect_project_plugin` | `{ "input": { "workspaceId": "..." } }` | 已保存版本的静态清单和内容摘要 |
+| `publish_project_plugin` | `{ "input": { "workspaceId": "...", "review": "..." } }` | 经用户确认的新安装或更新 |
+| `list_plugin_references` | `{}` | 已启用的斜杠引用入口 |
+| `search_plugin_references` | `{ "input": { "pluginId": "@mewvis/rss-reader", "referenceId": "subscription", "resourceIds": [], "query": "少数" } }` | 当前层的匹配资源 |
+| `get_application_runtime` | `{ "input": { "applicationId": "@example/reader" } }` | 单个已启用应用的工具、页面和加载状态 |
 
-应用 UI 工具、UI 文档和工具授权复用现有 `app-host/service.mjs`。它由 Server 按需启动并托管，不需要用户再启动另一个 HTTP 服务。超时及配置变化会停止旧宿主；未确认退出时禁止创建替代进程。应用数据连接由宿主生成，每次请求重新检查所有者及权限；应用停用/移除时撤销连接、取消所属 Agent 任务并通知聊天宿主。
+安装只接受已构建的插件包。宿主校验清单、权限和入口，复制到 `<dataDir>/apps/<应用命名空间>/package`，将登记和设置原子写入 `<dataDir>/plugins.json`。移除仅清理安装包和对应登记。`settings.yaml`、`storage.sqlite` 和应用工作区保留在原命名空间。插件变更后宿主发送 `plugins_changed`，工作台刷新目录和界面插槽。
+
+`list_application_capabilities` 列出已启用、受信任的插件能力。工作区对话只读取显式声明的引用入口。本地安装包独立启动进程，内置插件共用进程。页面只能调用已声明依赖且通过宿主授权的服务。应用 UI 工具和文档由 Server 按需启动的 `app-host/service.mjs` 提供。停用或移除插件时，宿主撤销服务和数据连接、取消相关任务并通知聊天宿主。
 
 技能支持 SkillsMP 搜索、GitHub 目录或安装命令解析、本地 ZIP 安装。「探索发现」的「全部」在没有输入关键词时也会加载技能；SkillsMP 公开接口要求关键词，因此服务端用通用词 `skill` 获取候选列表，并分别以 `stars` 和 `recent` 对应「最热」「最新」。安装限制 500 个文件、50 MiB，拒绝 ZIP 路径逃逸、链接和特殊文件。上传来源保留 `upload:` 技能 key，分组与默认组保存在配置库。相同目标技能已存在时返回冲突，要求先移除或更换名称。
 

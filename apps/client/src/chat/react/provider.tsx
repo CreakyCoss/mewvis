@@ -10,7 +10,7 @@ import {
 import { isChatBusy, type ChatRunConfig, type ChatSession } from "../core";
 import { getChatViewState } from "./view-state";
 import type { ChatDisplayOptions, ChatInputFile, ChatViewPersistence } from "./types";
-import type { ApplicationFileClient } from "@mewvis/app-sdk/files";
+import type { ApplicationFileClient } from "@mewvis/plugin-sdk/files";
 import { MediaProvider } from "@/components/media";
 
 type Environment = {

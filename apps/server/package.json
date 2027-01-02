@@ -7,25 +7,29 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build": "node ../../scripts/maintenance/sync-product-config.mjs && pnpm --filter @mewvis/extension-host build && pnpm --filter @mewvis/knowledge-app build && node scripts/build.mjs",
+    "build": "node ../../scripts/maintenance/sync-product-config.mjs && pnpm --filter @mewvis/plugin-host build && pnpm --filter @mewvis/knowledge-app build && node scripts/build.mjs",
     "start": "node dist/cli.js",
     "dev": "pnpm build && node dist/cli.js",
-    "test": "pnpm build && node scripts/test.mjs",
+    "test": "pnpm --filter @mewvis/plugin-runtime build && pnpm build && node scripts/test.mjs",
+    "test:rss": "pnpm --filter @mewvis/agent-runtime build && pnpm build && node --test test/integration/rss-chat.e2e.mjs test/integration/project-plugin.e2e.mjs",
     "test:runtime": "pnpm build && node --test test/integration/runtime.e2e.mjs",
-    "test:media": "pnpm --filter @mewvis/app-host build && pnpm build && node --test test/integration/media.e2e.mjs",
+    "test:media": "pnpm --filter @mewvis/plugin-runtime build && pnpm build && node --test test/integration/media.e2e.mjs",
     "test:extensions": "pnpm --filter @mewvis/agent-runtime build && pnpm build && node --test test/integration/extensions.e2e.mjs test/integration/extension-summary.e2e.mjs test/integration/extension-collaboration.e2e.mjs test/integration/extension-decisions.e2e.mjs",
     "test:interop": "pnpm build && node scripts/test-interop.mjs"
   },
   "dependencies": {
     "@mewvis/chat-contracts": "workspace:*",
-    "@mewvis/extension-host": "workspace:*",
+    "@mewvis/plugin-host": "workspace:*",
     "@mewvis/knowledge-app": "workspace:*",
     "ajv": "^8.20.0",
     "design-system": "workspace:*",
     "fs-native-extensions": "1.5.1",
     "yaml": "2.9.0",
     "yauzl": "^3.4.0",
-    "@mewvis/product-config": "workspace:*"
+    "zod": "^4.2.0",
+    "@mewvis/product-config": "workspace:*",
+    "@mewvis/plugin-contracts": "workspace:*",
+    "@mewvis/plugin-sdk": "workspace:*"
   },
   "devDependencies": {
     "@mewvis/knowledge-sdk": "workspace:*",

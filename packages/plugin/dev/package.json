@@ -1,0 +1,72 @@
+{
+  "name": "@mewvis/plugin-dev",
+  "version": "0.1.0",
+  "description": "Plugin development, preview and packaging for Mewvis.",
+  "type": "module",
+  "bin": {
+    "mewvis-plugin": "./src/cli.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/config.d.ts",
+      "default": "./src/config.mjs"
+    },
+    "./config-source": {
+      "types": "./src/config-source.d.mts",
+      "default": "./src/config-source.mjs"
+    },
+    "./project-contract": {
+      "types": "./src/project-contract.d.mts",
+      "default": "./src/project-contract.mjs"
+    },
+    "./templates": "./src/templates.mjs",
+    "./scaffold": {
+      "types": "./src/scaffold.d.mts",
+      "default": "./src/scaffold.mjs"
+    },
+    "./tooling": "./src/tooling.mjs",
+    "./preview": {
+      "types": "./src/preview.d.ts",
+      "default": "./src/preview.js"
+    },
+    "./tsconfig.json": "./tsconfig.json",
+    "./cli": "./src/cli.mjs",
+    "./client": {
+      "types": "./client.d.ts"
+    }
+  },
+  "files": [
+    "authoring",
+    "src",
+    "templates",
+    "dist",
+    "tsconfig.json",
+    "client.d.ts"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs test/modules/*.test.mjs",
+    "prepack": "node src/check-dist.mjs"
+  },
+  "dependencies": {
+    "@mewvis/chat-contracts": "workspace:*",
+    "@mewvis/plugin-sdk": "workspace:*",
+    "@vitejs/plugin-react": "^4.6.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "ajv": "^8.20.0",
+    "design-system": "workspace:*",
+    "esbuild": "^0.28.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "typescript": "~5.8.3",
+    "vite": "^7.0.4",
+    "@mewvis/product-config": "workspace:*",
+    "@mewvis/plugin-host": "workspace:*",
+    "@mewvis/plugin-adapters": "workspace:*"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "MIT"
+}

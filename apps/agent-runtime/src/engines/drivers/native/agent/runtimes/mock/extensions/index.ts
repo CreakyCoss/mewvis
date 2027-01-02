@@ -1,5 +1,5 @@
 import { APP_DISPLAY_NAME } from "@mewvis/product-config";
-import { defineExtensionAdapter } from "@mewvis/extension-host";
+import { defineExtensionAdapter } from "@mewvis/plugin-host/native";
 import type { MockPlugin } from "./registry.js";
 
 export const mockExtensionAdapter = defineExtensionAdapter<MockPlugin>({

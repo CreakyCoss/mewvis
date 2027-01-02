@@ -1,0 +1,26 @@
+{
+  "name": "@mewvis/builtin-plugins",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../scripts/maintenance/sync-product-config.mjs && pnpm --filter client build:chat-ui && node scripts/build.mjs",
+    "docs:check": "node scripts/docs/book.mjs --check",
+    "docs:build": "pnpm --filter @mewvis/docs-reader build",
+    "docs:test": "node --experimental-strip-types --test scripts/docs/book.test.mjs"
+  },
+  "devDependencies": {
+    "@mewvis/plugin-dev": "workspace:*",
+    "@mewvis/plugin-sdk": "workspace:*",
+    "esbuild": "^0.28.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "@earendil-works/pi-coding-agent": "workspace:*",
+    "@earendil-works/pi-ai": "workspace:*"
+  },
+  "dependencies": {
+    "@mewvis/product-config": "workspace:*"
+  }
+}

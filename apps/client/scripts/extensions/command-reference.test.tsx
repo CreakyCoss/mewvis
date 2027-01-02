@@ -40,7 +40,7 @@ test("command references retain display names across draft restoration while dis
   assert.deepEqual(serializeChatEditorState(editor.getEditorState()), value);
   assert.equal(
     editor.getEditorState().read(() => $getRoot().getTextContent()),
-    "/暂停测试 设计一个方案",
+    "暂停测试 设计一个方案",
   );
   const html = renderToStaticMarkup(
     <UserBlocks blocks={value.blocks.map((block, i) => ({ ...block, id: String(i) }))} />,

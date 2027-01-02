@@ -19,7 +19,7 @@ const findSlashTrigger = (): SlashReferenceTrigger | null => {
 
   const end = selection.anchor.offset;
   const text = node.getTextContent().slice(0, end);
-  const match = /\/([^\s/@，。；,;]*)$/.exec(text);
+  const match = /\/([^\s/@，。；,;]*(?:[ \t]+[^\r\n/@，。；,;]{0,256})?)$/.exec(text);
   if (!match) return null;
   const previousToken = text.slice(0, match.index).match(/[^\s，。；,;]*$/)?.[0] ?? "";
   const previousCharacter = match.index > 0 ? text[match.index - 1] : "";

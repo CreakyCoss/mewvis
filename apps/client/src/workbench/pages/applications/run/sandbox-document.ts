@@ -1,11 +1,12 @@
 import { PRODUCT_NAMESPACE } from "@mewvis/product-config";
 import type { ApplicationUiApplication, ApplicationUiDocument } from "@/api/applications";
 import themeTokensCss from "design-system/tokens.css?raw";
-import { applicationViewIdentity, createApplicationViewHost } from "@mewvis/app-sdk/views/runtime";
+import { applicationViewIdentity, createApplicationViewHost } from "@mewvis/plugin-sdk/views/runtime";
+import { createApplicationServiceClient } from "@mewvis/plugin-sdk/browser";
 
 // Only the bundled design system sees the applied settings for both modes.
 export function isBundledDesignLab(app: ApplicationUiApplication) {
-  return app.id === "@mewvis/design-system-lab" && app.source === "bundled" && app.permissionStatus === "declared";
+  return app.id === "@mewvis/design-system-lab" && app.source === "bundled";
 }
 
 // Export only public design-system tokens to applications.
@@ -26,6 +27,7 @@ const BRIDGE_SOURCE = String.raw`
   let nextId = 1;
   let host = null;
   /* EMBEDDED_VIEWS */
+  /* SERVICE_PORT */
   const previewListeners = new Set();
   const chatListeners = new Set();
   const headerListeners = new Set();
@@ -55,6 +57,7 @@ const BRIDGE_SOURCE = String.raw`
   const api = Object.freeze({
     version: 1,
     ...(views ? { views } : {}),
+    ...(services ? { services } : {}),
     header: Object.freeze({
       set(header) {
         const id = String(nextId++);
@@ -191,7 +194,8 @@ const BRIDGE_SOURCE = String.raw`
   });
   addEventListener("error", (event) => send({ type: "application:error", message: event.message || "Application UI script failed" }));
   addEventListener("unhandledrejection", (event) => send({ type: "application:error", message: String(event.reason?.message || event.reason || "Unhandled rejection") }));
-  send({ type: "application:ready" });
+  if (servicePort) parent.postMessage({channel,type:"application:ready"},"*",[servicePort.port2]);
+  else send({ type: "application:ready" });
 })();`;
 
 const BASE_STYLE = `
@@ -209,7 +213,7 @@ const escapeStyle = (value: string) => value.replace(/<\/style/gi, "<\\/style");
 export const sandboxDocument = (
   document: ApplicationUiDocument,
   chat?: ApplicationUiDocument,
-  options: { embeddedViews?: boolean; fileResourceSource?: string } = {},
+  options: { embeddedViews?: boolean; fileResourceSource?: string; services?: boolean } = {},
 ) => `<!doctype html>
 <html>
   <head>
@@ -225,6 +229,13 @@ export const sandboxDocument = (
         options.embeddedViews
           ? `const views = (${createApplicationViewHost.toString()})({ getTheme: () => host, identity: ${JSON.stringify(applicationViewIdentity)} });`
           : "const views = null;",
+      ).replace(
+        "/* SERVICE_PORT */",
+        options.services
+          ? `const servicePort = new MessageChannel();
+             const services = (${createApplicationServiceClient.toString()})(servicePort.port1);
+             addEventListener("pagehide", () => servicePort.port1.postMessage({type:"close"}), {once:true});`
+          : "const servicePort = null, services = null;",
       ),
     )}</script>
     ${chat ? `<script>${escapeScript(chat.script)}</script>` : ""}

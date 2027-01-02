@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import {
   applicationDirectory,
-  Packages,
-} from "../../dist/modules/applications/packages.js";
+  PluginRegistry,
+} from "../../dist/modules/plugins/registry.js";
 
 test("local application projects can only use the host's bundled service", async (t) => {
   const root = await realpath(
@@ -16,7 +16,7 @@ test("local application projects can only use the host's bundled service", async
   const id = "@mewvis/application-projects";
   const bundled = join(root, "builtins");
   const installed = join(root, "data");
-  const packages = new Packages(installed, bundled);
+  const packages = new PluginRegistry(installed, bundled);
   const fixture = async (path, name) => {
     await mkdir(path, { recursive: true });
     await writeFile(
@@ -50,5 +50,9 @@ test("local application projects can only use the host's bundled service", async
     join(applicationDirectory(installed, regular), "package"),
     regular,
   );
-  assert.equal((await packages.get(regular)).source, "installed");
+  assert.equal((await packages.get(regular)).source, "bundled");
+  await assert.rejects(
+    packages.install(await fixture(join(root, "extra"), regular)),
+    { code: "CONFLICT" },
+  );
 });

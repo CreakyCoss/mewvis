@@ -1,0 +1,26 @@
+{
+  "name": "@mewvis/plugin-adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package": "./package.js"
+  },
+  "scripts": {
+    "test": "pnpm check && node --test test/*.test.mjs",
+    "check": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@mewvis/plugin-host": "workspace:*",
+    "@mewvis/plugin-sdk": "workspace:*",
+    "ajv": "^8.20.0",
+    "@mewvis/product-config": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "~5.8.3"
+  }
+}

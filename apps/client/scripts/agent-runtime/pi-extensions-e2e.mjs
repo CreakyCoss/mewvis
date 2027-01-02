@@ -1,8 +1,7 @@
 import { applicationFixture } from "./application-fixture.mjs";
-import { createApplicationDataClient } from "../../../../packages/app/sdk/data/index.js";
+import { createApplicationDataClient } from "../../../../packages/plugin/sdk/data/index.js";
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { dshBundleCompatibilityPlugin } from "@mewvis/app-dev/dsh";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -53,7 +52,7 @@ try {
     format: "esm",
     target: "node22",
     outfile: bundle,
-    plugins: [dshBundleCompatibilityPlugin],
+
     banner: {
       js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
     },
@@ -357,45 +356,14 @@ try {
     }
   }
   console.log("PASS native engine approval events and answers gate real main/subagent writes");
-  const settingsRoot = join(temp, "read-only-application-settings");
-  mkdirSync(join(settingsRoot, "mewvis-fixture-portable"), { recursive: true });
-  writeFileSync(join(settingsRoot, "settings.yaml"), "{}\n");
-  writeFileSync(join(settingsRoot, "mewvis-fixture-portable", "settings.yaml"), "prefix: saved\n");
-  const fixtureRoot = join(desktop, "../../packages/app/host/fixtures/dsh-portable-application");
-  const portableHost = await applicationFixture({ kind: "dsh", id: "@mewvis/fixture-dsh-portable-application", packageRoot: fixtureRoot, entry: join(fixtureRoot, "index.js"), patchPath: join(fixtureRoot, "cordis.patch.yml") }, { cwd: workspace, settingsPath: settingsRoot });
-  applicationHosts.push(portableHost);
   const applicationExecution = api.resolveExecutionPolicy("ask", workspace);
-  applicationExecution.sandbox.filesystem.denyWrite.push(settingsRoot);
-  const applicationTools = await api.createPiToolSet(
-    {
-      ...command,
-      resources: {
-        tools: { allowed: ["mewvis_dsh_echo"] },
-        applications: portableHost.resources,
-      },
-    },
-    { ...callbacks, ...portableHost.callbacks },
-    { policies: { safety: api.resolveSafetyPolicy("ask", workspace), execution: applicationExecution } },
-  );
-  try {
-    const tool = applicationTools.tools.find((tool) => tool.name === "mewvis_dsh_echo");
-    assert.ok(tool);
-    const result = await tool.execute("settings-read", { message: "loaded" });
-    assert.equal(result.details.value, "saved:loaded");
-    assert.equal(readFileSync(join(settingsRoot, "settings.yaml"), "utf8"), "{}\n");
-    assert.equal(existsSync(join(settingsRoot, "settings.yaml.lock")), false);
-    assert.equal(existsSync(join(settingsRoot, "settings.yaml.pre-namespace-migration.bak")), false);
-  } finally {
-    await applicationTools.dispose();
-  }
-  console.log("PASS sandboxed application settings initialize and read without legacy migration or writes");
   const scopedApplicationRoot = api.canonicalPath(join(temp, "scoped-application"));
   mkdirSync(scopedApplicationRoot);
   writeFileSync(join(scopedApplicationRoot, "package.json"), '{"type":"module"}');
   await build({
     stdin: {
       contents: `
-      import { defineApplication, defineTool } from ${JSON.stringify(resolve(desktop, "../../packages/app/sdk/index.js"))};
+      import { defineApplication, defineTool } from ${JSON.stringify(resolve(desktop, "../../packages/plugin/sdk/index.js"))};
       export default defineApplication({ name: 'scope-fixture', inject: ['tools', 'skills'], apply(ctx) {
         ctx.skills.register({ name: 'scope-fixture', description: 'In-memory skill', content: 'Use scope_echo to echo text.', source: 'bundled' });
         ctx.tools.register(defineTool({ name: 'scope_echo', risk: 'low', description: 'Echo without side effects',
@@ -457,7 +425,7 @@ try {
   console.log("PASS application startup, memory settings and declared skills with an empty Agent access grant");
   const storyWorkspace = join(temp, "story-workspace");
   const storyWorkspaceId = "11111111-1111-4111-8111-111111111111";
-  const storyPackageRoot = join(desktop, "../applications/dist/story");
+  const storyPackageRoot = join(desktop, "../plugins/dist/story");
   const storyManifest = JSON.parse(readFileSync(join(storyPackageRoot, "package.json"), "utf8"));
   mkdirSync(join(storyWorkspace, ".mewvis"), { recursive: true });
   writeFileSync(join(storyWorkspace, ".mewvis", "workspace.json"),

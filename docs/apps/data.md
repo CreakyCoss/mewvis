@@ -1,6 +1,6 @@
 # 应用数据与工作区 SDK
 
-`@mewvis/app-sdk/data` 为应用提供标准持久化接口：工作区新增与查询，以及通用业务数据的增删改查。桌面应用页面和原生 Node ApplicationHost 已接入，实际落库由宿主负责，应用无需知道后端使用 YAML 还是 SQLite。
+`@mewvis/plugin-sdk/data` 为应用提供标准持久化接口：工作区新增与查询，以及通用业务数据的增删改查。桌面应用页面和原生 Node ApplicationHost 已接入，实际落库由宿主负责，应用无需知道后端使用 YAML 还是 SQLite。
 
 ## 职责边界
 
@@ -24,12 +24,12 @@ SDK 管理持久化数据和工作区登记。应用自行选择当前工作区�
 }
 ```
 
-使用 `app.config.ts` 的应用在 `permissions` 中填写同样的名称。安装页面会分别展示「读写应用数据」和「创建和查询应用工作区」。
+使用 `plugin.config.ts` 的应用在 `permissions` 中填写同样的名称。安装页面会分别展示「读写应用数据」和「创建和查询应用工作区」。
 
 应用页面使用当前沙箱中宿主提供的连接：
 
 ```ts
-import { getApplicationDataClient } from "@mewvis/app-sdk/data";
+import { getApplicationDataClient } from "@mewvis/plugin-sdk/data";
 
 const { storage, workspaces } = getApplicationDataClient();
 const workspace = await workspaces.create({ name: "小说 A" });
@@ -49,9 +49,9 @@ const registered = await workspaces.list();
 
 原生 Node 应用在 `inject` 中声明 `storage`、`workspaces`，通过 `ctx.storage`、`ctx.workspaces` 使用相同接口。`MewvisApplicationContext` 的字段保持可选，以兼容未接入的自定义宿主。
 
-纯 JavaScript 客户端 `createApplicationDataClient(transport)` 不依赖 Node、DOM、Tauri 或数据库驱动。自定义宿主可提供自己的 transport。独立 Agent 运行环境及 DSH 兼容适配器没有自动接入本服务；无宿主连接时明确报告能力不可用，不回退到浏览器存储或内存，也不自动重试。
+纯 JavaScript 客户端 `createApplicationDataClient(transport)` 不依赖 Node、DOM、Tauri 或数据库驱动。自定义宿主可提供自己的 transport。独立 Agent 运行环境没有自动接入本服务；无宿主连接时明确报告能力不可用，不回退到浏览器存储或内存，也不自动重试。
 
-`@mewvis/app-dev` 的浏览器开发预览显式注入内存数据适配，按声明检查权限，支持业务键和虚拟工作区，整页刷新即清空。它不连接原生数据库，不打开真实目录选择器；持久化、共享确认和目录访问需在 Mewvis 中验证。[调试台](builtins/chat-playground.md)提供完整接入示例。
+`@mewvis/plugin-dev` 的浏览器开发预览显式注入内存数据适配，按声明检查权限，支持业务键和虚拟工作区，整页刷新即清空。它不连接原生数据库，不打开真实目录选择器；持久化、共享确认和目录访问需在 Mewvis 中验证。[调试台](builtins/chat-playground.md)提供完整接入示例。
 
 ## 通用业务数据
 
@@ -152,7 +152,6 @@ SDK 导出 `APPLICATION_DATA_PERMISSIONS` 映射。调用方身份由宿主连�
 ```text
 apps/
   registry.json                    # 宿主维护的启用状态
-  pnpm-store/                      # 安装器共享缓存
   @mewvis/chat-playground/
     settings.yaml                  # defineSettings 配置（按需创建）
     storage.sqlite                 # SDK 业务键与工作区登记
@@ -169,7 +168,7 @@ apps/
 
 内置应用代码随应用资源发布；外部安装包保存在对应 namespace 的 `package/` 中。升级或卸载只替换/移除安装包，保留配置和业务数据。用户选择的外部工作区保留原路径，其登记保存在所属应用的 `storage.sqlite` 中。应用业务文件放在这些工作区；配置和持久化记录由宿主管理，通过 SDK 访问。
 
-宿主在启动应用服务之前迁移旧的 `data/<十六进制应用 ID>/` 中的 SDK 数据库与默认工作区，以及 `packages/` 和共享配置。默认工作区移动时保留 ID、标识及文件，并同步更新各应用的共享登记；SDK 业务值保持不变，不改写应用自定义 JSON 中的任意路径。旧 namespace 配置优先于共享配置及其备份，写入新配置并核验数据库成功后才删除旧文件和空目录。迁移使用持久记录，可在失败后重试；目标冲突、文件损坏或无法确定旧设置所属应用时停止启动，保留数据供处理。现有应用按包 ID、历史 namespace 名及内置 RSS 的 `dsh-rss` 别名匹配。
+宿主直接按插件包名打开已有应用目录。升级插件保留包名、SDK 数据库和工作区 ID。宿主启动时不执行旧目录扫描或迁移。
 
 `settings.yaml` 按设置 namespace 保存用户覆盖和 `$version`，并包含宿主格式标记 `$mewvisApplicationSettings`。它不自动转换成 SDK 业务键。SQLite 中业务键和工作区登记属于不同表；宿主自动升级旧表结构。后端布局和表结构不是 SDK 承诺，应用只使用公开接口。
 
@@ -210,9 +209,9 @@ apps/
 在仓库根目录运行：
 
 ```sh
-pnpm --filter @mewvis/app-sdk test
-pnpm --filter @mewvis/app-dev exec tsc -p ../sdk/test/tsconfig.json
-pnpm --filter @mewvis/app-dev exec node --test test/data-sdk.test.mjs
+pnpm --filter @mewvis/plugin-sdk test
+pnpm --filter @mewvis/plugin-dev exec tsc -p ../sdk/test/tsconfig.json
+pnpm --filter @mewvis/plugin-dev exec node --test test/data-sdk.test.mjs
 pnpm --filter client test:app-host:data
 ```
 

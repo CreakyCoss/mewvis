@@ -38,7 +38,13 @@ async function setup(t, runtimeOverrides = {}) {
   const call = async (name, input, bare = false) => {
     const r = await raw(
       name,
-      bare ? (input ?? {}) : { input: { workspacePath: root, ...input } },
+      bare
+        ? (input ?? {})
+        : {
+            input: name.endsWith("_plugin")
+              ? input
+              : { workspacePath: root, ...input },
+          },
     );
     assert.equal(r.status, 200, JSON.stringify(r.value));
     return r.value;
@@ -53,7 +59,7 @@ test("every supported historical backend command has a Node command", async (t) 
       "utf8",
     ),
   );
-  assert.equal(names.length, 79);
+  assert.equal(names.length, 75);
   const response = await fetch(s.server.url + "/api/commands", {
     headers: { authorization: "Bearer " + token },
   });
@@ -74,7 +80,29 @@ test("every supported historical backend command has a Node command", async (t) 
       "stop_knowledge_service",
     ],
   );
+  for (const name of [
+    "list_plugins",
+    "inspect_plugin",
+    "install_plugin",
+    "configure_plugin",
+    "remove_plugin",
+    "get_application_runtime",
+  ])
+    assert.ok(commands.includes(name), name);
+  for (const name of [
+    "list_extensions",
+    "add_extension",
+    "configure_extension",
+    "remove_extension",
+  ])
+    assert.ok(!commands.includes(name), name);
   const retired = [
+    "list_applications",
+    "list_application_ui",
+    "inspect_application",
+    "install_application",
+    "set_application_enabled",
+    "remove_application",
     "get_ai_agent_settings",
     "save_ai_agent",
     "delete_ai_agent",
@@ -308,11 +336,11 @@ test("application data ownership, workspace confirmation, revocation and package
     'export default {name:"fixture",apply(){}};',
   );
   assert.equal(
-    (await s.call("inspect_application", { sourcePath: packagePath })).id,
+    (await s.call("inspect_plugin", { sourcePath: packagePath })).id,
     "@test/app",
   );
-  const installed = await s.call("install_application", {
-    sourcePath: packagePath,
+  const installed = await s.call("install_plugin", {
+    sourcePath: packagePath, review:(await s.call("inspect_plugin",{sourcePath:packagePath})).review,
   });
   assert.equal(installed.enabled, true);
   assert.ok(installed.permissions.includes("embedded-views"));
@@ -441,12 +469,12 @@ test("application data ownership, workspace confirmation, revocation and package
     ).ok,
     false,
   );
-  await s.call("set_application_enabled", { id: installed.id, enabled: false });
+  await s.call("configure_plugin", { id: installed.id, enabled: false });
   assert.equal(
     (await request("storage.getItem", { key: "state" })).error.code,
     "PERMISSION_DENIED",
   );
-  await s.call("set_application_enabled", { id: installed.id, enabled: true });
+  await s.call("configure_plugin", { id: installed.id, enabled: true });
   const other = await s.call(
     "connect_application_data",
     { applicationId: installed.id },
@@ -469,7 +497,7 @@ test("application data ownership, workspace confirmation, revocation and package
     ).value,
     { keep: true },
   );
-  await s.call("remove_application", { id: installed.id });
+  await s.call("remove_plugin", { id: installed.id });
   assert.ok(
     (
       await fs.stat(join(s.root, "data/apps/@test/app/storage.sqlite"))
@@ -491,10 +519,16 @@ test("real Node application host forwards SDK storage and tools, policies, UI an
   const config = runtimeConfig({
     dataDir: join(root, "data"),
     cliPath: cli,
-    bundledApplicationsPath: join(root, "none"),
+    bundledPluginsPath: join(root, "none"),
   });
   const supervisor = new AgentRuntimeSupervisor(config);
-  const apps = new Applications(config, supervisor);
+  const { PluginRegistry } =
+    await import("../../dist/modules/plugins/registry.js");
+  const apps = new Applications(
+    config,
+    supervisor,
+    new PluginRegistry(join(config.dataDir, "apps"), config.bundledPluginsPath),
+  );
   t.after(async () => {
     await apps.close();
     await supervisor.close();
@@ -523,8 +557,8 @@ test("real Node application host forwards SDK storage and tools, policies, UI an
     join(source, "index.js"),
     `export default {name:'fixture',inject:['tools','storage'],apply(ctx){ctx.tools.register({name:'fixture_tool',description:'fixture',parameters:{type:'object',properties:{}},output:{schema:{type:'object'},render:()=>[]},async execute(){await ctx.storage.setItem('hello',{value:'world'});return await ctx.storage.getItem('hello');}});}};`,
   );
-  await apps.packages.install(source);
-  const catalog = await apps.host.invoke("catalog");
+  await apps.packages.install(source,true,(await apps.packages.inspect(source)).review);
+  const catalog = await apps.host.invoke("catalog",{applicationId:"fixture"});
   assert.equal(catalog.applications.length, 1);
   assert.equal(catalog.applications[0].error, null, JSON.stringify(catalog));
   assert.equal(
@@ -536,18 +570,6 @@ test("real Node application host forwards SDK storage and tools, policies, UI an
       })
     ).value.value,
     "world",
-  );
-  const policy = { allowedToolNames: ["fixture_tool"] };
-  assert.deepEqual(
-    await apps.host.invoke("toolPolicy.set", {
-      applicationId: "fixture",
-      policy,
-    }),
-    policy,
-  );
-  assert.deepEqual(
-    await apps.host.invoke("toolPolicy.get", { applicationId: "fixture" }),
-    policy,
   );
   assert.ok(await apps.host.invoke("uiDocument", { applicationId: "fixture" }));
   await apps.host.stop();
@@ -728,7 +750,10 @@ test("application Agent binding injects only its owner permissions and disable c
   await fs.copyFile(fixture, join(runtime, "cli.mjs"));
   await fs.mkdir(join(runtime, "app-host"));
   await fs.copyFile(
-    new URL("../../../../packages/app/host/dist/service.mjs", import.meta.url),
+    new URL(
+      "../../../../packages/plugin/runtime/dist/service.mjs",
+      import.meta.url,
+    ),
     join(runtime, "app-host/service.mjs"),
   );
   const s = await setup(t, { cliPath: join(runtime, "cli.mjs") });
@@ -752,7 +777,7 @@ test("application Agent binding injects only its owner permissions and disable c
     join(source, "index.js"),
     'export default {name:"owner",apply(){}}',
   );
-  await s.call("install_application", { sourcePath: source });
+  await s.call("install_plugin", { sourcePath: source,review:(await s.call("inspect_plugin",{sourcePath:source})).review });
   await s.call("run_agent_runtime_agent", {
     taskId: "owned-task",
     applicationId: "owner",
@@ -767,7 +792,7 @@ test("application Agent binding injects only its owner permissions and disable c
   )
     await new Promise((r) => setTimeout(r, 10));
   assert.equal(s.server.supervisor.snapshot("owned-task").taskState, "running");
-  await s.call("set_application_enabled", { id: "owner", enabled: false });
+  await s.call("configure_plugin", { id: "owner", enabled: false });
   for (
     let n = 0;
     n < 100 &&

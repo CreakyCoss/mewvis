@@ -1,6 +1,6 @@
 # 影视工坊
 
-影视工坊位于 `apps/applications/builtins/film-workshop`，应用 ID 为 `@mewvis/film-workshop`。默认启用，在故事工坊之后显示。它通过应用 SDK 提供影视项目的创作、媒体生成与成片导出功能。
+影视工坊位于 `apps/plugins/builtins/film-workshop`，应用 ID 为 `@mewvis/film-workshop`。默认启用，在故事工坊之后显示。它通过应用 SDK 提供影视项目的创作、媒体生成与成片导出功能。
 
 ## 创作流程
 
@@ -33,7 +33,7 @@
 
 ## 持久化与边界
 
-创建项目时选择工作目录，通过 `@mewvis/app-sdk/data` 注册应用工作区，在所选目录中创建 `film-projects/<projectId>/`：
+创建项目时选择工作目录，通过 `@mewvis/plugin-sdk/data` 注册应用工作区，在所选目录中创建 `film-projects/<projectId>/`：
 
 - `project.json`：剧本、素材引用、镜头和生成记录。
 - `media/`：分块导入的本地素材。
@@ -97,7 +97,7 @@
 - 已采用的变更 ID 与项目内容一起保存，重复点击或重新打开不会重复添加。保存失败保留当前草稿，预览中可以重试保存。
 - 完整建议与发送前快照保存在应用数据目录 `film-assistant/proposals/`、`film-assistant/contexts/`，业务存储只记录建议索引，聊天工具结果只返回短引用，避免 2000 字符的工具诊断截断。每个会话只保留当前轮的上下文文件，建议按项目、分集、会话隔离。
 
-应用宿主入口为 `main/host/index.ts`，使用 SDK 注入的 storage/files 服务。
+应用宿主入口为 `plugin/index.ts`，使用 SDK 注入的 storage/files 服务。
 
 ## 代码归属
 
@@ -116,7 +116,7 @@
 | `main/media.ts`、`main/useGeneration.ts`、`main/components/MediaPanel.tsx` | 素材导入、宿主预览、镜头媒体生成与回填     |
 | `main/ReferencePanel.tsx`、`main/studio.css`                               | 只读创作参考与三栏响应式布局               |
 | `main/assistant/`                                                          | 结构化建议协议、持久化、按项预览和冲突检查 |
-| `main/host/`                                                               | 应用工具与技能                             |
+| `main/server/`                                                               | 应用工具与技能                             |
 | `main/delivery/`                                                           | 合成快照、宿主任务恢复、预览与导出记录     |
 
 剧本预览、状态标记组件与流程元数据从 AID Studio 抽取适配。具体来源与修改见应用内 `THIRD_PARTY_NOTICES.md`。完整版权、MIT 许可与上游 NOTICE 保存于 `LICENSE` 并随应用打包。
@@ -136,7 +136,7 @@ pnpm --filter @mewvis/film-workshop test
 
 `test:browser` 使用本地构建产物、生产沙箱文档、SDK 桥与隔离的测试存储验证编辑和重新加载，不接触用户应用数据或真实供应商。需要已安装的 Playwright，可用 `MEWVIS_PLAYWRIGHT_MODULE` 指定模块路径，用 `CHROME_PATH` 指定浏览器。验收图默认写入 `/tmp/mewvis-film-workshop-qa`。
 
-构建后可执行 `node apps/applications/builtins/film-workshop/test/browser-smoke.mjs --preview`，在 `http://127.0.0.1:5188/` 打开使用三部示例作品的生产沙箱预览。该模式使用隔离的内存数据、虚拟文件和模拟聊天；分镜生图返回应用内示例图片，可通过 `MEWVIS_FILM_QA_VIDEO` 和 `MEWVIS_FILM_QA_AUDIO` 指定本地视频与音频样本以模拟生成，结构化创作建议使用固定样例，不调用真实模型。支持工作目录、媒体回填与预览检查，不需要 Playwright，重启后重置。可用 `MEWVIS_FILM_PREVIEW_PORT` 调整端口。
+构建后可执行 `node apps/plugins/builtins/film-workshop/test/browser-smoke.mjs --preview`，在 `http://127.0.0.1:5188/` 打开使用三部示例作品的生产沙箱预览。该模式使用隔离的内存数据、虚拟文件和模拟聊天；分镜生图返回应用内示例图片，可通过 `MEWVIS_FILM_QA_VIDEO` 和 `MEWVIS_FILM_QA_AUDIO` 指定本地视频与音频样本以模拟生成，结构化创作建议使用固定样例，不调用真实模型。支持工作目录、媒体回填与预览检查，不需要 Playwright，重启后重置。可用 `MEWVIS_FILM_PREVIEW_PORT` 调整端口。
 
 加上 `--media` 可启动真实合成夹具：使用隔离的示例图片、视频和音频，媒体 SDK 经相同页面桥接调用真实 Server 媒体服务及 FFmpeg，生成的 MP4 回到文件预览。需要先构建 Server 并安装 FFmpeg/FFprobe；去掉 `--preview` 则运行自动化的预览、导出和历史恢复检查。该夹具只使用临时目录，不访问用户工作目录或模型供应商。预览模式再加 `--progress` 会增加包含待补画面、待配音及空白分集的三集样例，便于检查首页聚合与分集跳转。
 

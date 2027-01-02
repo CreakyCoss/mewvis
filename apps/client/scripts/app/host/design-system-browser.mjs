@@ -8,7 +8,7 @@ import { sandboxDocument } from "./sandbox-fixture.mjs";
 
 const playwright = await import(process.env.MEWVIS_PLAYWRIGHT_MODULE ?? "playwright");
 const browsers = (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split(",");
-const root = new URL("../../../../applications/builtins/design-system-lab/dist/dsh/", import.meta.url);
+const root = new URL("../../../../plugins/builtins/design-system-lab/dist/mewvis/", import.meta.url);
 // A settings form can use the picker without a Chat permission or the shared runtime.
 const picker = await build({
   stdin: {
@@ -27,7 +27,7 @@ assert.ok(modules.some((name) => name.endsWith("ai-elements/model-selector.tsx")
 for (const name of modules) {
   assert.doesNotMatch(
     name,
-    /packages\/app\/sdk\/|@mewvis\/app-sdk|chat-contracts|client\/src\/chat\/|\/lexical\/|@lexical\/|ai-elements\/(chat|prompt-input)\.tsx/,
+    /packages\/plugin\/sdk\/|@mewvis\/plugin-sdk|chat-contracts|client\/src\/chat\/|\/lexical\/|@lexical\/|ai-elements\/(chat|prompt-input)\.tsx/,
   );
 }
 // Standalone development uses Vite's CSS importer. The real sandbox injects

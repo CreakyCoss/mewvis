@@ -8,14 +8,19 @@ import {
   type KeyboardEvent,
   type RefObject,
 } from "react";
-import { PlusIcon, SearchIcon } from "lucide-react";
-import type { ChatResources } from "@mewvis/chat-contracts";
+import { ArrowLeftIcon, PlusIcon, SearchIcon } from "lucide-react";
+import type { ChatResources, SearchPluginReferences } from "@mewvis/chat-contracts";
 import { InputGroupButton } from "design-system/components/ui/input-group";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "design-system/components/ui/popover";
 import type { ChatInputSkillOption } from "@/chat/react/types";
 import { ReferenceOptionsList } from "../editor/reference/menu";
 import type { SlashReferenceTrigger } from "../editor/reference/skill";
-import { getReferenceEntries, referenceGroupLabel, type ReferenceEntry } from "../editor/reference/skill/options";
+import {
+  getReferenceEntries,
+  referenceGroupLabel,
+  type PluginEntry,
+  type ReferenceEntry,
+} from "../editor/reference/skill/options";
 import { ReferenceEntryContent } from "../editor/reference/skill/row";
 
 type ReferenceInsertMenuProps = {
@@ -24,6 +29,8 @@ type ReferenceInsertMenuProps = {
   skillGroups?: ChatResources["skillGroups"];
   commands?: ChatResources["commands"];
   agents?: ChatResources["agents"];
+  references?: ChatResources["references"];
+  searchReferences?: SearchPluginReferences;
   disabled: boolean;
   slashTrigger: SlashReferenceTrigger | null;
   canInsertCommandAtSelection: () => boolean;
@@ -42,6 +49,8 @@ export const ReferenceInsertMenu = forwardRef<ReferenceInsertMenuHandle, Referen
       skillGroups = [],
       commands = [],
       agents = [],
+      references = [],
+      searchReferences,
       disabled,
       slashTrigger,
       canInsertCommandAtSelection,
@@ -62,19 +71,91 @@ export const ReferenceInsertMenu = forwardRef<ReferenceInsertMenuHandle, Referen
     const slashSignature = slashTrigger
       ? `${slashTrigger.nodeKey}:${slashTrigger.start}:${slashTrigger.end}:${slashTrigger.query}:${slashTrigger.atStart}`
       : null;
-    const slashOpen = Boolean(slashSignature && slashSignature !== dismissedSlash);
+    const [stack, setStack] = useState<{ entry: PluginEntry; prefix: string }[]>([]);
+    const roots = useMemo(
+      () =>
+        getReferenceEntries([], [], [], false, "", [], references).filter(
+          (entry): entry is PluginEntry => entry.kind === "plugin" && entry.option.levels.length > 0,
+        ),
+      [references],
+    );
+    const typed = slashTrigger?.query.match(/^(\S+)\s+(.*)$/);
+    const matching = typed
+      ? roots.filter((entry) => entry.name.toLocaleLowerCase() === typed[1].toLocaleLowerCase())
+      : [];
+    const direct = matching.length === 1 ? matching[0] : undefined;
+    const slashOpen = Boolean(
+      slashSignature &&
+      slashSignature !== dismissedSlash &&
+      (!/\s/.test(slashTrigger?.query ?? "") || direct || stack.length),
+    );
     const mode = slashOpen ? "slash" : plusOpen ? "plus" : null;
     const open = mode !== null;
-    const query = mode === "slash" ? (slashTrigger?.query ?? "") : plusQuery;
+    const rawQuery = mode === "slash" ? (slashTrigger?.query ?? "") : plusQuery;
+    const manual = stack.at(-1);
+    const parent = manual?.entry ?? (mode === "slash" ? direct : undefined);
+    const query = manual ? rawQuery.slice(manual.prefix.length).trimStart() : parent ? (typed?.[2] ?? "") : rawQuery;
+    const [choices, setChoices] = useState<{ key: string; items: PluginEntry[]; error?: string }>();
+    const requestKey = parent && open ? JSON.stringify([parent.target, query]) : "";
+    useEffect(() => {
+      if (!open || (manual && !rawQuery.startsWith(manual.prefix))) setStack((old) => (old.length ? [] : old));
+    }, [open, rawQuery, manual]);
+    useEffect(() => {
+      if (!requestKey || !parent || !searchReferences) {
+        setChoices(undefined);
+        return;
+      }
+      let active = true;
+      const timer = setTimeout(
+        () => {
+          void searchReferences(parent.target, query).then(
+            (rows) => {
+              if (!active) return;
+              setChoices({
+                key: requestKey,
+                items: rows.map((row) => ({
+                  ...parent,
+                  key: parent.key + ":" + encodeURIComponent(row.id),
+                  name: row.label,
+                  group: parent.option.levels[parent.path.length],
+                  description: [parent.option.label, ...parent.path].join(" / "),
+                  path: [...parent.path, row.label],
+                  target: { ...parent.target, resourceIds: [...parent.target.resourceIds, row.id] },
+                })),
+              });
+            },
+            () => {
+              if (active) setChoices({ key: requestKey, items: [], error: "无法读取资源，请返回重试" });
+            },
+          );
+        },
+        query ? 130 : 0,
+      );
+      return () => {
+        active = false;
+        clearTimeout(timer);
+      };
+    }, [requestKey, searchReferences, parent, query]);
+    const goBack = () => {
+      if (manual) setStack((old) => old.slice(0, -1));
+      else setDismissedSlash(slashSignature);
+      setSelectedIndex(0);
+    };
     const includeCommands = mode === "slash" ? Boolean(slashTrigger?.atStart) : plusIncludesCommands;
+    const types = ["智能体", "技能", ...(references.length ? ["插件引用"] : []), ...(includeCommands ? ["命令"] : [])];
+    const label = `${types.slice(0, -1).join("、")}与${types.at(-1)}`;
+    const triggerLabel = references.length ? "引用智能体、技能、插件资源或命令" : "引用智能体、技能或命令";
     const virtualAnchorRef = useRef({
       getBoundingClientRect: () => anchorRef.current?.getBoundingClientRect() ?? new DOMRect(),
     });
-    const entries = useMemo(
-      () => getReferenceEntries(skills, skillGroups, commands, includeCommands, query, agents),
-      [skills, skillGroups, commands, includeCommands, query, agents],
+    const mainEntries = useMemo(
+      () => getReferenceEntries(skills, skillGroups, commands, includeCommands, query, agents, references),
+      [skills, skillGroups, commands, includeCommands, query, agents, references],
     );
 
+    const ready = choices?.key === requestKey;
+    const entries = parent ? (ready ? choices.items : []) : mainEntries;
+    const emptyText = parent ? (!ready ? "正在读取…" : choices.error || "没有匹配的资源") : `没有匹配的${label}`;
     useEffect(() => {
       if (!slashTrigger) setDismissedSlash(null);
     }, [slashTrigger]);
@@ -93,6 +174,16 @@ export const ReferenceInsertMenu = forwardRef<ReferenceInsertMenuHandle, Referen
     }, [open, selectedIndex]);
 
     const selectEntry = (entry: ReferenceEntry) => {
+      if (entry.kind === "plugin") {
+        if (entry.path.length < entry.option.levels.length) {
+          const choice = entry;
+          setStack((old) => [...old, { entry: choice, prefix: mode === "slash" ? rawQuery : "" }]);
+          if (mode === "plus") setPlusQuery("");
+          setSelectedIndex(0);
+          return;
+        }
+        entry = { ...entry, name: [entry.option.label, ...entry.path].join(" / ") };
+      }
       selectedRef.current = true;
       if (mode === "slash" && slashTrigger) {
         closingSlashRef.current = true;
@@ -105,7 +196,12 @@ export const ReferenceInsertMenu = forwardRef<ReferenceInsertMenuHandle, Referen
     };
 
     const handleListKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "ArrowDown") {
+      if (event.nativeEvent.isComposing) return;
+      if (parent && (event.key === "Escape" || (event.key === "Backspace" && !query && manual))) {
+        event.preventDefault();
+        event.stopPropagation();
+        goBack();
+      } else if (event.key === "ArrowDown") {
         event.preventDefault();
         event.stopPropagation();
         setSelectedIndex((index) => Math.min(index + 1, Math.max(entries.length - 1, 0)));
@@ -156,8 +252,8 @@ export const ReferenceInsertMenu = forwardRef<ReferenceInsertMenuHandle, Referen
           <InputGroupButton
             type="button"
             size="icon-sm"
-            aria-label="引用智能体、技能或命令"
-            title="引用智能体、技能或命令"
+            aria-label={triggerLabel}
+            title={triggerLabel}
             disabled={disabled || slashOpen}
             className="size-9 shrink-0 cursor-pointer rounded-lg"
             onPointerDown={() => {
@@ -177,7 +273,7 @@ export const ReferenceInsertMenu = forwardRef<ReferenceInsertMenuHandle, Referen
           align="start"
           sideOffset={8}
           collisionPadding={16}
-          aria-label={includeCommands ? "智能体、技能与命令" : "智能体与技能"}
+          aria-label={label}
           className="max-h-[min(22rem,var(--radix-popover-content-available-height))] w-[min(30rem,calc(100vw-2rem))] gap-0 overflow-hidden p-0"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
@@ -202,22 +298,31 @@ export const ReferenceInsertMenu = forwardRef<ReferenceInsertMenuHandle, Referen
                 setSelectedIndex(0);
               }}
               onKeyDown={handleListKeyDown}
-              aria-label={includeCommands ? "搜索智能体、技能与命令" : "搜索智能体与技能"}
-              placeholder={
-                mode === "slash" ? "继续输入以搜索" : includeCommands ? "搜索智能体、技能与命令" : "搜索智能体与技能"
-              }
+              aria-label={`搜索${label}`}
+              placeholder={mode === "slash" ? "继续输入以搜索" : `搜索${label}`}
               className="h-6 min-w-0 flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
             />
           </div>
+          {parent && (
+            <button
+              type="button"
+              className="flex w-full items-center gap-1.5 px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={goBack}
+            >
+              <ArrowLeftIcon className="size-3.5" />
+              <span className="truncate">{[parent.option.label, ...parent.path].join(" / ")}</span>
+            </button>
+          )}
           <div
             ref={listRef}
             role="listbox"
-            aria-label={includeCommands ? "智能体、技能与命令" : "智能体与技能"}
+            aria-label={label}
             className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
           >
             <ReferenceOptionsList
               options={entries}
-              emptyText={includeCommands ? "没有匹配的智能体、已启用命令或技能" : "没有匹配的智能体或已启用技能"}
+              emptyText={emptyText}
               selectedIndex={selectedIndex}
               selectOption={selectEntry}
               setHighlightedIndex={setSelectedIndex}

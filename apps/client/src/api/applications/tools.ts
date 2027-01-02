@@ -1,17 +1,9 @@
-import { invoke } from "@/transport";
-import type { ApplicationTool } from "@mewvis/app-sdk/tools";
+import type { ApplicationTool } from "@mewvis/plugin-sdk/tools";
 import { listAgentRuntimeTools } from "@/api/agent-runtime";
-import { listApplicationUi } from "@/api/applications";
-
-export type ApplicationToolPolicy = { allowedToolNames: string[] };
+import { getApplicationRuntime } from "@/api/applications";
 
 export async function listApplicationTools(applicationId: string): Promise<ApplicationTool[]> {
-  const [runtime, catalog, policy] = await Promise.all([
-    listAgentRuntimeTools(),
-    listApplicationUi(),
-    invoke<ApplicationToolPolicy | null>("get_application_tool_policy", { applicationId }),
-  ]);
-  const application = catalog.applications.find((item) => item.id === applicationId);
+  const [runtime, application] = await Promise.all([listAgentRuntimeTools(), getApplicationRuntime(applicationId)]);
   if (!application || application.error) throw new Error("应用工具加载失败，请重新启用应用后重试");
   const all = [
     ...runtime.tools.map((tool) => ({
@@ -29,13 +21,5 @@ export async function listApplicationTools(applicationId: string): Promise<Appli
     })),
   ];
   if (new Set(all.map((tool) => tool.name)).size !== all.length) throw new Error("应用工具不能与宿主工具重名");
-  return all.map((tool) => ({ ...tool, enabled: policy === null || policy.allowedToolNames.includes(tool.name) }));
-}
-
-/** Only the trusted management UI calls this; it is never exposed on the application bridge. */
-export async function saveApplicationToolPolicy(applicationId: string, allowedToolNames: string[]): Promise<void> {
-  await invoke("set_application_tool_policy", {
-    applicationId,
-    policy: { allowedToolNames: [...new Set(allowedToolNames)] },
-  });
+  return all.map((tool) => ({ ...tool, enabled: true }));
 }

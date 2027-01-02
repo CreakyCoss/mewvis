@@ -5,12 +5,12 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { ApplicationHost } from "../../dist/modules/applications/host.js";
+import { PluginProcess } from "../../dist/modules/plugins/process.js";
 import { runtimeConfig } from "../../dist/config/runtime.js";
 import { ApplicationFiles } from "../../dist/modules/files/application-files.js";
 import { ApplicationMedia } from "../../dist/modules/media/service.js";
 import { EventHub } from "../../dist/infrastructure/events/event-hub.js";
-import { createApplicationMediaClient } from "../../../../packages/app/sdk/media/index.js";
+import { createApplicationMediaClient } from "../../../../packages/plugin/sdk/media/index.js";
 
 const ffmpeg = process.env.MEWVIS_FFMPEG_PATH || "ffmpeg";
 const sleep = (ms = 25) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -456,7 +456,7 @@ test("native application tools compose through ctx.media and the production reve
   await fs.copyFile(
     fileURLToPath(
       new URL(
-        "../../../../packages/app/host/dist/service.mjs",
+        "../../../../packages/plugin/runtime/dist/service.mjs",
         import.meta.url,
       ),
     ),
@@ -474,8 +474,10 @@ test("native application tools compose through ctx.media and the production reve
       },
     }),
   );
-  const sdk = new URL("../../../../packages/app/sdk/index.js", import.meta.url)
-    .href;
+  const sdk = new URL(
+    "../../../../packages/plugin/sdk/index.js",
+    import.meta.url,
+  ).href;
   await fs.writeFile(
     entry,
     `import {defineApplication,defineTool} from ${JSON.stringify(sdk)};
@@ -490,23 +492,22 @@ export default defineApplication({inject:["media","tools"],apply(ctx){ctx.tools.
     cliPath: join(runtime, "cli.js"),
   });
   const packages = {
+    instances: new Map(),
     path: join(q.root, "packages"),
     list: async () => [
       {
         id: "a",
         name: "a",
         version: "1.0.0",
-        runtimeKind: "mewvis",
-        source: "builtin",
+        source: "bundled",
         enabled: true,
         path: pkg,
         entry,
-        permissionStatus: "declared",
         permissions: ["workspace-files"],
       },
     ],
   };
-  const host = new ApplicationHost(
+  const host = new PluginProcess(
     config,
     packages,
     {},

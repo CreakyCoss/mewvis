@@ -1,13 +1,12 @@
-import { APP_DISPLAY_NAME, PRODUCT_NAMESPACE } from "@mewvis/product-config";
 import { AlertCircle, Loader2 } from "lucide-react";
-import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { NavLink, useParams } from "react-router";
-import type { ApplicationUiApplication } from "@/api/applications";
+import { getApplicationRuntime, type ApplicationUiApplication } from "@/api/applications";
 import { Alert, AlertDescription, AlertTitle } from "design-system/components/ui/alert";
 import { Button } from "design-system/components/ui/button";
 import { cn } from "design-system/lib/utils";
 import { useWorkspaceFullscreen } from "@/workbench/shell/layout/workspace";
-import { useApplicationCatalogStore } from "../catalog-store";
+import { usePluginCatalog } from "@/workbench/plugin-catalog";
 import { ApplicationFrame } from "./application-frame";
 import { ApplicationToolWorkbench } from "./tool-workbench";
 
@@ -79,17 +78,6 @@ const ApplicationDetail = ({
                       <AlertDescription className="break-words">{application.uiError}</AlertDescription>
                     </Alert>
                   ) : null}
-                  {application.compatibility.some((item) => item.adapter === "dsh" && "clientPlatform" in item) &&
-                  !application.ui ? (
-                    <Alert role="status">
-                      <AlertCircle />
-                      <AlertTitle>检测到 DeepSeek Web Client</AlertTitle>
-                      <AlertDescription>
-                        该界面依赖 DeepSeek 自己的 Client Runtime；{APP_DISPLAY_NAME}{" "}
-                        当前使用通用工具页面。应用可以同时声明 {PRODUCT_NAMESPACE}.ui 以提供可移植界面。
-                      </AlertDescription>
-                    </Alert>
-                  ) : null}
                   {!application.uiError && application.ui?.kind === "sandbox" ? (
                     <ApplicationFrame key={application.id} application={application} />
                   ) : (
@@ -118,36 +106,61 @@ const ApplicationDetail = ({
   );
 };
 
-const InstalledApplication = () => {
-  const { applicationId } = useParams();
-  const catalog = useApplicationCatalogStore((state) => state.catalog);
-  const isLoading = useApplicationCatalogStore((state) => state.isLoading);
-  const error = useApplicationCatalogStore((state) => state.error);
-  const refresh = useApplicationCatalogStore((state) => state.refresh);
-  const hasRequestedCatalog = useRef(false);
-  const selected = useMemo(
-    () => catalog.applications.find((application) => application.id === applicationId),
-    [catalog.applications, applicationId],
-  );
-
+const InstalledApplication = ({ applicationId }: { applicationId?: string }) => {
+  const { items, isLoading, loaded, error, refresh } = usePluginCatalog();
+  const plugin = items.find((item) => item.id === applicationId && item.enabled && item.hasPage);
+  const [runtime, setRuntime] = useState<ApplicationUiApplication>();
+  const [failure, setFailure] = useState("");
   useEffect(() => {
-    if (!hasRequestedCatalog.current && catalog.applications.length === 0 && !isLoading) {
-      hasRequestedCatalog.current = true;
-      void refresh();
+    let active = true;
+    setFailure("");
+    if (!plugin) {
+      setRuntime(undefined);
+      return;
     }
-  }, [catalog.applications.length, isLoading, refresh]);
+    getApplicationRuntime(plugin.id).then(
+      (value) => {
+        if (active) setRuntime(value);
+      },
+      (reason) => {
+        if (active) {
+          setRuntime(undefined);
+          setFailure(String(reason));
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [plugin]);
 
   useEffect(() => {
     document.querySelector<HTMLElement>("#application-main")?.focus({ preventScroll: true });
   }, [applicationId]);
 
-  return <ApplicationDetail application={selected} isLoading={isLoading} error={error} refresh={refresh} />;
+  return (
+    <ApplicationDetail
+      application={plugin ? runtime : undefined}
+      isLoading={isLoading || (!loaded && !error) || Boolean(plugin && !runtime && !failure)}
+      error={error || failure}
+      refresh={refresh}
+    />
+  );
 };
 
 const ProjectRun = lazy(() => import("./project"));
 export const ApplicationRunPage = () => {
   const { applicationId } = useParams();
-  if (!applicationId?.startsWith("project:")) return <InstalledApplication />;
+  const { items, loaded, error } = usePluginCatalog();
+  if (!applicationId?.startsWith("project:"))
+    return <InstalledApplication applicationId={applicationId} key={applicationId} />;
+  if (!loaded && !error) return <LoadingState />;
+  const published = items.find((item) => item.workspaceId === applicationId.slice("project:".length));
+  if (published) {
+    if (!published.hasPage)
+      return <div className="m-8 text-sm text-muted-foreground">此插件提供后台服务，可在插件管理中查看。</div>;
+    return <InstalledApplication applicationId={published.id} key={published.id} />;
+  }
   return (
     <Suspense fallback={<LoadingState />}>
       <ProjectRun key={applicationId} id={applicationId.slice("project:".length)} />

@@ -1,0 +1,68 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://mewvis.local/protocol/agent-runtime/v1/service-host.schema.json",
+  "title": "ServiceHostMessage",
+  "description": "Reverse JSON-RPC on the existing stdio channel. The trusted host executes only the current task’s authorized read tools.",
+  "oneOf": [
+    { "$ref": "#/definitions/ServiceToolHostRequest" },
+    { "$ref": "#/definitions/ServiceToolHostResponse" }
+  ],
+  "definitions": {
+    "ServiceToolHostCall": {
+      "type": "object",
+      "required": [
+        "taskId",
+        "callId",
+        "toolName",
+        "arguments"
+      ],
+      "properties": {
+        "taskId": { "type": "string", "minLength": 1 },
+        "callId": { "type": "string", "minLength": 1 },
+        "toolName": { "type": "string", "minLength": 1 },
+        "arguments": { "type": "object" }
+      },
+      "additionalProperties": false
+    },
+    "ServiceToolHostResult": {
+      "type": "object",
+      "required": ["value"],
+      "properties": { "value": { "type": "object" } },
+      "additionalProperties": false
+    },
+    "ServiceToolHostRequest": {
+      "type": "object",
+      "required": ["jsonrpc", "id", "method", "params"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "type": "string", "pattern": "^service-tool:" },
+        "method": { "const": "service/tool.execute" },
+        "params": { "$ref": "#/definitions/ServiceToolHostCall" }
+      },
+      "additionalProperties": false
+    },
+    "ServiceToolHostResponse": {
+      "type": "object",
+      "required": ["jsonrpc", "id"],
+      "properties": {
+        "jsonrpc": { "const": "2.0" },
+        "id": { "type": "string", "pattern": "^service-tool:" },
+        "result": { "$ref": "#/definitions/ServiceToolHostResult" },
+        "error": {
+          "type": "object",
+          "required": ["code", "message"],
+          "properties": {
+            "code": { "type": "integer" },
+            "message": { "type": "string" }
+          },
+          "additionalProperties": false
+        }
+      },
+      "oneOf": [
+        { "properties": { "result": {} }, "required": ["result"] },
+        { "properties": { "error": {} }, "required": ["error"] }
+      ],
+      "additionalProperties": false
+    }
+  }
+}

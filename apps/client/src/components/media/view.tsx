@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2Icon, VideoIcon } from "lucide-react";
-import { writeClipboardText } from "@mewvis/app-sdk/browser";
+import { writeClipboardText } from "@mewvis/plugin-sdk/browser";
 import { HoverCard, HoverCardArrow, HoverCardContent, HoverCardTrigger } from "design-system/components/ui/hover-card";
 import { Button } from "design-system/components/ui/button";
 import { cn } from "design-system/lib/utils";

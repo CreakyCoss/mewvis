@@ -29,8 +29,8 @@ import {
 } from "../../src/workbench/pages/settings/llm/options";
 import { buildRuntimeModelInputs, buildRuntimeModelOptions } from "../../src/agent-client/runtime-model";
 import { createApplicationChatHost } from "../../src/chat/desktop/application";
-import { createApplicationChatClient, type ApplicationChatEvent } from "@mewvis/app-sdk/chat";
-import { createApplicationToolClient } from "@mewvis/app-sdk/tools";
+import { createApplicationChatClient, type ApplicationChatEvent } from "@mewvis/plugin-sdk/chat";
+import { createApplicationToolClient } from "@mewvis/plugin-sdk/tools";
 import { createAgentDraft } from "../../src/workbench/pages/agents/draft";
 import { createModelPurpose } from "@mewvis/chat-contracts/model-configuration";
 import type { AgentTemplate } from "../../src/workbench/pages/agents/types";
@@ -819,7 +819,7 @@ test("builtin origins survive saves and history never replaces a different or mi
   const session = await service.openSession(input);
   const sent = await session.send({ text: "builtin history" });
   assert.equal(Object.hasOwn(fake.runs.at(-1), "applicationId"), false);
-  assert.equal(fake.runs.at(-1).resources.applications, undefined);
+  assert.equal(fake.runs.at(-1).resources.references, undefined);
   completeTask(sent.taskId!);
   await session.flush();
   assert.deepEqual(fake.record.origin, { kind: "builtin", sceneId: "chat" });
@@ -1182,6 +1182,52 @@ test(
     }
   },
 );
+
+test("only explicit application references in workspace chats send application IDs to the host", async () => {
+  fake.record = null;
+  const owner = createDesktopChatService();
+  try {
+    const session = await owner.openSession(historyInput("app-refs"));
+    assert.deepEqual(
+      session.getSnapshot().resources.references?.map((app) => app.pluginId),
+      ["@test/reader"],
+    );
+    assert.equal(session.getSnapshot().resources.references?.[0].description, "Search");
+    const reference = {
+      type: "plugin-reference" as const,
+      target: { pluginId: "@test/reader", referenceId: "search", resourceIds: [] },
+      name: "Reader",
+    };
+    const result = await session.send({
+      text: "/Reader /Reader show recent articles",
+      blocks: [reference, reference, { type: "text", content: " show recent articles" }],
+    });
+    assert.equal(result.status, "dispatched");
+    const run = fake.runs.at(-1);
+    assert.deepEqual(run.pluginRefs, [reference.target]);
+    assert.equal(run.chatId, "app-refs");
+    assert.equal(run.applicationId, undefined);
+    assert.equal(run.userMessage, "/Reader /Reader show recent articles");
+    assert.equal(session.getSnapshot().messages.find((m) => m.role === "user")?.blocks[0].type, reference.type);
+    await session.stop();
+    await session.send({ text: "/Reader plain text" });
+    assert.equal(fake.runs.at(-1).pluginRefs, undefined);
+    await session.stop();
+    fake.record = null;
+    const other = await owner.openSession({
+      ...historyInput("other-scene"),
+      origin: { kind: "builtin", sceneId: "debug" },
+    });
+    assert.deepEqual(other.getSnapshot().resources.references, []);
+    await other.send({ text: "/Reader", blocks: [reference] });
+    assert.equal(fake.runs.at(-1).pluginRefs, undefined);
+    assert.equal(fake.runs.at(-1).chatId, undefined);
+    await other.stop();
+  } finally {
+    await owner.closeAll();
+    fake.record = null;
+  }
+});
 
 test("added and manually created agents share one catalog, stay unselected by default, and references apply to one turn", async () => {
   const previousAgents = fake.agents;

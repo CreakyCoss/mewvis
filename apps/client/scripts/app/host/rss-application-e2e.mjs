@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { packApplication } from "@mewvis/plugin-dev/tooling";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createServer } from "node:http";
@@ -8,14 +9,15 @@ import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 
 const root = process.cwd();
-const servicePath = resolve(root, "../../packages/app/host/dist/service.mjs");
+const servicePath = resolve(root, "../../packages/plugin/runtime/dist/service.mjs");
 const applicationRoot = process.env.MEWVIS_RSS_APPLICATION_ROOT
   ? resolve(root, process.env.MEWVIS_RSS_APPLICATION_ROOT)
-  : resolve(root, "../applications/builtins/rss-reader");
-const applicationKind = process.env.MEWVIS_RSS_APPLICATION_KIND === "dsh" ? "dsh" : "mewvis";
+  : (await packApplication({ source: resolve(root, "../plugins/builtins/rss-reader"), quiet: true })).outputRoot;
 const tempDir = mkdtempSync(join(tmpdir(), "mewvis-rss-application-"));
 const settingsRoot = join(tempDir, "apps");
+let feedUserAgent;
 const feedServer = createServer((request, response) => {
+  feedUserAgent = request.headers["user-agent"];
   if (request.url !== "/feed.xml") {
     response.writeHead(404).end("not found");
     return;
@@ -93,7 +95,7 @@ const configure = () =>
     settingsPath: settingsRoot,
     applications: [
       {
-        kind: applicationKind,
+        kind: "mewvis",
         id: "@mewvis/rss-reader",
         name: "RSS 阅读器",
         version: "0.1.0",
@@ -101,7 +103,6 @@ const configure = () =>
         source: "bundled",
         entry: pathToFileURL(resolve(applicationRoot, "index.js")).href,
         packageRoot: applicationRoot,
-        ...(applicationKind === "dsh" ? { patchPath: resolve(applicationRoot, "cordis.patch.yml") } : {}),
       },
     ],
   });
@@ -186,6 +187,7 @@ try {
     arguments: { url: feedUrl, limit: 10 },
   });
   assert.equal(fetched.value.feed.title, "Mewvis RSS Fixture");
+  assert.equal(feedUserAgent, "Mewvis RSS Reader/0.1");
   assert.equal(fetched.value.entries.length, 1);
   assert.equal(fetched.value.entries[0].title, "First portable entry");
   assert.match(fetched.value.entries[0].summary, /^Readable summary\s*\.$/);

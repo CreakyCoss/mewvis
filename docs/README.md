@@ -20,15 +20,15 @@ mewvis/
 ├── apps/client/         桌面与 Web 共用的 React 前端
 ├── apps/desktop/        Tauri Rust 宿主与桌面打包命令
 ├── apps/agent-runtime/  Agent 运行时
-├── apps/applications/   内置应用
+├── apps/plugins/   内置应用
 ├── apps/server/         独立 Node 后端服务
-├── apps/extensions/     内置插件
+├── apps/plugins/builtins/     内置插件
 ├── packages/            应用与插件 SDK、开发工具链和共享契约
 ├── ai/pi/               通过 Git Subtree 引入的上游依赖
 └── docs/                按章节组织的中文文档
 ```
 
-宿主和共享开发包的详细说明集中写入根目录 `docs/`，不在其源码目录新增 README。内置应用和内置插件可在 `apps/applications/builtins/<应用目录>/`、`apps/extensions/<插件目录>/` 内维护自己的 README、`docs/` 和其他专属说明，不要求加入这里的目录。上游依赖、内置技能和分发模板的原始说明随各自资源保留；第三方许可不迁移、不改写。
+宿主和共享开发包的详细说明集中写入根目录 `docs/`，不在其源码目录新增 README。内置应用和内置插件可在 `apps/plugins/builtins/<应用目录>/`、`apps/plugins/builtins/<插件目录>/` 内维护自己的 README、`docs/` 和其他专属说明，不要求加入这里的目录。上游依赖、内置技能和分发模板的原始说明随各自资源保留；第三方许可不迁移、不改写。
 
 ## 阅读约定
 

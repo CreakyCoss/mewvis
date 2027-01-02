@@ -1,0 +1,5 @@
+{
+  "extends": "@mewvis/plugin-dev/tsconfig.json",
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": ["main", "plugin.config.ts"]
+}

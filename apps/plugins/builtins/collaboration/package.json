@@ -1,0 +1,23 @@
+{
+  "name": "@mewvis/extension-collaboration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "用户自定义角色协作流程，支持斜杠命令、模型调用和实时步骤状态。",
+  "scripts": {
+    "build": "mewvis-plugin build",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mewvis/plugin-sdk": "workspace:*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "@mewvis/product-config": "workspace:*"
+  },
+  "devDependencies": {
+    "@mewvis/plugin-dev": "workspace:*",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "typescript": "~5.8.3"
+  }
+}

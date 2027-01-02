@@ -173,11 +173,10 @@ test("embedded view runtime and blob frames are available only on explicit opt-i
 });
 
 test("only the bundled design system gets applied preferences for both modes", () => {
-  const app = { id: "@mewvis/design-system-lab", source: "bundled", permissionStatus: "declared" };
+  const app = { id: "@mewvis/design-system-lab", source: "bundled" };
   assert.ok(isBundledDesignLab(app));
   assert.equal(isBundledDesignLab({ ...app, id: "@other/design-system-lab" }), false);
   assert.equal(isBundledDesignLab({ ...app, source: "installed" }), false);
-  assert.equal(isBundledDesignLab({ ...app, permissionStatus: "legacy" }), false);
 });
 
 test("applied theme updates do not expose settings navigation or drafts", () => {

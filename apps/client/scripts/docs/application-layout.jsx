@@ -6,11 +6,12 @@ import { platform } from "../../src/platform";
 import { AppWorkspace } from "../../src/workbench/shell/layout/workspace";
 import { ApplicationUiPage } from "../../src/workbench/pages/applications";
 import { ApplicationRunPage } from "../../src/workbench/pages/applications/run";
-import { useApplicationCatalogStore } from "../../src/workbench/pages/applications/catalog-store";
-import script from "../../../applications/builtins/docs-reader/app-ui.js?raw";
-import style from "../../../applications/builtins/docs-reader/app-ui.css?raw";
+import { usePluginCatalogStore } from "../../src/workbench/plugin-catalog";
+let invalid = false;
+import script from "../../../plugins/builtins/docs-reader/dist/mewvis/app-ui.js?raw";
+import style from "../../../plugins/builtins/docs-reader/dist/mewvis/app-ui.css?raw";
 import book from "../../../../docs/.generated/book.json";
-import { createLibrary } from "../../../applications/builtins/docs-reader/library.js";
+import { createLibrary } from "../../../plugins/builtins/docs-reader/main/server/library.ts";
 import "../../src/App.css";
 
 if (platform.kind !== "web") throw new Error("仅允许浏览器内存验证");
@@ -43,7 +44,6 @@ const applications = ["bundled", "installed"].flatMap((source) =>
     name: `文档中心 ${source} ${layout}${immersive === undefined ? "" : ` immersive-${immersive}`}`,
     version: "0.1.0",
     description: "应用工作区验证",
-    runtimeKind: "mewvis",
     source,
     error: null,
     uiError: null,
@@ -52,9 +52,7 @@ const applications = ["bundled", "installed"].flatMap((source) =>
       ...(layout === "default" ? {} : { layout }),
       ...(immersive === undefined ? {} : { immersive }),
     },
-    compatibility: [],
     permissions: [],
-    permissionStatus: "declared",
     tools: Object.keys(tools).map((name) => ({ name, description: name, parameters: { type: "object" } })),
   })),
 );
@@ -64,7 +62,13 @@ window.fetch = async (input, init) => {
   if (!path.startsWith("/api/")) return browserFetch(input, init);
   const command = decodeURIComponent(path.replace("/api/commands/", ""));
   const payload = JSON.parse(init?.body ?? "{}");
-  if (command === "list_application_ui") return Response.json({ applications });
+  if (command === "list_plugins")
+    return Response.json(applications.map((app) => ({ ...app, enabled: true, hasPage: true, services: [] })));
+  if (command === "get_application_runtime")
+    return Response.json({
+      ...applications.find((app) => app.id === payload.input.applicationId),
+      uiError: invalid ? "模拟声明失效" : null,
+    });
   if (command === "get_application_ui_document")
     return Response.json({
       script,
@@ -80,7 +84,7 @@ window.fetch = async (input, init) => {
   }
   throw new Error(`预览禁止原生调用：${command}`);
 };
-useApplicationCatalogStore.setState({ catalog: { applications } });
+
 const sidebar = (
   <nav aria-label="应用侧栏" className="flex w-56 shrink-0 flex-col gap-4 overflow-y-auto border-r p-4 pt-12">
     <NavLink to="/apps">应用列表</NavLink>
@@ -91,11 +95,10 @@ const sidebar = (
     ))}
     <NavLink to="/home">其他页面</NavLink>
     <button
-      onClick={() =>
-        useApplicationCatalogStore.setState({
-          catalog: { applications: applications.map((application) => ({ ...application, uiError: "模拟声明失效" })) },
-        })
-      }
+      onClick={() => {
+        invalid = true;
+        void usePluginCatalogStore.getState().refresh();
+      }}
     >
       模拟应用声明失效
     </button>

@@ -164,12 +164,12 @@ const appearance = resolveAppearance({
 | 引用与来源 | `InlineCitation`、`Sources` |
 | 开发与产物 | `FileTree`、`Terminal`、`StackTrace`、`TestResults` |
 
-`design-system/components/ai-elements/chat` 的 `Chat` 负责显示传入的消息和输入区。需要默认会话能力时用 `@mewvis/app-sdk/chat/react` 的 `Chat`。两个入口在同一文件使用时可以把前者命名为 `ChatView`。
+`design-system/components/ai-elements/chat` 的 `Chat` 负责显示传入的消息和输入区。需要默认会话能力时用 `@mewvis/plugin-sdk/chat/react` 的 `Chat`。两个入口在同一文件使用时可以把前者命名为 `ChatView`。
 
 下面的选择器放在 SDK 的 `Chat.Provider` 内。选项和选中值来自当前会话。配置更新沿用 SDK 的错误通道。
 
 ```tsx
-import { useChatComposer } from "@mewvis/app-sdk/chat/react";
+import { useChatComposer } from "@mewvis/plugin-sdk/chat/react";
 import { ModelSelector } from "design-system/components/ai-elements/model-selector";
 
 function ComposerModel() {

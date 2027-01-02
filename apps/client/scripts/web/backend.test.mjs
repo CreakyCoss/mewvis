@@ -210,7 +210,7 @@ test("browser APIs use authenticated proxy, real persistence and replayable even
       }),
     );
     await writeFile(join(sourcePath, "index.js"), 'export default {name:"web",apply(){}};');
-    await api.invoke("install_application", { input: { sourcePath, enable: true } });
+    await api.invoke("install_plugin", { input: { sourcePath, enabled: true,review:(await api.invoke("inspect_plugin",{input:{sourcePath}})).review } });
     const transport = api.createBackendApplicationDataTransport("@test/web");
     disposers.push(() => transport.dispose());
     const request = (method, params) => transport.request({ version: 1, method, ...(params ? { params } : {}) });

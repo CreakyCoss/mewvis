@@ -15,6 +15,10 @@ type ViewProps = {
 // Changing the build unmounts the old iframe and its authenticated connections.
 export function ProjectView(props: ViewProps) {
   const { id, sourceHash, createdAt } = props.artifact;
+  if (props.artifact.manifest.headless)
+    return (
+      <div className="wk-view-overlay text-sm text-muted-foreground">此插件仅提供后台服务，保存版本并发布后可用。</div>
+    );
   return <ProjectSandbox key={id + sourceHash + createdAt} {...props} />;
 }
 
@@ -67,7 +71,6 @@ function ProjectSandbox({ artifact, scope = "preview", onRuntimeError }: ViewPro
             <ApplicationPermissionSummary
               permissions={build.manifest.permissions}
               agentAccess={build.manifest.agentAccess}
-              status="declared"
             />
             <p className="text-xs text-muted-foreground">授权适用于此项目的预览和正式运行，两者各自保存数据。</p>
             <Button className="justify-self-end" onClick={() => setApproval(review)}>

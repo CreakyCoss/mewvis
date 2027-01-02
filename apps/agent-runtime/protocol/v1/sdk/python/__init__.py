@@ -37,6 +37,7 @@ class RuntimePingRequest(Enum):
     RUNTIME_SESSION_DEBUG_READ = "runtime/session/debug/read"
     RUNTIME_SESSION_READ = "runtime/session/read"
     RUNTIME_SHUTDOWN = "runtime/shutdown"
+    SERVICE_TOOL_EXECUTE = "service/tool.execute"
     SESSION_AGENT_COMPACT = "session/agent/compact"
     SESSION_AGENT_REBUILD = "session/agent/rebuild"
     SESSION_AGENT_SUMMARIZE = "session/agent/summarize"
@@ -135,6 +136,14 @@ class AgentRuntimeMCPResources:
 
 
 @dataclass
+class AgentRuntimeServiceTool:
+    description: str
+    name: str
+    parameters: dict[str, Any]
+    risk: Risk
+
+
+@dataclass
 class AgentRuntimeSkillResources:
     bundled_path: list[str] | str | None
     enabled: list[str] | None
@@ -151,6 +160,7 @@ class AgentRuntimeResources:
     applications: AgentRuntimeApplicationResources | None
     mcp: AgentRuntimeMCPResources | None
     protected_paths: list[str] | None
+    service_tools: list[AgentRuntimeServiceTool] | None
     skills: AgentRuntimeSkillResources | None
     tools: AgentRuntimeToolResources | None
 
@@ -736,6 +746,7 @@ class AgentRuntimeEvent:
     runtime_links: list[RuntimeLink] | None
     runtime_model: RuntimeModelInput | None
     runtime_session: RuntimeSessionRef | None
+    service_tools: bool | None
     session: RuntimeSessionSummary | None
     session_root_dir: str | None
     sessions: list[RuntimeSessionSummary] | None
@@ -826,6 +837,7 @@ class AgentRuntimeResult:
     rpc_request_id: int | str | None
     runtime_instructions: list[RuntimeSessionAuxiliaryEntry] | None
     runtime_links: list[RuntimeLink] | None
+    service_tools: bool | None
     session: RuntimeSessionSummary | None
     session_root_dir: str | None
     sessions: list[RuntimeSessionSummary] | None

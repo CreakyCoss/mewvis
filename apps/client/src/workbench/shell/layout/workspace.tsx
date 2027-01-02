@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type CSSProperties, type ReactNode } from "react";
-import type { ApplicationViewport } from "@mewvis/app-sdk/browser";
+import type { ApplicationViewport } from "@mewvis/plugin-sdk/browser";
 import { platform } from "@/platform";
 import { cn } from "design-system/lib/utils";
 import { WindowDragRegion } from "@/workbench/shell/layout/window-drag-region";

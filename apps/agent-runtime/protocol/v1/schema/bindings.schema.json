@@ -7,6 +7,7 @@
     { "$ref": "./request.schema.json" },
     { "$ref": "./response.schema.json" },
     { "$ref": "./notification.schema.json" },
-    { "$ref": "./application-host.schema.json" }
+    { "$ref": "./application-host.schema.json" },
+    { "$ref": "./service-host.schema.json" }
   ]
 }

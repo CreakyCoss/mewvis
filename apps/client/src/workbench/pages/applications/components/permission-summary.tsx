@@ -1,4 +1,3 @@
-import { APP_DISPLAY_NAME, productId } from "@mewvis/product-config";
 import {
   Blocks,
   BookOpen,
@@ -10,16 +9,14 @@ import {
   Globe,
   MessageSquare,
   Shield,
-  ShieldAlert,
   Terminal,
 } from "lucide-react";
 import type { AgentAccess, AgentAccessBase, AgentAccessPaths } from "@mewvis/chat-contracts";
-import type { ApplicationPermission, ApplicationPermissionStatus } from "@/api/applications";
+import type { ApplicationPermission } from "@/api/applications";
 import { cn } from "design-system/lib/utils";
 
 type PermissionSummaryProps = {
   permissions: ApplicationPermission[];
-  status: ApplicationPermissionStatus;
   agentAccess?: AgentAccess | null;
   className?: string;
 };
@@ -50,29 +47,7 @@ const pathLabels = (scope: AgentAccessPaths | undefined) =>
 const chipClass =
   "inline-flex max-w-full items-center gap-1.5 rounded-md bg-muted/70 px-2 py-1 text-xs leading-4 text-foreground";
 
-function DeclarationNotice({ status }: { status: ApplicationPermissionStatus }) {
-  if (status === "declared") return null;
-  return (
-    <p
-      className={cn(
-        "flex items-start gap-2 text-xs leading-5",
-        status === productId("-upgrade-required") ? "text-destructive" : "text-warning",
-      )}
-    >
-      <ShieldAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-      {status === productId("-upgrade-required")
-        ? "旧版清单缺少权限声明，升级后才能启用。"
-        : `DSH 未提供 ${APP_DISPLAY_NAME} 权限声明，将按受信任模式运行。`}
-    </p>
-  );
-}
-
-export function ApplicationPermissionSummary({
-  permissions,
-  status,
-  agentAccess: access,
-  className,
-}: PermissionSummaryProps) {
+export function ApplicationPermissionSummary({ permissions, agentAccess: access, className }: PermissionSummaryProps) {
   const rows = [
     { label: "读取文件", icon: Files, values: pathLabels(access?.filesystem?.read) },
     { label: "写入及删除", icon: FilePenLine, values: pathLabels(access?.filesystem?.write) },
@@ -89,11 +64,8 @@ export function ApplicationPermissionSummary({
         <div className="flex items-center gap-2 text-xs font-medium">
           <Blocks className="size-3.5 text-muted-foreground" aria-hidden="true" />
           宿主能力
-          {status === "declared" && (
-            <span className="ml-auto font-normal tabular-nums text-muted-foreground">{permissions.length} 项</span>
-          )}
+          <span className="ml-auto font-normal tabular-nums text-muted-foreground">{permissions.length} 项</span>
         </div>
-        <DeclarationNotice status={status} />
         {permissions.length ? (
           <div className="flex flex-wrap gap-1.5">
             {permissions.map((permission) => {
@@ -106,9 +78,9 @@ export function ApplicationPermissionSummary({
               );
             })}
           </div>
-        ) : status === "declared" ? (
+        ) : (
           <p className="text-xs text-muted-foreground">无需额外宿主能力</p>
-        ) : null}
+        )}
       </section>
 
       {(permissions.includes("chat") || access) && (

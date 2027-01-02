@@ -15,7 +15,8 @@ export type AgentRuntimeMessage =
   | MewvisAgentRuntimeJSONRPCRequest
   | MewvisAgentRuntimeJSONRPCResponse
   | MewvisAgentRuntimeJSONRPCNotification
-  | ApplicationHostMessage;
+  | ApplicationHostMessage
+  | ServiceHostMessage;
 export type MewvisAgentRuntimeJSONRPCRequest = {
   jsonrpc: "2.0";
   id?: string | number;
@@ -143,6 +144,28 @@ export type ApplicationToolHostResponse = {
       [k: string]: unknown;
     }
 );
+/**
+ * Reverse JSON-RPC on the existing stdio channel. The trusted host executes only the current task’s authorized read tools.
+ */
+export type ServiceHostMessage = ServiceToolHostRequest | ServiceToolHostResponse;
+export type ServiceToolHostResponse = {
+  jsonrpc: "2.0";
+  id: string;
+  result?: ServiceToolHostResult;
+  error?: {
+    code: number;
+    message: string;
+  };
+} & (
+  | {
+      result: unknown;
+      [k: string]: unknown;
+    }
+  | {
+      error: unknown;
+      [k: string]: unknown;
+    }
+);
 
 export interface RuntimePingRequest {
   method?: "runtime/ping";
@@ -248,6 +271,7 @@ export interface AgentRuntimeResources {
   tools?: AgentRuntimeToolResources | null;
   skills?: AgentRuntimeSkillResources | null;
   mcp?: AgentRuntimeMcpResources | null;
+  serviceTools?: AgentRuntimeServiceTool[];
   applications?: AgentRuntimeApplicationResources | null;
 }
 export interface AgentRuntimeToolResources {
@@ -261,6 +285,14 @@ export interface AgentRuntimeSkillResources {
 export interface AgentRuntimeMcpResources {
   servers?: unknown[];
   [k: string]: unknown;
+}
+export interface AgentRuntimeServiceTool {
+  name: string;
+  description: string;
+  parameters: {
+    [k: string]: unknown;
+  };
+  risk: "low" | "medium" | "high";
 }
 export interface AgentRuntimeApplicationResources {
   items?: AgentRuntimeApplication[] | null;
@@ -694,6 +726,7 @@ export interface RuntimeTimelineItem {
 }
 export interface PongResult {
   type: "pong";
+  serviceTools?: boolean;
   rpcRequestId?: string | number;
 }
 export interface RuntimeSessionDebugResult {
@@ -1083,6 +1116,25 @@ export interface ApplicationToolHostResult {
   meta?: unknown;
   additionalContexts?: unknown;
   concludesTurn?: boolean;
+}
+export interface ServiceToolHostRequest {
+  jsonrpc: "2.0";
+  id: string;
+  method: "service/tool.execute";
+  params: ServiceToolHostCall;
+}
+export interface ServiceToolHostCall {
+  taskId: string;
+  callId: string;
+  toolName: string;
+  arguments: {
+    [k: string]: unknown;
+  };
+}
+export interface ServiceToolHostResult {
+  value: {
+    [k: string]: unknown;
+  };
 }
 
 export const agentRuntimeProtocolVersion = "1.0.0" as const;

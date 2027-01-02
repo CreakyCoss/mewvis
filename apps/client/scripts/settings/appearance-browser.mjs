@@ -396,8 +396,7 @@ async function runCase(browser, cliPath, testCase) {
     runtime: {
       cliPath,
       dataDir,
-      bundledApplicationsPath: bundled,
-      bundledExtensionsPath: join(root, "extensions"),
+      bundledPluginsPath: bundled,
       env: { HOME: join(root, "home"), PATH: process.env.PATH },
     },
   });
@@ -447,11 +446,11 @@ try {
   const cliPath = join(root, "runtime.mjs");
   await cp(new URL("../../../server/test/support/fixtures/runtime.mjs", import.meta.url), cliPath);
   await cp(
-    new URL("../../../../packages/app/host/dist/service.mjs", import.meta.url),
+    new URL("../../../../packages/plugin/runtime/dist/service.mjs", import.meta.url),
     join(root, "app-host/service.mjs"),
   );
   await cp(
-    new URL("../../../applications/builtins/design-system-lab/dist/dsh/", import.meta.url),
+    new URL("../../../plugins/builtins/design-system-lab/dist/mewvis/", import.meta.url),
     join(bundled, "design-system-lab"),
     { recursive: true },
   );

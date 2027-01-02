@@ -106,15 +106,19 @@ test("packaged desktop backend runs outside the repository, authenticates HTTP/S
   t.after(() => rm(root, { recursive: true, force: true }));
   // The mock engine has no Mewvis extension adapter; isolate this transport/lifecycle fixture.
   const bundled = Object.fromEntries(
-    await Promise.all(
-      (await readdir(join(runtime, "extensions"))).map(async (name) => {
-        const pkg = JSON.parse(await readFile(join(runtime, "extensions", name, "package.json"), "utf8"));
-        return [pkg["mewvis.plugin"].id, { enabled: false }];
-      }),
-    ),
+    (
+      await Promise.all(
+        (await readdir(join(runtime, "apps"), { withFileTypes: true }))
+          .filter((e) => e.isDirectory())
+          .map(async ({ name }) => {
+            const pkg = JSON.parse(await readFile(join(runtime, "apps", name, "package.json"), "utf8"));
+            return pkg.mewvis.contributes && [pkg.name, { enabled: false }];
+          }),
+      )
+    ).filter(Boolean),
   );
   await mkdir(join(root, "data"));
-  await writeFile(join(root, "data/extensions.json"), JSON.stringify({ version: 1, packages: [], bundled }));
+  await writeFile(join(root, "data/plugins.json"), JSON.stringify({ version: 1, packages: [], bundled }));
   const session = await launch(root, runtime);
   t.after(() => {
     session.child.stdin.end();

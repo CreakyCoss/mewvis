@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { closeFilePreview, getFilePreview } from "@/api/applications/files";
-import type { ApplicationFilePreview } from "@mewvis/app-sdk/files";
+import type { ApplicationFilePreview } from "@mewvis/plugin-sdk/files";
 import { Media } from "@/components/media";
 import { listen } from "@/transport";
 import { cn } from "design-system/lib/utils";

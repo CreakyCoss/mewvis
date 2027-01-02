@@ -2,7 +2,10 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { AgentRuntimeSupervisor } from "./runtime/supervisor.js";
+import {
+  AgentRuntimeSupervisor,
+  type ServiceTool,
+} from "./runtime/supervisor.js";
 import { sessionId } from "../../shared/session-id.js";
 import {
   nonempty,
@@ -95,6 +98,14 @@ export class AgentRuntimeHost {
     ) => Promise<{ access: unknown; resources: JsonObject }>,
     private resumeTask?: (taskId: string) => Promise<void>,
     private protectedPaths?: (workspacePath: string) => Promise<string[]>,
+    private readonly chatServices?: {
+      submit<T>(
+        scope: string,
+        refs: unknown,
+        run: (tools: ServiceTool[]) => T,
+      ): Promise<T>;
+      revoke(scope: string): void;
+    },
   ) {}
 
   private sessionPath(
@@ -154,6 +165,28 @@ export class AgentRuntimeHost {
         "会话路径必须位于工作区数据目录内，且不能是数据根目录",
       );
     }
+  }
+
+  chatScope(path: unknown, id: unknown, expected?: string) {
+    const cwd = workspace(path);
+    const root = join(
+      cwd,
+      this.supervisor.config.appDataDirName,
+      "chats",
+      sessionId(id),
+      "session",
+    );
+    this.underDataRoot(cwd, root);
+    if (
+      canonicalTarget(root) !== root ||
+      (expected !== undefined && expected !== root)
+    )
+      throw new ServiceError(
+        403,
+        "PERMISSION_DENIED",
+        "会话目录与授权目标不匹配",
+      );
+    return JSON.stringify([cwd, root]);
   }
 
   private resources(
@@ -383,6 +416,7 @@ export class AgentRuntimeHost {
           "taskId",
           "workspacePath",
           "chatId",
+          "pluginRefs",
           "applicationId",
           "sessionRootDir",
           "agentRoleId",
@@ -395,7 +429,7 @@ export class AgentRuntimeHost {
           "resources",
           "permissions",
         ]);
-        const { applicationId, chatId, ...wire } = input;
+        const { applicationId, chatId, pluginRefs, ...wire } = input;
         const application =
           applicationId != null
             ? await this.applicationSession?.(applicationId, workspacePath)
@@ -417,16 +451,38 @@ export class AgentRuntimeHost {
         (wire.resources as JsonObject).protectedPaths =
           (await this.protectedPaths?.(workspacePath)) ?? [];
         sessionKey = `${workspacePath}|${sessionRootDir ?? optionalString(chatId, "chatId") ?? taskId}`;
+        const allowed = object(
+          (wire.resources as JsonObject).tools ?? {},
+        ).allowed;
         method = "agent/run";
         const command = this.supervisor.protocol.command(method, wire, taskId);
-        return this.supervisor.submit({
-          taskId,
-          sessionKey,
-          applicationId: optionalString(applicationId, "applicationId"),
-          workspacePath,
-          sessionRootDir,
-          command,
-        });
+        const submit = (tools?: ServiceTool[]) =>
+          this.supervisor.submit({
+            taskId,
+            sessionKey,
+            applicationId: optionalString(applicationId, "applicationId"),
+            serviceTools: tools?.filter(
+              (tool) =>
+                allowed == null ||
+                (Array.isArray(allowed) && allowed.includes(tool.schema.name)),
+            ),
+            workspacePath,
+            sessionRootDir,
+            command,
+          });
+        if (!application && chatId && sessionRootDir && this.chatServices)
+          return this.chatServices.submit(
+            this.chatScope(workspacePath, chatId, sessionRootDir),
+            pluginRefs,
+            submit,
+          );
+        if (pluginRefs !== undefined)
+          throw new ServiceError(
+            403,
+            "PERMISSION_DENIED",
+            "只允许在工作区对话中使用插件引用",
+          );
+        return submit();
       }
       taskId = optionalString(input.requestId, "requestId") ?? randomUUID();
       input.requestId = taskId;
@@ -451,6 +507,10 @@ export class AgentRuntimeHost {
     ) {
       onlyKeys(input, ["workspacePath", "sessionRootDir"]);
       this.underDataRoot(workspacePath, sessionRootDir!);
+      if (name === "delete_agent_runtime_session")
+        this.chatServices?.revoke(
+          JSON.stringify([workspacePath, sessionRootDir]),
+        );
       await this.supervisor.disposeSession(
         workspacePath,
         sessionRootDir!,

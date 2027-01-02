@@ -6,7 +6,6 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { dshBundleCompatibilityPlugin } from "@mewvis/app-dev/dsh";
 
 const temp = mkdtempSync(join(tmpdir(), "mewvis-pi-chat-"));
 const requests = [];
@@ -53,7 +52,7 @@ try {
     platform: "node",
     format: "esm",
     outfile: bundle,
-    plugins: [dshBundleCompatibilityPlugin],
+
     banner: {
       js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
     },

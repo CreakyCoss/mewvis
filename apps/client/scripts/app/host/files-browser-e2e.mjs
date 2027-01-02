@@ -48,9 +48,9 @@ const pdfBase64 = Buffer.from(pdf).toString("base64");
 const app = await build({
   absWorkingDir: clientRoot,
   stdin: {
-    contents: `import {getApplicationFileClient} from '@mewvis/app-sdk/files';
-import {getApplicationMediaClient} from '@mewvis/app-sdk/media';
-import {FilePreview as SDKFilePreview, FilePreviewDialog as SDKFilePreviewDialog} from '@mewvis/app-sdk/files/react';
+    contents: `import {getApplicationFileClient} from '@mewvis/plugin-sdk/files';
+import {getApplicationMediaClient} from '@mewvis/plugin-sdk/media';
+import {FilePreview as SDKFilePreview, FilePreviewDialog as SDKFilePreviewDialog} from '@mewvis/plugin-sdk/files/react';
 import {createElement} from 'react';
 import {createRoot} from 'react-dom/client';
 (async () => {
@@ -173,7 +173,6 @@ let application = {
   name: "File fixture",
   version: "1.0.0",
   permissions: ["workspace-files"],
-  permissionStatus: "declared",
   tools: [],
   agentAccess: {},
   ui: { kind: "sandbox" },
@@ -181,7 +180,7 @@ let application = {
 let script = app.outputFiles[0].text;
 let applicationStyle;
 if (playground) {
-  const packageRoot = join(clientRoot, "../applications/builtins/chat-playground/dist/mewvis");
+  const packageRoot = join(clientRoot, "../plugins/builtins/chat-playground/dist/mewvis");
   await cp(packageRoot, join(bundled, "chat-playground"), { recursive: true });
   const manifest = JSON.parse(await readFile(join(packageRoot, "package.json"), "utf8"));
   application = {
@@ -211,7 +210,7 @@ const server = await startServer({
   runtime: {
     cliPath: fileURLToPath(new URL("../../../../server/test/support/fixtures/runtime.mjs", import.meta.url)),
     dataDir: join(root, "data"),
-    bundledApplicationsPath: bundled,
+    bundledPluginsPath: bundled,
   },
 });
 if (process.argv.includes("--preview")) {

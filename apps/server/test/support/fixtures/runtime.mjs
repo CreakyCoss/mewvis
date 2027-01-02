@@ -33,7 +33,11 @@ const complete = (command) => {
 lines.on("line", (line) => {
   const command = JSON.parse(line);
   const { id, method, params } = command;
-  if (!method && id?.startsWith("application-tool:") && applicationRequest) {
+  if (
+    !method &&
+    (id?.startsWith("application-tool:") || id?.startsWith("service-tool:")) &&
+    applicationRequest
+  ) {
     event({
       type: "text_delta",
       taskId: applicationRequest.id,
@@ -47,7 +51,13 @@ lines.on("line", (line) => {
     if (process.env.FIXTURE_STARTUP_MODE === "silent") return;
     if (!ignorePing)
       setTimeout(
-        () => response(id, { type: "pong" }),
+        () =>
+          response(id, {
+            type: "pong",
+            ...(process.env.FIXTURE_SERVICE_TOOLS
+              ? { serviceTools: true }
+              : {}),
+          }),
         Number(process.env.FIXTURE_STARTUP_DELAY_MS ?? 0),
       );
   } else if (method === "runtime/shutdown") {
@@ -58,7 +68,21 @@ lines.on("line", (line) => {
   } else if (method === "agent/run") {
     const action = params.userMessage;
     event({ type: "started", taskId: id });
-    if (action === "application-tool") {
+    if (action === "service-tool") {
+      applicationRequest = command;
+      send({
+        jsonrpc: "2.0",
+        id: `service-tool:${id}`,
+        method: "service/tool.execute",
+        params: {
+          taskId: id,
+          callId: "read",
+          toolName: "rss_articles_search",
+          arguments: {},
+          ...JSON.parse(params.requestContext ?? "{}"),
+        },
+      });
+    } else if (action === "application-tool") {
       applicationRequest = command;
       send({
         jsonrpc: "2.0",

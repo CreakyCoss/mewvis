@@ -2,17 +2,17 @@ import { NativeSelect, NativeSelectOption } from "design-system/components/ui/na
 import { Ajv } from "ajv";
 import { Input } from "design-system/components/ui/input";
 import { Textarea } from "design-system/components/ui/textarea";
-import type { ExtensionSchema } from "@/api/extensions";
+import type { PluginSchema } from "@/api/plugins";
 
 export type FieldDraft = Record<string, string>;
 const raw = "$json";
 // Open-ended or composed schemas need a JSON editor so saving never drops unknown keys.
-const formFields = (schema: ExtensionSchema) =>
+const formFields = (schema: PluginSchema) =>
   schema.additionalProperties === false &&
   !["$ref", "allOf", "anyOf", "oneOf", "if", "patternProperties"].some((key) => key in schema)
     ? schema.properties
     : undefined;
-export function schemaDraft(schema: ExtensionSchema, values: Record<string, unknown> = {}): FieldDraft {
+export function schemaDraft(schema: PluginSchema, values: Record<string, unknown> = {}): FieldDraft {
   const fields = formFields(schema);
   if (!fields) return { [raw]: JSON.stringify(values, null, 2) };
   return Object.fromEntries(
@@ -22,7 +22,7 @@ export function schemaDraft(schema: ExtensionSchema, values: Record<string, unkn
     }),
   );
 }
-export function schemaValues(schema: ExtensionSchema, draft: FieldDraft): Record<string, unknown> {
+export function schemaValues(schema: PluginSchema, draft: FieldDraft): Record<string, unknown> {
   let value: Record<string, unknown>;
   const fields = formFields(schema);
   if (!fields) value = JSON.parse(draft[raw] || "{}");
@@ -53,7 +53,7 @@ export function SchemaFields({
   onChange,
   disabled = false,
 }: {
-  schema: ExtensionSchema;
+  schema: PluginSchema;
   draft: FieldDraft;
   onChange: (draft: FieldDraft) => void;
   disabled?: boolean;

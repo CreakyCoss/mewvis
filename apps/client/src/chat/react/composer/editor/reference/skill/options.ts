@@ -30,7 +30,17 @@ type AgentEntry = {
   category: string;
   group: string;
 };
-export type ReferenceEntry = CommandEntry | SkillEntry | AgentEntry;
+export type PluginEntry = {
+  option: NonNullable<ChatResources["references"]>[number];
+  target: import("@mewvis/chat-contracts").PluginReferenceTarget;
+  path: string[];
+  kind: "plugin";
+  key: string;
+  name: string;
+  description: string;
+  group: string;
+};
+export type ReferenceEntry = CommandEntry | SkillEntry | AgentEntry | PluginEntry;
 
 const nameCollator = new Intl.Collator("zh-CN", { numeric: true, sensitivity: "base" });
 
@@ -94,11 +104,13 @@ const skillEntries = (skills: ChatInputSkillOption[], groups: SkillGroup[]): Ski
 
 const matches = (entry: ReferenceEntry, query: string) => {
   const searchable =
-    entry.kind === "agent"
-      ? `${entry.name}\n${entry.description}\n${entry.category}\n${entry.group}`
-      : entry.kind === "command"
-        ? `${entry.name}\n${entry.description}\n${entry.commandId}\n${entry.source}\n${entry.pluginName}`
-        : `${entry.label}\n${entry.name}\n${entry.description}\n${entry.skillKey}\n${entry.group}`;
+    entry.kind === "plugin"
+      ? `${entry.name}\n${entry.description}\n${entry.target.pluginId}\n${entry.option.keywords?.join(" ") ?? ""}\n${entry.group}`
+      : entry.kind === "agent"
+        ? `${entry.name}\n${entry.description}\n${entry.category}\n${entry.group}`
+        : entry.kind === "command"
+          ? `${entry.name}\n${entry.description}\n${entry.commandId}\n${entry.source}\n${entry.pluginName}`
+          : `${entry.label}\n${entry.name}\n${entry.description}\n${entry.skillKey}\n${entry.group}`;
   return searchable.toLocaleLowerCase().includes(query);
 };
 
@@ -109,6 +121,7 @@ export const getReferenceEntries = (
   includeCommands: boolean,
   query: string,
   agents: NonNullable<ChatResources["agents"]> = [],
+  references: NonNullable<ChatResources["references"]> = [],
 ): ReferenceEntry[] => {
   const available: ReferenceEntry[] = [
     ...(includeCommands ? commandEntries(commands) : []),
@@ -121,6 +134,16 @@ export const getReferenceEntries = (
       category: agent.category ?? "",
       group: "智能体",
     })),
+    ...references.map((app): PluginEntry => ({
+      kind: "plugin",
+      key: `plugin:${app.pluginId}:${app.referenceId}`,
+      option: app,
+      target: { pluginId: app.pluginId, referenceId: app.referenceId, resourceIds: [] },
+      path: [],
+      name: app.label,
+      description: app.description ?? "",
+      group: app.pluginName,
+    })),
     ...skillEntries(skills, skillGroups),
   ];
   const term = query.trim().toLocaleLowerCase();
@@ -130,6 +153,6 @@ export const getReferenceEntries = (
 export const referenceGroupLabel = (entry: ReferenceEntry) =>
   entry.kind === "command"
     ? `插件 · ${entry.pluginName}`
-    : entry.kind === "agent"
+    : entry.kind === "agent" || entry.kind === "plugin"
       ? entry.group
       : `技能 · ${entry.group}`;

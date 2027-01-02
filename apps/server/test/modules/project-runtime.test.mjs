@@ -3,11 +3,10 @@ import { test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { systemBindings } from "../../dist/modules/plugins/system.js";
+const projectServiceId = systemBindings.projectEditor.id;
 import { randomUUID } from "node:crypto";
-import {
-  Packages,
-  projectServiceId,
-} from "../../dist/modules/applications/packages.js";
+import { PluginRegistry } from "../../dist/modules/plugins/registry.js";
 import { activateProject } from "../../dist/modules/applications/project-runtime.js";
 
 async function setup(t) {
@@ -17,11 +16,12 @@ async function setup(t) {
     id: projectServiceId,
     source: "bundled",
     enabled: true,
-    permissionStatus: "declared",
     permissions: [],
   };
-  const packages = new Packages(join(root, "apps"));
-  packages.list = async () => [provider];
+  const packages = new PluginRegistry(join(root, "apps"));
+  const lookup = packages.get.bind(packages);
+  packages.get = async (id) =>
+    id === projectServiceId ? provider : lookup(id);
   const workspaceId = randomUUID();
   const input = {
     workspaceId,
@@ -41,8 +41,8 @@ async function setup(t) {
   const revoked = [];
   const host = {
     async invoke(command, request) {
-      if (command === "projectCatalog") {
-        snapshots.push(request.projects);
+      if (command === "instanceCatalog") {
+        snapshots.push(request.instances);
         return;
       }
       assert.equal(command, "execute");
@@ -80,7 +80,7 @@ test("本地应用使用独立身份和经确认的构建权限，预览与正�
     approval: "yes",
   });
   assert.ok(approval);
-  assert.equal(packages.projects.size, 0);
+  assert.equal(packages.instances.size, 0);
   assert.equal(snapshots.length, 0);
   const { application: preview } = await activate({
     approval,
@@ -98,7 +98,7 @@ test("本地应用使用独立身份和经确认的构建权限，预览与正�
   const { application: live } = await activate({ mode: "saved" });
   assert.match(live.id, /^@mewvis-project\/live-/);
   assert.equal(snapshots.at(-1).length, 2);
-  packages.projects.clear();
+  packages.instances.release(projectServiceId);
   assert.equal((await activate({ mode: "saved" })).application.id, live.id);
   provider.enabled = false;
   await assert.rejects(
@@ -134,9 +134,9 @@ test("权限与 Agent 访问范围变更分别复核，撤销旧会话，不信�
   provider.source = "bundled";
   const invoke = host.invoke;
   host.invoke = async (event, args) => {
-    if (event === "projectCatalog") throw new Error("沙箱未就绪");
+    if (event === "instanceCatalog") throw new Error("沙箱未就绪");
     return invoke(event, args);
   };
   await assert.rejects(activate({ mode: "saved" }), /沙箱未就绪/);
-  assert.equal(packages.projects.size, 1);
+  assert.equal(packages.instances.size, 1);
 });

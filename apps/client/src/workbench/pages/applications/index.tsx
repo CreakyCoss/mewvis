@@ -1,14 +1,14 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { applicationPlugins, usePluginCatalog } from "@/workbench/plugin-catalog";
+import { useEffect, useMemo, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { Grid3X3, LoaderCircle, PanelsTopLeft, Plus, Search, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "design-system/components/ui/button";
 import { TooltipProvider } from "design-system/components/ui/tooltip";
-import { listApplicationTools, saveApplicationToolPolicy } from "@/api/applications/tools";
 import { browsing, useApplicationCatalogStore, type Tab } from "./catalog-store";
 import { applicationItem, matchesQuery, editPath, projectItem, projectKey, runPath, type CatalogItem } from "./catalog";
 import { Hint } from "./components/application-card";
-import { ApplicationDetails, type ToolState } from "./components/application-details";
+import { ApplicationDetails } from "./components/application-details";
 import { HomeTab } from "./tabs/home";
 import { LibraryTab } from "./tabs/library";
 import { MineTab } from "./tabs/mine";
@@ -28,34 +28,38 @@ const modes = [
 export const ApplicationUiPage = () => {
   const navigate = useNavigate();
   const {
-    catalog,
     images,
     projects,
-    isLoading,
-    error,
     projectError,
     loadingProjects,
     defaultDirectory,
     views,
     pins,
     savePreferences,
-    refresh,
     loadImages,
     loadProjects,
   } = useApplicationCatalogStore();
+  const { items, isLoading, error, refresh } = usePluginCatalog();
+  const applications = useMemo(() => applicationPlugins(items), [items]);
+  useEffect(() => {
+    if (pins === null && applications.length)
+      savePreferences({ pins: applications.filter((app) => !app.error).map((app) => app.id) });
+  }, [pins, applications, savePreferences]);
   const [tab, setTab] = useState<Tab>(browsing.tab);
   const [queries, setQueries] = useState({ ...browsing.queries });
   const [creating, setCreating] = useState(false);
-  const [details, setDetails] = useState<CatalogItem | null>(null);
-  const [policy, setPolicy] = useState<ToolState | null>(null);
-  const policyRequest = useRef(0);
+  const [detailsId, setDetailsId] = useState<string | null>(null);
   const search = useRef<HTMLInputElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const query = queries[tab];
   const normalizedQuery = query.trim().toLowerCase();
   const view = views[tab];
-  const apps = catalog.applications.map((app) => applicationItem(app, images[app.id]));
-  const mine = projects.map((project) => projectItem(project, images[projectKey(project.id)]));
+  const apps = applications.map((app) => applicationItem(app, images[app.id]));
+  const published = new Map(items.filter((item) => item.workspaceId).map((item) => [item.workspaceId, item]));
+  const mine = projects.map((project) =>
+    projectItem(project, images[projectKey(project.id)], published.get(project.id)),
+  );
+  const details = apps.find((item) => item.id === detailsId) ?? mine.find((item) => item.id === detailsId);
   const library = [...apps, ...mine.filter((item) => !!item.version && !item.error)];
   const pinned = pins ?? apps.map((item) => item.id);
   const busy = tab === "mine" ? loadingProjects : isLoading;
@@ -67,17 +71,20 @@ export const ApplicationUiPage = () => {
     const wanted = tab === "home" && pins ? new Set(pins) : null;
     const visible = (item: CatalogItem) => (!wanted || wanted.has(item.id)) && matchesQuery(item, normalizedQuery);
     if (tab !== "mine") {
-      for (const app of catalog.applications) if (visible(applicationItem(app))) loadImages(app, view === "gallery");
+      for (const app of applications) if (visible(applicationItem(app))) loadImages(app, view === "gallery");
     }
     for (const project of projects) {
       if ((tab === "mine" || project.savedVersionId) && visible(projectItem(project)))
         loadImages(project, view === "gallery");
     }
-  }, [tab, view, pins, normalizedQuery, catalog, projects, loadImages]);
+  }, [tab, view, pins, normalizedQuery, applications, projects, loadImages]);
+
+  const needProjects = tab !== "home" || pinned.some((id) => id.startsWith("project:"));
+  useEffect(() => {
+    if (needProjects) void loadProjects();
+  }, [needProjects, loadProjects]);
 
   useEffect(() => {
-    void refresh();
-    void loadProjects();
     const shortcut = (event: KeyboardEvent) => {
       if (
         event.key !== "/" ||
@@ -93,7 +100,7 @@ export const ApplicationUiPage = () => {
     };
     document.addEventListener("keydown", shortcut);
     return () => document.removeEventListener("keydown", shortcut);
-  }, [refresh, loadProjects]);
+  }, []);
 
   useLayoutEffect(() => {
     if (viewport.current) viewport.current.scrollTop = browsing.offsets[tab];
@@ -129,41 +136,12 @@ export const ApplicationUiPage = () => {
       },
     });
   };
-  const loadPolicy = async () => {
-    if (!details?.application) return;
-    const request = ++policyRequest.current;
-    setPolicy({});
-    try {
-      const tools = await listApplicationTools(details.id);
-      if (request === policyRequest.current) setPolicy({ tools });
-    } catch (error) {
-      if (request === policyRequest.current) setPolicy({ error: String(error) });
-    }
-  };
-  const savePolicy = async () => {
-    if (!details?.application || !policy?.tools || policy.saving) return;
-    setPolicy({ ...policy, saving: true, error: undefined });
-    try {
-      await saveApplicationToolPolicy(
-        details.id,
-        policy.tools.filter((t) => t.enabled).map((t) => t.name),
-      );
-      setPolicy(null);
-      setDetails(null);
-      toast.success("工具授权已保存");
-    } catch (error) {
-      setPolicy({ ...policy, saving: false, error: String(error) });
-    }
-  };
   const common = {
     pins: pinned,
     query: normalizedQuery,
     view,
     onOpen: (item: CatalogItem) => navigate(runPath(item.id)),
-    onDetails: (item: CatalogItem) => {
-      setPolicy(null);
-      setDetails(item);
-    },
+    onDetails: (item: CatalogItem) => setDetailsId(item.id),
     onPin: togglePin,
     onClear: () => changeQuery(""),
   };
@@ -299,20 +277,7 @@ export const ApplicationUiPage = () => {
             }}
           />
         )}
-        {details && (
-          <ApplicationDetails
-            item={{ ...details, ...images[details.id] }}
-            policy={policy}
-            onLoad={loadPolicy}
-            onChange={(tools) => setPolicy({ tools, dirty: true })}
-            onSave={savePolicy}
-            onClose={() => {
-              policyRequest.current++;
-              setDetails(null);
-              setPolicy(null);
-            }}
-          />
-        )}
+        {details && <ApplicationDetails item={details} onClose={() => setDetailsId(null)} />}
       </section>
     </TooltipProvider>
   );

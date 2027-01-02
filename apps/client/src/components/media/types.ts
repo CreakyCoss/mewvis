@@ -3,7 +3,7 @@ import type {
   ApplicationFilePreview,
   ApplicationFilePreviewResource,
   FilePreviewOptions,
-} from "@mewvis/app-sdk/files";
+} from "@mewvis/plugin-sdk/files";
 
 export type MediaRuntime = Pick<ApplicationFileClient["preview"], "open" | "openDialog"> &
   Pick<ApplicationFileClient, "reveal">;

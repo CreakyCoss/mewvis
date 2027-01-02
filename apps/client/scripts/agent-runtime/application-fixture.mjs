@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { ApplicationHost } from "../../../../packages/app/host/dist/index.js";
+import { ApplicationHost } from "../../../../packages/plugin/runtime/dist/index.js";
 
 /** SDK embedding: the caller owns one host and supplies declarations plus the execution callback. */
 export async function applicationFixture(application, options = {}) {

@@ -23,13 +23,12 @@ export declare const PRODUCT_CONFIG: {
   readonly "runtimeOrigin": "https://mewvis.local";
 };
   readonly "files": {
-  readonly "appConfig": "app.config.ts";
+  readonly "pluginConfig": "plugin.config.ts";
   readonly "appUiScript": "app-ui.js";
   readonly "appUiStyle": "app-ui.css";
 };
   readonly "cli": {
-  readonly "application": "mewvis-app";
-  readonly "extension": "mewvis-extension";
+  readonly "plugin": "mewvis-plugin";
 };
 };
 export declare const APP_DISPLAY_NAME: typeof PRODUCT_CONFIG.displayName;
@@ -42,9 +41,7 @@ export declare function productDataName<Suffix extends string = "">(suffix?: Suf
 export declare function envName<Suffix extends string>(suffix: Suffix): `${typeof PRODUCT_CONFIG.envPrefix}_${Suffix}`;
 export declare function appStorageKey(name: string): string;
 export declare const PRODUCT_KEYS: {
-  readonly "applicationManifest": "mewvis";
-  readonly "extensionManifest": "mewvis.extension";
-  readonly "pluginManifest": "mewvis.plugin";
+  readonly "pluginManifest": "mewvis";
   readonly "applicationGlobal": "mewvisApplication";
   readonly "applicationReactGlobal": "mewvisApplicationReact";
   readonly "applicationChatGlobal": "mewvisApplicationChatUI";

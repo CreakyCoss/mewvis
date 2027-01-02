@@ -1,7 +1,8 @@
+import { subscribePluginChanges } from "@/api/plugins";
 import { openSystemDialog } from "@/api/native";
 import { confirmWorkspaceShare } from "./feedback";
 import { invoke, listen } from "@/transport";
-import type { ApplicationChatRequest } from "@mewvis/app-sdk/chat";
+import type { ApplicationChatRequest } from "@mewvis/plugin-sdk/chat";
 import { platform } from "@/platform";
 import { toast } from "sonner";
 import { useCallback, useEffect, type PropsWithChildren } from "react";
@@ -195,6 +196,7 @@ export function AppChatIntegration({ children }: PropsWithChildren) {
     window.addEventListener("focus", refresh);
     window.addEventListener("hashchange", refresh);
     let disposed = false;
+    const stopPlugins = subscribePluginChanges(refresh);
     let unlistenClose: (() => void) | undefined;
     if (platform.window)
       void platform.window
@@ -215,6 +217,7 @@ export function AppChatIntegration({ children }: PropsWithChildren) {
       integrationDisposed = true;
       disconnectApplications?.();
       disposed = true;
+      void stopPlugins.then((stop) => stop());
       unlistenClose?.();
       detach();
       detachSaved();

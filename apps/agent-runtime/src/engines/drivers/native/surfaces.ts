@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import {
   resolveExtensionAdaptation,
   type ExtensionSource,
-} from "@mewvis/extension-host";
+} from "@mewvis/plugin-host/native";
 import type { ExtensionRuntime } from "../../../extensions/index.js";
 import type {
   AgentRuntimeAgent,

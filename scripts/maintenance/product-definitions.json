@@ -21,87 +21,18 @@
       ]
     ]
   },
-  "packages/app/dev/package.json": {
-    "keys": [
-      [
-        [
-          "bin"
-        ],
-        "{cli.application}"
-      ]
-    ],
-    "values": [
-      [
-        [
-          "description"
-        ],
-        "React application development, preview and packaging for {displayName}."
-      ]
-    ]
-  },
-  "packages/app/sdk/package.json": {
+  "packages/plugin/sdk/package.json": {
     "keys": [],
     "values": [
       [
         [
           "description"
         ],
-        "Stable authoring contract for {displayName} Cordis applications."
+        "Public authoring API for {displayName} plugins."
       ]
     ]
   },
-  "apps/extensions/decisions/package.json": {
-    "keys": [
-      [
-        [],
-        "{namespace}.extension"
-      ]
-    ],
-    "values": [
-      [
-        [
-          "{namespace}.extension",
-          "id"
-        ],
-        "{namespace}.decisions"
-      ]
-    ]
-  },
-  "apps/extensions/collaboration/package.json": {
-    "keys": [
-      [
-        [],
-        "{namespace}.extension"
-      ]
-    ],
-    "values": [
-      [
-        [
-          "{namespace}.extension",
-          "id"
-        ],
-        "{namespace}.collaboration"
-      ]
-    ]
-  },
-  "apps/extensions/session-ledger/package.json": {
-    "keys": [
-      [
-        [],
-        "{namespace}.plugin"
-      ]
-    ],
-    "values": [
-      [
-        [
-          "{namespace}.plugin",
-          "id"
-        ],
-        "{namespace}.session-ledger"
-      ]
-    ]
-  },
-  "packages/app/host/schema/package-manifest.schema.json": {
+  "packages/plugin/runtime/schema/package-manifest.schema.json": {
     "keys": [],
     "values": [
       [
@@ -118,7 +49,7 @@
       ]
     ]
   },
-  "packages/app/host/schema/application-manifest.schema.json": {
+  "packages/plugin/runtime/schema/application-manifest.schema.json": {
     "keys": [],
     "values": [
       [
@@ -135,7 +66,7 @@
       ]
     ]
   },
-  "packages/app/host/schema/application-ui.schema.json": {
+  "packages/plugin/runtime/schema/application-ui.schema.json": {
     "keys": [],
     "values": [
       [
@@ -282,33 +213,19 @@
       ]
     ]
   },
-  "packages/extension/sdk/manifest.schema.json": {
-    "keys": [
-      [
-        [
-          "properties"
-        ],
-        "{namespace}.extension"
-      ]
-    ],
+  "packages/plugin/sdk/manifest.schema.json": {
+    "keys": [],
     "values": [
       [
         [
           "title"
         ],
-        "{displayName} Extension package.json"
-      ],
-      [
-        [
-          "required",
-          3
-        ],
-        "{namespace}.extension"
+        "{displayName} plugin contributions"
       ],
       [
         [
           "properties",
-          "{namespace}.extension",
+          "contributes",
           "properties",
           "modules",
           "properties",
@@ -322,7 +239,7 @@
       ]
     ]
   },
-  "packages/extension/sdk/ui/contribution.schema.json": {
+  "packages/plugin/sdk/ui/contribution.schema.json": {
     "keys": [],
     "values": [
       [
@@ -333,13 +250,13 @@
       ]
     ]
   },
-  "packages/extension/host/manifest.schema.json": {
+  "packages/plugin/host/manifest.schema.json": {
     "keys": [
       [
         [
           "properties"
         ],
-        "{namespace}.plugin"
+        "{namespace}"
       ]
     ],
     "values": [
@@ -354,12 +271,14 @@
           "required",
           3
         ],
-        "{namespace}.plugin"
+        "{namespace}"
       ],
       [
         [
           "properties",
-          "{namespace}.plugin",
+          "{namespace}",
+          "properties",
+          "contributes",
           "properties",
           "modules",
           "properties",
@@ -373,33 +292,7 @@
       ]
     ]
   },
-  "apps/applications/builtins/docs-reader/package.json": {
-    "keys": [
-      [
-        [],
-        "{namespace}"
-      ]
-    ],
-    "values": [
-      [
-        [
-          "{namespace}",
-          "ui",
-          "entry"
-        ],
-        "./{files.appUiScript}"
-      ],
-      [
-        [
-          "{namespace}",
-          "ui",
-          "style"
-        ],
-        "./{files.appUiStyle}"
-      ]
-    ]
-  },
-  "apps/applications/builtins/chat-playground/package.json": {
+  "apps/plugins/builtins/chat-playground/package.json": {
     "keys": [],
     "values": [
       [
@@ -410,7 +303,7 @@
       ]
     ]
   },
-  "packages/extension/host/ui/protocol/contribution.schema.json": {
+  "packages/plugin/host/ui/protocol/contribution.schema.json": {
     "keys": [],
     "values": [
       [
@@ -421,33 +314,7 @@
       ]
     ]
   },
-  "apps/applications/builtins/rss-reader/package.json": {
-    "keys": [
-      [
-        [],
-        "{namespace}"
-      ]
-    ],
-    "values": [
-      [
-        [
-          "{namespace}",
-          "ui",
-          "entry"
-        ],
-        "./{files.appUiScript}"
-      ],
-      [
-        [
-          "{namespace}",
-          "ui",
-          "style"
-        ],
-        "./{files.appUiStyle}"
-      ]
-    ]
-  },
-  "apps/applications/builtins/story/package.json": {
+  "apps/plugins/builtins/story/package.json": {
     "keys": [],
     "values": [
       [
@@ -458,16 +325,23 @@
       ]
     ]
   },
-  "packages/extension/dev/package.json": {
+  "packages/plugin/dev/package.json": {
     "keys": [
       [
         [
           "bin"
         ],
-        "{cli.extension}"
+        "{cli.plugin}"
       ]
     ],
-    "values": []
+    "values": [
+      [
+        [
+          "description"
+        ],
+        "Plugin development, preview and packaging for {displayName}."
+      ]
+    ]
   },
   "package.json": {
     "keys": [],
@@ -488,6 +362,17 @@
           "$id"
         ],
         "{schemas.runtimeOrigin}/protocol/agent-runtime/v1/application-host.schema.json"
+      ]
+    ]
+  },
+  "apps/agent-runtime/protocol/v1/schema/service-host.schema.json": {
+    "keys": [],
+    "values": [
+      [
+        [
+          "$id"
+        ],
+        "{schemas.runtimeOrigin}/protocol/agent-runtime/v1/service-host.schema.json"
       ]
     ]
   }

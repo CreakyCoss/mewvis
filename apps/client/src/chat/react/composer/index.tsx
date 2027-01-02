@@ -90,6 +90,7 @@ export type ComposerViewProps = PropsWithChildren<{
   className?: string;
   placeholder?: string;
   slots?: ComposerSlots;
+  searchReferences?: import("@mewvis/chat-contracts").SearchPluginReferences;
   onSubmitted?: (result: SendResult) => void;
 }>;
 export function ComposerView({
@@ -97,6 +98,7 @@ export function ComposerView({
   className = "",
   placeholder = "继续输入消息",
   slots = {},
+  searchReferences,
   children,
   onSubmitted,
 }: ComposerViewProps) {
@@ -160,6 +162,8 @@ export function ComposerView({
                 skillGroups={binding.controls.resources.skillGroups}
                 commands={binding.commands}
                 agents={binding.controls.resources.agents}
+                references={binding.controls.resources.references}
+                searchReferences={searchReferences}
                 disabled={binding.disabled}
                 slashTrigger={slashTrigger}
                 canInsertCommandAtSelection={() => editor.current?.canInsertCommandAtSelection() ?? false}

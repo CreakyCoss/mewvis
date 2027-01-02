@@ -16,8 +16,8 @@ export type AgentRuntimeSdkOptions = {
   runtimeAgents?: RuntimeEngineOptions["runtimeAgents"];
   extensions?: RuntimeEngineOptions["extensions"];
   extensionPackages?: RuntimeEngineOptions["extensionPackages"];
-  extensionSettingsPath?: string;
-  bundledExtensionsPath?: string;
+  pluginSettingsPath?: string;
+  bundledPluginsPath?: string;
   profileId?: string | null;
   callbacks?: {
     onExtensionAdaptation?: RuntimeEngineCallbacks["onExtensionAdaptation"];
@@ -26,6 +26,7 @@ export type AgentRuntimeSdkOptions = {
     onResult?: (result: AgentRuntimeResult) => void;
     requestUserInput?: AgentRuntimeUserInputHandler;
     executeApplicationTool?: RuntimeEngineCallbacks["executeApplicationTool"];
+    executeServiceTool?: RuntimeEngineCallbacks["executeServiceTool"];
   };
 };
 
@@ -34,6 +35,7 @@ export const createAgentRuntime = (options: AgentRuntimeSdkOptions = {}): AgentR
   const requestUserInput = callbacks?.requestUserInput;
   const runtimeCallbacks: RuntimeEngineCallbacks = {
     executeApplicationTool: callbacks?.executeApplicationTool,
+    executeServiceTool: callbacks?.executeServiceTool,
     onExtensionError: callbacks?.onExtensionError,
     onExtensionAdaptation: callbacks?.onExtensionAdaptation,
   };
@@ -57,8 +59,8 @@ export const createAgentRuntime = (options: AgentRuntimeSdkOptions = {}): AgentR
     runtimeAgents: options.runtimeAgents,
     extensions: options.extensions,
     extensionPackages: options.extensionPackages,
-    extensionSettingsPath: options.extensionSettingsPath,
-    bundledExtensionsPath: options.bundledExtensionsPath,
+    pluginSettingsPath: options.pluginSettingsPath,
+    bundledPluginsPath: options.bundledPluginsPath,
     ...(Object.keys(runtimeCallbacks).length > 0 ? { callbacks: runtimeCallbacks } : {}),
   };
 

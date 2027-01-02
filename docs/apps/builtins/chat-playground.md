@@ -1,9 +1,9 @@
 # 调试台 · @mewvis/chat-playground
 
-调试台是使用 `@mewvis/app-dev` 的内置「应用能力实验室」。从能力总览选择示例，运行体验、查看结果，再参考公开 SDK 接入代码。应用默认启用；已有用户的禁用设置仍然优先。
+调试台是使用 `@mewvis/plugin-dev` 的内置「应用能力实验室」。从能力总览选择示例，运行体验、查看结果，再参考公开 SDK 接入代码。应用默认启用；已有用户的禁用设置仍然优先。
 
 ```text
-app.config.ts                   权限与能力配置
+plugin.config.ts                   权限与能力配置
 main/App.tsx                       能力展厅、分类导航和接入文档
 main/ChatLab.tsx                   工作区、会话、默认／组合 Chat 和检查器
 main/components/LabDialog.tsx      会话、示例、调试设置和代码的原生弹窗
@@ -24,8 +24,8 @@ main/examples.ts                  媒体示例请求、能力检查和公开 SDK
 main/image-inputs.ts              图片文件校验、分块保存与文件引用草稿
 main/embedded-view.ts              独立子视图源码
 main/embedded-view.generated.ts    子视图构建产物，由 prepare:view 生成
-main/host/tools.ts                 回显、文本分析和中风险审批测试工具
-main/host/skills.ts                文本分析技能
+plugin/tools.ts                 回显、文本分析和中风险审批测试工具
+plugin/skills.ts                文本分析技能
 main/styles.css / main/chat.css    展厅布局和聊天样式
 ```
 
@@ -44,7 +44,7 @@ pnpm build:runtime
 内置产物位于 `apps/agent-runtime/dist/apps/chat-playground`，会随应用正常构建。
 构建后在当前开发应用刷新应用列表并打开「调试台」。不需要导入或创建另一份应用。
 
-调试台声明 `application-workspaces`、`application-data`，通过 `@mewvis/app-sdk/data` 管理自己的工作区和业务状态。进入「AI 与对话」后加载应用的默认工作区；打开顶部「会话」，点击「新增工作区」，填写名称，再点击「选择目录并创建」，由宿主打开目录选择器。选择已被其他应用登记的目录时，宿主显示共享提示；取消不会切换或登记目录。面板展示实际目录，应用工作区不会加入应用侧栏的工作区列表。
+调试台声明 `application-workspaces`、`application-data`，通过 `@mewvis/plugin-sdk/data` 管理自己的工作区和业务状态。进入「AI 与对话」后加载应用的默认工作区；打开顶部「会话」，点击「新增工作区」，填写名称，再点击「选择目录并创建」，由宿主打开目录选择器。选择已被其他应用登记的目录时，宿主显示共享提示；取消不会切换或登记目录。面板展示实际目录，应用工作区不会加入应用侧栏的工作区列表。
 
 `storage` 保存最近使用的工作区和各目录的会话 ID。重新打开应用后，调试台查询所选目录的历史，只恢复仍存在的会话；未发送过消息的空会话不会在应用重启后自动创建。消息和运行配置继续保存在工作区的聊天记录中。在弹窗中浏览其他工作区只加载其历史，不改变当前对话或草稿；打开历史会话或新建对话后，才切换主页面并保存选择，已有后台任务继续运行。保存选择失败或目录不可用时，界面显示错误。
 
@@ -54,9 +54,9 @@ pnpm build:runtime
 
 现有的 `chat_playground_echo`、`chat_playground_inspect_text` 都声明为 `low`。新增的 `chat_playground_medium_risk` 声明为 `medium`，复用回显逻辑，仅用于验证审批，不读写文件或访问网络。在「权限与审批」点击「刷新授权」可查看工具的授权状态和声明风险。
 
-测试中风险审批时，先在「应用库 → 调试台 → 详情与权限 → 工具授权」中确认 `chat_playground_medium_risk` 已开启；已有的自定义工具勾选不会自动包含新工具。在「权限与审批」选择 `ask` 档位，点击「在对话中体验」，连接会话后点击「填入此示例」再发送，预期出现宿主审批；选择 `auto` 或 `full` 档位时，预期直接执行。「填入此示例」会先通过 SDK 设置该档位，成功后填入草稿，不自动发送。默认界面也可以发送“请调用 chat_playground_medium_risk，text 设为中风险审批测试”。审批测试应通过聊天中的 Agent 工具调用进行；总览中的 SDK 直接调用按钮用于测试工具执行，不经过 Agent 审批。
+测试中风险审批时，先在「权限与审批」的只读工具列表中确认 `chat_playground_medium_risk` 可用。旧版保存的工具名单不会自动包含新工具。在「权限与审批」选择 `ask` 档位，点击「在对话中体验」，连接会话后点击「填入此示例」再发送，预期出现宿主审批；选择 `auto` 或 `full` 档位时，预期直接执行。「填入此示例」会先通过 SDK 设置该档位，成功后填入草稿，不自动发送。默认界面也可以发送“请调用 chat_playground_medium_risk，text 设为中风险审批测试”。审批测试应通过聊天中的 Agent 工具调用进行；总览中的 SDK 直接调用按钮用于测试工具执行，不经过 Agent 审批。
 
-技能示例 `chat-playground-text-inspection` 在 `host.skills` 中声明，工具链自动注册到宿主。新建对话后，打开「体验示例」并选择“技能示例”填入请求，再手动发送；默认界面也可以使用该入口，或直接输入“请使用 chat-playground-text-inspection 技能分析文本 Hello Mewvis 👋 的字符数、UTF-8 字节数和 SHA-256”。技能指导模型使用 `chat_playground_inspect_text` 并解释结果，不会自动调用工具或扩大工具权限。
+技能示例 `chat-playground-text-inspection` 在 `skills` 中声明，工具链自动注册到宿主。新建对话后，打开「体验示例」并选择“技能示例”填入请求，再手动发送；默认界面也可以使用该入口，或直接输入“请使用 chat-playground-text-inspection 技能分析文本 Hello Mewvis 👋 的字符数、UTF-8 字节数和 SHA-256”。技能指导模型使用 `chat_playground_inspect_text` 并解释结果，不会自动调用工具或扩大工具权限。
 
 应用技能沿用现有 Pi 加载机制，与技能页中的文件技能目录不同，目前不在 Chat 的技能选择菜单中单独显示。
 
@@ -80,7 +80,7 @@ pnpm build:runtime
 
 ## 数据、视图与宿主体验
 
-「本地媒体」通过公开 `@mewvis/app-sdk/media` 的 `capabilities / probe / compose / get / list / cancel` 运行本机 FFmpeg / FFprobe，不调用模型，也不要求 `generate_media` 工具授权。沿用 `workspace-files` 权限，读取应用数据目录及已登记工作区；宿主未提供服务、缺少媒体工具或权限不足时明确提示，可点击「刷新能力与任务」重新检查。页面展示宿主实际返回的素材格式、输出编码及可用目录。
+「本地媒体」通过公开 `@mewvis/plugin-sdk/media` 的 `capabilities / probe / compose / get / list / cancel` 运行本机 FFmpeg / FFprobe，不调用模型，也不要求 `generate_media` 工具授权。沿用 `workspace-files` 权限，读取应用数据目录及已登记工作区；宿主未提供服务、缺少媒体工具或权限不足时明确提示，可点击「刷新能力与任务」重新检查。页面展示宿主实际返回的素材格式、输出编码及可用目录。
 
 页面采用左侧「素材／合成设置」、右侧「成片预览／最近任务」的双栏布局，窄窗改为纵向排列。点击素材的选择或替换按钮导入对应图片／配音，探测通过后直接填入素材栏；通用「导入素材」支持图片、视频和音频，并打开详情。「使用已有路径」及素材旁的信息按钮打开同一详情弹窗，可查看完整路径、真实时长、分辨率、编码、采样率和声道、重新探测及预览，并明确「用作图片」「用作配音」或清除引用。主视图只保留文件名和摘要，完整路径、宿主格式与目录说明、接入代码按需展开。
 
@@ -106,7 +106,7 @@ pnpm build:runtime
 
 如果要复用仓库已经启动的 1420 服务，可打开：
 
-[静态预览](http://localhost:1420/scripts/app/dev/preview.html)
+[静态预览](http://localhost:1420/scripts/plugin/dev/preview.html)
 
 这份仓库开发入口位于 `apps/client/scripts/app/dev`，不属于应用业务，也不进入应用产物。它直接预览 React 源码和公共内存聊天宿主，无须另外启动服务。1420 未挂载工具链的 Node 接口，因此宿主工具按钮会明确提示未连接，而不会伪造执行结果。真实 Node 调用在 Mewvis 或应用自身的 `pnpm dev` 中验证。
 
@@ -116,11 +116,11 @@ pnpm build:runtime
 pnpm --filter client test:app-host:chat-playground
 pnpm --filter @mewvis/chat-playground test:media
 pnpm build:runtime
-node apps/applications/builtins/chat-playground/test.mjs --bundled
+node apps/plugins/builtins/chat-playground/test.mjs --bundled
 pnpm --filter client test:app-dev
 ```
 
-Node E2E 在临时目录加载真实应用宿主，检查三个工具及其风险声明、输出和错误、UI 文档、真实 Pi 技能加载与临时文件释放，以及其他内置应用的 DSH 产物。测试不读取真实用户记录、不修改应用注册表。
+Node E2E 在临时目录加载真实应用宿主，检查三个工具及其风险声明、输出和错误、UI 文档、真实 Pi 技能加载与临时文件释放。测试不读取真实用户记录、不修改应用注册表。
 
 `test:media` 同时验证多模态示例的能力检查、素材导入及本地合成参数、任务状态竞态，并在临时目录中使用实际文件／媒体服务和公开 SDK 运行 FFmpeg 合成、探测成片、创建及释放预览、取消任务与重连恢复。机器缺少 FFmpeg / FFprobe 或编码器时，本地处理集成用例会明确跳过，其他用例仍运行。
 

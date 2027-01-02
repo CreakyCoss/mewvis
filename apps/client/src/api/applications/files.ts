@@ -1,11 +1,11 @@
 import { invoke, listen } from "@/transport";
 import { platform } from "@/platform";
-import type { ApplicationMediaTransport, ApplicationMediaResponse } from "@mewvis/app-sdk/media";
+import type { ApplicationMediaTransport, ApplicationMediaResponse } from "@mewvis/plugin-sdk/media";
 import type {
   ApplicationFileTransport,
   ApplicationFileResponse,
   ApplicationFilePreviewResource,
-} from "@mewvis/app-sdk/files";
+} from "@mewvis/plugin-sdk/files";
 
 /** Decorates only the server-created single-file capability, never a user-supplied URL. */
 async function browserResource(value: ApplicationFilePreviewResource, includeRuntime = true): Promise<FilePreview> {

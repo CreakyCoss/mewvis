@@ -5,9 +5,10 @@ import { AppChatIntegration } from "@/workbench/shell/chat-integration";
 import { HashRouter } from "react-router";
 import { StartupGate } from "@/workbench/shell/startup";
 import { AppRoutes } from "@/workbench/routes";
-import { DialogSlot } from "@mewvis/extension-host/ui/slots/dialog";
-import { PluginUIProvider } from "@mewvis/extension-host/ui/react";
-import { extensionUICatalog, extensionViewTransport } from "@/api/extensions";
+import { DialogSlot } from "@mewvis/plugin-host/ui/slots/dialog";
+import { PluginUIProvider } from "@mewvis/plugin-host/ui/react";
+import { extensionUICatalog } from "./plugin-catalog";
+import { extensionViewTransport } from "@/api/extensions";
 
 const executionSource = createChatExecutionSource(chatService);
 

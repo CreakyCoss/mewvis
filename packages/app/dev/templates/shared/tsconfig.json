@@ -1,5 +1,0 @@
-{
-  "extends": "@mewvis/app-dev/tsconfig.json",
-  "compilerOptions": { "allowImportingTsExtensions": true },
-  "include": ["main", "app.config.ts"]
-}

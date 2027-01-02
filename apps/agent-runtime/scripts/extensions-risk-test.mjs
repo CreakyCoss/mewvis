@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import {
-  buildExtensionPackage,
-  createExtensionPackage,
-} from "@mewvis/extension-dev";
+import { packApplication } from "@mewvis/plugin-dev/tooling";
 
 export async function verifyExtensionRisks({
   api,
@@ -13,10 +10,20 @@ export async function verifyExtensionRisks({
   command,
 }) {
   const project = join(workspace, "risk-project");
-  await createExtensionPackage(project, "test.risks");
+  await mkdir(join(project, "plugin"), { recursive: true });
   await writeFile(
-    join(project, "src/index.ts"),
-    `import { defineExtension } from '@mewvis/extension-sdk/agent';
+    join(project, "package.json"),
+    JSON.stringify({ name: "test.risks", version: "1.0.0", type: "module" }),
+  );
+  await writeFile(
+    join(project, "plugin.config.ts"),
+    `export default {displayName:"Risks",permissions:[],contributes:{
+    schemaVersion:2,id:"test.risks",apiVersion:1,modules:{agent:{entry:"./agent.js",capabilities:["tools","commands"]}}
+  }};`,
+  );
+  await writeFile(
+    join(project, "plugin/agent.ts"),
+    `import { defineExtension } from '@mewvis/plugin-sdk/agent';
     export default defineExtension({id:'test.risks',apiVersion:1,setup(ctx){
       for (const name of ['low','medium','high','legacy']) {
         const declaration = name === 'legacy' ? {} : {risk:name};
@@ -30,17 +37,8 @@ export async function verifyExtensionRisks({
       }
     }});`,
   );
-  // Scaffold packages initially declare only commands.
-  const metadata = JSON.parse(
-    await readFile(join(project, "package.json"), "utf8"),
-  );
-  metadata["mewvis.extension"].modules.agent.capabilities = [
-    "tools",
-    "commands",
-  ];
-  await writeFile(join(project, "package.json"), JSON.stringify(metadata));
-  const built = await buildExtensionPackage(project);
-  const [source] = api.resolveExtensionPackages([{ path: built.root }]);
+  const built = await packApplication({ source: project, quiet: true });
+  const [source] = api.resolveExtensionPackages([{ path: built.outputRoot }]);
   const host = await hostApi.createExtensionHost([source], workspace);
   try {
     for (const kind of ["tools", "commands"]) {

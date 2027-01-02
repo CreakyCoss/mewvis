@@ -14,6 +14,7 @@ export interface RpcRequest {
   params: JsonObject;
 }
 export type RuntimeMessage =
+  | { kind: "service-tool"; id: string; value: JsonObject }
   | { kind: "application-tool"; id: string; value: JsonObject }
   | { kind: "response"; id: unknown; value: JsonObject }
   | { kind: "error"; id: unknown; error: JsonObject }
@@ -24,6 +25,7 @@ export class RuntimeProtocol {
   private readonly request: ValidateFunction;
   private readonly response: ValidateFunction;
   private readonly notification: ValidateFunction;
+  private readonly serviceRequest: ValidateFunction;
   private readonly applicationRequest: ValidateFunction;
 
   constructor(protocolDir: string) {
@@ -42,6 +44,12 @@ export class RuntimeProtocol {
     this.request = ajv.compile(schema("request"));
     this.response = ajv.compile(schema("response"));
     this.notification = ajv.compile(schema("notification"));
+
+    const services = schema("service-host");
+    ajv.addSchema(services);
+    this.serviceRequest = ajv.getSchema(
+      `${services.$id}#/definitions/ServiceToolHostRequest`,
+    )!;
     const applicationSchema = schema("application-host");
     ajv.addSchema(applicationSchema);
     this.applicationRequest = ajv.getSchema(
@@ -67,6 +75,12 @@ export class RuntimeProtocol {
 
   decode(line: string): RuntimeMessage {
     const raw = object(JSON.parse(line), "Runtime message");
+    if (Boolean(this.serviceRequest(raw)))
+      return {
+        kind: "service-tool",
+        id: raw.id as string,
+        value: object(raw.params),
+      };
     if (Boolean(this.applicationRequest(raw)))
       return {
         kind: "application-tool",

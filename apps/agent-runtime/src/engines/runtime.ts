@@ -1,11 +1,13 @@
 import type { RuntimeExtensions, ExtensionDiagnostic } from "../extensions/index.js";
-import type { ExtensionSource, ExtensionAdaptationReport } from "@mewvis/extension-host";
-import type { ExtensionPackageRegistration } from "@mewvis/extension-host/management";
+import type { ExtensionSource, ExtensionAdaptationReport } from "@mewvis/plugin-host/native";
+import type { ExtensionPackageRegistration } from "@mewvis/plugin-host/management";
 import type { RuntimeAgent } from "./drivers/native/agent/runtimes/types.js";
 import type {
   AgentRuntimeEvent,
   ApplicationToolHostCall,
+  ServiceToolHostCall,
   ApplicationToolHostResult,
+  ServiceToolHostResult,
   AskUserInput,
   AgentRunParams,
   EmptyParams,
@@ -57,6 +59,7 @@ export type RuntimeUserInputHandler = (request: RuntimeUserInputRequest) => Prom
 
 export type RuntimeEngineCallbacks = {
   executeApplicationTool?: (call: ApplicationToolHostCall, signal?: AbortSignal) => Promise<ApplicationToolHostResult>;
+  executeServiceTool?: (call: ServiceToolHostCall, signal?: AbortSignal) => Promise<ServiceToolHostResult>;
   onExtensionAdaptation?: (report: ExtensionAdaptationReport) => void;
   onExtensionError?: (diagnostic: ExtensionDiagnostic) => void;
   requestUserInput?: RuntimeUserInputHandler;
@@ -68,8 +71,8 @@ export type RuntimeEngineOptions = {
   runtimeAgents?: readonly RuntimeAgent[];
   extensions?: readonly ExtensionSource[];
   extensionPackages?: readonly ExtensionPackageRegistration[];
-  extensionSettingsPath?: string;
-  bundledExtensionsPath?: string;
+  pluginSettingsPath?: string;
+  bundledPluginsPath?: string;
   /** Desktop CLI: read host-owned settings at each operation; active runs keep their snapshot. */
   reloadExtensionSettings?: boolean;
   callbacks?: RuntimeEngineCallbacks;

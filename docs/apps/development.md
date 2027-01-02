@@ -1,14 +1,14 @@
 # Mewvis 应用工程
 
-`@mewvis/app-dev` 管理 React 启动、开发预览、宿主工具与技能注册、类型检查和安装包构建。
-应用业务使用 `@mewvis/app-sdk`，无需导入 desktop 源码或维护 Vite 配置、iframe、postMessage。
+`@mewvis/plugin-dev` 管理 React 启动、开发预览、宿主工具与技能注册、类型检查和安装包构建。
+应用业务使用 `@mewvis/plugin-sdk`，无需导入 desktop 源码或维护 Vite 配置、iframe、postMessage。
 
 ## 在当前仓库创建项目
 
 以下流程使用当前仓库内的 SDK 和工具链。先在仓库根目录执行 `pnpm install` 和 `pnpm --filter client build:chat-ui`，然后：
 
 ```sh
-pnpm --filter client app:create -- /absolute/path/my-application --name @example/my-application --local
+pnpm run plugin create /absolute/path/my-application --name @example/my-application --local
 cd /absolute/path/my-application
 pnpm install
 pnpm dev
@@ -18,7 +18,7 @@ pnpm dev
 发布工具包后可不传 `--local`，模板使用版本依赖；这里不假设 npm 上已经存在这些包。
 创建命令不会覆盖已有目录，也不会自动安装依赖或启动服务。
 
-内置应用可在 `apps/applications/builtins/<应用目录>/` 保留模板生成的 `README.md`，并在应用目录或其 `docs/` 中维护专属文档。宿主与通用应用开发文档集中在根目录 `docs/`；应用自有文档不要求迁移或登记到 `docs/SUMMARY.md`，详见[文档维护](../guide/documentation.md)。
+内置应用可在 `apps/plugins/builtins/<应用目录>/` 保留模板生成的 `README.md`，并在应用目录或其 `docs/` 中维护专属文档。宿主与通用应用开发文档集中在根目录 `docs/`；应用自有文档不要求迁移或登记到 `docs/SUMMARY.md`，详见[文档维护](../guide/documentation.md)。
 
 ```text
 my-application/
@@ -27,36 +27,37 @@ my-application/
 │   ├── sdk.md            # SDK 接入和权限
 │   └── ui.md             # 组件选择、主题和交互
 ├── package.json          # 身份、版本、依赖和命令
-├── app.config.ts         # 权限、UI 和宿主能力配置
-├── tsconfig.json         # 继承工具链提供的配置
-└── main/
-    ├── App.tsx           # 默认导出 React 页面
-    ├── styles.css
-    ├── contracts.ts      # UI 与宿主共享的数据类型
-    └── host/
-        ├── tools.ts     # 可选，默认导出工具数组
-        └── skills.ts    # 可选，默认导出技能数组
+├── plugin.config.ts      # 插件分类、权限、页面、贡献与服务依赖
+├── tsconfig.json
+├── main/
+│   ├── App.tsx           # 有独立页面时的默认入口
+│   ├── styles.css
+│   └── server/           # 可选的 Node 业务逻辑
+└── plugin/               # 按需增加注册与声明文件
+    ├── index.ts          # SDK 注册入口
+    ├── services.ts       # 对外服务契约
+    ├── tools.ts          # 工具数组
+    └── skills.ts         # 技能数组
 ```
 
-页面可以自由拆分为 components、hooks、services；由宿主加载的工具实现和技能定义放在 host。
-纯 UI 应用可删除 host 配置及目录；纯工具或技能应用设置 `ui: false`；`host.tools` 和 `host.skills` 可以单独使用。
-package.json 不再维护一份重复的 `mewvis` 清单，构建时从 `app.config.ts` 生成。
+只做页面时声明 `app: {}` 即可。后台插件省略 `app`。独立工具和技能可以用顶层 `tools`、`skills` 直接声明。需要自行注册时改用 `entry`，对外服务通过 `services` 声明。需要贡献 Agent 命令或宿主界面时在 `contributes.modules` 中指定模块。
+构建时从 `plugin.config.ts` 生成安装清单，`package.json` 只维护身份、版本、依赖和脚本。
 
 ## 应用开发规范
 
-通用规范统一维护在 `packages/app/dev/authoring/`。宿主创建项目和 CLI 的 `data`、`chat`、`react`、`tools` 模板都会生成上面三份文档。外部开发助手从项目根目录的 `AGENTS.md` 开始，按需阅读 `docs/mewvis/sdk.md` 和 `docs/mewvis/ui.md`，无需安装额外的 Skill。具体接口从当前版本的 `@mewvis/app-sdk` 类型声明查阅，组件用法和示例从 `design-system/catalog` 查阅。
+通用规范统一维护在 `packages/plugin/dev/authoring/`。宿主创建项目和 CLI 的 `data`、`chat`、`react`、`tools` 模板都会生成上面三份文档。外部开发助手从项目根目录的 `AGENTS.md` 开始，按需阅读 `docs/mewvis/sdk.md` 和 `docs/mewvis/ui.md`，无需安装额外的 Skill。具体接口从当前版本的 `@mewvis/plugin-sdk` 类型声明查阅，组件用法和示例从 `design-system/catalog` 查阅。
 
 这些文件是创建时的副本，可以直接补充项目约定。升级工具、打开已有项目或回退应用版本都不会替换或补齐它们。宿主开发助手自带构建时的通用规范，会将项目中有改动的规范作为本次开发的参考资料。请勿在规范中记录密钥等敏感内容。
 
-内置应用通过 `apps/applications/builtins/AGENTS.md` 引用同一套源文件。内置应用目录下只需记录该应用独有的业务约定。
+内置应用通过 `apps/plugins/builtins/AGENTS.md` 引用同一套源文件。内置应用目录下只需记录该应用独有的业务约定。
 
 ## 本地应用模板
 
-宿主编辑器和 `app:create` 共用 `packages/app/dev/templates/` 下的模板。命令行开发时可从仓库根目录执行以下任一命令。
+宿主编辑器和 `app:create` 共用 `packages/plugin/dev/templates/` 下的模板。命令行开发时可从仓库根目录执行以下任一命令。
 
 ```sh
-pnpm --filter client app:create -- /absolute/path/my-tasks --name @example/my-tasks --template data --local
-pnpm --filter client app:create -- /absolute/path/my-chat --name @example/my-chat --template chat --local
+pnpm run plugin create /absolute/path/my-tasks --name @example/my-tasks --template data --local
+pnpm run plugin create /absolute/path/my-chat --name @example/my-chat --template chat --local
 ```
 
 | 模板 | 示例与入口 | 初始权限 |
@@ -64,33 +65,33 @@ pnpm --filter client app:create -- /absolute/path/my-chat --name @example/my-cha
 | `data` | 待办清单，`main/repository.ts` 通过 SDK 的 `storage` 读写应用数据 | `application-data` |
 | `chat` | 对话助手，`main/session.ts` 管理工作区和会话，`main/App.tsx` 挂载 SDK 的 `Chat` | `chat`、`application-workspaces` |
 
-两个模板均从 `main/App.tsx` 默认导出页面，使用 `main/styles.css` 引入设计系统主题。均未预授予 Agent 文件、网络和进程访问权限。项目名、版本和简介放在 `package.json`，展示名称、图标、封面、权限和页面设置放在 `app.config.ts`。
+两个模板均从 `main/App.tsx` 默认导出页面，使用 `main/styles.css` 引入设计系统主题。均未预授予 Agent 文件、网络和进程访问权限。项目名、版本和简介放在 `package.json`，展示名称、图标、封面、权限和页面设置放在 `plugin.config.ts`。
 
 在宿主中创建或打开项目无需安装依赖。编辑器只解析静态 `export default defineConfig({ ... })`，使用内置的 React、设计系统组件与浏览器 SDK 编译页面。工具可编辑上述三份开发规范、根目录的工程配置、README 和 `.gitignore`，以及 `main/`、`test/` 中的源码。其他 `docs/` 文件由项目自行管理。自定义样式写在 CSS 中，离线预览不执行项目脚本或 PostCSS 配置，也不按页面源码生成新的 Tailwind 工具类。
 
-需要本地命令行开发时，建议先使用上面的 `--local` 命令创建工程，再从宿主选择该目录。这样项目会链接当前仓库的 SDK、工具链和设计系统。进入项目执行 `pnpm install`、`pnpm check` 和 `pnpm build` 可以完成类型检查和安装包构建。包含 Node 宿主模块、额外 npm 依赖或自定义构建插件的应用使用这条开发路径。编辑器预览的语法和依赖检查不能代替完整类型检查。
+需要本地命令行开发时，建议先使用上面的 `--local` 命令创建工程，再从宿主选择该目录。这样项目会链接当前仓库的 SDK、工具链和设计系统。进入项目执行 `pnpm install`、`pnpm check` 和 `pnpm build` 可以完成类型检查和安装包构建。包含额外 npm 依赖、自定义构建插件、Agent 或界面扩展的项目使用这条开发路径。离线编辑器支持本地 JS、TS 后台模块，预览阶段不会执行。编辑器预览的语法和依赖检查不能代替完整类型检查。
 
 ## 全屏应用
 
-所有自带界面的应用默认全屏打开，无需单独声明。应用会收起宿主侧栏，占满窗口工作区；顶部保留全屏切换和返回应用列表的入口。macOS 复用窗口拖动区；Windows/Linux 和 Web 在未设置公共顶栏时使用右上角悬浮按钮，不为这些操作额外留出一行。需要默认保留宿主导航栏时，在 `app.config.ts` 中显式声明普通布局：
+所有自带界面的应用默认全屏打开，无需单独声明。应用会收起宿主侧栏，占满窗口工作区；顶部保留全屏切换和返回应用列表的入口。macOS 复用窗口拖动区；Windows/Linux 和 Web 在未设置公共顶栏时使用右上角悬浮按钮，不为这些操作额外留出一行。需要默认保留宿主导航栏时，在 `plugin.config.ts` 中显式声明普通布局：
 
 ```ts
-import { defineConfig } from "@mewvis/app-dev";
+import { defineConfig } from "@mewvis/plugin-dev";
 
 export default defineConfig({
   displayName: "我的应用",
   permissions: [],
-  ui: { layout: "workspace" },
+  app: { layout: "workspace" },
 });
 ```
 
-`ui.layout` 可省略或设为 `"fullscreen"`，均使用全屏布局；`"workspace"` 使用普通布局。应用也可以继续使用公共顶栏接口。切换全屏不会重新加载应用，离开应用或声明失效后自动恢复宿主导航。这里的全屏是应用布局，不切换操作系统或浏览器的全屏状态。
+`app.layout` 可省略或设为 `"fullscreen"`，均使用全屏布局；`"workspace"` 使用普通布局。应用也可以继续使用公共顶栏接口。切换全屏不会重新加载应用，离开应用或声明失效后自动恢复宿主导航。这里的全屏是应用布局，不切换操作系统或浏览器的全屏状态。
 
 工具链将显式声明写入安装包的 `mewvis.ui.layout`，未声明布局的已有应用也默认全屏，内置与外部应用行为一致。独立开发预览不包含宿主导航，布局切换需在 Mewvis 宿主中验证。
 
 ### 沉浸式顶栏
 
-应用可以显式配置 `ui: { layout: "fullscreen", immersive: true }`，让背景延伸至透明宿主顶栏下方。`layout` 可省略；`immersive` 默认 `false`，已有应用保持原布局。`layout: "workspace"` 时不启用沉浸式；退出应用全屏后恢复常规布局，重新进入时恢复沉浸式，两次切换均不重载应用。Windows/Linux 保留系统原生标题栏。
+应用可以显式配置 `app: { layout: "fullscreen", immersive: true }`，让背景延伸至透明宿主顶栏下方。`layout` 可省略；`immersive` 默认 `false`，已有应用保持原布局。`layout: "workspace"` 时不启用沉浸式；退出应用全屏后恢复常规布局，重新进入时恢复沉浸式，两次切换均不重载应用。Windows/Linux 保留系统原生标题栏。
 
 开启后，应用负责避让顶栏。宿主在沙箱根元素同步 `--mewvis-safe-area-top`、`--mewvis-safe-area-right`、`--mewvis-safe-area-bottom`、`--mewvis-safe-area-left`（px），可以让背景铺满，只为内容增加内边距：
 
@@ -106,15 +107,17 @@ export default defineConfig({
 
 ## 应用图标和封面
 
-应用在自己的 `assets/` 目录维护图标和画廊封面，并在 `app.config.ts` 中声明相对路径。
+应用在自己的 `assets/` 目录维护图标和画廊封面，并在 `plugin.config.ts` 中声明相对路径。
 
 ```ts
-import { defineConfig } from "@mewvis/app-dev";
+import { defineConfig } from "@mewvis/plugin-dev";
 
 export default defineConfig({
   displayName: "我的应用",
-  icon: "./assets/icon.png",
-  cover: "./assets/cover.svg",
+  app: {
+    icon: "./assets/icon.png",
+    cover: "./assets/cover.svg",
+  },
   permissions: [],
 });
 ```
@@ -133,8 +136,8 @@ export default defineConfig({
 ## 页面与宿主工具
 
 ```tsx
-import { getApplicationHost } from "@mewvis/app-sdk/browser";
-import { Chat } from "@mewvis/app-sdk/chat/react";
+import { getApplicationHost } from "@mewvis/plugin-sdk/browser";
+import { Chat } from "@mewvis/plugin-sdk/chat/react";
 import type { TextInspection } from "./contracts";
 
 const result = await getApplicationHost().executeTool<TextInspection>(
@@ -154,7 +157,7 @@ SDK 提供完整的发送、停止、能力选择、流式事件、保存和多�
 
 ## Agent 访问范围
 
-`app.config.ts` 的 `agentAccess` 与 `permissions` 同级，打包后原样写入
+`plugin.config.ts` 的 `agentAccess` 与 `permissions` 同级，打包后原样写入
 `package.json` 的 `mewvis.agentAccess`。`defineConfig` 直接使用协议生成的
 `AgentAccess` 类型；打包检查、后端解析使用同一份协议 schema。
 
@@ -184,8 +187,8 @@ SDK 提供完整的发送、停止、能力选择、流式事件、保存和多�
 ## 应用技能
 
 ```ts
-// app.config.ts
-import { defineConfig } from "@mewvis/app-dev";
+// plugin.config.ts
+import { defineConfig } from "@mewvis/plugin-dev";
 
 export default defineConfig({
   displayName: "文本助手",
@@ -198,16 +201,14 @@ export default defineConfig({
     network: { hosts: ["api.example.com"] },
     process: { execute: false },
   },
-  host: {
-    tools: "./main/host/tools.ts",
-    skills: "./main/host/skills.ts",
-  },
+  tools: "./plugin/tools.ts",
+  skills: "./plugin/skills.ts",
 });
 ```
 
 ```ts
-// main/host/skills.ts
-import { defineSkill } from "@mewvis/app-sdk";
+// plugin/skills.ts
+import { defineSkill } from "@mewvis/plugin-sdk";
 
 export default [
   defineSkill({
@@ -223,31 +224,26 @@ export default [
 ```
 
 工具链自动生成 `ctx.skills.register()`，补齐宿主需要的默认 `source: "bundled"`，并把技能定义打包进宿主入口。检查会验证技能数组、非空字段、名称格式和重名。技能名称使用小写字母、数字与单个连字符，例如 `example-my-application-text-inspection`。React 不导入这个文件。
-工具提供可执行动作，技能提供模型使用工具的步骤和规则。注册技能不会授予它使用工具的权限。应用 Chat 可以省略 `allowedToolNames`，由宿主按用户授权选择工具；显式传入时，它只能进一步缩小本场景使用的工具集合。
+工具提供可执行动作，技能提供模型使用工具的步骤和规则。注册技能不会授予它使用工具的权限。应用 Chat 可以省略 `allowedToolNames`，由宿主按应用声明与已有授权选择工具。显式传入时，它只能进一步缩小本场景使用的工具集合。
 
-### 用户选择工具
+### 应用内部工具
 
-在「应用库 → 详情与权限 → 工具授权」中，用户可以勾选宿主通用工具和该应用自身的工具，不包含其他应用的工具。首次未配置时沿用当前全部工具；保存后使用明确的名单，空名单表示全部禁用，后续新增工具需要重新勾选。
+「应用库 → 详情与权限」只读展示权限、Agent 访问范围、对外能力与应用内部工具。内部工具供应用使用，默认不对其他应用或工作区对话提供。工具须声明 `risk`，仍受任务审批、`agentAccess` 与沙箱约束。宿主保留旧版在应用设置中保存的工具限制，空名单仍会禁止所有工具。
 
-应用工具定义必须声明 `risk: "low" | "medium" | "high"`，工具授权列表展示该声明供用户审核。启用后的工具按声明风险和聊天权限档位进行通用审批，不因其来自应用而被视为未知操作：`ask` 自动通过低风险，`auto` 自动通过低、中风险，`full` 自动通过全部已声明风险。未声明风险的外部工具仍遵守未知操作策略。已启用应用的初始化不再请求 `applications.load` 审批。声明不扩大工作区、文件、网络或进程权限。
+### 声明对外能力
 
-宿主将选择保存在 `apps/<完整应用 ID>/settings.yaml` 的保留项中：
+在 `plugin.config.ts` 中按需设置 `references: "./plugin/references.ts"`。使用 [SDK 的引用声明](../../packages/plugin/sdk/references.d.ts)定义工作区对话的入口、检索关键词、可用方法和资源选择层级。`/RSS` 与 `/订阅源` 见 [RSS 声明](../../apps/plugins/builtins/rss-reader/plugin/references.ts)。仅提供服务的插件不需要声明对话入口。
 
-```yaml
-$mewvisApplicationSettings: 1
-$mewvisHost:
-  tools:
-    allowedToolNames:
-      - read
-      - chat_playground_echo
-```
+在 `plugin.config.ts` 中设置 `entry` 和 `services`。前者指向 SDK 入口，后者指向从 `@mewvis/plugin-sdk/services` 引入并默认导出 `defineServices([...])` 的模块。每项声明使用稳定的 `service`、`major`、`method` 和 `name`，并提供名称、说明、风险、参数和结果 JSON Schema。`audience` 中的 `host-chat` 表示可被工作区对话引用，`application` 表示允许其他应用申请绑定。两者可共用同一个方法。不提供的能力无需声明。`defaultEnabled` 只控制应用整体。
 
-此项只能由宿主管理界面修改。普通 `defineSettings` 命名空间不接受 `$mewvisHost`；`storage` 的业务增删改查和清空也不会修改它。宿主写入授权与应用写入业务设置使用同一文件锁，保留彼此的数据。应用不需要知道文件路径或 YAML 格式。
+当前只读服务需声明 `application-data`，在 SDK 入口通过 `provideStorageReaders` 注册对应实现。CLI 构建时检查每个声明都有唯一实现。宿主根据已启用内置插件和用户审核过的本地包解析提供者。其他应用还需显式声明依赖并获得指定资源的访问权。详见 [RSS 声明](../../apps/plugins/builtins/rss-reader/plugin/services.ts)与[注册实现](../../apps/plugins/builtins/rss-reader/plugin/reader.js)。
 
-声明了 `chat` 权限的应用可以通过只读 SDK 查询最新目录及用户选择，无需创建工作区，也不需要额外申请 `application-data`：
+### 查询应用可用工具
+
+声明了 `chat` 权限的应用可以通过只读 SDK 查询实际可用的工具。
 
 ```ts
-import { getApplicationToolClient } from "@mewvis/app-sdk/tools";
+import { getApplicationToolClient } from "@mewvis/plugin-sdk/tools";
 
 const tools = await getApplicationToolClient().list();
 // [{ name, label, description, source: "host" | "application", enabled }]
@@ -258,11 +254,11 @@ const allowedToolNames = tools
 
 Node 应用确认 `context.chat` 可用后，使用 `createApplicationToolClient(context.chat)`；没有聊天连接的环境会明确报错。开发预览提供本应用的模拟工具目录。
 
-调试台省略场景白名单，由宿主每轮计算「当前可用工具 ∩ 用户勾选工具 ∩ 场景请求工具」，省略场景名单视为不进一步限制。已有会话和恢复的历史会话也会重新检查；授权读取失败时不发起执行，不使用旧授权回退。名单中已下架或未注册的工具不进入提交的工具集合，也不阻止聊天或授权配置保存。宿主不维护技能名称与工具依赖的对应表，不因技能缺少工具提前拒绝聊天。
+调试台省略场景白名单，由宿主每轮计算「当前可用工具 ∩ 历史权限限制 ∩ 场景请求工具」，省略场景名单视为不进一步限制。已有会话和恢复的历史会话也会重新检查；授权读取失败时不发起执行，不使用旧授权回退。名单中已下架或未注册的工具不进入提交的工具集合，也不阻止聊天。宿主不维护技能名称与工具依赖的对应表，不因技能缺少工具提前拒绝聊天。
 
 这里的交集是宿主提交的工具名单。Agent 运行时还会为内置技能自动补充依赖工具，因此实际工具集合可能更大；文件、网络与进程范围仍由 `agentAccess` 和执行沙箱限制。
 
-修改授权对后续调用和聊天下一轮生效，已经执行的任务继续使用本轮授权。UI 的 `executeTool` 仍只能调用本应用工具，并检查最新勾选结果。工具授权不能替代 `agentAccess`、沙箱与权限档位：禁用 `write` 工具本身不等于禁止其他工具写文件。
+UI 的 `executeTool` 只能调用本应用工具，并检查历史工具限制。文件、网络与进程访问仍受权限声明、执行沙箱和审批约束。
 
 默认模板包含完整的文本分析技能和对应工具。安装并启用应用后新建对话，发送页面给出的技能示例请求。现有 Pi 接入会加载应用技能，并按需向模型提供内容；它与技能页维护的可选文件技能目录不同，目前不在 Chat 的技能选择菜单中单独显示。 没有 `read` 工具的会话由宿主把已解析且允许模型使用的应用技能内容加入本轮模型上下文；有 `read` 时继续使用 Pi 原有的按需加载机制，不额外授予文件权限。
 
@@ -271,20 +267,19 @@ Node 应用确认 `context.chat` 可用后，使用 `createApplicationToolClient
 ## 开发与构建
 
 - `pnpm dev`：只监听本机 `127.0.0.1:5173`，端口被占用时退出，不替换已有服务。可传 `--port 5174`。
-- `pnpm check`：检查配置和 TypeScript，分别检查浏览器与 Node 类型环境，并禁止 UI 导入 host 实现。
+- `pnpm check`：检查配置和 TypeScript，分别检查浏览器与 Node 类型环境，并禁止页面导入注册代码和服务端实现。
 - `pnpm build`：先检查，再生成 `dist/mewvis`，包含宿主 JS、沙箱 UI JS/CSS 和安装清单。不会自动安装、启用或发布。
 
 开发页面自动提供 React Refresh、主题切换和内存聊天宿主。聊天核心与 UI 来自 Mewvis 的同一份实现，仅模型和存储使用测试适配。页面上会标明“内存聊天预览”，刷新清空记录，不调用真实模型、不访问真实工作区。
 
-宿主工具在开发服务的 Node Worker 内执行原始业务代码。页面通过带开发连接令牌的本机接口调用，校验工具归属、输入和输出；最多四个并发请求，超时释放 Worker，下一次请求可以恢复。修改 host 模块会清理旧 Worker 并刷新预览、工具目录和技能定义；修改共享 TS/JS 业务模块会让下次调用加载新代码。React 页面和样式使用热更新。修改 app.config.ts 后需要手动重启应用开发命令。
+宿主工具在开发服务的 Node Worker 内执行原始业务代码。页面通过带开发连接令牌的本机接口调用，校验工具归属、输入和输出；最多四个并发请求，超时释放 Worker，下一次请求可以恢复。修改 host 模块会清理旧 Worker 并刷新预览、工具目录和技能定义；修改共享 TS/JS 业务模块会让下次调用加载新代码。React 页面和样式使用热更新。修改 plugin.config.ts 后需要手动重启应用开发命令。
 
 开发宿主只加载这里声明的工具与技能数组，不模拟完整 Cordis settings/services 生命周期，也不提供生产权限隔离。真实模型、文件权限和安装沙箱应在 Mewvis 中验证。
 
 CSS 可以直接 import；图片和字体使用模块导入或 CSS 相对引用，打包为 data URL 以符合沙箱 CSP。不要依赖 `/public/...` 地址或浏览器直接访问网络、Node、Tauri。前端可使用普通 React 库，但产物仍受宿主 8 MiB JS / 2 MiB CSS 限制。
 
 不使用聊天的 React UI 自带 React；聊天应用使用宿主共享 React/Chat，避免重复组件运行时。
-`--target dsh` 保留工具／技能兼容打包；声明 `chat` 的应用会明确拒绝 DSH 目标，UI 不会自动转换为 `dsh.client`。
-旧式工具／技能模板保留为 `app:create -- <directory> --template tools`。
+工具和技能模板可通过 `pnpm run plugin create <directory> --template tools --local` 创建。
 
 ## 工具链维护
 

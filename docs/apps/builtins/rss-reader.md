@@ -1,6 +1,6 @@
 # RSS 阅读器
 
-`@mewvis/rss-reader` 是基于 `@mewvis/app-sdk` 开发的可移植 RSS/Atom 应用。实现复用 MIT 许可的 [dsh-rss](https://github.com/STARDUSTLC666/dsh-rss)，保留原设置和工具契约，在包内提供「今日阅读」页面。作者使用 Mewvis SDK，Cordis 仍是私有生命周期协议。
+`@mewvis/rss-reader` 是基于 `@mewvis/plugin-sdk` 开发的可移植 RSS/Atom 应用。实现复用 MIT 许可的 [dsh-rss](https://github.com/STARDUSTLC666/dsh-rss)，保留原设置和工具契约，在包内提供「今日阅读」页面。作者使用 Mewvis SDK，Cordis 仍是私有生命周期协议。
 
 ## 能力
 
@@ -23,31 +23,38 @@
 
 `rss_fetch` 额外返回可选的 `contentHtml`，原有纯文本字段不变。HTML 只来自本次获取的订阅正文，前端经 DOMPurify 白名单清洗后显示；阅读时不额外抓取文章网站或远程图片，链接通过宿主打开。首页图片是应用自带的阅读场景装饰，不作为文章来源图片。正文缺失时显示订阅摘要，完整内容可打开原文查看。
 
-Mewvis 中 `dsh-rss` 设置命名空间保存于 `<app-data>/apps/dsh-rss/settings.yaml`。其他 DeepSeek Harness 宿主可通过自己的设置服务映射相同命名空间。
+Mewvis 中 `dsh-rss` 设置命名空间保存于 `<app-data>/apps/@mewvis/rss-reader/settings.yaml`。
 
-内置版本默认启用，可直接打开「应用 → RSS 阅读器」；用户保存的启用设置优先，可在「应用 → 管理」调整。不要同时启用另一个注册相同 `rss_*` 工具的应用。
+内置版本默认启用，可直接打开「应用 → 应用库 → RSS 阅读器」。用户保存的启用设置优先。不要同时启用另一个注册相同 `rss_*` 工具的应用。
 
 启用后，应用在宿主侧获得 HTTP(S) 抓取能力。固定的上游版本接受私有网络 URL，因此只订阅可信端点，不应把它当作通用 URL 抓取器。
 
+## 在工作区对话中查阅订阅
+
+1. 先在 RSS 阅读器中同步订阅，随后可以关闭阅读器。
+2. 在工作区对话输入 `/RSS` 并选中入口，询问「我订阅了哪些来源？」。也可以输入 `/订阅源 少数`，选中「少数派」后询问「最近有什么更新？」。此时只能查询所选订阅。
+3. 直接追问「第二篇讲了什么？」。即使中途插入了新文章，对话仍按上一次返回的引用查找原文。文章已被移出缓存时，需要重新查询。
+
+在「应用库 → RSS 阅读器 → 详情与权限」的「对外能力」中可以查看三个只读方法和各自的调用范围。工作区对话引用后，模型可查阅已订阅的来源名称、文章标题、正文或摘要。其他应用需经过独立的服务绑定和授权。阅读器自用的刷新、增删和导入工具未对外提供。
+
+每个新对话需要主动引用一次，后续可直接追问。停用应用、删除对话或重启 Server 会清除相应的引用。此前保存的权限限制继续生效。使用「请求批准」模式时，读取正文仍遵循工具审批设置。
+
+查询只匹配缓存标题，默认返回 10 篇，最多 20 篇。缓存超过 15 分钟会标为可能过期。尚未同步、读取失败和没有匹配结果分别显示。正文为纯文本，最多 16 KiB，只有摘要或内容被截断时会附带相应标记。
+
+查询不会联网刷新、修改订阅、标为已读或改变收藏。取消订阅后，收藏夹里保留的文章仍可在阅读器中打开。重新添加该地址后，需要重新同步。
+
 ## 构建与分发
 
-界面源码位于 `ui/`，`app-ui.js` 和 `app-ui.css` 为生成文件，修改后在仓库根目录执行：
+标准工程使用 `plugin.config.ts`，页面在 `main/App.tsx`。`plugin/services.ts` 描述对外能力，`plugin/index.ts` 注册实现。工具链生成安装清单、界面资源和宿主入口。仓库根目录可执行以下命令。
 
 ```sh
 pnpm --filter @mewvis/rss-reader check
 pnpm --filter @mewvis/rss-reader test
-pnpm --filter @mewvis/rss-reader build:ui
+pnpm --filter @mewvis/rss-reader build
+pnpm --filter @mewvis/rss-reader build
 ```
 
-应用批量构建会自动生成 RSS 界面。源码只有一份原生 `mewvis.app` 入口，不维护手写 DSH 清单。手动打包前先执行上面的 `build:ui`，再在 `apps/client` 执行：
-
-```sh
-pnpm app:validate -- ../applications/builtins/rss-reader
-pnpm app:pack -- ../applications/builtins/rss-reader --target mewvis
-pnpm app:pack -- ../applications/builtins/rss-reader --target dsh
-```
-
-DSH 目标内联运行时依赖，生成 `cordis.patch.yml`，并保留附加的 Mewvis 元数据，同一产物仍可导入 Mewvis。第三方许可原文随包保留在 `THIRD_PARTY_NOTICES.md`。
+第三方许可原文随包保留在 `THIRD_PARTY_NOTICES.md`。
 
 ## 本地界面预览
 

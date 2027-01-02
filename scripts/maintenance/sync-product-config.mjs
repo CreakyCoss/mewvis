@@ -196,7 +196,7 @@ const keyFor = (object, template, required = true) => {
   );
   const candidates = Object.keys(object).filter(
     (key) =>
-      pattern.test(key) && (template !== "{namespace}" || object[key]?.app),
+      pattern.test(key) && (template !== "{namespace}" || object[key]?.properties?.contributes),
   );
   if (!required && candidates.length === 0) return undefined;
   if (candidates.length !== 1)

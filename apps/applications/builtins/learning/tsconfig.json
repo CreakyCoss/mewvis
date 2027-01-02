@@ -1,4 +1,0 @@
-{
-  "extends": "@mewvis/app-dev/tsconfig.json",
-  "include": ["main", "app.config.ts"]
-}

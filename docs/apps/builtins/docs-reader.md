@@ -26,18 +26,18 @@
 
 ## 构建与验证
 
-在仓库根目录执行：
+在仓库根目录执行以下命令。
 
 ```sh
 pnpm docs:build
 pnpm docs:test
-pnpm --filter client app:pack -- ../applications/builtins/docs-reader --target mewvis
+pnpm --filter @mewvis/docs-reader dev
 ```
 
-界面源码位于 `ui/main.js`，`app-ui.js` 是包含产品配置的独立构建产物，样式维护在 `app-ui.css`。
+[应用配置](../../../apps/plugins/builtins/docs-reader/plugin.config.ts)声明权限、图标、封面和工具入口。界面位于 `main/App.tsx` 与 `main/Sidebar.tsx`，样式维护在 `main/styles.css`。`plugin/tools.ts` 注册三个内部工具，只有宿主入口会打包文档索引。
 
-内置应用打包脚本会自动重新生成 docs 索引和界面入口，并按 `apps/applications/registry.json` 登记打包这个应用。单独打包前需先运行 `docs:build`。
+`pnpm docs:build` 和 `pnpm --filter @mewvis/docs-reader build` 都会生成最新索引，并通过 `@mewvis/plugin-dev` 生成 `dist/mewvis/` 下的安装包。内置应用的整体构建同样会先生成索引，再按 `apps/plugins/registry.json` 登记顺序打包。
 
 验证覆盖目录与链接、真实宿主加载和工具调用、无结果与非法文档 ID、打包后的离线读取以及 UI 资源。阅读器不执行 Markdown 原始 HTML；外部图片显示来源说明，Mermaid 作为代码展示。
 
-已有 1420 开发服务提供 [沙箱预览](http://127.0.0.1:1420/scripts/docs/preview.html)。预览复用正式 CSP 与浏览器桥，使用内存文档工具，支持切换主题、390 px 窄屏及模拟读取失败，不安装应用或调用真实模型。真实 Node 宿主通过上述端到端脚本单独验证。
+运行 `pnpm docs:build` 后，已有的 1420 开发服务提供 [沙箱预览](http://127.0.0.1:1420/scripts/docs/preview.html)。预览复用正式 CSP 与浏览器桥，使用内存文档工具，支持切换主题、390 px 窄屏及模拟读取失败，不安装应用或调用真实模型。真实 Node 宿主通过上述端到端脚本单独验证。

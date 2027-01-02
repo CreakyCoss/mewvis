@@ -1,8 +1,8 @@
 import { APP_DISPLAY_NAME } from "@mewvis/product-config";
-import type { MewvisToolRisk } from "@mewvis/app-sdk";
-import type { ApplicationChatEvent } from "@mewvis/app-sdk/chat";
+import type { MewvisToolRisk } from "@mewvis/plugin-sdk";
+import type { ApplicationChatEvent } from "@mewvis/plugin-sdk/chat";
 import { agentPermissionOptions } from "../../../src/agent-client/wire";
-// Development adapter compiled into @mewvis/app-dev. Uses the real session engine with memory-only resources.
+// Development adapter compiled into @mewvis/plugin-dev. Uses the real session engine with memory-only resources.
 import {
   createChatSession,
   createChatService,
@@ -19,7 +19,7 @@ import {
   type ApplicationDataTransport,
   type ApplicationStorageValue,
   type ApplicationWorkspace,
-} from "@mewvis/app-sdk/data";
+} from "@mewvis/plugin-sdk/data";
 
 export function createPreviewChat(options: {
   name: string;

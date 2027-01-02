@@ -28,6 +28,10 @@ export class Chats {
   constructor(
     private dataName: string,
     private files: WorkspaceFiles,
+    private readonly beforeRemove?: (
+      workspacePath: string,
+      chatId: string,
+    ) => void,
   ) {}
   private async directory(i: JsonObject) {
     const base = await root(i.workspacePath);
@@ -190,8 +194,10 @@ export class Chats {
   }
   async remove(i: JsonObject) {
     return this.serial.run(async () => {
-      const { dir } = await this.directory(i);
-      const path = await safePath(dir, sessionId(i.chatId));
+      const { base, dir } = await this.directory(i);
+      const id = sessionId(i.chatId);
+      const path = await safePath(dir, id);
+      this.beforeRemove?.(base, id);
       await fs.rm(path, { recursive: true, force: true });
       return this.list(i);
     });

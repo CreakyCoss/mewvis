@@ -134,6 +134,12 @@ export type ChatUserMessageBlock =
     }
   | {
       id: string;
+      type: "plugin-reference";
+      target: PluginReferenceTarget;
+      name: string;
+    }
+  | {
+      id: string;
       type: "agent-reference";
       agentId: string;
       name: string;
@@ -238,6 +244,26 @@ export type SkillOption = {
   label: string;
   description: string;
 };
+export type PluginReferenceTarget = {
+  pluginId: string;
+  referenceId: string;
+  resourceIds: string[];
+};
+export type PluginReferenceOption = Omit<
+  PluginReferenceTarget,
+  "resourceIds"
+> & {
+  pluginName: string;
+  label: string;
+  description?: string;
+  keywords?: string[];
+  icon?: "app" | "rss" | "book" | "folder" | "database";
+  levels: string[];
+};
+export type SearchPluginReferences = (
+  target: PluginReferenceTarget,
+  query: string,
+) => Promise<{ id: string; label: string }[]>;
 export type ChatResources = {
   commands?: {
     id: string;
@@ -255,6 +281,7 @@ export type ChatResources = {
   agents?: (ResourceOption & {
     category?: string;
   })[];
+  references?: PluginReferenceOption[];
   skillGroups?: (ResourceOption & { skills: SkillOption[] })[];
   tools?: ResourceOption[];
   knowledgeCollections?: (ResourceOption & {
@@ -270,6 +297,7 @@ export type ChatResources = {
     Record<
       | "models"
       | "agents"
+      | "references"
       | "skillGroups"
       | "tools"
       | "knowledgeCollections"

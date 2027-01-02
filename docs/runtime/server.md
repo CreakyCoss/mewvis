@@ -27,9 +27,9 @@ apps/server/
 │   ├── config/runtime.ts      运行参数、产品配置及原数据路径
 │   ├── modules/               按业务聚合
 │   │   ├── agent/             Agent 宿主、沙箱、runtime 进程管理
-│   │   ├── applications/      应用包、SDK 数据与 ApplicationHost
+│   │   ├── applications/      应用运行、项目、SDK 数据与 ApplicationHost
 │   │   ├── settings/          模型、智能体与系统配置库
-│   │   ├── extensions/        插件安装、配置与宿主服务
+│   │   ├── plugins/           插件登记、目录、安装、配置与启停
 │   │   ├── workspaces/        工作区登记与默认工作区保护
 │   │   ├── knowledge/         知识库服务连接设置与托管进程管理
 │   │   ├── files/             工作区文件与监听

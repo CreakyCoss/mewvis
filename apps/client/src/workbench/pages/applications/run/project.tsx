@@ -45,6 +45,7 @@ export default function ProjectRun({ id }: { id: string }) {
       .then((value) => {
         if (!active) return;
         if (!value) setError("项目还没有保存到应用库。");
+        else if (value.manifest.publishable) setError("请在项目编辑器中确认并发布此插件。");
         else setArtifact(value);
       })
       .catch((reason) => {

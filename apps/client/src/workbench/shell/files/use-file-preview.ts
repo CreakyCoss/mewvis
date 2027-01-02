@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { createApplicationFileClient } from "@mewvis/app-sdk/files";
+import { createApplicationFileClient } from "@mewvis/plugin-sdk/files";
 import {
   createBackendApplicationFileTransport,
   getFilePreview,

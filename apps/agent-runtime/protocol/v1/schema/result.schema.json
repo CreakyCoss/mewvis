@@ -75,6 +75,7 @@
       "required": ["type"],
       "properties": {
         "type": { "const": "pong" },
+        "serviceTools": { "type": "boolean" },
         "rpcRequestId": { "$ref": "#/definitions/JsonRpcId" }
       },
       "additionalProperties": false

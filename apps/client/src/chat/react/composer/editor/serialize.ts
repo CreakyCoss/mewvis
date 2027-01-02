@@ -2,6 +2,7 @@ import { $getRoot, $isElementNode, $isLineBreakNode, $isTextNode, type EditorSta
 import type { ChatInputSubmitBlock } from "@/chat/react/types";
 import { $isFileReferenceNode } from "./reference/file/node";
 import { $isCommandReferenceNode } from "./reference/command/node";
+import { $isPluginReferenceNode } from "./reference/plugin/node";
 import { $isAgentReferenceNode } from "./reference/agent/node";
 import { $isSkillReferenceNode } from "./reference/skill/node";
 
@@ -37,6 +38,10 @@ const serializeNode = (node: LexicalNode, blocks: ChatInputSubmitBlock[]) => {
     return;
   }
 
+  if ($isPluginReferenceNode(node)) {
+    blocks.push({ type: "plugin-reference", target: node.getTarget(), name: node.getName() });
+    return;
+  }
   if ($isAgentReferenceNode(node)) {
     blocks.push({ type: "agent-reference", agentId: node.getAgentId(), name: node.getName() });
     return;
@@ -97,7 +102,11 @@ export const serializeChatEditorState = (editorState: EditorState): ChatEditorVa
             return formatFileReference(block.path);
           }
           if (block.type === "command-reference") return `/${block.commandId}`;
-          if (block.type === "skill-reference" || block.type === "agent-reference") {
+          if (
+            block.type === "plugin-reference" ||
+            block.type === "skill-reference" ||
+            block.type === "agent-reference"
+          ) {
             return `/${block.name}`;
           }
           return block.content;

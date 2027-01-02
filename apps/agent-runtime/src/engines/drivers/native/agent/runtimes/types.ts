@@ -3,12 +3,14 @@ import type {
   ExtensionAdapter,
   ExtensionBindings,
   ExtensionAdaptationReport,
-} from "@mewvis/extension-host";
+} from "@mewvis/plugin-host/native";
 import type { ExecutionApprovalRequest } from "../../../../../security/safety/index.js";
 import type {
   AgentEvent,
   ApplicationToolHostCall,
+  ServiceToolHostCall,
   ApplicationToolHostResult,
+  ServiceToolHostResult,
   AgentPermissions,
   AgentAccess,
   AgentRuntimeResources,
@@ -126,6 +128,7 @@ export type RuntimeEmitContext = {
 
 export type AgentRuntimeCallbacks = {
   executeApplicationTool?: (call: ApplicationToolHostCall, signal?: AbortSignal) => Promise<ApplicationToolHostResult>;
+  executeServiceTool?: (call: ServiceToolHostCall, signal?: AbortSignal) => Promise<ServiceToolHostResult>;
   runExtensionTask?: (
     command: AgentRunCommand,
     context: AgentRuntimeContext,

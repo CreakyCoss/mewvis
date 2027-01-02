@@ -1,0 +1,11 @@
+{
+  "extends": "@mewvis/plugin-dev/tsconfig.json",
+  "include": ["main", "plugin.config.ts"],
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  }
+}

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { ApplicationTool } from "@mewvis/app-sdk/tools";
 import { Button } from "design-system/components/ui/button";
 import {
   Dialog,
@@ -13,25 +12,9 @@ import type { CatalogItem } from "../catalog";
 import { ApplicationIcon } from "./application-icon";
 import { ApplicationPermissionSummary } from "./permission-summary";
 import { ProjectImagesDialog } from "./project-images-dialog";
-import { ToolPermissions } from "./tool-permissions";
+import { ApplicationCapabilities } from "./application-capabilities";
 
-export type ToolState = { tools?: ApplicationTool[]; error?: string; saving?: boolean; dirty?: boolean };
-
-export const ApplicationDetails = ({
-  item,
-  policy,
-  onLoad,
-  onChange,
-  onSave,
-  onClose,
-}: {
-  item: CatalogItem;
-  policy: ToolState | null;
-  onLoad(): void;
-  onChange(tools: ApplicationTool[]): void;
-  onSave(): void;
-  onClose(): void;
-}) => {
+export const ApplicationDetails = ({ item, onClose }: { item: CatalogItem; onClose(): void }) => {
   const app = item.application;
   const [editingImages, setEditingImages] = useState(false);
   if (editingImages && item.project)
@@ -40,7 +23,7 @@ export const ApplicationDetails = ({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open && !policy?.saving) onClose();
+        if (!open) onClose();
       }}
     >
       <DialogContent className="max-h-[90dvh] overflow-auto sm:max-w-[456px]">
@@ -55,7 +38,7 @@ export const ApplicationDetails = ({
               {item.description || "暂无描述"}
             </DialogDescription>
           </div>
-          {item.project && !item.error && (
+          {item.project && !item.project.manifest?.headless && !item.error && (
             <Button variant="outline" size="sm" className="shrink-0 text-xs" onClick={() => setEditingImages(true)}>
               更换图标和封面
             </Button>
@@ -83,60 +66,23 @@ export const ApplicationDetails = ({
             </>
           )}
         </dl>
-        {(item.error || app?.uiError) && (
+        {item.error && (
           <p className="text-sm break-words text-destructive" role="alert">
-            {item.error || app?.uiError}
+            {item.error}
           </p>
         )}
-        {item.project?.manifest && (
+        {!app && item.project?.manifest && (
           <ApplicationPermissionSummary
             permissions={item.project.manifest.permissions}
             agentAccess={item.project.manifest.agentAccess}
-            status="declared"
           />
         )}
-        {app && (
-          <ApplicationPermissionSummary
-            permissions={app.permissions}
-            agentAccess={app.agentAccess}
-            status={app.permissionStatus}
-          />
-        )}
-        {app && !item.error && !policy && (
-          <Button variant="outline" size="sm" onClick={onLoad}>
-            工具授权
-          </Button>
-        )}
-        {policy && (
-          <>
-            {policy.error && (
-              <div role="alert" className="text-xs text-destructive">
-                {policy.error}
-                {!policy.tools && (
-                  <Button variant="link" size="sm" onClick={onLoad}>
-                    重试
-                  </Button>
-                )}
-              </div>
-            )}
-            {policy.tools?.length ? (
-              <ToolPermissions tools={policy.tools} onChange={onChange} disabled={!!policy.saving} />
-            ) : (
-              !policy.error && (
-                <p className="text-sm text-muted-foreground">{policy.tools ? "没有可授权的工具" : "正在读取工具…"}</p>
-              )
-            )}
-          </>
-        )}
+        {app && <ApplicationPermissionSummary permissions={app.permissions} agentAccess={app.agentAccess} />}
+        {app && app.enabled && !app.error && !item.error && <ApplicationCapabilities key={app.id} app={app} />}
         <DialogFooter>
-          <Button variant="outline" disabled={policy?.saving} onClick={onClose}>
-            {policy?.dirty ? "取消" : "完成"}
+          <Button variant="outline" onClick={onClose}>
+            完成
           </Button>
-          {policy?.dirty && (
-            <Button loading={policy.saving} onClick={onSave}>
-              保存授权
-            </Button>
-          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

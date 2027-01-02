@@ -1,6 +1,6 @@
 # 设计画布
 
-`@mewvis/design-studio` 是独立的系统内置应用，源码位于 `apps/applications/builtins/design-studio`。默认启用，在影视工坊之后显示。编辑器支持文字、矩形、椭圆与本地图片，以及图层拖动、缩放、旋转、排序、隐藏、锁定、复制和 50 步撤销重做。
+`@mewvis/design-studio` 是独立的系统内置应用，源码位于 `apps/plugins/builtins/design-studio`。默认启用，在影视工坊之后显示。编辑器支持文字、矩形、椭圆与本地图片，以及图层拖动、缩放、旋转、排序、隐藏、锁定、复制和 50 步撤销重做。
 
 ## 工作区
 

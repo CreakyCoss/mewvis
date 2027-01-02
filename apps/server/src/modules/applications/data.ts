@@ -5,10 +5,10 @@ import { DatabaseSync } from "node:sqlite";
 import { join, dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
-  Packages,
+  PluginRegistry,
   applicationDirectory,
   assertApplicationPath,
-} from "./packages.js";
+} from "../plugins/registry.js";
 import { exists, safePath } from "../../infrastructure/filesystem/paths.js";
 import {
   jsonOptional,
@@ -45,7 +45,7 @@ export class ApplicationData {
     }
   >();
   constructor(
-    private packages: Packages,
+    private packages: PluginRegistry,
     private events: EventHub,
   ) {}
   async connect(id: unknown) {

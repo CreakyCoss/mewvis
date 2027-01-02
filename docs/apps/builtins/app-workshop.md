@@ -1,6 +1,6 @@
 # 应用工坊
 
-应用工坊位于 `apps/applications/builtins/app-workshop`，以普通内置应用接入 Mewvis。小应用先创建项目，再进入编辑页修改或让 AI 生成源码；构建完成后，用户保存版本并在应用工坊中使用。
+应用工坊位于 `apps/plugins/builtins/app-workshop`，以普通内置应用接入 Mewvis。小应用先创建项目，再进入编辑页修改或让 AI 生成源码；构建完成后，用户保存版本并在应用工坊中使用。
 
 ## 页面与流程
 
@@ -69,7 +69,7 @@ AI 会话通过公共 `Chat` 组件与 `ApplicationChatSession` 接入，每个�
 
 ## 当前支持范围
 
-支持项目内 JS、JSX、TS、TSX、CSS、JSON 模块，以及 React、`react/jsx-runtime`、`react-dom/client`、`@mewvis/app-sdk/views`。入口为 `source/src/main.tsx`；源码目录还可保存 Markdown、文本和 HTML 文档，`public/` 为预留资源目录，目前不作为静态资源服务器发布。构建产物附带 Mewvis 公共主题令牌；宿主主题更新仍通过视图 SDK 传递。
+支持项目内 JS、JSX、TS、TSX、CSS、JSON 模块，以及 React、`react/jsx-runtime`、`react-dom/client`、`@mewvis/plugin-sdk/views`。入口为 `source/src/main.tsx`；源码目录还可保存 Markdown、文本和 HTML 文档，`public/` 为预留资源目录，目前不作为静态资源服务器发布。构建产物附带 Mewvis 公共主题令牌；宿主主题更新仍通过视图 SDK 传递。
 
 暂不支持任意 npm 依赖、Node 后端、外部资源或网络。CSS 的 `@import` 和 `url()` 会产生构建诊断。每个项目最多 64 个文件、1 MiB 源码，每个文件最多 128 KiB；每个构建最多 3 MiB，保存版本最多 100 个。
 
@@ -87,7 +87,7 @@ AI 会话通过公共 `Chat` 组件与 `ApplicationChatSession` 接入，每个�
 
 「设计画布」已独立为系统内置应用，使用独立工作区保存设计和素材，详见[设计画布](design-studio.md)。
 
-添加一个模板时，将完整源码放入以下目录，再把目录名加入 `applications` 数组。只有显式登记的目录参与打包，数组顺序决定首次安装顺序。
+添加一个模板时，将完整源码放入以下目录，再把目录名加入 `plugins` 数组。只有显式登记的目录参与打包，数组顺序决定首次安装顺序。
 
 ```text
 app-workshop/mini-apps/
@@ -115,7 +115,7 @@ app-workshop/mini-apps/
 
 目录名是模板的稳定 ID，使用小写字母开头的小写字母、数字和连字符，最多 64 字符；名称最多 80 字符，说明最多 500 字符，模板版本是从 1 开始的正整数。可以复制已有工坊项目的完整 `source/` 作为模板；不要复制 `.workshop`、聊天记录或运行数据。源码、依赖与资源限制与普通项目相同。
 
-`prepare:runtime` 使用工坊的源码读取器和编译器校验全部登记模板，生成包含源码的 `main/host/generated/builtins.ts`，随后由正常应用打包流程嵌入 Node 包。安装后的应用不依赖仓库目录，也不执行模板的包脚本。重复目录、无效清单、缺失文件、符号链接或编译错误会阻止构建。
+`prepare:runtime` 使用工坊的源码读取器和编译器校验全部登记模板，生成包含源码的 `main/server/generated/builtins.ts`，随后由正常应用打包流程嵌入 Node 包。安装后的应用不依赖仓库目录，也不执行模板的包脚本。重复目录、无效清单、缺失文件、符号链接或编译错误会阻止构建。
 
 首页先调用 `workshop_list_builtins` 获取模板目录，再调用 `workshop_initialize_builtins` 初始化，最后加载项目列表。初始化是独立的写操作，`workshop_list_projects` 保持原有语义。每个新模板创建一个专属工作区，直接保存可运行的 V1；名称相同的用户项目不会被替换。模板创建与初始化工具仅由界面使用，不加入 AI 创作工具集合。
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
-import { buildExtensionPackage } from "@mewvis/extension-dev";
+import { packApplication } from "@mewvis/plugin-dev/tooling";
 
 export async function verifyExtensionCollaboration({
   api,
@@ -8,10 +8,11 @@ export async function verifyExtensionCollaboration({
   workspace,
   piCommand,
 }) {
-  const built = await buildExtensionPackage(
-    join(root, "../extensions/collaboration"),
-    { outputDir: join(workspace, "collaboration-package") },
-  );
+  const built = await packApplication({
+    source: join(root, "../plugins/builtins/collaboration"),
+    outDir: join(workspace, "collaboration-package"),
+    quiet: true,
+  });
   const role = {
     id: "reviewer",
     name: "评审者",
@@ -40,7 +41,7 @@ export async function verifyExtensionCollaboration({
     ],
   };
   const [source] = api.resolveExtensionPackages([
-    { path: built.root, config: { roles: [role], workflows: [flow] } },
+    { path: built.outputRoot, config: { roles: [role], workflows: [flow] } },
   ]);
   const mock = api.createScriptedMockRuntime("workflow-mock", [
     {
@@ -59,8 +60,16 @@ export async function verifyExtensionCollaboration({
       return run(command, context);
     children.push(command);
     assert.equal(context.extensions, undefined);
-    context.emit({ type: "thinking_delta", taskId: command.taskId, delta: "Mock 步骤思考" });
-    context.emit({ type: "thinking_end", taskId: command.taskId, content: "Mock 步骤思考" });
+    context.emit({
+      type: "thinking_delta",
+      taskId: command.taskId,
+      delta: "Mock 步骤思考",
+    });
+    context.emit({
+      type: "thinking_end",
+      taskId: command.taskId,
+      content: "Mock 步骤思考",
+    });
     return child.agent.run(command, context);
   };
   const events = [];

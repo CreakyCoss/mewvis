@@ -14,9 +14,9 @@
 
 文档构建和检查另有两个入口：
 
-- `apps/applications/scripts/docs/`：离线文档索引生成、Markdown 与目录链接检查。
+- `apps/plugins/scripts/docs/`：离线文档索引生成、Markdown 与目录链接检查。
 - 仓库根目录 `scripts/docs/`：共用的 `SUMMARY.md` 解析与在线文档站产物检查。
 
-故事与酒馆业务测试位于 `apps/applications/builtins/story/test/`；客户端的 `test:story:*` 命令仅转发到该应用。
+故事与酒馆业务测试位于 `apps/plugins/builtins/story/test/`；客户端的 `test:story:*` 命令仅转发到该应用。
 
 新增脚本放入职责最接近的目录，通过所属包的 `package.json` 提供稳定命令入口。

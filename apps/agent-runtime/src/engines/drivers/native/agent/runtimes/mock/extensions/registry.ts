@@ -8,7 +8,7 @@ import type {
   ExtensionMessageChange,
   ExtensionCompactionRequest,
   ExtensionCompactionResult,
-} from "@mewvis/extension-host";
+} from "@mewvis/plugin-host/native";
 import { randomUUID } from "node:crypto";
 
 export interface MockCall {

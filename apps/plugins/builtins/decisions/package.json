@@ -1,0 +1,27 @@
+{
+  "name": "@mewvis/extension-decisions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "智能判断：复用当前模型进行可配置的选择、评分与是非判断，支持斜杠引用和模型工具调用。",
+  "scripts": {
+    "build": "mewvis-plugin build",
+    "check": "tsc --noEmit",
+    "test": "node test/run.mjs",
+    "validate": "mewvis-plugin check"
+  },
+  "dependencies": {
+    "@mewvis/plugin-sdk": "workspace:*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zod": "^4.2.0",
+    "@mewvis/product-config": "workspace:*"
+  },
+  "devDependencies": {
+    "@mewvis/plugin-dev": "workspace:*",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "typescript": "~5.8.3",
+    "esbuild": "^0.28.0"
+  }
+}

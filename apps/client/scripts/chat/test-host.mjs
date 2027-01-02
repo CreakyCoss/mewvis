@@ -59,5 +59,5 @@ assert.equal(
   }),
   true,
 );
-assert.equal(validate({ kind: "dsh", id: "fixture", entry: "", packageRoot: "/fixture" }), false);
+assert.equal(validate({ kind: "unknown", id: "fixture", entry: "", packageRoot: "/fixture" }), false);
 console.log("Host application declarations schema passed.");

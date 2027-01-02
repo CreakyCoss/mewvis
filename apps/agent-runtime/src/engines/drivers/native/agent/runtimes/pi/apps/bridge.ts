@@ -44,6 +44,31 @@ export async function createPiApplicationResources(
 ) {
   const applications = command.resources?.applications?.items ?? [];
   const tools: ApplicationTool[] = [];
+  for (const schema of command.resources?.serviceTools ?? []) {
+    const execute = callbacks.executeServiceTool;
+    if (!execute) throw new Error("服务工具未连接宿主");
+    tools.push({
+      name: schema.name,
+      label: schema.name,
+      description: schema.description,
+      parameters: schema.parameters as TSchema,
+      risk: schema.risk,
+      execute: async (callId, args, signal) => {
+        signal?.throwIfAborted();
+        const { value } = await execute({
+          taskId: command.taskId,
+          callId,
+          toolName: schema.name,
+          arguments: args as Record<string, unknown>,
+        }, signal);
+        signal?.throwIfAborted();
+        return {
+          content: textContent([], value),
+          details: { value },
+        };
+      },
+    });
+  }
   const skillContents: { skill: Skill; content: string }[] = [];
   let temporaryRoot: string | undefined;
   try {

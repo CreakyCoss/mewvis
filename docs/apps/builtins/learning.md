@@ -1,7 +1,7 @@
 # 学习工坊
 
-`@mewvis/learning` 是独立的 Mewvis 内置应用，源码位于 `apps/applications/builtins/learning`。
-它使用公开的 `@mewvis/app-sdk` 聊天、数据和工作区接口，已登记在 `apps/applications/registry.json` 中，随内置应用构建打包；默认启用。
+`@mewvis/learning` 是独立的 Mewvis 内置应用，源码位于 `apps/plugins/builtins/learning`。
+它使用公开的 `@mewvis/plugin-sdk` 聊天、数据和工作区接口，已登记在 `apps/plugins/registry.json` 中，随内置应用构建打包；默认启用。
 
 ## 使用
 
@@ -117,10 +117,10 @@ pnpm --filter @mewvis/learning test
 
 开发预览使用工具链提供的内存工作区和模拟聊天，顶部明确标示，刷新清空数据；模拟模型不会生成真实课程。AI 生成需要在实际 Mewvis 宿主中使用已配置模型验证。示例课程可完整体验阅读、测验和页面间进度恢复。
 
-构建生成 `apps/applications/builtins/learning/dist/mewvis`，可作为 Mewvis 应用安装；`pnpm --filter @mewvis/builtin-applications build` 将其与其他内置应用一起打包。运行中的旧客户端需要重新构建／加载内置应用，单独构建本应用不会自动改动用户的安装目录。
+构建生成 `apps/plugins/builtins/learning/dist/mewvis`，可作为 Mewvis 应用安装；`pnpm --filter @mewvis/builtin-plugins build` 将其与其他内置应用一起打包。运行中的旧客户端需要重新构建／加载内置应用，单独构建本应用不会自动改动用户的安装目录。
 
 测试覆盖课程结构、大小限制、最新一轮生成完成判定、失败与截断输出、判分、作答历史与局部修改校验、进度恢复、旧数据一次性清理、存储失败、幂等保存，以及安装包权限、许可和大小。存储测试使用 SDK 同形的内存适配器验证应用逻辑，不替代宿主数据库或真实模型端到端测试。
 
-浏览器回归测试：先启动上面的开发预览，再在安装了 Playwright 的环境执行 `node apps/applications/builtins/learning/test/browser-smoke.mjs`。可通过 `PLAYWRIGHT_MODULE` 指定模块路径，通过 `CHROME_PATH` 指定浏览器，通过 `LEARNING_URL` 指定预览地址（默认 5178）。测试仅替换开发预览的模型输出，使用真实 UI、SDK 和预览 Chat 引擎，覆盖多文件文本导入、要点回忆与页内引导、作答历史与薄弱题重练、AI 局部修改、课程 JSON 复制、大纲预览和课时弹窗编辑、返回恢复、单课失败重试、多题型作答、AI 评分保存、单课重生成、PBL 评审/重交/恢复、项目删除与移动端布局；不访问真实模型或用户数据库。
+浏览器回归测试：先启动上面的开发预览，再在安装了 Playwright 的环境执行 `node apps/plugins/builtins/learning/test/browser-smoke.mjs`。可通过 `PLAYWRIGHT_MODULE` 指定模块路径，通过 `CHROME_PATH` 指定浏览器，通过 `LEARNING_URL` 指定预览地址（默认 5178）。测试仅替换开发预览的模型输出，使用真实 UI、SDK 和预览 Chat 引擎，覆盖多文件文本导入、要点回忆与页内引导、作答历史与薄弱题重练、AI 局部修改、课程 JSON 复制、大纲预览和课时弹窗编辑、返回恢复、单课失败重试、多题型作答、AI 评分保存、单课重生成、PBL 评审/重交/恢复、项目删除与移动端布局；不访问真实模型或用户数据库。
 
 `test/rich-content.test.mjs` 与 `test/experiment-models.test.mjs` 覆盖富内容往返、MathML/Markdown 安全渲染、表达式语法与预算、依赖与参数校验、参考解和采样判定、观察记录恢复与存储失败、旧实验兼容、公式绑定、AI 快照与并发编辑保护。

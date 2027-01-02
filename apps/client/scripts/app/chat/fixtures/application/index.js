@@ -1,4 +1,4 @@
-import { defineApplication, defineTool } from "@mewvis/app-sdk";
+import { defineApplication, defineTool } from "@mewvis/plugin-sdk";
 export default defineApplication({
   name: "@mewvis-test/chat-client",
   inject: ["tools", "chat"],

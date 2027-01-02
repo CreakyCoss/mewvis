@@ -30,7 +30,7 @@ async function fixture(t, icon, cover) {
         new URL("../support/fixtures/runtime.mjs", import.meta.url),
       ),
       dataDir: join(root, "data"),
-      bundledApplicationsPath: join(root, "none"),
+      bundledPluginsPath: join(root, "none"),
     },
   });
   t.after(async () => {
@@ -75,18 +75,20 @@ async function fixture(t, icon, cover) {
       },
     }),
   );
-  const installed = await call("install_application", {
+  const { review } = await call("inspect_plugin", { sourcePath: source });
+  const installed = await call("install_plugin", {
     sourcePath: source,
-    enable: false,
+    review,
+    enabled: false,
   });
-  return { root, call, installed };
+  return { root, call, installed, source };
 }
 
 test("application icon metadata survives installation and icons load separately even for disabled apps", async (t) => {
-  const { call, installed } = await fixture(t, "./assets/icon.svg");
+  const { call, installed, source } = await fixture(t, "./assets/icon.svg");
   assert.equal(installed.icon, "./assets/icon.svg");
   assert.equal(installed.enabled, false);
-  const apps = await call("list_applications");
+  const apps = await call("list_plugins");
   assert.equal(apps[0].icon, "./assets/icon.svg");
   assert.equal(
     await call("get_application_icon", { applicationId: installed.id }),
@@ -96,11 +98,14 @@ test("application icon metadata survives installation and icons load separately 
     "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aHHcAAAAASUVORK5CYII=",
     "base64",
   );
-  await writeFile(join(installed.path, "assets/icon.png"), png);
-  const manifestPath = join(installed.path, "package.json");
+  await writeFile(join(source, "assets/icon.png"), png);
+  const manifestPath = join(source, "package.json");
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   manifest.mewvis.icon = "./assets/icon.png";
   await writeFile(manifestPath, JSON.stringify(manifest));
+  await call("remove_plugin", { id: installed.id });
+  const { review } = await call("inspect_plugin", { sourcePath: source });
+  await call("install_plugin", { sourcePath: source, enabled: false, review });
   assert.equal(
     await call("get_application_icon", { applicationId: installed.id }),
     `data:image/png;base64,${png.toString("base64")}`,
@@ -112,7 +117,7 @@ test("cover-only applications can load a local image without an icon", async (t)
   const args = { applicationId: installed.id };
   assert.equal(installed.icon, null);
   assert.equal(installed.cover, "./assets/cover.svg");
-  assert.equal((await call("list_applications"))[0].cover, installed.cover);
+  assert.equal((await call("list_plugins"))[0].cover, installed.cover);
   assert.equal(await call("get_application_icon", args), null);
   assert.equal(
     await call("get_application_cover", args),
@@ -163,7 +168,7 @@ for (const key of ["icon", "cover"])
     ]) {
       manifest.mewvis[key] = entry;
       await writeFile(manifestPath, JSON.stringify(manifest));
-      assert.equal((await call("list_applications")).length, 1);
+      assert.equal((await call("list_plugins")).length, 1);
       assert.equal(
         await call("get_application_" + key, { applicationId: installed.id }),
         null,

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { runInNewContext } from "node:vm";
-import { createApplicationDataClient } from "@mewvis/app-sdk/data";
+import { createApplicationDataClient } from "@mewvis/plugin-sdk/data";
 
 const temp = realpathSync(mkdtempSync(join(tmpdir(), "mewvis-app-data-")));
 try {

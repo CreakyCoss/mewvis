@@ -1,4 +1,4 @@
-import type { ActivityExecution } from "@mewvis/extension-host/services/activity";
+import type { ActivityExecution } from "@mewvis/plugin-host/services/activity";
 import { randomUUID } from "node:crypto";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import type { RuntimeConfig } from "../../../config/runtime.js";
@@ -44,7 +44,19 @@ export type TaskState =
   | "done"
   | "recovering";
 type StopReason = "idle" | "cancelled" | "disposed" | "unhealthy";
+export interface ServiceTool {
+  schema: {
+    name: string;
+    description: string;
+    parameters: JsonObject;
+    risk: "low" | "medium" | "high";
+  };
+  active(): boolean;
+  execute(args: JsonObject, signal: AbortSignal): Promise<JsonObject>;
+}
+
 export interface Submission {
+  serviceTools?: ServiceTool[];
   taskId: string;
   sessionKey: string;
   workspacePath: string;
@@ -540,7 +552,10 @@ export class AgentRuntimeSupervisor {
         this.config.maxLineBytes,
         (line) => {
           const message = this.protocol.decode(line);
-          if (message.kind === "application-tool") {
+          if (
+            message.kind === "application-tool" ||
+            message.kind === "service-tool"
+          ) {
             fail(new Error("一次性 Runtime 查询不能调用应用工具"));
             return;
           }
@@ -654,7 +669,9 @@ class RuntimeWorker {
   private readonly startupTimer: NodeJS.Timeout;
   private readonly startupId = `startup-${randomUUID()}`;
   private ready = false;
-  private applicationCalls = new Set<string>();
+  private readonly applicationCalls = new Set<string>();
+  private supportsServices = false;
+  private serviceCalls?: AbortController;
   private readonly closed: Promise<void>;
   readonly scope: Pick<
     Submission,
@@ -701,6 +718,7 @@ class RuntimeWorker {
       (error) => this.unhealthy(error),
     );
     this.child.on("exit", () => {
+      this.serviceCalls?.abort();
       if (this.quarantined) {
         supervisor.retire(this);
         return;
@@ -763,6 +781,25 @@ class RuntimeWorker {
     this.state = "running";
     this.lastActivity = performance.now();
     this.supervisor.state(this, task.taskId, "starting");
+    const tools =
+      this.supportsServices && !task.applicationId
+        ? task.serviceTools?.filter((tool) => tool.active())
+        : undefined;
+    if (tools?.length) {
+      const params = task.command.params;
+      this.serviceCalls = new AbortController();
+      task.command = this.supervisor.protocol.command(
+        "agent/run",
+        {
+          ...params,
+          resources: {
+            ...object(params.resources),
+            serviceTools: tools.map((tool) => tool.schema),
+          },
+        },
+        task.taskId,
+      );
+    }
     this.write(task.command);
     if (this.usable) this.supervisor.state(this, task.taskId, "running");
   }
@@ -782,6 +819,7 @@ class RuntimeWorker {
   }
 
   async stop(reason: StopReason): Promise<void> {
+    this.serviceCalls?.abort();
     if (this.recoveryTimer) {
       this.stopReason = reason;
       this.state = "stopped";
@@ -825,6 +863,7 @@ class RuntimeWorker {
   private unhealthy(error: Error, reason = "protocol_or_io_error") {
     if (!this.usable) return;
     this.state = "unhealthy";
+    this.serviceCalls?.abort();
     this.stopReason = "unhealthy";
     clearTimeout(this.startupTimer);
     clearInterval(this.heartbeat);
@@ -871,8 +910,38 @@ class RuntimeWorker {
     );
   }
 
+  private async executeServiceTool(task: Submission, call: JsonObject) {
+    const tool = task.serviceTools?.find(
+      (t) => t.schema.name === call.toolName,
+    );
+    const signal = this.serviceCalls?.signal;
+    const resources = object(task.command.params.resources ?? {});
+    const allowed = object(resources.tools ?? {}).allowed;
+    if (
+      !signal ||
+      signal.aborted ||
+      task.applicationId ||
+      task.command.method !== "agent/run" ||
+      call.taskId !== task.taskId ||
+      !tool?.active() ||
+      !Array.isArray(resources.serviceTools) ||
+      !resources.serviceTools.some(
+        (entry) => entry.name === tool.schema.name,
+      ) ||
+      (allowed != null &&
+        (!Array.isArray(allowed) || !allowed.includes(tool.schema.name)))
+    )
+      throw new Error("此会话未授权该服务工具");
+    const value = await tool.execute(object(call.arguments), signal);
+    if (signal.aborted || !tool.active()) throw new Error("服务授权已撤销");
+    return { value };
+  }
+
   private message(message: RuntimeMessage) {
-    if (message.kind === "application-tool") {
+    if (
+      message.kind === "application-tool" ||
+      message.kind === "service-tool"
+    ) {
       const task = this.current;
       if (!task || !this.usable || this.stopReason) return;
       if (
@@ -883,8 +952,11 @@ class RuntimeWorker {
         return;
       }
       this.applicationCalls.add(message.id);
-      void this.supervisor
-        .executeApplicationTool(task, message.value)
+      const call =
+        message.kind === "service-tool"
+          ? this.executeServiceTool(task, message.value)
+          : this.supervisor.executeApplicationTool(task, message.value);
+      void call
         .then(
           (result) => ({ jsonrpc: "2.0", id: message.id, result }),
           (error) => ({
@@ -932,6 +1004,8 @@ class RuntimeWorker {
         !this.ready
       ) {
         clearTimeout(this.startupTimer);
+        this.supportsServices =
+          value.serviceTools === true;
         this.ready = true;
         this.state = "idle";
         this.lastActivity = performance.now();
@@ -997,6 +1071,8 @@ class RuntimeWorker {
   private complete(success: boolean) {
     if (!this.current || this.stopReason) return;
     const taskId = this.current.taskId;
+    this.serviceCalls?.abort();
+    this.serviceCalls = undefined;
     this.current = undefined;
     this.state = "idle";
     this.lastActivity = performance.now();

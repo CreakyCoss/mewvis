@@ -27,6 +27,7 @@ import { $createCommandReferenceNode, CommandReferenceNode } from "./reference/c
 import { SkillReferenceTrigger, type SlashReferenceTrigger } from "./reference/skill";
 import type { ReferenceEntry } from "./reference/skill/options";
 import { $createSkillReferenceNode, SkillReferenceNode } from "./reference/skill/node";
+import { $createPluginReferenceNode, PluginReferenceNode } from "./reference/plugin/node";
 import { $createAgentReferenceNode, AgentReferenceNode } from "./reference/agent/node";
 import { serializeChatEditorState, type ChatEditorValue } from "./serialize";
 
@@ -56,11 +57,13 @@ const restoreContent = (value: ChatEditorValue) => {
           ? $createFileReferenceNode(block.path, block.path.split(/[\\/]/).pop() ?? block.path)
           : block.type === "command-reference"
             ? $createCommandReferenceNode(block.commandId, block.name)
-            : block.type === "agent-reference"
-              ? $createAgentReferenceNode(block.agentId, block.name)
-              : block.type === "skill-reference"
-                ? $createSkillReferenceNode(block.skillKey, block.name)
-                : $createTextNode(block.content),
+            : block.type === "plugin-reference"
+              ? $createPluginReferenceNode(block.target, block.name)
+              : block.type === "agent-reference"
+                ? $createAgentReferenceNode(block.agentId, block.name)
+                : block.type === "skill-reference"
+                  ? $createSkillReferenceNode(block.skillKey, block.name)
+                  : $createTextNode(block.content),
       );
   } else if (value.text) paragraph.append($createTextNode(value.text));
   $getRoot().clear().append(paragraph);
@@ -114,9 +117,11 @@ const EditorBridge = ({
             const referenceNode =
               entry.kind === "command"
                 ? $createCommandReferenceNode(entry.commandId, entry.name)
-                : entry.kind === "agent"
-                  ? $createAgentReferenceNode(entry.agentId, entry.name)
-                  : $createSkillReferenceNode(entry.skillKey, entry.name);
+                : entry.kind === "plugin"
+                  ? $createPluginReferenceNode(entry.target, entry.name)
+                  : entry.kind === "agent"
+                    ? $createAgentReferenceNode(entry.agentId, entry.name)
+                    : $createSkillReferenceNode(entry.skillKey, entry.name);
             const trailingSpace = $createTextNode(" ");
             range.insertNodes([referenceNode, trailingSpace]);
             if (entry.kind === "agent")
@@ -152,7 +157,7 @@ const ChatEditorComponent = (
   const initialConfig = useMemo(
     () => ({
       namespace: `${APP_DISPLAY_NAME}ChatInput`,
-      nodes: [FileReferenceNode, SkillReferenceNode, CommandReferenceNode, AgentReferenceNode],
+      nodes: [FileReferenceNode, SkillReferenceNode, CommandReferenceNode, AgentReferenceNode, PluginReferenceNode],
       editable: !disabled,
       theme: {
         paragraph: "m-0",

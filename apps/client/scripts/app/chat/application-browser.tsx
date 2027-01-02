@@ -1,4 +1,3 @@
-import { PRODUCT_KEYS } from "@mewvis/product-config";
 import { agentPermissionOptions } from "../../../src/agent-client/wire";
 import React, { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -124,7 +123,6 @@ const host = createApplicationChatHost(service, {
   },
 });
 const application: ApplicationUiApplication = {
-  runtimeKind: PRODUCT_KEYS.applicationManifest,
   id: "fixture",
   name: "Chat integration fixture",
   version: "0.0.0",
@@ -134,9 +132,7 @@ const application: ApplicationUiApplication = {
   error: null,
   ui: { kind: "sandbox" },
   uiError: null,
-  compatibility: [],
   permissions: ["chat", "workspace-files", "chat-knowledge"],
-  permissionStatus: "declared",
 };
 const loadDocument = async () => ({ script, style: "" });
 function Fixture() {

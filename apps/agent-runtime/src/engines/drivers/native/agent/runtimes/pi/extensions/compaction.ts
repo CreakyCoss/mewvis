@@ -5,7 +5,7 @@ import type {
   ExtensionCompactionRequest,
   ExtensionCompactionResult,
   ExtensionMiddlewareOutcome,
-} from "@mewvis/extension-host";
+} from "@mewvis/plugin-host/native";
 
 export const isPiCompactionSkipped = (message: string) =>
   message === "Nothing to compact (session too small)" || message === "Already compacted";

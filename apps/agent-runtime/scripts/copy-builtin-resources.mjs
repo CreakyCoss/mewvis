@@ -14,13 +14,13 @@ await rm(join(runtimeRoot, "dist", "resources"), {
 });
 
 // Bundle the independently built application packages with the Runtime distribution.
-const appHost = join(runtimeRoot, "../../packages/app/host/dist");
+const appHost = join(runtimeRoot, "../../packages/plugin/runtime/dist");
 await mkdir(join(runtimeRoot, "dist/app-host"), { recursive: true });
-for (const file of ["service.mjs", "migrate-layout.mjs"])
+for (const file of ["service.mjs"])
   await cp(join(appHost, file), join(runtimeRoot, "dist/app-host", file));
 await rm(join(runtimeRoot, "dist/apps"), { recursive: true, force: true });
 await cp(
-  join(runtimeRoot, "../applications/dist"),
+  join(runtimeRoot, "../plugins/dist"),
   join(runtimeRoot, "dist/apps"),
   { recursive: true },
 );

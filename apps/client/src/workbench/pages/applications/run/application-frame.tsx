@@ -1,11 +1,12 @@
 import { createBackendApplicationFileTransport } from "@/api/applications/files";
-import type { ApplicationFileRequest } from "@mewvis/app-sdk/files";
-import type { ApplicationMediaRequest } from "@mewvis/app-sdk/media";
+import type { ApplicationFileRequest } from "@mewvis/plugin-sdk/files";
+import type { ApplicationMediaRequest } from "@mewvis/plugin-sdk/media";
 import { productId } from "@mewvis/product-config";
 import { applicationChatHost } from "@/workbench/shell/chat-service";
-import type { ApplicationChatRequest } from "@mewvis/app-sdk/chat";
-import type { ApplicationDataRequest } from "@mewvis/app-sdk/data";
+import type { ApplicationChatRequest } from "@mewvis/plugin-sdk/chat";
+import type { ApplicationDataRequest } from "@mewvis/plugin-sdk/data";
 import { createBackendApplicationDataTransport } from "@/api/applications/data";
+import { createApplicationServiceBridge } from "@/api/applications/services";
 import { platform } from "@/platform";
 import { AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -44,6 +45,7 @@ export const ApplicationFrame = ({
   onRuntimeError?: (error: string) => void;
 }) => {
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const servicesRef = useRef<ReturnType<typeof createApplicationServiceBridge> | null>(null);
   const header = useWorkspaceHeader();
   const registerHeader = preview ? undefined : header;
   const viewport = useWorkspaceViewport();
@@ -61,25 +63,23 @@ export const ApplicationFrame = ({
   useEffect(() => onRuntimeError?.(runtimeError || loadError), [runtimeError, loadError, onRuntimeError]);
   const [navigationBlocked, setNavigationBlocked] = useState(false);
   const [isFrameReady, setIsFrameReady] = useState(false);
-  const embeddedViews =
-    application.permissionStatus === "declared" && application.permissions.includes("embedded-views");
-  const filePreviewsEnabled =
-    application.permissionStatus === "declared" && application.permissions.includes("workspace-files");
+  const embeddedViews = application.permissions.includes("embedded-views");
+  const filePreviewsEnabled = application.permissions.includes("workspace-files");
   const shareAppearance = isBundledDesignLab(application);
   const source = useMemo(
     () =>
       uiDocument
         ? sandboxDocument(uiDocument, chatRuntime, {
             embeddedViews,
+            services: !preview && Boolean(uiDocument.serviceConnection),
             fileResourceSource: filePreviewsEnabled ? fileResourceSource : undefined,
           })
         : "",
-    [uiDocument, chatRuntime, embeddedViews, filePreviewsEnabled, fileResourceSource],
+    [uiDocument, chatRuntime, embeddedViews, filePreviewsEnabled, fileResourceSource, preview],
   );
   const signature = JSON.stringify([
     application.version,
     application.source,
-    application.permissionStatus,
     [...application.permissions].sort(),
     application.agentAccess,
     application.tools.map((tool) => tool.name).sort(),
@@ -97,7 +97,14 @@ export const ApplicationFrame = ({
     setIsFrameReady(false);
     frameLoadCount.current = 0;
     void Promise.all([
-      loadDocument(application.id),
+      loadDocument(application.id, !preview).then((document) => {
+        if (document.serviceConnection) {
+          const bridge = createApplicationServiceBridge(document.serviceConnection);
+          if (cancelled || preview) bridge.dispose();
+          else servicesRef.current = bridge;
+        }
+        return document;
+      }),
       platform.getBackendConnection().then((backend) => `${backend?.url ?? location.origin}/api/file-previews/`),
       application.permissions.includes("chat")
         ? Promise.all([
@@ -114,12 +121,19 @@ export const ApplicationFrame = ({
         }
       })
       .catch((error) => {
-        if (!cancelled) setLoadError(error instanceof Error ? error.message : String(error));
+        if (!cancelled) {
+          cancelled = true;
+          servicesRef.current?.dispose();
+          servicesRef.current = null;
+          setLoadError(error instanceof Error ? error.message : String(error));
+        }
       });
     return () => {
       cancelled = true;
+      servicesRef.current?.dispose();
+      servicesRef.current = null;
     };
-  }, [application.id, loadDocument, signature]);
+  }, [application.id, loadDocument, signature, preview]);
 
   useEffect(() => {
     const post = (message: Record<string, unknown>) =>
@@ -158,6 +172,7 @@ export const ApplicationFrame = ({
       const message = messageObject(event.data);
       if (!message || message.channel !== CHANNEL) return;
       if (message.type === "application:ready") {
+        if (event.ports?.[0]) servicesRef.current?.attach(event.ports[0]);
         setIsFrameReady(true);
         initialize();
         return;
@@ -251,7 +266,7 @@ export const ApplicationFrame = ({
         const url = message.url;
         if (typeof id !== "string" || !id || id.length > 128) return;
         const reject = (error: string) => post({ type: "host:result", id, error });
-        if (application.source === "project" && !application.permissions.includes("open-external")) {
+        if (application.source === "instance" && !application.permissions.includes("open-external")) {
           reject("应用未声明打开外部链接的权限。");
           return;
         }
@@ -539,6 +554,7 @@ export const ApplicationFrame = ({
           onLoad={() => {
             frameLoadCount.current += 1;
             if (frameLoadCount.current > 1) {
+              servicesRef.current?.dispose();
               setRuntimeError("应用界面尝试离开沙箱文档，已停止显示。");
               setNavigationBlocked(true);
             }

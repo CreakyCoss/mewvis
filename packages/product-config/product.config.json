@@ -22,12 +22,11 @@
     "runtimeOrigin": "https://mewvis.local"
   },
   "files": {
-    "appConfig": "app.config.ts",
+    "pluginConfig": "plugin.config.ts",
     "appUiScript": "app-ui.js",
     "appUiStyle": "app-ui.css"
   },
   "cli": {
-    "application": "mewvis-app",
-    "extension": "mewvis-extension"
+    "plugin": "mewvis-plugin"
   }
 }

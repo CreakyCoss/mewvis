@@ -1,3 +1,4 @@
+import { searchPluginReferences } from "@/api/plugin-references";
 import { useEffect, useRef } from "react";
 import { Outlet, useMatch } from "react-router";
 import { Chat } from "@/chat/react";
@@ -7,7 +8,7 @@ import { WorkspaceFileWatcher } from "./workspace-files";
 import { WorkspaceChatPanels } from "./panels";
 import { workspaceChatProfile } from "./profile";
 import { ModelSetupDialog } from "./components/model-setup-dialog";
-import { ComposerActionSlot, HeaderActionSlot } from "@mewvis/extension-host/ui/slots/action";
+import { ComposerActionSlot, HeaderActionSlot } from "@mewvis/plugin-host/ui/slots/action";
 
 function WorkspaceChat({ workspaceId, chatId, isActive }: { workspaceId: string; chatId: string; isActive: boolean }) {
   const store = useWorkspaceStore();
@@ -70,7 +71,10 @@ function WorkspaceChat({ workspaceId, chatId, isActive }: { workspaceId: string;
         <div className="min-h-0 flex-1">
           <Chat
             session={session}
-            composer={{ children: <ComposerActionSlot context={{ workspacePath: workspace.path, chatId }} /> }}
+            composer={{
+              searchReferences: searchPluginReferences,
+              children: <ComposerActionSlot context={{ workspacePath: workspace.path, chatId }} />,
+            }}
           />
         </div>
       </div>

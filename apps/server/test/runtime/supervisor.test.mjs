@@ -4,6 +4,126 @@ import { access, mkdir, writeFile, symlink } from "node:fs/promises";
 import { join } from "node:path";
 import { setup, waitFor } from "../support/helpers.mjs";
 
+test("service tools require an opted-in worker, live task, approved name and active grant", async (t) => {
+  const s = await setup(t, {
+    env: { ...process.env, FIXTURE_SERVICE_TOOLS: "1" },
+  });
+  const name = "rss_articles_search";
+  let calls = 0;
+  let aborted = false;
+  const service = {
+    schema: {
+      name,
+      description: "test",
+      parameters: { type: "object" },
+      risk: "low",
+    },
+    active: () => true,
+    async execute(_args, signal) {
+      calls++;
+      if (calls === 2)
+        await new Promise((resolve) =>
+          signal.addEventListener(
+            "abort",
+            () => {
+              aborted = true;
+              resolve();
+            },
+            { once: true },
+          ),
+        );
+      return { title: "fixture" };
+    },
+  };
+  const request = async (
+    taskId,
+    override = {},
+    allowed = [name],
+    tool = service,
+  ) => {
+    s.supervisor.submit({
+      taskId,
+      sessionKey: "scope",
+      workspacePath: s.root,
+      serviceTools: [tool],
+      command: s.supervisor.protocol.command(
+        "agent/run",
+        {
+          taskId,
+          workspacePath: s.root,
+          userMessage: "service-tool",
+          requestContext: JSON.stringify(override),
+          resources: { tools: { allowed } },
+        },
+        taskId,
+      ),
+    });
+    if (taskId === "abort") {
+      await waitFor(() => calls === 2);
+      await s.supervisor.abort(taskId);
+      return;
+    }
+    await s.done(taskId);
+    const reply = s.events.find(
+      (e) =>
+        e.payload.taskId === taskId && e.payload.event.type === "text_delta",
+    );
+    return JSON.parse(reply.payload.event.delta);
+  };
+  assert.deepEqual((await request("allowed")).result, {
+    value: { title: "fixture" },
+  });
+  for (const testCase of [
+    ["wrong-task", { taskId: "old" }],
+    ["denied", { toolName: "rss_articles_read" }],
+    ["disabled", {}, []],
+    ["revoked", {}, [name], { ...service, active: () => false }],
+  ]) {
+    assert.match((await request(...testCase)).error.message, /授权/);
+  }
+  assert.equal(calls, 1);
+  await request("abort");
+  assert.ok(aborted);
+  await assert.rejects(
+    s.run("injected", "ok", { resources: { serviceTools: [service.schema] } }),
+    { code: "INVALID_ARGUMENT" },
+  );
+});
+
+test("old Runtime never receives service tool descriptions on the wire", async (t) => {
+  const s = await setup(t);
+  const taskId = "old";
+  s.supervisor.submit({
+    taskId,
+    sessionKey: "legacy",
+    workspacePath: s.root,
+    serviceTools: [
+      {
+        schema: {
+          name: "rss_articles_search",
+          description: "test",
+          parameters: {},
+          risk: "low",
+        },
+        active: () => true,
+      },
+    ],
+    command: s.supervisor.protocol.command(
+      "agent/run",
+      { taskId, workspacePath: s.root, userMessage: "ok", resources: {} },
+      taskId,
+    ),
+  });
+  await s.done(taskId);
+  const reply = s.events.find(
+    (e) => e.payload.taskId === taskId && e.payload.event.type === "done",
+  );
+  assert.equal(
+    JSON.parse(reply.payload.event.text).params.resources.serviceTools,
+    undefined,
+  );
+});
+
 test("application tool reverse RPC binds the active application and tool ceiling without publishing host traffic", async (t) => {
   const s = await setup(t);
   const calls = [];

@@ -1,4 +1,4 @@
-import { writeClipboardText } from "@mewvis/app-sdk/browser";
+import { writeClipboardText } from "@mewvis/plugin-sdk/browser";
 import { useEffect, useState } from "react";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
@@ -15,7 +15,12 @@ const getMessageText = (message: ChatMessage) => {
 
   return message.blocks
     .map((block) => {
-      if (block.type === "agent-reference" || block.type === "skill-reference" || block.type === "command-reference") {
+      if (
+        block.type === "plugin-reference" ||
+        block.type === "agent-reference" ||
+        block.type === "skill-reference" ||
+        block.type === "command-reference"
+      ) {
         return `/${block.name}`;
       }
       if (block.type === "file-reference") {

@@ -1,0 +1,19 @@
+{
+  "plugins": [
+    "app-workshop",
+    "story",
+    "film-workshop",
+    "pocket-civilization",
+    "gameplay-lab",
+    "design-studio",
+    "learning",
+    "docs-reader",
+    "rss-reader",
+    "chat-playground",
+    "design-system-lab",
+    "application-projects",
+    "collaboration",
+    "decisions",
+    "session-ledger"
+  ]
+}

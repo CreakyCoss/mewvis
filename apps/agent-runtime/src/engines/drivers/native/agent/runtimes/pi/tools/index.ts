@@ -50,6 +50,7 @@ export async function createPiToolSet(
 ) {
   const mode = command.permissions?.mode ?? DEFAULT_AGENT_PERMISSION_MODE;
   const resources = structuredClone(runtimeResourcesFor(command));
+  if (options.subagent) delete resources.serviceTools;
   const access =
     options.policies?.access ??
     (command.agentAccess === undefined

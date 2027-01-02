@@ -1,12 +1,12 @@
 import { APP_DISPLAY_NAME, productId } from "@mewvis/product-config";
 import { randomUUID } from "node:crypto";
-import { defineExtensionAdapter } from "@mewvis/extension-host";
+import { defineExtensionAdapter } from "@mewvis/plugin-host/native";
 import type {
   ExtensionMiddlewareType,
   ExtensionMiddlewareData,
   JsonValue,
   JsonObject,
-} from "@mewvis/extension-host";
+} from "@mewvis/plugin-host/native";
 import { projectPiContext } from "./context.js";
 import { registerPiConversationEvents } from "./events.js";
 import { registerPiCompactionHooks } from "./compaction.js";

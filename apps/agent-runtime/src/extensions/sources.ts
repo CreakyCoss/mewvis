@@ -1,10 +1,10 @@
-import { extensionProvidedCapabilities } from "@mewvis/extension-host/services";
+import { extensionProvidedCapabilities } from "@mewvis/plugin-host/services";
 import { isJsonValue } from "@earendil-works/chord";
 import {
   extensionCapabilities,
   type ExtensionSource,
   type JsonValue,
-} from "@mewvis/extension-host";
+} from "@mewvis/plugin-host/native";
 import { realpathSync, statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { z } from "zod";

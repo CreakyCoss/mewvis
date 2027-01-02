@@ -6,7 +6,7 @@ import type {
   ExtensionMessageContent,
   ExtensionMessageChange,
   JsonValue,
-} from "@mewvis/extension-host";
+} from "@mewvis/plugin-host/native";
 
 type NativeMessage = MessageStartEvent["message"];
 const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value));

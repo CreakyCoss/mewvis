@@ -22,7 +22,7 @@ import {
 } from "design-system/components/ui/dialog";
 import { Button } from "design-system/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "design-system/components/ui/tooltip";
-import { writeClipboardText } from "@mewvis/app-sdk/browser";
+import { writeClipboardText } from "@mewvis/plugin-sdk/browser";
 import { MediaView } from "./view";
 import { errorText, FileName, formatFileSize } from "./util";
 import { useMediaRuntime } from "./runtime";

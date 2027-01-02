@@ -21,9 +21,7 @@ export const envName = (suffix) => `${config.envPrefix}_${suffix}`;
 export const appStorageKey = (name) => `${config.storageKeyPrefix}:${name}`;
 
 export const PRODUCT_KEYS = Object.freeze({
-  applicationManifest: productId(),
-  extensionManifest: productId(".extension"),
-  pluginManifest: productId(".plugin"),
+  pluginManifest: productId(),
   applicationGlobal: productId("Application"),
   applicationReactGlobal: productId("ApplicationReact"),
   applicationChatGlobal: productId("ApplicationChatUI"),

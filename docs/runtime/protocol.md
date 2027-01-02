@@ -70,6 +70,12 @@ Server 从已加载的应用宿主查询 `runtimeResources`，将按应用隔离
 
 Server 将请求与当前运行任务绑定，校验 `taskId`、应用身份和本轮工具白名单，再交给已有应用宿主执行；宿主重新检查应用权限、工具归属和用户禁用规则。文件与数据服务继续使用按应用隔离的连接及原有路径校验。Agent 只适配声明与返回结果；应用模块在应用宿主中初始化一次，文件和 Shell 工具仍在 Agent 的独立执行进程中运行。取消或超时后丢弃迟到响应，不自动重放可能产生副作用的操作。SDK 嵌入方可提供 `executeApplicationTool` 回调；提供应用工具声明却缺少回调时明确失败。
 
+## 会话只读服务工具
+
+Runtime 在启动握手的 `pong` 中声明 `serviceTools: true`。只有协议和当前进程都支持时，Server 才在 `agent/run` 的 `resources.serviceTools` 中加入本轮获准的工具。每项仅含 `name`、`description`、`parameters` 与 `risk`。旧 Runtime 收到原有资源。客户端不能自行注入这份清单。
+
+Pi 复用现有工具白名单与审批。`service/tool.execute` 通过 [service-host.schema.json](../../apps/agent-runtime/protocol/v1/schema/service-host.schema.json) 规定的反向 JSON-RPC 通道发送 `taskId`、`callId`、`toolName` 和 `arguments`。请求 ID 以 `service-tool:` 开头。Server 核对当前任务、工具快照和授权，调用预先绑定的方法。结果只包含 `value`，取消或撤销后丢弃迟到响应。嵌入式 SDK 对应回调为 `executeServiceTool`。
+
 ## 插件命令
 
 `extensions/commands/list` 读取当前宿主配置并返回命令 ID、描述和参数 schema；`extensions/commands/execute` 接收 `workspacePath`、`sessionRootDir`、`taskId`、`commandId` 与 JSON `arguments`，返回 `extension_command_result`。执行期间仍通过既有 `runtime/event` 请求审批，宿主可使用原审批回答和取消入口。

@@ -1,9 +1,9 @@
 import { productId } from "@mewvis/product-config";
 import { sandboxDocument } from "../../src/workbench/pages/applications/run/application-frame.tsx";
-import script from "../../../applications/builtins/docs-reader/app-ui.js?raw";
-import style from "../../../applications/builtins/docs-reader/app-ui.css?raw";
+import script from "../../../plugins/builtins/docs-reader/dist/mewvis/app-ui.js?raw";
+import style from "../../../plugins/builtins/docs-reader/dist/mewvis/app-ui.css?raw";
 import book from "../../../../docs/.generated/book.json";
-import { createLibrary } from "../../../applications/builtins/docs-reader/library.js";
+import { createLibrary } from "../../../plugins/builtins/docs-reader/main/server/library.ts";
 
 const iframe = document.querySelector("iframe");
 const library = createLibrary(book);

@@ -1,0 +1,8 @@
+{
+  "extends": "@mewvis/plugin-dev/tsconfig.json",
+  "include": ["main", "plugin.config.ts", "test/**/*.ts"],
+  "compilerOptions": {
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  }
+}

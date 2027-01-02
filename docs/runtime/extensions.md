@@ -24,10 +24,10 @@ pnpm --filter @mewvis/agent-runtime test:extensions
 
 ## 开发契约
 
-公共类型位于 `@mewvis/extension-sdk`，不导出 Pi 或 Chord 的内部类型。插件默认导出 `defineExtension()` 的结果，声明 `id`、`apiVersion: 1` 和同步 `setup`：
+公共类型位于 `@mewvis/plugin-sdk`，不导出 Pi 或 Chord 的内部类型。插件默认导出 `defineExtension()` 的结果，声明 `id`、`apiVersion: 1` 和同步 `setup`：
 
 ```ts
-import { defineExtension } from "@mewvis/extension-sdk/agent";
+import { defineExtension } from "@mewvis/plugin-sdk/agent";
 
 export default defineExtension({
   id: "example.greeting",
@@ -70,7 +70,7 @@ export default defineExtension({
 
 ## 宿主接入
 
-产品插件优先通过 `extensionPackages` 或 `extensionSettingsPath` 加载独立包。以下保留直接入口接入方式，用于内部测试或宿主自管打包：把插件预先打包为本地 ESM `.js` 或 `.mjs`，通过 SDK 传入绝对入口路径。路径不是 prompt、聊天请求或模型提供的参数；依赖应一起打包，避免收紧文件权限后读取包外依赖。
+产品插件优先通过 `extensionPackages` 或 `pluginSettingsPath` 加载独立包。以下保留直接入口接入方式，用于内部测试或宿主自管打包：把插件预先打包为本地 ESM `.js` 或 `.mjs`，通过 SDK 传入绝对入口路径。路径不是 prompt、聊天请求或模型提供的参数；依赖应一起打包，避免收紧文件权限后读取包外依赖。
 
 执行 `pnpm build:runtime` 后，`apps/agent-runtime/dist/sdk.js` 导出 SDK。SDK 与执行 worker 必须一起部署，保持 dist 内的相邻布局；运行时构建包含仓库内置插件。以下代码在 Node 宿主中执行（导入路径按宿主位置调整）：
 
@@ -190,18 +190,18 @@ SDK 提供插件入口
 
 ## 当前边界与源码
 
-宿主模块统一入口为 `apps/agent-runtime/src/extensions/index.ts`，直接定义 `ExtensionRuntime` 接口并实现唯一创建入口 `createExtensionRuntime()`，管理实例所有权与生命周期。`types.ts` 保存操作、命令及诊断类型；通用注册执行和资源/事件/中间件校验已集中到 `packages/extension/host/agent/registration`；当前 Runtime 的命令装配、会话池、状态事务和进程沙箱仍位于 `capabilities/commands.ts`、`session/`、`execution/`。宿主通过 `ExtensionRuntime.open()` 借用单次操作，使用 `ExtensionOperation.finish()` 声明 Agent 运行终态，并在 finally 中 dispose。会话池、状态目录与 worker 恢复不会暴露给 Agent 执行模块；目录与职责见[插件协议与能力映射](../architecture/extensions.md)。SDK 对外的 `runtime.extensions` 命令接口保持不变。
+宿主模块统一入口为 `apps/agent-runtime/src/extensions/index.ts`，直接定义 `ExtensionRuntime` 接口并实现唯一创建入口 `createExtensionRuntime()`，管理实例所有权与生命周期。`types.ts` 保存操作、命令及诊断类型；通用注册执行和资源/事件/中间件校验已集中到 `packages/plugin/host/agent/registration`；当前 Runtime 的命令装配、会话池、状态事务和进程沙箱仍位于 `capabilities/commands.ts`、`session/`、`execution/`。宿主通过 `ExtensionRuntime.open()` 借用单次操作，使用 `ExtensionOperation.finish()` 声明 Agent 运行终态，并在 finally 中 dispose。会话池、状态目录与 worker 恢复不会暴露给 Agent 执行模块；目录与职责见[插件协议与能力映射](../architecture/extensions.md)。SDK 对外的 `runtime.extensions` 命令接口保持不变。
 
-- `packages/extension/sdk`：插件开发契约。
-- `packages/extension/host`：包清单校验、本地登记、配置与启停。
-- `packages/extension/dev`：创建、构建、校验、打包及管理 CLI。
+- `packages/plugin/sdk`：插件开发契约。
+- `packages/plugin/host`：包清单校验、本地登记、配置与启停。
+- `packages/plugin/dev`：创建、构建、校验、打包及管理 CLI。
 - `apps/agent-runtime/src/extensions`：Chord 宿主、worker、共享执行入口、命令与状态存储。
-- `apps/extensions`：仓库内置的角色协作、智能判断和会话链路插件。
+- `apps/plugins/builtins`：仓库内置的角色协作、智能判断和会话链路插件。
 - `apps/agent-runtime/src/engines/drivers/native/agent/runtimes`：Pi、Mock 和可注入注册表。
 - `apps/agent-runtime/scripts/extensions-e2e.mjs`：可直接运行的闭环验证。
 - `apps/agent-runtime/scripts/extensions-session-test.mjs`：会话实例复用、失效、取消和清理测试。
 - `apps/agent-runtime/scripts/extensions-middleware-test.mjs`：原生中间件串联、真实模型请求、阻断、错误、最终参数/权限检查及取消测试。
 
-现有 Pi 内置工具和 Application 工具保留原执行链；尚未完成全部工具目录的迁移。桌面通过宿主管理的 `extensions.json` 提供插件来源，stdio 新增 `extensions/commands/list` 和 `extensions/commands/execute`；前端不能在执行请求中提供插件路径或风险授权。插件工具目录尚未并入桌面全局工具选择器。插件接入主 Agent 运行与手动压缩，Pi 内部子 Agent、重建和独立摘要维护操作尚未接入。
+现有 Pi 内置工具和 Application 工具保留原执行链；尚未完成全部工具目录的迁移。桌面通过宿主管理的 `plugins.json` 提供插件来源，stdio 新增 `extensions/commands/list` 和 `extensions/commands/execute`；前端不能在执行请求中提供插件路径或风险授权。插件工具目录尚未并入桌面全局工具选择器。插件接入主 Agent 运行与手动压缩，Pi 内部子 Agent、重建和独立摘要维护操作尚未接入。
 
 命令可通过宿主 SDK 查看任务状态，桌面不内置通用执行面板。后续增加会话级启用配置、多模态消息编辑、会话控制钩子、更多 UI 插槽等能力。Application 的归属与加载机制继续遵循[应用与宿主插件边界](../architecture/extensibility.md)。

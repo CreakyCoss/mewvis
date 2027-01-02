@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import type { ApplicationChatSession } from "@mewvis/app-sdk/chat";
+import type { ApplicationChatSession } from "@mewvis/plugin-sdk/chat";
+import { PluginReviewSummary } from "@/workbench/plugin-review";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -43,6 +44,7 @@ import { useNavigate, useParams } from "react-router";
 import { ProjectView } from "./preview";
 import { ProjectIcon } from "../components/application-icon";
 import { ProjectImagesDialog } from "../components/project-images-dialog";
+import { applicationPlugins, usePluginCatalogStore } from "@/workbench/plugin-catalog";
 import { projectKey } from "../catalog";
 import { useApplicationCatalogStore } from "../catalog-store";
 import "./styles.css";
@@ -115,6 +117,7 @@ function Editor({
     null,
   );
   const [newPath, setNewPath] = useState("");
+  const [review, setReview] = useState<Awaited<ReturnType<typeof api.inspectPlugin>>>();
   const [saveError, setSaveError] = useState("");
   const live = useRef(true);
   const action = useRef("");
@@ -248,7 +251,10 @@ function Editor({
       const store = useApplicationCatalogStore.getState();
       if (pinOnSave && !createNew && !store.pins?.includes(projectKey(next.id))) {
         store.savePreferences({
-          pins: [projectKey(next.id), ...(store.pins ?? store.catalog.applications.map((app) => app.id))],
+          pins: [
+            projectKey(next.id),
+            ...(store.pins ?? applicationPlugins(usePluginCatalogStore.getState().items).map((app) => app.id)),
+          ],
         });
       }
       setPinOnSave(false);
@@ -426,7 +432,7 @@ function Editor({
           type="button"
           aria-label="更换图标和封面"
           title="更换图标和封面"
-          disabled={!!pending}
+          disabled={!!pending || project.manifest?.headless}
           className="shrink-0 rounded-md hover:ring-2 hover:ring-primary/35"
           onClick={() =>
             void perform("正在保存…", async () => {
@@ -470,6 +476,17 @@ function Editor({
           <History />
           <span>版本</span>
         </button>
+        {project.manifest?.publishable && project.savedVersionId && (
+          <button
+            type="button"
+            className="wk-button"
+            disabled={disabled || !!hasUnsavedChanges}
+            title="发布已保存版本到本机插件库"
+            onClick={() => void perform("正在读取插件…", async () => setReview(await api.inspectPlugin(project.id)))}
+          >
+            发布插件
+          </button>
+        )}
         <button
           type="button"
           className="wk-button is-primary"
@@ -859,6 +876,36 @@ function Editor({
           }}
         />
       )}
+      {review && (
+        <Modal title="发布到本机" onClose={() => setReview(undefined)} busy={!!pending}>
+          <div className="wk-modal-body">
+            <strong>
+              {review.name} · {review.id} · V{versionNumber}
+            </strong>
+            <PluginReviewSummary plugin={review} />
+            <p>确认后将替换本项目上次发布的插件。</p>
+          </div>
+          <footer>
+            <button className="wk-button" disabled={!!pending} onClick={() => setReview(undefined)}>
+              取消
+            </button>
+            <button
+              className="wk-button is-primary"
+              disabled={!!pending}
+              onClick={() =>
+                void perform("正在发布…", async () => {
+                  const plugin = await api.publish(project.id, review.review);
+                  setReview(undefined);
+                  await usePluginCatalogStore.getState().invalidate();
+                  toast.success(plugin.enabled ? "已发布到本机。" : "已更新，插件仍处于停用状态。");
+                })
+              }
+            >
+              信任并发布
+            </button>
+          </footer>
+        </Modal>
+      )}
       {modal === "save" && (
         <Modal title={versionNumber ? "保存版本" : "保存到应用库"} onClose={() => setModal(null)} busy={!!pending}>
           <div className="wk-modal-body">
@@ -867,7 +914,11 @@ function Editor({
               <div className="min-w-0">
                 <strong className="block truncate">{project.name}</strong>
                 <p>
-                  {versionNumber ? "更新当前运行版本，保留应用数据。" : "保存后可以从应用库直接打开，仅在本机可用。"}
+                  {artifact?.manifest.publishable
+                    ? "保存后需单独确认发布，后台模块和对外服务才会生效。"
+                    : versionNumber
+                      ? "更新当前运行版本，保留应用数据。"
+                      : "保存后可以从应用库直接打开，仅在本机可用。"}
                 </p>
               </div>
             </div>
@@ -905,7 +956,7 @@ function Editor({
               maxLength={128}
               autoFocus
             />
-            <p>在 main/ 或 test/ 下创建 JS、TS、CSS、JSON 或文本文件。</p>
+            <p>在 main/、plugin/ 或 test/ 下创建 JS、TS、CSS、JSON 或文本文件。</p>
           </div>
           <footer>
             <button className="wk-button" disabled={!!pending} onClick={() => setModal(null)}>

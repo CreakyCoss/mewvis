@@ -1,0 +1,25 @@
+{
+  "name": "@mewvis/extension-session-ledger",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "只读会话链路查看器，支持运行详情与不写回账本的临时摘要。",
+  "scripts": {
+    "build": "mewvis-plugin build",
+    "validate": "mewvis-plugin check",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mewvis/plugin-sdk": "workspace:*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "lucide-react": "^0.500.0",
+    "@mewvis/product-config": "workspace:*"
+  },
+  "devDependencies": {
+    "@mewvis/plugin-dev": "workspace:*",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "typescript": "~5.8.3"
+  }
+}

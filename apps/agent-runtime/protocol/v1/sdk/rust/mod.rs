@@ -119,6 +119,9 @@ pub enum RuntimePingRequest {
     #[serde(rename = "runtime/shutdown")]
     RuntimeShutdown,
 
+    #[serde(rename = "service/tool.execute")]
+    ServiceToolExecute,
+
     #[serde(rename = "session/agent/compact")]
     SessionAgentCompact,
 
@@ -355,6 +358,9 @@ pub struct AgentRuntimeEvent {
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime_session: Option<RuntimeSessionRef>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_tools: Option<bool>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session: Option<RuntimeSessionSummary>,
@@ -698,6 +704,9 @@ pub struct AgentRuntimeResources {
     pub protected_paths: Option<Vec<String>>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_tools: Option<Vec<AgentRuntimeServiceTool>>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub skills: Option<AgentRuntimeSkillResources>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -760,6 +769,17 @@ pub enum Risk {
 pub struct AgentRuntimeMcpResources {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub servers: Option<Vec<Option<serde_json::Value>>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct AgentRuntimeServiceTool {
+    pub description: String,
+
+    pub name: String,
+
+    pub parameters: HashMap<String, Option<serde_json::Value>>,
+
+    pub risk: Risk,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -1777,6 +1797,9 @@ pub struct AgentRuntimeResult {
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime_links: Option<Vec<RuntimeLink>>,
+
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub service_tools: Option<bool>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session: Option<RuntimeSessionSummary>,

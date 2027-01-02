@@ -12,9 +12,9 @@ import {
   type ProjectDetail,
   type ProjectSummary,
   type SourceFile,
-} from "../../../../applications/builtins/application-projects/main/contracts";
+} from "../../../../plugins/builtins/application-projects/main/contracts";
 
-export * from "../../../../applications/builtins/application-projects/main/contracts";
+export * from "../../../../plugins/builtins/application-projects/main/contracts";
 
 const call = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T> =>
   (await executeApplicationUiTool(APPLICATION_ID, name, args)).value as T;
@@ -25,6 +25,10 @@ const initialApprovals = new Map<string, string>();
 type Activation = { application: ApplicationUiApplication } | { approval: string };
 
 export const api = {
+  inspectPlugin: (workspaceId: string) =>
+    invoke<import("../plugins").PluginReview>("inspect_project_plugin", { input: { workspaceId } }),
+  publish: (workspaceId: string, review: string) =>
+    invoke<import("../plugins").Plugin>("publish_project_plugin", { input: { workspaceId, review } }),
   imagePresets: () => call<ImagePresets>("app_project_image_presets"),
   image: async (workspaceId: string, kind: ImageKind) =>
     (await call<{ src: string | null }>("app_project_read_image", { workspaceId, kind })).src,

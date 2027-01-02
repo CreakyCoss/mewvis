@@ -47,7 +47,7 @@ const bundledCss = await build({
 await writeFile(resolve(output, "application-runtime.css"), bundledCss.outputFiles[0].text);
 // Ship a development runtime with the toolchain, without a dependency on a
 // checkout of desktop. React stays external so Vite and React Refresh share it.
-const previewOutput = resolve(desktop, "../../packages/app/dev/dist");
+const previewOutput = resolve(desktop, "../../packages/plugin/dev/dist");
 await mkdir(previewOutput, { recursive: true });
 await build({
   absWorkingDir: desktop,
@@ -57,7 +57,7 @@ await build({
   format: "esm",
   platform: "browser",
   target: "es2022",
-  external: ["react", "react/*", "react-dom", "react-dom/*", "@mewvis/app-sdk/*"],
+  external: ["react", "react/*", "react-dom", "react-dom/*", "@mewvis/plugin-sdk/*"],
   loader: { ".jpg": "dataurl", ".png": "dataurl", ".webp": "dataurl", ".svg": "dataurl" },
 });
 await writeFile(resolve(previewOutput, "chat-ui.css"), bundledCss.outputFiles[0].text);
@@ -73,7 +73,7 @@ await build({
 console.log("Shared application Chat UI built from the application components; host dependency boundary passed.");
 
 async function buildDeclarations(check) {
-  const sdk = resolve(desktop, "../../packages/app/sdk/chat");
+  const sdk = resolve(desktop, "../../packages/plugin/sdk/chat");
   // Read the actual SDK exports without executing the host-injected module.
   const facade = await build({
     entryPoints: [resolve(sdk, "react.js")],
@@ -102,8 +102,8 @@ export type RenderMessage = NonNullable<MessagesProps["renderMessage"]>;
     );
     const external = [
       "@mewvis/chat-contracts",
-      "@mewvis/app-sdk/chat",
-      "@mewvis/app-sdk/files",
+      "@mewvis/plugin-sdk/chat",
+      "@mewvis/plugin-sdk/files",
       "react",
       "react/jsx-runtime",
     ];

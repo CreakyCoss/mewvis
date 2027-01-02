@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createExtensionHostClient } from "@mewvis/extension-host/services";
-import { ExtensionHost } from "@mewvis/extension-host/services/runtime";
-import { createSessionHostAdapter } from "@mewvis/extension-host/services/session";
+import { createExtensionHostClient } from "@mewvis/plugin-host/services";
+import { ExtensionHost } from "@mewvis/plugin-host/services/runtime";
+import { createSessionHostAdapter } from "@mewvis/plugin-host/services/session";
 import { createDesktopExtensionAdapter } from "../../dist/bootstrap/extensions.js";
-import { Extensions } from "../../dist/modules/extensions/service.js";
+import { Plugins } from "../../dist/modules/plugins/service.js";
+import { PluginRegistry } from "../../dist/modules/plugins/registry.js";
 
 const ledger = {
   sessionRootDir: "/private/path",
@@ -201,8 +202,10 @@ test("desktop adapter uses stateless chat with host-resolved credentials, never 
 });
 
 test("view cancellation, closure and disable abort host services and discard pending summaries", async (t) => {
-  const dir = await mkdtemp(join(tmpdir(), "mewvis-summary-cancel-"));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  const base = await mkdtemp(join(tmpdir(), "mewvis-summary-cancel-"));
+  const dir = join(base, "source");
+  await mkdir(dir);
+  t.after(() => rm(base, { recursive: true, force: true }));
   await writeFile(join(dir, "ui.js"), "export default {};");
   await writeFile(
     join(dir, "package.json"),
@@ -210,24 +213,27 @@ test("view cancellation, closure and disable abort host services and discard pen
       name: "test.view",
       version: "1.0.0",
       type: "module",
-      "mewvis.plugin": {
-        id: "test.view",
-        schemaVersion: 1,
-        protocolVersion: 1,
-        host: { required: ["session.summarize"] },
-        modules: {
-          ui: {
-            entry: "ui.js",
-            contributions: [
-              {
-                id: "v",
-                slot: "session.sidebar",
-                type: "sidebar",
-                title: "Test",
-                icon: "chart",
-                view: { id: "v" },
-              },
-            ],
+      mewvis: {
+        permissions: [],
+        contributes: {
+          id: "test.view",
+          schemaVersion: 1,
+          protocolVersion: 1,
+          host: { required: ["session.summarize"] },
+          modules: {
+            ui: {
+              entry: "ui.js",
+              contributions: [
+                {
+                  id: "v",
+                  slot: "session.sidebar",
+                  type: "sidebar",
+                  title: "Test",
+                  icon: "chart",
+                  view: { id: "v" },
+                },
+              ],
+            },
           },
         },
       },
@@ -244,11 +250,14 @@ test("view cancellation, closure and disable abort host services and discard pen
       );
     },
   };
-  const commands = new Extensions(join(dir, "data"), undefined, {
+  const commands = new Plugins(new PluginRegistry(join(base, "data", "apps")), {
     host,
     changed() {},
   }).commands();
-  await commands.add_extension({ path: dir });
+  await commands.install_plugin({
+    sourcePath: dir,
+    review: (await commands.inspect_plugin({ sourcePath: dir })).review,
+  });
   const open = () =>
     commands.open_extension_view({
       id: "test.view",
@@ -293,7 +302,7 @@ test("view cancellation, closure and disable abort host services and discard pen
     if (action === "close")
       await commands.close_extension_view({ token: view.token });
     if (action === "disable")
-      await commands.configure_extension({ id: "test.view", enabled: false });
+      await commands.configure_plugin({ id: "test.view", enabled: false });
     await rejected;
     await commands.close_extension_view({ token: view.token });
   }

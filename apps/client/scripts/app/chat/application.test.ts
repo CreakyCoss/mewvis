@@ -5,11 +5,11 @@ import {
   createApplicationChatClient,
   type ApplicationChatEvent,
   type ApplicationChatCreateInput,
-} from "@mewvis/app-sdk/chat";
+} from "@mewvis/plugin-sdk/chat";
 import { createChatService, createChatSession, type ChatRuntime } from "../../../src/chat/core";
 import { createApplicationChatHost } from "../../../src/chat/desktop/application";
 import type { DesktopSessionInput, DesktopChatService } from "../../../src/chat/desktop/service";
-import { createNativeApplicationChat } from "../../../../../packages/app/host/src/chat";
+import { createNativeApplicationChat } from "../../../../../packages/plugin/runtime/src/chat";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -396,7 +396,7 @@ test(
   async () => {
     const f = fixture();
     const directory = await mkdtemp(join(tmpdir(), "mewvis-native-chat-"));
-    const child = spawn(process.execPath, ["../../packages/app/host/dist/service.mjs"], {
+    const child = spawn(process.execPath, ["../../packages/plugin/runtime/dist/service.mjs"], {
       stdio: ["pipe", "pipe", "pipe"],
     });
     let errors = "";
@@ -449,7 +449,6 @@ test(
             entry: join(packageRoot, "index.js"),
             packageRoot,
             permissions: ["chat", "workspace-files", "chat-knowledge"],
-            permissionStatus: "declared",
           },
         ],
       });

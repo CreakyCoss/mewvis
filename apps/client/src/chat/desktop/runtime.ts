@@ -92,8 +92,18 @@ export function createDesktopRuntime(
           const tools = agent?.toolNames.length
             ? capabilities.toolNames.filter((name) => !allowed || allowed.includes(name))
             : allowed;
+          const pluginRefs = [
+            ...new Map(
+              (turn.input.blocks ?? []).flatMap((part) =>
+                part.type === "plugin-reference" ? [[JSON.stringify(part.target), part.target] as const] : [],
+              ),
+            ).values(),
+          ];
           await client.agent.run({
             taskId: turn.taskId,
+            ...(origin.kind === "builtin" && origin.sceneId === "chat"
+              ? { chatId, ...(pluginRefs.length ? { pluginRefs } : {}) }
+              : {}),
             ...(origin.kind === "application" ? { applicationId: origin.applicationId } : {}),
             workspacePath,
             sessionRootDir,

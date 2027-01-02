@@ -76,7 +76,7 @@ export const ProviderEditDialog = ({ bind, providers, onSaved }: ProviderEditDia
   const [modelEditor, setModelEditor] = useState<{ model?: ProviderModelConfig } | null>(null);
   const [isDiscoveryOpen, setIsDiscoveryOpen] = useState(false);
   const [isTestingConnection, setIsTestingConnection] = useState(false);
-  const [connectionTest, setConnectionTest] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [connectionTest, setConnectionTest] = useState<{ status: "success" | "error"; message: string } | null>(null);
   const connectionTestRun = useRef(0);
   const modelFocusTarget = useRef<string | null>(null);
   const modelMoveFocusTarget = useRef<string | null>(null);
@@ -172,7 +172,7 @@ export const ProviderEditDialog = ({ bind, providers, onSaved }: ProviderEditDia
       (item) => item.modelId.trim() && getModelCapabilities(providerDraft, item).available.operations.includes("chat"),
     );
     if (!model) {
-      setConnectionTest({ type: "error", message: "请先添加一个可用于文字对话的模型，再测速" });
+      setConnectionTest({ status: "error", message: "请先添加一个可用于文字对话的模型，再测速" });
       return;
     }
 
@@ -197,14 +197,14 @@ export const ProviderEditDialog = ({ bind, providers, onSaved }: ProviderEditDia
         throw new Error(responseText || "模型没有返回内容");
       }
       setConnectionTest({
-        type: "success",
+        status: "success",
         message: `${Math.round(performance.now() - startedAt)}ms`,
       });
     } catch (caught) {
       if (run === connectionTestRun.current) {
         const message = caught instanceof Error ? caught.message : String(caught);
         setConnectionTest({
-          type: "error",
+          status: "error",
           message: /(?:timeout|timed?\s*out|超时)/iu.test(message) ? "超时" : "连接失败",
         });
       }
@@ -321,8 +321,8 @@ export const ProviderEditDialog = ({ bind, providers, onSaved }: ProviderEditDia
                     <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
                       {connectionTest && (
                         <p
-                          role={connectionTest.type === "error" ? "alert" : "status"}
-                          className={`min-w-0 break-words text-right text-xs ${connectionTest.type === "success" ? "text-success" : "text-destructive"}`}
+                          role={connectionTest.status === "error" ? "alert" : "status"}
+                          className={`min-w-0 break-words text-right text-xs ${connectionTest.status === "success" ? "text-success" : "text-destructive"}`}
                         >
                           {connectionTest.message}
                         </p>

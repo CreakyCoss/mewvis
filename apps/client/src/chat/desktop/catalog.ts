@@ -1,5 +1,6 @@
+import { listPluginReferences } from "@/api/plugin-references";
 import { listExtensionCommands } from "@/api/agent-runtime";
-import { listExtensions } from "@/api/extensions";
+import { listPlugins } from "@/api/plugins";
 import { getLlmModelOptions } from "@/api/llm";
 import { getAgentSettings } from "@/api/agents";
 import { getSkills } from "@/api/skills";
@@ -33,6 +34,7 @@ export function createDesktopCatalog(
   client: AgentClient,
   readProfile: () => ChatProfile,
   target?: { workspacePath: string; chatId: string },
+  workspaceChat = false,
 ) {
   let skills: Skill[] = [];
   let agents: AgentDefinition[] = [];
@@ -95,13 +97,14 @@ export function createDesktopCatalog(
             catalog ? { ...tools, tools: catalog } : tools,
           ),
           target ? listExtensionCommands(target) : Promise.resolve([]),
-          target ? listExtensions() : Promise.resolve([]),
+          target ? listPlugins() : Promise.resolve([]),
+          workspaceChat ? listPluginReferences() : Promise.resolve([]),
         ]);
         const errors: NonNullable<ChatResources["errors"]> = {};
         const value = <T>(key: keyof typeof errors, result: PromiseSettledResult<T>, fallback: T): T => {
           if (result.status === "fulfilled") return result.value;
           errors[key] =
-            `${{ models: "模型", agents: "智能体", skillGroups: "技能", knowledgeCollections: "知识库", tools: "工具", commands: "插件命令" }[key]}加载失败，可重试`;
+            `${{ models: "模型", agents: "智能体", skillGroups: "技能", knowledgeCollections: "知识库", tools: "工具", commands: "插件命令", references: "插件引用" }[key]}加载失败，可重试`;
           return fallback;
         };
         const models = value("models", results[0], []);
@@ -111,7 +114,7 @@ export function createDesktopCatalog(
         const toolSettings = value("tools", results[4], { tools: [], defaultToolNames: [], permissionOptions: [] });
         const pluginNames = new Map(
           (results[6].status === "fulfilled" ? results[6].value : []).map(
-            (extension) => [extension.id, extension.displayName] as const,
+            (extension) => [extension.moduleId, extension.name] as const,
           ),
         );
         const allowedTools = profile.resolveToolNames?.() ?? profile.allowedToolNames;
@@ -148,6 +151,7 @@ export function createDesktopCatalog(
             category: agent.category,
             isDefault: false,
           })),
+          references: value("references", results[7], []),
           commands: value("commands", results[5], [])
             .filter((command) => command.inputMode === "text")
             .map(({ id, label, description }) => ({

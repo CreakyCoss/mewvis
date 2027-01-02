@@ -1,7 +1,7 @@
 import { envName } from "@mewvis/product-config";
 import { createRuntimeEngine } from "../engines/index.js";
 import type { AgentRuntimeCommand } from "../engines/protocol/index.js";
-import { ApplicationToolChannel } from "./application-tools.js";
+import { ApplicationToolChannel, ServiceToolChannel } from "./application-tools.js";
 import {
   AgentRuntimeStdioProtocol,
   createStdioRuntimeReader,
@@ -12,16 +12,18 @@ const runAgentRuntimeCli = async () => {
   const reader = createStdioRuntimeReader();
   const protocol = new AgentRuntimeStdioProtocol();
   const applications = new ApplicationToolChannel(writeJsonLine);
+  const services = new ServiceToolChannel(writeJsonLine);
   const runtime = createRuntimeEngine({
     profileId: process.env.AGENT_RUNTIME_PROFILE_ID,
-    extensionSettingsPath: process.env[envName("EXTENSION_SETTINGS_PATH")],
-    bundledExtensionsPath: process.env[envName("BUNDLED_EXTENSIONS_PATH")],
+    pluginSettingsPath: process.env[envName("PLUGIN_SETTINGS_PATH")],
+    bundledPluginsPath: process.env[envName("BUNDLED_PLUGINS_PATH")],
     reloadExtensionSettings: true,
     close: () => {
       reader.close();
     },
     callbacks: {
       executeApplicationTool: (call, signal) => applications.execute(call, signal),
+      executeServiceTool: (call, signal) => services.execute(call, signal),
       onEvent: (event) => protocol.writeEvent(event),
       onResult: (result) => protocol.writeResult(result),
     },
@@ -29,7 +31,7 @@ const runAgentRuntimeCli = async () => {
 
   try {
     for await (const line of reader) {
-      if (applications.receive(line)) continue;
+      if (applications.receive(line) || services.receive(line)) continue;
       let command: AgentRuntimeCommand;
       try {
         command = protocol.parseCommand(line);
@@ -59,6 +61,7 @@ const runAgentRuntimeCli = async () => {
     }
   } finally {
     applications.close();
+    services.close();
     try {
       await runtime.waitForRunningTask();
     } finally {

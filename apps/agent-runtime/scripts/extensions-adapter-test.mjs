@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { defineExtensionAdapter, resolveExtensionAdaptation } from "@mewvis/extension-host";
+import { defineExtensionAdapter, resolveExtensionAdaptation } from "@mewvis/plugin-host/native";
 
 export async function verifyExtensionAdapters({ piExtensionAdapter, mockExtensionAdapter, createMockPluginRegistry }) {
   const packageConfig = JSON.parse(

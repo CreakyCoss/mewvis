@@ -8,4 +8,4 @@
 
 项目根目录中的 `project.json` 保存项目名称、游戏内容、资源清单和可选的封面设置。图片保存在 `assets/`。点击「打开项目」选择已有项目的根目录可重新登记。移出项目库会保留磁盘文件。试玩进度只在本次会话内保留。
 
-开发入口和验收命令见[应用 README](../../../apps/applications/builtins/gameplay-lab/README.md)。
+开发入口和验收命令见[应用 README](../../../apps/plugins/builtins/gameplay-lab/README.md)。

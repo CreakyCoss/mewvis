@@ -7,7 +7,6 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
-import { dshBundleCompatibilityPlugin } from "@mewvis/app-dev/dsh";
 import entries from "../build-entries.json" with { type: "json" };
 import { verifyExtensionAdapters } from "./extensions-adapter-test.mjs";
 import { verifyExtensionSessions } from "./extensions-session-test.mjs";
@@ -48,7 +47,7 @@ try {
         out: entries[id].output.slice(0, -3),
       })),
       { in: join(root, "src/index.ts"), out: "api" },
-      { in: fileURLToPath(import.meta.resolve("@mewvis/extension-host/agent/registration")), out: "host" },
+      { in: fileURLToPath(import.meta.resolve("@mewvis/plugin-host/agent/registration")), out: "host" },
       { in: join(root, "src/extensions/execution/deadline.ts"), out: "extension-deadline" },
       { in: join(root, "src/engines/drivers/native/agent/runtimes/pi/agent/idle-timeout.ts"), out: "pi-idle-timeout" },
       { in: join(root, "src/engines/drivers/native/agent/runtimes/pi/agent/session.ts"), out: "pi-session" },
@@ -63,7 +62,7 @@ try {
     platform: "node",
     format: "esm",
     target: "node22",
-    plugins: [dshBundleCompatibilityPlugin],
+
     banner: {
       js: "import { createRequire as __extensionCreateRequire } from 'node:module'; const require = __extensionCreateRequire(import.meta.url);",
     },

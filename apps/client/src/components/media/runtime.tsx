@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, type PropsWithChildren } from "react";
-import { getApplicationFileClient } from "@mewvis/app-sdk/files";
+import { getApplicationFileClient } from "@mewvis/plugin-sdk/files";
 import type { MediaRuntime } from "./types";
 
 const RuntimeContext = createContext<MediaRuntime | undefined>(undefined);

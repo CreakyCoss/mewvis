@@ -16,6 +16,8 @@ test(
       token,
       runtime: {
         dataDir: join(root, "server-data"),
+        // This offline profile has no extension adapter. Real Pi covers the bundled plugins.
+        bundledPluginsPath: join(root, "empty-extensions"),
         env: { ...process.env, AGENT_RUNTIME_PROFILE_ID: "mock" },
       },
     });

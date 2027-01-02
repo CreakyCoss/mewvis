@@ -40,6 +40,17 @@ export async function listen() {
   throw new Error("Unexpected backend event subscription");
 }
 export async function invoke(command: string, args?: { input: any }) {
+  if (command === "list_plugin_references")
+    return [
+      {
+        pluginId: "@test/reader",
+        referenceId: "search",
+        label: "Reader",
+        pluginName: "Reader",
+        description: "Search",
+        levels: [],
+      },
+    ];
   if (command === "release_agent_runtime_session") return;
   if (command === "get_llm_settings") {
     fake.llmReads++;

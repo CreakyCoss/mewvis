@@ -1,11 +1,11 @@
 # 宿主媒体处理
 
-`@mewvis/app-sdk/media` 提供本地媒体信息读取与异步成片合成。应用宿主工具使用 `ctx.media`，应用页面使用 `getApplicationMediaClient()`。两端调用同一个 Server 服务，继承 `workspace-files` 权限和应用身份，不传 applicationId、workspaceId 或应用数据库标识。
+`@mewvis/plugin-sdk/media` 提供本地媒体信息读取与异步成片合成。应用宿主工具使用 `ctx.media`，应用页面使用 `getApplicationMediaClient()`。两端调用同一个 Server 服务，继承 `workspace-files` 权限和应用身份，不传 applicationId、workspaceId 或应用数据库标识。
 
 ## 调用
 
 ```ts
-import { getApplicationMediaClient } from "@mewvis/app-sdk/media";
+import { getApplicationMediaClient } from "@mewvis/plugin-sdk/media";
 
 const media = getApplicationMediaClient();
 const capability = await media.capabilities();
@@ -61,6 +61,6 @@ Server 使用本机 `ffmpeg`、`ffprobe`，FFmpeg 需提供 `libx264` 和 `aac` 
 
 ## 验证
 
-安装上述工具后运行 `pnpm --filter @mewvis/server test:media`，验证真实音画合成、时长策略、取消、跨应用隔离、文件保护、历史恢复和原生工具 RPC。`pnpm --filter @mewvis/app-sdk test` 验证 SDK 的错误、浏览器入口及传输行为。
+安装上述工具后运行 `pnpm --filter @mewvis/server test:media`，验证真实音画合成、时长策略、取消、跨应用隔离、文件保护、历史恢复和原生工具 RPC。`pnpm --filter @mewvis/plugin-sdk test` 验证 SDK 的错误、浏览器入口及传输行为。
 
 页面端验证运行 `pnpm --filter client test:app-host:media:browser`，复用隔离的文件服务浏览器夹具，覆盖真实沙箱页面 → SDK → Server → FFmpeg → 文件预览；需要本机 Playwright。`MEWVIS_PLAYWRIGHT_MODULE` 可指定已安装的模块路径。测试不访问用户项目或模型供应商。

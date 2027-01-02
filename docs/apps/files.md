@@ -1,6 +1,6 @@
 # 应用文件与宿主预览
 
-`@mewvis/app-sdk/files` 提供完整路径的文件接口。应用定义自己的目录和业务文件格式；宿主统一负责访问检查、原子保存和只读预览。接口不创建新的目录授权制度，不要求媒体进入统一素材数据库。
+`@mewvis/plugin-sdk/files` 提供完整路径的文件接口。应用定义自己的目录和业务文件格式；宿主统一负责访问检查、原子保存和只读预览。接口不创建新的目录授权制度，不要求媒体进入统一素材数据库。
 
 ## 权限与范围
 
@@ -25,7 +25,7 @@
 内置「调试台」的「文件与预览」页面提供图片、文本、音频和 PDF 示例，并支持导入本地文件副本或输入允许范围内的完整路径，体验页面内预览与宿主弹窗。
 
 ```ts
-import { getApplicationFileClient } from "@mewvis/app-sdk/files";
+import { getApplicationFileClient } from "@mewvis/plugin-sdk/files";
 
 const files = getApplicationFileClient();
 const { dataPath, workspacePaths } = await files.roots();
@@ -73,7 +73,7 @@ await files.preview.close(preview.id);
 应用可以直接使用分开的 React 组件，二者共享 `FilePreviewInput`（当前为 `{ filePath }`）：
 
 ```tsx
-import { FilePreview, FilePreviewDialog } from "@mewvis/app-sdk/files/react";
+import { FilePreview, FilePreviewDialog } from "@mewvis/plugin-sdk/files/react";
 
 <FilePreview filePath={assetPath} style={{ height: 360 }} />
 <FilePreviewDialog filePath={assetPath} open={open} onOpenChange={setOpen} />
@@ -112,9 +112,9 @@ await files.preview.close(dialog.id);
 错误通过 `ApplicationFileError.code` 表达，包括 `PERMISSION_DENIED`、`INVALID_ARGUMENT`、`FILE_NOT_FOUND`、`FILE_EXISTS`、`FILE_CHANGED`、`LIMIT_EXCEEDED`、`INVALID_ENCODING`、`CAPABILITY_UNAVAILABLE` 和 `PREVIEW_EXPIRED`。传输失败不自动重试写入，应重新读取确认提交结果。
 
 ```sh
-pnpm --filter @mewvis/app-sdk test
+pnpm --filter @mewvis/plugin-sdk test
 node --test apps/client/scripts/app/host/file-request-queue.test.mjs
-pnpm --filter @mewvis/app-host build
+pnpm --filter @mewvis/plugin-runtime build
 pnpm --filter @mewvis/server build
 node --test apps/server/test/modules/application-files.test.mjs
 pnpm --filter client test:app-host:files:browser

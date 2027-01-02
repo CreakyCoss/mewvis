@@ -18,8 +18,8 @@ import { RuntimeSessionRecorder } from "../../session/recorder.js";
 import { messageFromError } from "../../error.js";
 import type { RuntimeSessionProviderId } from "../../session/providers/types.js";
 
-import type { ExtensionSource } from "@mewvis/extension-host";
-import { resolveExtensionAdaptation } from "@mewvis/extension-host";
+import type { ExtensionSource } from "@mewvis/plugin-host/native";
+import { resolveExtensionAdaptation } from "@mewvis/plugin-host/native";
 import type { RuntimeAgentRegistry } from "../runtimes/registry.js";
 import {
   createExtensionRuntime,

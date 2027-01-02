@@ -11,8 +11,7 @@ export interface RuntimeConfig {
   dataDir: string;
   runtimeDataDir?: string;
   bundledSkillsPath?: string;
-  bundledApplicationsPath?: string;
-  bundledExtensionsPath?: string;
+  bundledPluginsPath?: string;
   appDataDirName: string;
   defaultWorkspaceDirName: string;
   env: NodeJS.ProcessEnv;
@@ -92,8 +91,7 @@ export function runtimeConfig(
         ? config.dataDir
         : desktopRuntimeDirectory(product.bundleIdentifier)),
   );
-  config.bundledApplicationsPath ??= join(dirname(config.cliPath), "apps");
-  config.bundledExtensionsPath ??= join(dirname(config.cliPath), "extensions");
+  config.bundledPluginsPath ??= join(dirname(config.cliPath), "apps");
   if (
     !config.defaultWorkspaceDirName ||
     /[/\\]/.test(config.defaultWorkspaceDirName) ||
@@ -134,15 +132,15 @@ export function assertRuntimeAvailable(config: RuntimeConfig) {
   }
 }
 
+export const pluginSettingsPath = (dataDir: string) =>
+  join(dataDir, "plugins.json");
+
 export function runtimeEnvironment(config: RuntimeConfig): NodeJS.ProcessEnv {
   return {
     ...config.env,
     [envName("SANDBOX_SETTINGS_PATH")]: join(config.dataDir, "sandbox.json"),
-    [envName("EXTENSION_SETTINGS_PATH")]: join(
-      config.dataDir,
-      "extensions.json",
-    ),
-    [envName("BUNDLED_EXTENSIONS_PATH")]: config.bundledExtensionsPath,
+    [envName("PLUGIN_SETTINGS_PATH")]: pluginSettingsPath(config.dataDir),
+    [envName("BUNDLED_PLUGINS_PATH")]: config.bundledPluginsPath,
     PI_PACKAGE_DIR: dirname(config.cliPath),
     PI_CODING_AGENT_DIR: join(
       config.runtimeDataDir ?? config.dataDir,

@@ -82,7 +82,7 @@ const localModel = async () => {
 };
 
 const counterSource = `import { useEffect,useState } from "react";
-import { getApplicationDataClient } from "@mewvis/app-sdk/data";
+import { getApplicationDataClient } from "@mewvis/plugin-sdk/data";
 const {storage}=getApplicationDataClient();
 export default function App(){
   const [count,set]=useState(-1);
@@ -235,6 +235,10 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     };
     let selectedFolder = folder;
     await page.route("**/api/commands/open_system_dialog", (route) => route.fulfill({ json: selectedFolder }));
+    const calls = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/api/commands/")) calls.push(req.url().split("/").pop());
+    });
     await page.goto(vite.resolvedUrls.local[0] + "#/apps", { waitUntil: "domcontentloaded" });
     await btn("打开 应用工坊").waitFor();
     assert.deepEqual(await page.locator(".launcher-nav .launcher-tab").allTextContents(), [
@@ -243,7 +247,32 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
       "我的应用",
     ]);
     assert.equal(await btn("打开 应用项目").count(), 0);
+    assert.ok(calls.includes("list_plugins"));
+    assert.ok(!calls.includes("get_application_runtime"));
+    const navigate = (hash) =>
+      page.evaluate((value) => {
+        window.location.hash = value;
+      }, hash);
+    const toggle = (label) => page.getByRole("switch", { name: label + " 故事工坊", exact: true });
     const other = btn("打开 故事工坊");
+    await navigate("#/extensions");
+    await toggle("停用").click();
+    await toggle("启用").waitFor();
+    await navigate("#/apps");
+    await btn("打开 应用工坊").waitFor();
+    await other.waitFor({ state: "detached" });
+    await navigate("#/extensions");
+    await toggle("启用").click();
+    await toggle("停用").waitFor();
+    await navigate("#/apps");
+    await other.waitFor();
+    assert.equal(calls.filter((name) => name === "configure_plugin").length, 2);
+    // A second client can change the registry without navigating or refreshing this launcher.
+    await invoke("configure_plugin", { id: "@mewvis/story", enabled: false });
+    await other.waitFor({ state: "detached" });
+    await invoke("configure_plugin", { id: "@mewvis/story", enabled: true });
+    await other.waitFor();
+    assert.ok(!calls.includes("get_application_runtime"));
     await other.click({ button: "right" });
     await menu("移到首位").click();
     assert.equal(await first.textContent(), "故事工坊");
@@ -264,9 +293,10 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     }
     await btn("打开 设计系统").hover();
     await btn("设计系统 的详情与权限").click();
-    await btn("工具授权").click();
-    await btn("清空", dialog).click();
-    await btn("保存授权").click();
+    await dialog.locator('[aria-label="宿主能力"]').waitFor();
+    assert.equal(await btn("工具授权", dialog).count(), 0);
+    assert.equal(await btn("保存授权", dialog).count(), 0);
+    await btn("完成", dialog).click();
     await dialog.waitFor({ state: "hidden" });
     const search = page.getByLabel("搜索应用", { exact: true });
     await search.fill("故事");
@@ -587,13 +617,13 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     await exit();
     await btn("应用库").click();
     assert.equal(await btn("打开 对话项目").count(), 1);
-    // A regular app-dev folder is opened in place and requires explicit consent.
+    // A regular plugin-dev folder is opened in place and requires explicit consent.
     selectedFolder = join(root, "已有项目");
     await mkdir(join(selectedFolder, "main"), { recursive: true });
     const config =
-      'import {defineConfig} from "@mewvis/app-dev"; export default defineConfig({displayName:"已有项目",permissions:["application-data"]});';
+      'import {defineConfig} from "@mewvis/plugin-dev"; export default defineConfig({displayName:"已有项目",app:{},permissions:["application-data"]});';
     const source = "export default () => <main>已接入现有项目</main>";
-    await writeFile(join(selectedFolder, "app.config.ts"), config);
+    await writeFile(join(selectedFolder, "plugin.config.ts"), config);
     await writeFile(
       join(selectedFolder, "package.json"),
       JSON.stringify({ name: "@example/existing", type: "module", version: "1.0.0" }),
@@ -616,7 +646,7 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     assert.equal(model.calls.at(-1).customGuide, true);
     assert.equal(await readFile(join(selectedFolder, "AGENTS.md"), "utf8"), customGuide);
     await writeFile(
-      join(selectedFolder, "app.config.ts"),
+      join(selectedFolder, "plugin.config.ts"),
       config.replace('"application-data"', '"application-data","open-external"'),
     );
     await btn("更新预览").click();
@@ -624,7 +654,31 @@ for (const engine of (process.env.MEWVIS_VIEW_TEST_BROWSERS ?? "chromium").split
     assert.equal(await page.locator(".wk-view iframe").count(), 0);
     await btn("允许并运行").click();
     await visible("已接入现有项目");
+    // The saved snapshot is private until the user publishes the reviewed package.
+    await mkdir(join(selectedFolder, "plugin"));
+    await writeFile(join(selectedFolder, "plugin/index.ts"), "export default {name:'@example/existing',apply(){}}");
+    await writeFile(
+      join(selectedFolder, "plugin.config.ts"),
+      config
+        .replace("app:{}", 'app:{},entry:"./plugin/index.ts"')
+        .replace('"application-data"', '"application-data","open-external"'),
+    );
+    await btn("更新预览").click();
+    await btn("保存到应用库").click();
+    await btn("保存", dialog).click();
+    await btn("发布插件").waitFor();
+    const published = async () => (await invoke("list_plugins", {})).find((item) => item.id === "@example/existing");
+    assert.equal(await published(), undefined);
+    await btn("发布插件").click();
+    await btn("信任并发布", dialog).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.equal((await published()).trust, "reviewed");
     await btn("返回应用").click();
+    await btn("应用库").click();
+    await btn("打开 已有项目").waitFor();
+    assert.equal(await btn("打开 已有项目").count(), 1);
+    await btn("打开 已有项目").click();
+    await page.frameLocator("iframe").getByText("已接入现有项目").waitFor();
     assert.deepEqual(errors, []);
   });
 }

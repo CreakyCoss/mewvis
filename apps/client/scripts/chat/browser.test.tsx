@@ -9,8 +9,8 @@ import { Chat, EmptyComposer, useChatComposer, type ComposerBinding } from "../.
 import { AgentRuntimeEventType as E } from "../../src/agent-client/wire";
 import { ChatEnvironment } from "../../src/chat/react/provider";
 import { ToolBlock } from "../../src/chat/react/messages/block/types/tool";
-import { renderFilePreview } from "@mewvis/app-sdk/files/view";
-import type { ApplicationFilePreviewResource } from "@mewvis/app-sdk/files";
+import { renderFilePreview } from "@mewvis/plugin-sdk/files/view";
+import type { ApplicationFilePreviewResource } from "@mewvis/plugin-sdk/files";
 import "../../src/App.css";
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

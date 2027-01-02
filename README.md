@@ -33,8 +33,8 @@ Mewvis 已准备好模型连接、聊天和数据保存等常用功能，让你�
 
 ## 🧭 从应用开始
 
-- **先开发应用**：设计自己的界面，组织业务数据，接入 AI 对话，添加需要的工具和技能。大多数需求可以在应用里实现，通过 `@mewvis/app-sdk` 使用基座能力，通常无需修改基础源码。
-- **按需扩展插件**：当需求涉及不同应用共用的会话处理、任务协作等功能时，通过 `@mewvis/extension-sdk` 接入现有流程，由宿主统一管理启停和配置。
+- **先开发应用**：设计自己的界面，组织业务数据，接入 AI 对话，添加需要的工具和技能。大多数需求可以在应用里实现，通过 `@mewvis/plugin-sdk` 使用基座能力，通常无需修改基础源码。
+- **按需扩展插件**：当需求涉及不同应用共用的会话处理、任务协作等功能时，通过 `@mewvis/plugin-sdk` 接入现有流程，由宿主统一管理启停和配置。
 - **必要时修改基座**：只有应用 SDK 和插件扩展点都无法满足要求时，才修改相应的基础源码，增加新的能力。
 
 详细边界见 [应用与宿主插件边界](https://creakycoss.github.io/mewvis/architecture/extensibility.html)。
@@ -109,7 +109,7 @@ pnpm build:ai
 
 | 开发方式 | 源码位置 | 构建与使用 |
 | --- | --- | --- |
-| **内部应用** | `apps/applications/builtins/<应用目录>` | 登记后随 Mewvis 一起构建，适合随项目维护和分发 |
+| **内部应用** | `apps/plugins/builtins/<应用目录>` | 登记后随 Mewvis 一起构建，适合随项目维护和分发 |
 | **外部应用** | 仓库外的独立项目 | 单独构建与打包，适合独立维护自己的应用 |
 
 ### 内部应用：在仓库中开发
@@ -120,16 +120,16 @@ pnpm build:ai
 
 ```sh
 pnpm --filter client build:chat-ui
-pnpm --filter client app:create -- "$PWD/apps/applications/builtins/my-ai-app" --name @example/my-ai-app --local
+pnpm --filter client app:create -- "$PWD/apps/plugins/builtins/my-ai-app" --name @example/my-ai-app --local
 ```
 
 #### 2. 接入工作区与打包流程
 
 创建后，完成以下配置：
 
-- 在新应用的 `package.json` 中，将 `@mewvis/app-sdk`、`@mewvis/product-config` 和 `@mewvis/app-dev` 三项依赖从 `link:...` 改为 `workspace:*`，其余依赖保留。
-- 在 [pnpm-workspace.yaml](pnpm-workspace.yaml) 的 `packages` 列表中追加 `apps/applications/builtins/my-ai-app`，让 pnpm 管理新应用的依赖和命令。
-- 在 [应用打包清单](apps/applications/registry.json) 的 `applications` 数组中追加目录名 `my-ai-app`，让它随 Mewvis 构建。这里填写目录名，应用 ID 则来自 `package.json` 的 `name`。
+- 在新应用的 `package.json` 中，将 `@mewvis/plugin-sdk`、`@mewvis/product-config` 和 `@mewvis/plugin-dev` 三项依赖从 `link:...` 改为 `workspace:*`，其余依赖保留。
+- 在 [pnpm-workspace.yaml](pnpm-workspace.yaml) 的 `packages` 列表中追加 `apps/plugins/builtins/my-ai-app`，让 pnpm 管理新应用的依赖和命令。
+- 在 [应用打包清单](apps/plugins/registry.json) 的 `applications` 数组中追加目录名 `my-ai-app`，让它随 Mewvis 构建。这里填写目录名，应用 ID 则来自 `package.json` 的 `name`。
 - 保留应用目录中模板生成的 `README.md`，应用专属文档可继续放在该目录或其 `docs/` 中。宿主与通用开发文档集中在根目录 `docs/`；需要加入统一文档的应用概览可在 [文档目录](docs/SUMMARY.md) 中登记。
 
 随后在仓库根目录安装依赖并启动应用预览：
@@ -185,8 +185,8 @@ pnpm build
 | 位置 | 主要用途 |
 | --- | --- |
 | `main/App.tsx` | 编写业务界面，接入默认 Chat 或组合聊天组件 |
-| `main/host/` | 定义业务工具与技能，让 AI 使用应用自己的功能 |
-| `app.config.ts` | 声明应用权限、Agent 访问范围和界面、宿主入口 |
+| `main/server/` | 定义业务工具与技能，让 AI 使用应用自己的功能 |
+| `plugin.config.ts` | 声明应用权限、Agent 访问范围和界面、宿主入口 |
 
 如果由 AI 辅助开发，可以将自己的需求与 [应用开发](https://creakycoss.github.io/mewvis/apps/development.html)、[应用 SDK](https://creakycoss.github.io/mewvis/apps/sdk.html) 和 [应用聊天](https://creakycoss.github.io/mewvis/apps/chat.html) 一起提供给它，让它按公开接口实现界面、工具和数据逻辑。
 
@@ -202,13 +202,13 @@ pnpm build
 
 | 示例 | 可以参考的实现 |
 | --- | --- |
-| [故事工坊](apps/applications/builtins/story) | 业务编辑器、项目资料与 AI 会话的组合 |
-| [影视工坊](apps/applications/builtins/film-workshop) | 剧本、素材、分镜与影视制作计划的组合 |
-| [设计画布](apps/applications/builtins/design-studio) | 工作区设计、图片素材、图层编辑与高清导出 |
-| [设计系统](apps/applications/builtins/design-system-lab) | 查阅设计基础、试用组件、拆解页面范例与试调样式 |
-| [学习工坊](apps/applications/builtins/learning) | 课程内容、互动界面与 AI 导师的组合 |
-| [RSS 阅读器](apps/applications/builtins/rss-reader) | 订阅与文章管理、业务数据持久化 |
-| [应用工坊](apps/applications/builtins/app-workshop) | AI 辅助编辑源码、浏览器子视图、构建与版本管理 |
+| [故事工坊](apps/plugins/builtins/story) | 业务编辑器、项目资料与 AI 会话的组合 |
+| [影视工坊](apps/plugins/builtins/film-workshop) | 剧本、素材、分镜与影视制作计划的组合 |
+| [设计画布](apps/plugins/builtins/design-studio) | 工作区设计、图片素材、图层编辑与高清导出 |
+| [设计系统](apps/plugins/builtins/design-system-lab) | 查阅设计基础、试用组件、拆解页面范例与试调样式 |
+| [学习工坊](apps/plugins/builtins/learning) | 课程内容、互动界面与 AI 导师的组合 |
+| [RSS 阅读器](apps/plugins/builtins/rss-reader) | 订阅与文章管理、业务数据持久化 |
+| [应用工坊](apps/plugins/builtins/app-workshop) | AI 辅助编辑源码、浏览器子视图、构建与版本管理 |
 
 <details>
 <summary><strong>展开查看界面截图</strong> · 故事工坊、学习工坊、RSS 阅读器与应用工坊</summary>
@@ -247,9 +247,9 @@ RSS 阅读器将订阅源、未读文章和稍后读集中在同一界面中：
 
 | 插件示例 | 扩展的能力 |
 | --- | --- |
-| [角色协作](apps/extensions/collaboration) | 定义不同角色和执行步骤，让多个角色按顺序协作，并查看进度、暂停或取消任务 |
-| [智能判断](apps/extensions/decisions) | 设置自己的判断规则，让 AI 对任务结果给出判断、选择或评分，也可供协作流程调用 |
-| [会话链路](apps/extensions/session-ledger) | 在会话侧栏查看运行过程和工具记录，并生成摘要 |
+| [角色协作](apps/plugins/builtins/collaboration) | 定义不同角色和执行步骤，让多个角色按顺序协作，并查看进度、暂停或取消任务 |
+| [智能判断](apps/plugins/builtins/decisions) | 设置自己的判断规则，让 AI 对任务结果给出判断、选择或评分，也可供协作流程调用 |
+| [会话链路](apps/plugins/builtins/session-ledger) | 在会话侧栏查看运行过程和工具记录，并生成摘要 |
 
 需要类似的功能时，可以使用现有插件，也可以从一个工具或命令开始编写自己的插件，再按需增加事件处理、上下文调整和界面扩展。
 
@@ -257,7 +257,7 @@ RSS 阅读器将订阅源、未读文章和稍后读集中在同一界面中：
 
 | 开发方式 | 源码位置 | 构建与使用 |
 | --- | --- | --- |
-| **内部插件** | `apps/extensions/<插件目录>` | 登记后随 Mewvis 构建，启动后由宿主发现和加载 |
+| **内部插件** | `apps/plugins/builtins/<插件目录>` | 登记后随 Mewvis 构建，启动后由宿主发现和加载 |
 | **外部插件** | 仓库外的独立项目 | 单独构建，通过「插件」管理页添加 |
 
 ### 内部插件：随 Mewvis 一起构建
@@ -267,7 +267,7 @@ RSS 阅读器将订阅源、未读文章和稍后读集中在同一界面中：
 在仓库根目录执行，目标目录需尚不存在：
 
 ```sh
-pnpm extension create apps/extensions/my-feature --id example.my-feature
+pnpm extension create apps/plugins/builtins/my-feature --id example.my-feature
 pnpm install --ignore-scripts
 ```
 
@@ -275,13 +275,13 @@ pnpm install --ignore-scripts
 
 #### 2. 登记、构建与验证
 
-`apps/extensions/*` 已包含在 pnpm 工作区中，无需逐个添加路径。要让新插件随 Mewvis 打包，还需在 [插件打包清单](apps/extensions/registry.json) 的 `extensions` 数组中追加目录名 `my-feature`。这里填写目录名，插件 ID 是创建时指定的 `example.my-feature`。
+`apps/plugins/builtins/*` 已包含在 pnpm 工作区中，无需逐个添加路径。要让新插件随 Mewvis 打包，还需在 [插件打包清单](apps/plugins/builtins/registry.json) 的 `extensions` 数组中追加目录名 `my-feature`。这里填写目录名，插件 ID 是创建时指定的 `example.my-feature`。
 
 在仓库根目录检查构建结果，然后启动 Mewvis：
 
 ```sh
-pnpm extension build apps/extensions/my-feature
-pnpm extension validate apps/extensions/my-feature/dist/plugin
+pnpm extension build apps/plugins/builtins/my-feature
+pnpm extension validate apps/plugins/builtins/my-feature/dist/plugin
 pnpm dev:web
 ```
 
@@ -304,10 +304,10 @@ pnpm extension create "$PWD/../my-feature" --id example.my-feature
 ```json
 {
   "dependencies": {
-    "@mewvis/extension-sdk": "link:../mewvis/packages/extension/sdk"
+    "@mewvis/plugin-sdk": "link:../mewvis/packages/plugin/sdk"
   },
   "devDependencies": {
-    "@mewvis/extension-dev": "link:../mewvis/packages/extension/dev"
+    "@mewvis/plugin-dev": "link:../mewvis/packages/plugin/dev"
   }
 }
 ```

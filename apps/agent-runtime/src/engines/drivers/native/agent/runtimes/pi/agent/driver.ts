@@ -1,4 +1,4 @@
-import type { ExtensionBindings } from "@mewvis/extension-host";
+import type { ExtensionBindings } from "@mewvis/plugin-host/native";
 import { AgentRuntimeEventType } from "../../../../../../protocol/wire.js";
 import type {
   AgentRunResult,

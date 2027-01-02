@@ -1,39 +1,33 @@
 # 插件包开发与管理
 
-当前提供仓库内开发、本地目录注册、启停、配置、独立构建和 tgz 打包。所有登记操作只读取元数据，不执行插件；Agent 代码由 runtime 执行 worker 加载，UI 代码由桌面隔离 iframe 加载。桌面已接入插件管理页和会话侧栏插槽；网络安装和自动解包尚未接入。
+插件项目统一使用 [plugin.config.ts](../apps/development.md)。下面以向宿主提供命令和界面插槽的插件为例。
 
 ## 创建与构建
 
-在仓库根目录执行：
+从仓库根目录运行以下命令可以创建一个插件项目。
 
 ```sh
-pnpm extension create apps/extensions/my-feature --id example.feature
-pnpm install --ignore-scripts
-pnpm extension build apps/extensions/my-feature
-pnpm extension validate apps/extensions/my-feature/dist/plugin
-pnpm extension pack apps/extensions/my-feature
+pnpm run plugin create /absolute/path/my-feature --template data --name @example/my-feature --local
+cd /absolute/path/my-feature
+pnpm install
 ```
 
-`create` 要求目标目录不存在，父目录需已存在；生成 `package.json` 和 `src/index.ts`，不会自动生成 README。内置插件可在 `apps/extensions/<插件目录>/` 内自行维护 `README.md`、`docs/` 和其他专属说明；宿主与通用插件开发文档集中在根目录 `docs/`。当前生成的依赖使用 `workspace:*`，用于本仓库开发，SDK/工具包尚未发布到 npm。
+模板带独立页面。如果只需要命令，请移除配置中的 `app`，在 `plugin/agent.ts` 中通过 `@mewvis/plugin-sdk/agent` 导出 `defineExtension(...)`，再声明下面的 `contributes`。需要宿主界面插槽时增加 `plugin/ui.ts`。页面与两类模块可以共存。
 
-`build` 按声明从 `src/index.ts`（Agent / Node）和 `src/ui.ts`（UI / 浏览器）分别打包 ESM，输出到 `dist/plugin`；`--out` 可指定尚不存在的自定义输出目录。普通重建会替换约定的 `dist/plugin`。工具会拒绝直接导入 Pi 与宿主内部包，插件应依赖 SDK。该检查帮助维持开发边界，不是恶意代码隔离措施。
-
-`validate` 检查已构建包的清单、入口和配置 schema，不执行代码，也不替代 TypeScript 检查或功能测试。`pack` 重新构建并通过系统 `tar` 生成 `dist/<id>-<version>.tgz`；包内只有构建结果与可选 README、LICENSE，没有项目的脚本、依赖目录或其他工作区文件。此版本要求插件资源可被构建器打包；不支持任意静态目录复制或原生 Node addon。
-
-生成的 tgz 根目录为 `package/`。自行解包后可登记该目录；CLI 当前不直接安装不可信压缩包。打包和登记不运行 npm 安装脚本。
-
-仓库内置 `collaboration`、`decisions` 和 `session-ledger` 三个插件。要让新插件随桌面发布，需把它在 `apps/extensions/` 下的一级目录名加入 `apps/extensions/registry.json` 的 `extensions` 数组。构建只按数组顺序打包登记的插件到 Runtime 的 `dist/extensions/`；未登记的目录不会打包。配置中允许空数组；重复、无效或不存在的目录会使构建失败。打包后的内置插件默认启用，仍使用通用插件协议，运行时代码不硬编码插件 ID。独立 SDK 由宿主指定包来源。
+在插件目录执行 `pnpm check` 和 `pnpm build`。统一安装包位于 `dist/mewvis`，包含对应的模块入口、运行时清单和可选的独立页面。构建只应在受信任的工程中执行。
 
 ## 包清单
 
-插件在自己的 `package.json` 中使用独立字段：
+在 `plugin.config.ts` 中声明。
 
-```json
-{
-  "name": "example.feature",
-  "version": "0.1.0",
-  "type": "module",
-  "mewvis.extension": {
+```ts
+import { defineConfig } from "@mewvis/plugin-dev";
+
+export default defineConfig({
+  displayName: "统计助手",
+  category: "extension",
+  permissions: [],
+  contributes: {
     "schemaVersion": 2,
     "id": "example.feature",
     "apiVersion": 1,
@@ -53,10 +47,10 @@ pnpm extension pack apps/extensions/my-feature
       "defaults": { "limit": 100 }
     }
   }
-}
+});
 ```
 
-可执行模块的 `entry` 相对于构建产物根目录，只接受包内 `.js/.mjs`；越界路径与指向包外的入口符号链接会被拒绝。源码工程的入口产物可以尚不存在，`build` 完成后再检查。清单标准定义于 `@mewvis/extension-sdk/manifest.schema.json`。
+`contributes.modules` 内的 `entry` 是模块构建后的相对路径。仅接受包内的 `.js` 或 `.mjs` 文件，构建工具分别从 `plugin/agent.ts` 和 `plugin/ui.ts` 编译模块。顶层 `entry` 则直接指定 Node 注册源码。
 
 清单只接受 v2 的模块化结构，`entry` 与 `capabilities` 必须放在对应模块内。`modules.agent` 使用以下 API v1 能力声明；注册函数和状态 API 会检查它们：
 
@@ -80,7 +74,7 @@ pnpm extension pack apps/extensions/my-feature
 
 中间件的返回值、顺序、阻断和错误语义见[插件中间件](middleware.md)。观察器只观察，改写输入或结果必须注册中间件并声明对应能力。消息快照、流式更新、回合身份与取消语义见[消息与回合观察事件](events.md)。
 
-SDK 源包使用下文的 `mewvis.extension` 清单。构建产物统一转换成宿主原生 `mewvis.plugin` 清单和 `protocolVersion: 1` 入口，宿主不直接加载旧 SDK 构建产物；修改后重新构建即可。直接编写原生插件见[宿主原生插件系统](native-host.md)。
+构建工具把 SDK 贡献声明转换为安装包的 `mewvis.contributes`，宿主读取其中的 `protocolVersion` 和模块入口。
 
 ## UI 模块与会话插槽
 
@@ -110,10 +104,10 @@ SDK 源包使用下文的 `mewvis.extension` 清单。构建产物统一转换�
 }
 ```
 
-上述内容放入 `package.json` 的 `mewvis.extension` 字段。`src/ui.ts` 使用浏览器专用 SDK，不依赖 React 或具体 Agent：
+将上面的对象写入 `plugin.config.ts` 的 `contributes`。在 `plugin/ui.ts` 中使用浏览器 SDK。
 
 ```ts
-import { defineUIExtension } from "@mewvis/extension-sdk/ui";
+import { defineUIExtension } from "@mewvis/plugin-sdk/ui";
 
 export default defineUIExtension({
   id: "example.session-info",
@@ -137,7 +131,7 @@ export default defineUIExtension({
 });
 ```
 
-插槽定义由 `@mewvis/extension-sdk/ui` 提供，不在桌面页面内定义。当前常用位置如下：
+插槽定义由 `@mewvis/plugin-sdk/ui` 提供，不在桌面页面内定义。当前常用位置如下：
 
 | 插槽 key | 类型 | 贡献内容 | 当前桌面状态 |
 | --- | --- | --- | --- |
@@ -154,7 +148,7 @@ export default defineUIExtension({
 import {
   defineUIContribution,
   uiSlotDefinitions,
-} from "@mewvis/extension-sdk/ui";
+} from "@mewvis/plugin-sdk/ui";
 const contribution = defineUIContribution(uiSlotDefinitions.sessionSidebar, {
   id: "overview",
   title: "会话信息",
@@ -167,7 +161,7 @@ const contribution = defineUIContribution(uiSlotDefinitions.sessionSidebar, {
 
 清单字段统一使用 `contributions`，不接受旧 `panels`。同一 UI 模块内贡献 ID 必须唯一，贡献的 `slot` 与 `type` 必须匹配协议。当前文本为静态纯文本，不解释 HTML；动态数据看板使用侧栏 UI 入口和已有数据接口。
 
-纯文本模块无需 `src/ui.ts` 或 `entry`，也可以单独构建和安装：
+纯文本模块无需 `plugin/ui.ts` 或 `entry`，也可以单独构建和安装：
 
 ```json
 "ui": {
@@ -189,25 +183,9 @@ UI 在 `sandbox="allow-scripts"` 的独立源 iframe 中执行，通过 MessageC
 
 ## 本地登记与启停
 
-以一个已构建的本地插件包为例：
+在插件管理页选择已构建的 `dist/mewvis` 目录。宿主校验包名、协议、权限和入口，复制到应用数据目录下的 `package/`。重复安装会被拒绝，移除只清理安装包及登记，不删除应用业务数据。
 
-```sh
-pnpm extension add /absolute/path/my-feature/dist/plugin --settings /absolute/path/extensions.json
-pnpm extension list --settings /absolute/path/extensions.json
-pnpm extension disable example.feature --settings /absolute/path/extensions.json
-pnpm extension enable example.feature --settings /absolute/path/extensions.json
-```
-
-设置文件由宿主选择，不内置到插件包，也不使用聊天输入决定路径。`add` 保存本地包目录的绝对路径引用，不复制文件。重复 ID 拒绝登记。禁用的包不加载，可以先禁用损坏或丢失的包，再处理文件问题。
-
-配置文件按插件清单中的 schema 编写，通过以下命令替换宿主覆盖配置：
-
-```sh
-pnpm extension configure example.feature --config /absolute/path/feature-config.json --settings /absolute/path/extensions.json
-pnpm extension remove example.feature --settings /absolute/path/extensions.json
-```
-
-`remove` 只移除登记，不删除源包或会话数据。设置更新使用文件锁和原子替换，校验失败不会覆盖原设置；进程异常退出后遗留锁需在确认旧进程退出后人工清理。
+插件启停以整个包为单位。停用时关闭关联的运行实例，撤销服务连接。需要可编辑参数的模块通过 `contributes.configuration` 声明默认值与 JSON Schema。
 
 ## 桌面使用
 
@@ -215,11 +193,9 @@ pnpm extension remove example.feature --settings /absolute/path/extensions.json
 2. 打开左侧导航「应用」下方的「插件」，可以直接看到「角色协作」、「智能判断」和「会话链路」，无需手动添加。内置插件支持启停和 schema 配置，不支持移除；其他插件通过「添加插件」选择已构建的包目录登记。
 3. 插件的启停和配置统一在插件管理页完成。提供 UI 贡献的插件会在已挂载的插槽中展示，例如会话顶部的「运行链路」。
 
-管理设置保存到产品数据目录的 `extensions.json`。聊天侧栏不内置通用插件命令面板；命令能力通过宿主 SDK、协议和 Agent 适配器提供。交互界面通过插件 UI 贡献接入已挂载的宿主插槽。
+插件页和应用页共用 `list_plugins` 和同一个目录状态。`package.json` 的 `name` 是管理操作的唯一标识。`contributes.id` 只标识命令和视图所属模块。插件的分类用于展示和筛选，已启用且提供独立页面的插件会出现在应用库中。一个包可同时提供页面、命令和界面插槽，所有模块随包一起启停。
 
-内置包从当前 Runtime 安装目录的 `extensions/` 读取，用户的启停与配置保存在设置文件的 `bundled` 映射中，以插件 ID 为键，不保存内置包绝对路径。因此更新或移动安装目录后仍保留用户选择。外部包继续记录在 `packages` 数组；重复 ID 会明确报错，不允许静默覆盖内置插件。缺少内置目录时视为空目录，兼容不包含插件的精简 Runtime。
-
-UI 插件启停与配置通过宿主事件刷新侧栏并卸载旧视图；旧的数据租约立即撤销，包括尚未返回的查询。外部 CLI 修改设置后，重新聚焦窗口会刷新目录；数据请求自身也重新检查启用状态与配置。Agent 模块的启停和配置从下一次命令发现、命令执行或 Agent 运行开始生效；正在执行的操作保留原快照。命令按风险和权限档位进入宿主审批策略，桌面管理页不提供降低执行风险的配置。配置表单由 JSON Schema 生成，复杂配置使用 JSON 输入。
+宿主从构建索引发现内置包，按包名把本地安装记录、启停状态和配置保存到产品数据目录下的 `plugins.json`。内置包的实际路径由当前安装位置确定。单独复制文件夹不会完成登记，请通过「添加插件」安装。纯页面和纯界面扩展无需提供空的 Node 入口。
 
 ## 宿主 SDK 接入
 
@@ -227,8 +203,8 @@ UI 插件启停与配置通过宿主事件刷新侧栏并卸载旧视图；旧�
 
 ```js
 const runtime = createAgentRuntime({
-  extensionSettingsPath: "/absolute/path/extensions.json",
-  bundledExtensionsPath: "/absolute/path/runtime/extensions", // 可选
+  pluginSettingsPath: "/absolute/path/plugins.json",
+  bundledPluginsPath: "/absolute/path/runtime/apps", // 可选
 });
 ```
 
@@ -238,7 +214,7 @@ const runtime = createAgentRuntime({
 const runtime = createAgentRuntime({
   extensionPackages: [
     {
-      path: "/absolute/path/my-feature/dist/plugin",
+      path: "/absolute/path/my-feature/dist/mewvis",
       enabled: true,
       config: { limit: 20 },
       commandRisks: { run: "low" },
@@ -251,9 +227,9 @@ const runtime = createAgentRuntime({
 
 `commandRisks` 和 `toolRisks` 是宿主审核后的覆盖配置，包清单不能设置它们；逐项优先使用宿主覆盖，再使用插件注册声明，两者均无则仍走未知副作用的审批流程。CLI 登记不会自动降低风险。`ask` 自动通过低风险，`auto` 自动通过低、中风险，`full` 自动通过全部已声明风险；运行权限继续由现有 `permissions` 与 `agentAccess` 控制，调用参数不能覆盖声明。
 
-需要通过代码管理设置时，SDK 导出 `createExtensionPackageManager(settingsPath, { bundledPath })`，提供 `list/add/configure/remove/resolve`；第二个参数可省略。list 返回的 source 区分 bundled 与 local。`add` 和 `configure` 的配置也可包含宿主审核后的风险映射。
+需要通过代码管理设置时，SDK 导出 `createPluginRegistry(settingsPath, { bundledPath })`，提供 `list/add/configure/remove/resolve`；第二个参数可省略。list 返回的 source 区分 bundled 与 local。`add` 和 `configure` 的配置也可包含宿主审核后的风险映射。
 
-直接使用公共 SDK 时，在创建 runtime 时解析启用的包并快照配置；修改设置后应关闭旧 runtime、重新创建实例。桌面使用的 stdio CLI 由宿主设置 `MEWVIS_EXTENSION_SETTINGS_PATH` 和 `MEWVIS_BUNDLED_EXTENSIONS_PATH`，每次操作合并内置包、用户覆盖配置与外部登记，允许复用进程。同一会话的 Agent 和命令执行复用插件实例；新配置在下一操作替换实例，不修改执行中的快照。
+直接使用公共 SDK 时，在创建 runtime 时解析启用的包并快照配置；修改设置后应关闭旧 runtime、重新创建实例。桌面使用的 stdio CLI 由宿主设置 `MEWVIS_PLUGIN_SETTINGS_PATH` 和 `MEWVIS_BUNDLED_PLUGINS_PATH`，每次操作合并内置包、用户覆盖配置与外部登记，允许复用进程。同一会话的 Agent 和命令执行复用插件实例；新配置在下一操作替换实例，不修改执行中的快照。
 
 包目录是开发用本地引用，文件变化不受哈希锁定。宿主会在下一操作检测入口 stat 变化并重建插件实例，不递归监视依赖；升级或重建应在停止使用后进行。插件的 `onActivate` 和 `own` 对应实例激活与释放，不能依赖每轮重新运行 setup。退出时调用 `runtime.shutdown()`；需要提前释放单个会话时调用 `runtime.extensions.releaseSession(target)`，它保留已提交状态。更完整的约定见[Pi 兼容基准与协议规格](pi-compatibility.md)。
 

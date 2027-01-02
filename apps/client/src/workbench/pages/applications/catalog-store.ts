@@ -1,26 +1,15 @@
+import type { Plugin } from "@/api/plugins";
 import { create } from "zustand";
 import { appStorageKey } from "@mewvis/product-config";
-import {
-  getApplicationCover,
-  getApplicationIcon,
-  listApplicationUi,
-  type ApplicationUiApplication,
-  type ApplicationUiCatalog,
-} from "@/api/applications";
-import {
-  api,
-  APPLICATION_ID,
-  type ProjectSummary,
-  type ProjectImages,
-  type ProjectDetail,
-} from "@/api/applications/projects";
+import { getApplicationCover, getApplicationIcon } from "@/api/applications";
+import { api, type ProjectSummary, type ProjectImages, type ProjectDetail } from "@/api/applications/projects";
 import { projectKey } from "./catalog";
 
 export type Tab = "home" | "library" | "mine";
 export type View = "grid" | "gallery";
 type Preferences = { pins: string[] | null; views: Record<Tab, View> };
 
-const preferenceKey = appStorageKey("applications:launcher:v1");
+const preferenceKey = appStorageKey("plugins:launcher:v1");
 const defaults: Preferences = { pins: null, views: { home: "grid", library: "gallery", mine: "gallery" } };
 
 const preferences = (): Preferences => {
@@ -42,11 +31,7 @@ const preferences = (): Preferences => {
 };
 
 type CatalogState = Preferences & {
-  catalog: ApplicationUiCatalog;
-  isLoading: boolean;
-  error: string;
-  refresh(): Promise<void>;
-  loadImages(item: ApplicationUiApplication | ProjectSummary | ProjectDetail, withCover?: boolean): void;
+  loadImages(item: Plugin | ProjectSummary | ProjectDetail, withCover?: boolean): void;
   images: Record<string, ProjectImages>;
   updateImages(id: string, refs: ProjectImages): void;
   projects: ProjectSummary[];
@@ -69,9 +54,6 @@ const imageKeys = new Map<string, string>();
 
 export const useApplicationCatalogStore = create<CatalogState>((set, get) => ({
   ...preferences(),
-  catalog: { applications: [] },
-  isLoading: false,
-  error: "",
   images: {},
   projects: [],
   loadingProjects: false,
@@ -113,22 +95,6 @@ export const useApplicationCatalogStore = create<CatalogState>((set, get) => ({
           if (!src) imageKeys.delete(slot);
           set((state) => ({ images: { ...state.images, [id]: { ...state.images[id], [kind]: src || undefined } } }));
         });
-    }
-  },
-  refresh: async () => {
-    if (get().isLoading) return;
-    set({ isLoading: true, error: "" });
-    try {
-      const catalog = await listApplicationUi();
-      const applications = catalog.applications.filter((a) => a.id !== APPLICATION_ID && a.source !== "project");
-      set({ catalog: { applications } });
-      if (get().pins === null && applications.length) {
-        get().savePreferences({ pins: applications.filter((a) => !a.error).map((a) => a.id) });
-      }
-    } catch (error) {
-      set({ error: String(error) });
-    } finally {
-      set({ isLoading: false });
     }
   },
   loadProjects: async () => {

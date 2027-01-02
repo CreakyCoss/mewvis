@@ -43,6 +43,7 @@ export async function runExtensionTask(
       {
         ...command,
         taskId,
+        resources: { ...command.resources, serviceTools: undefined },
         ...(input.tools === "none"
           ? {
               resources: {

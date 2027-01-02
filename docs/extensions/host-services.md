@@ -4,9 +4,9 @@ SDK 插件通过 `ctx.host` 请求宿主能力，原生插件通过独立宿主�
 
 ## 协议入口
 
-[host/services.d.ts](../../packages/extension/sdk/host/services.d.ts) 定义方法、输入输出、能力与错误类型；[host/services.js](../../packages/extension/sdk/host/services.js) 提供请求 Schema 和与传输无关的客户端。
+[host/services.d.ts](../../packages/plugin/sdk/host/services.d.ts) 定义方法、输入输出、能力与错误类型；[host/services.js](../../packages/plugin/sdk/host/services.js) 提供请求 Schema 和与传输无关的客户端。
 
-在 `package.json` 的 `mewvis.extension` 下声明：
+在 `plugin.config.ts` 的 `contributes` 下声明所需的宿主服务。
 
 ```json
 "host": {
@@ -66,7 +66,7 @@ if (ctx.host.supports("session.summarize")) {
   → 现有会话读取 / 无会话模型调用
 ```
 
-宿主的 [services/dispatch.ts](../../packages/extension/host/services/dispatch.ts) 定义 `ExtensionHostAdapter` 与分发入口；[services/session.ts](../../packages/extension/host/services/session.ts) 投影内部 DTO；应用的 [bootstrap/extensions.ts](../../apps/server/src/bootstrap/extensions.ts) 连接会话与任务服务。Agent runtime 在自身扩展模块中绑定任务执行能力，不将 Pi 依赖带入宿主插件层。Client 视图传输按协议方法转发，不为每个服务编写页面逻辑。
+宿主的 [services/dispatch.ts](../../packages/plugin/host/services/dispatch.ts) 定义 `ExtensionHostAdapter` 与分发入口；[services/session.ts](../../packages/plugin/host/services/session.ts) 投影内部 DTO；应用的 [bootstrap/extensions.ts](../../apps/server/src/bootstrap/extensions.ts) 连接会话与任务服务。Agent runtime 在自身扩展模块中绑定任务执行能力，不将 Pi 依赖带入宿主插件层。Client 视图传输按协议方法转发，不为每个服务编写页面逻辑。
 
 新宿主可实现本地服务、远程转发或 Mock 适配器，再通过 `createExtensionHostClient` 绑定传输。缺失的能力不注册即可；不可伪造成功。新增能力需要同时定义输入输出和请求 Schema、实现适配器，并明确作用域和生命周期，再由插件按需声明。
 
@@ -76,7 +76,7 @@ if (ctx.host.supports("session.summarize")) {
 
 错误具有协议 `code`：`HOST_UNSUPPORTED`、`HOST_DENIED`、`HOST_INVALID_REQUEST`、`HOST_UNAVAILABLE`、`HOST_CANCELLED`、`HOST_FAILED`。适配器内部异常不会原样透传到插件。服务完成后仍检查取消及租约状态，避免已撤销视图收到结果。
 
-内置 `apps/extensions/session-ledger` 是原生插件，只依赖宿主接口，在会话顶部入口打开的弹窗内展示运行链路与临时摘要。账本的持久化和会话生命周期仍由宿主管理；弹窗不提供删除、压缩或回写操作。
+内置 `apps/plugins/builtins/session-ledger` 是原生插件，只依赖宿主接口，在会话顶部入口打开的弹窗内展示运行链路与临时摘要。账本的持久化和会话生命周期仍由宿主管理；弹窗不提供删除、压缩或回写操作。
 
 ## 验证
 

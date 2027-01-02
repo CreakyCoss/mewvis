@@ -1,4 +1,4 @@
-import type { ExtensionAgentEvent, ExtensionBindings, ExtensionCatalog, JsonValue } from "@mewvis/extension-host";
+import type { ExtensionAgentEvent, ExtensionBindings, ExtensionCatalog, JsonValue } from "@mewvis/plugin-host/native";
 import type { AgentAccess, AgentPermissions } from "../engines/protocol/wire.js";
 
 export type ExtensionSessionTarget = {

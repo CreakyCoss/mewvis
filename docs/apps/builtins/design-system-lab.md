@@ -154,7 +154,7 @@
 ```sh
 pnpm --filter @mewvis/design-system-lab check
 pnpm --filter @mewvis/design-system-lab test
-pnpm --filter @mewvis/design-system-lab build --target dsh
+pnpm --filter @mewvis/design-system-lab build
 pnpm --filter client test:app-host:design-system:browser
 pnpm --filter client test:settings:appearance:browser
 ```

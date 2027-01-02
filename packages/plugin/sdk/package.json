@@ -1,0 +1,122 @@
+{
+  "name": "@mewvis/plugin-sdk",
+  "version": "0.1.0",
+  "description": "Public authoring API for Mewvis plugins.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./chat": {
+      "types": "./chat/index.d.ts",
+      "default": "./chat/index.js"
+    },
+    "./chat/react": {
+      "types": "./chat/react.d.ts",
+      "default": "./chat/react.js"
+    },
+    "./browser": {
+      "types": "./browser/index.d.ts",
+      "default": "./browser/index.js"
+    },
+    "./tools": {
+      "types": "./tools/index.d.ts",
+      "default": "./tools/index.js"
+    },
+    "./data": {
+      "types": "./data/index.d.ts",
+      "default": "./data/index.js"
+    },
+    "./views": {
+      "types": "./views/index.d.ts",
+      "default": "./views/index.js"
+    },
+    "./views/runtime": {
+      "types": "./views/runtime.d.ts",
+      "default": "./views/runtime.js"
+    },
+    "./files": {
+      "types": "./files/index.d.ts",
+      "default": "./files/index.js"
+    },
+    "./media": {
+      "types": "./media/index.d.ts",
+      "default": "./media/index.js"
+    },
+    "./files/react": {
+      "types": "./files/react.d.ts",
+      "default": "./files/react.js"
+    },
+    "./files/view": {
+      "types": "./files/view.d.ts",
+      "default": "./files/view.js"
+    },
+    "./references": {
+      "types": "./references.d.ts",
+      "default": "./references.js"
+    },
+    "./services": {
+      "types": "./services.d.ts",
+      "default": "./services.js"
+    },
+    "./agent": {
+      "types": "./agent/index.d.ts",
+      "default": "./agent/index.js"
+    },
+    "./ui": {
+      "types": "./ui/index.d.ts",
+      "default": "./ui/index.js"
+    },
+    "./host": {
+      "types": "./host/index.d.ts",
+      "default": "./host/index.js"
+    },
+    "./manifest.schema.json": "./manifest.schema.json",
+    "./ui/contribution.schema.json": "./ui/contribution.schema.json"
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "chat",
+    "browser",
+    "data",
+    "tools",
+    "views",
+    "files",
+    "media",
+    "references.d.ts",
+    "references.js",
+    "services.d.ts",
+    "services.js"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "generate": "node scripts/generate-ui.mjs",
+    "check:ui": "node scripts/generate-ui.mjs --check"
+  },
+  "dependencies": {
+    "@deepseek-ai/schemastery": "3.18.1",
+    "@mewvis/chat-contracts": "workspace:*",
+    "@mewvis/product-config": "workspace:*"
+  },
+  "sideEffects": false,
+  "license": "MIT",
+  "peerDependencies": {
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "json-schema-to-typescript": "^15.0.4"
+  }
+}

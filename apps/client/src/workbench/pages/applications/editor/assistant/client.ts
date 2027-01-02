@@ -1,5 +1,5 @@
-import { createApplicationChatClient, type ApplicationChatEvent } from "@mewvis/app-sdk/chat";
-import { createApplicationDataClient } from "@mewvis/app-sdk/data";
+import { createApplicationChatClient, type ApplicationChatEvent } from "@mewvis/plugin-sdk/chat";
+import { createApplicationDataClient } from "@mewvis/plugin-sdk/data";
 import { applicationChatHost } from "@/workbench/shell/chat-service";
 import { createBackendApplicationDataTransport } from "@/api/applications/data";
 import { APPLICATION_ID, AUTHORING_TOOLS, type Diagnostic, type ProjectDetail } from "@/api/applications/projects";

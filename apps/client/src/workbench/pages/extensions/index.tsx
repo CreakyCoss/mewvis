@@ -1,6 +1,8 @@
+import { PluginReviewSummary } from "@/workbench/plugin-review";
+import { inspectPlugin } from "@/api/plugins";
 import { PageHeader } from "design-system/components/page-header";
-import { SettingsSlot } from "@mewvis/extension-host/ui/slots/settings";
-import { useEffect, useState } from "react";
+import { SettingsSlot } from "@mewvis/plugin-host/ui/slots/settings";
+import { useState } from "react";
 import { AlertCircle, FolderOpen, Loader2, Plus, Puzzle, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
 import { Button } from "design-system/components/ui/button";
 import { Input } from "design-system/components/ui/input";
@@ -14,42 +16,54 @@ import {
   DialogTitle,
   DialogDescription,
 } from "design-system/components/ui/dialog";
-import {
-  listExtensions,
-  addExtension,
-  configureExtension,
-  removeExtension,
-  type DesktopExtension,
-} from "@/api/extensions";
+import { usePluginCatalog } from "@/workbench/plugin-catalog";
 import { openSystemDialog } from "@/api/native";
 import { SchemaFields, schemaDraft, schemaValues, type FieldDraft } from "./schema-fields";
 
+const categories = { application: "应用", extension: "扩展", service: "服务" };
+const contributions: Record<string, string> = {
+  app: "独立页面",
+  ui: "界面扩展",
+  agent: "Agent",
+  tools: "工具",
+  skills: "技能",
+  services: "对外服务",
+  references: "对话引用",
+  runtime: "后台逻辑",
+};
+
 export function ExtensionsPage() {
-  const [items, setItems] = useState<DesktopExtension[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const [category, setCategory] = useState("");
+  const [feature, setFeature] = useState("");
+  const [origin, setOrigin] = useState("");
+  const { items, isLoading, loaded, error: loadError, refresh, install, configure, remove } = usePluginCatalog();
+  const [saving, setSaving] = useState(false);
+  const [actionError, setError] = useState("");
+  const busy = saving || isLoading;
+  const error = actionError || loadError;
   const [adding, setAdding] = useState(false);
   const [query, setQuery] = useState("");
-  const [path, setPath] = useState("");
-  const [editing, setEditing] = useState<DesktopExtension | null>(null);
+  const [review, setReview] = useState<Awaited<ReturnType<typeof inspectPlugin>>>();
+  const [path, updatePath] = useState("");
+  const setPath = (value: string) => {
+    setReview(undefined);
+    updatePath(value);
+  };
+  const [editingId, setEditing] = useState<string | null>(null);
+  const editing = items.find((item) => item.id === editingId);
   const [draft, setDraft] = useState<FieldDraft>({});
-  const run = async (operation: () => Promise<DesktopExtension[]>, onSuccess?: () => void) => {
-    setBusy(true);
+  const run = async (operation: () => Promise<void>, onSuccess?: () => void) => {
+    setSaving(true);
     setError("");
     try {
-      setItems(await operation());
-      setLoaded(true);
+      await operation();
       onSuccess?.();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
-  useEffect(() => {
-    void run(listExtensions);
-  }, []);
   const choose = async () => {
     try {
       const selected = await openSystemDialog({ directory: true, multiple: false, title: "选择已构建的插件包" });
@@ -60,11 +74,18 @@ export function ExtensionsPage() {
   };
   const openAdd = () => {
     setError("");
+    setReview(undefined);
     setAdding(true);
   };
   const normalizedQuery = query.trim().toLowerCase();
-  const filtered = items.filter((item) =>
-    `${item.displayName} ${item.id} ${item.description}`.toLowerCase().includes(normalizedQuery),
+  const filtered = items.filter(
+    (item) =>
+      (!category || item.category === category) &&
+      (!feature || item.modules.includes(feature)) &&
+      (!origin || item.source === origin) &&
+      `${item.name} ${item.id} ${item.description} ${item.capabilities.join(" ")} ${item.services.map((service) => service.label).join(" ")}`
+        .toLowerCase()
+        .includes(normalizedQuery),
   );
   const enabledCount = items.filter((item) => item.enabled).length;
 
@@ -72,7 +93,7 @@ export function ExtensionsPage() {
     <section className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-surface/45">
       <PageHeader
         title="插件"
-        description="按需扩展 Agent 能力与应用界面"
+        description="管理应用、界面扩展和后台服务"
         icon={<Puzzle />}
         titleAs="h1"
         variant="soft"
@@ -82,7 +103,7 @@ export function ExtensionsPage() {
               variant="ghost"
               size="icon"
               disabled={busy}
-              onClick={() => void run(listExtensions)}
+              onClick={() => void run(refresh)}
               aria-label="刷新插件列表"
               title="刷新插件列表"
               className="text-muted-foreground"
@@ -115,15 +136,37 @@ export function ExtensionsPage() {
                 </h2>
                 <span className="text-xs text-muted-foreground">{enabledCount} 个已启用</span>
               </div>
-              <div className="relative w-full sm:w-64">
-                <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  aria-label="搜索插件"
-                  placeholder="搜索插件…"
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                  className="bg-card pl-9"
-                />
+              <div className="flex flex-wrap items-center gap-2">
+                {[
+                  { label: "类型", value: category, update: setCategory, choices: categories },
+                  { label: "能力", value: feature, update: setFeature, choices: contributions },
+                  { label: "来源", value: origin, update: setOrigin, choices: { bundled: "内置", installed: "本地" } },
+                ].map(({ label, value, update, choices }) => (
+                  <select
+                    key={label}
+                    aria-label={label}
+                    value={value}
+                    className="h-9 rounded-md border border-input bg-card px-2 text-sm text-foreground"
+                    onChange={(e) => update(e.target.value)}
+                  >
+                    <option value="">全部{label}</option>
+                    {Object.entries(choices).map(([key, text]) => (
+                      <option key={key} value={key}>
+                        {text}
+                      </option>
+                    ))}
+                  </select>
+                ))}
+                <div className="relative w-full sm:w-52">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    aria-label="搜索插件"
+                    placeholder="搜索插件…"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    className="bg-card pl-9"
+                  />
+                </div>
               </div>
             </div>
           ) : null}
@@ -178,19 +221,22 @@ export function ExtensionsPage() {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <h3 className="min-w-0 break-words text-sm font-semibold" title={item.id}>
-                        {item.displayName || item.id}
+                        {item.name || item.id}
                       </h3>
                       <span className="rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                         {item.source === "bundled" ? "内置" : "本地"}
                       </span>
-                      {item.modules.map((module) => (
-                        <span
-                          key={module}
-                          className="rounded-md bg-accent px-1.5 py-0.5 text-xs text-accent-foreground"
-                        >
-                          {module === "ui" ? "界面" : "Agent"}
-                        </span>
-                      ))}
+                      <span className="text-xs text-muted-foreground">{categories[item.category]}</span>
+                      {item.modules
+                        .filter((module) => module !== "runtime" || item.modules.length === 1)
+                        .map((module) => (
+                          <span
+                            key={module}
+                            className="rounded-md bg-accent px-1.5 py-0.5 text-xs text-accent-foreground"
+                          >
+                            {contributions[module] ?? module}
+                          </span>
+                        ))}
                       {item.version ? (
                         <span className="text-xs tabular-nums text-muted-foreground">v{item.version}</span>
                       ) : null}
@@ -203,7 +249,7 @@ export function ExtensionsPage() {
                     <p className="mt-1 text-sm leading-6 text-muted-foreground">
                       {item.description || "该插件暂无描述。"}
                     </p>
-                    {item.source === "local" ? (
+                    {item.source === "installed" ? (
                       <p className="mt-1.5 truncate text-xs text-muted-foreground/75" title={item.path}>
                         {item.path}
                       </p>
@@ -218,36 +264,38 @@ export function ExtensionsPage() {
                     <label className="mr-2 flex min-h-9 cursor-pointer items-center gap-2 text-xs text-muted-foreground">
                       <span>{item.enabled ? "已启用" : "已停用"}</span>
                       <Switch
-                        aria-label={`${item.enabled ? "停用" : "启用"} ${item.displayName || item.id}`}
+                        aria-label={`${item.enabled ? "停用" : "启用"} ${item.name || item.id}`}
                         checked={item.enabled}
                         disabled={busy}
-                        onCheckedChange={(enabled) => void run(() => configureExtension(item.id, { enabled }))}
+                        onCheckedChange={(enabled) => void run(() => configure(item.id, { enabled }))}
                       />
                     </label>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`配置 ${item.displayName || item.id}`}
-                      title={item.configSchema ? "配置插件" : "此插件无需配置"}
-                      disabled={busy || !item.configSchema || !!item.error}
-                      onClick={() => {
-                        setEditing(item);
-                        setError("");
-                        setDraft(schemaDraft(item.configSchema!, item.config));
-                      }}
-                      className="text-muted-foreground"
-                    >
-                      <Settings2 className="size-4" />
-                    </Button>
+                    {item.configSchema && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`配置 ${item.name || item.id}`}
+                        title={item.configSchema ? "配置插件" : "此插件无需配置"}
+                        disabled={busy || !item.configSchema || !!item.error}
+                        onClick={() => {
+                          setEditing(item.id);
+                          setError("");
+                          setDraft(schemaDraft(item.configSchema!, item.config));
+                        }}
+                        className="text-muted-foreground"
+                      >
+                        <Settings2 className="size-4" />
+                      </Button>
+                    )}
                     {item.source !== "bundled" ? (
                       <Button
                         variant="ghost"
                         size="icon"
                         disabled={busy}
-                        aria-label={`移除 ${item.displayName || item.id}`}
+                        aria-label={`移除 ${item.name || item.id}`}
                         title="移除插件"
                         className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                        onClick={() => void run(() => removeExtension(item.id))}
+                        onClick={() => void run(() => remove(item.id))}
                       >
                         <Trash2 className="size-4" />
                       </Button>
@@ -259,7 +307,7 @@ export function ExtensionsPage() {
           ) : null}
           {items.length ? (
             <p className="px-1 text-xs leading-5 text-muted-foreground">
-              界面扩展即时更新；Agent 扩展从下一次执行生效。移除插件会保留会话数据。
+              Agent 扩展从下一次执行生效。移除插件会保留应用数据和会话记录。
             </p>
           ) : null}
         </div>
@@ -282,8 +330,12 @@ export function ExtensionsPage() {
             className="space-y-5"
             onSubmit={(event) => {
               event.preventDefault();
+              if (!review) {
+                void run(async () => setReview(await inspectPlugin(path.trim())));
+                return;
+              }
               void run(
-                () => addExtension(path.trim()),
+                () => install(path.trim(), review.review),
                 () => {
                   setAdding(false);
                   setPath("");
@@ -311,7 +363,16 @@ export function ExtensionsPage() {
                   浏览
                 </Button>
               </div>
-              <p className="text-xs text-muted-foreground">支持本地插件目录，请只添加你信任的插件。</p>
+              {review ? (
+                <div className="space-y-1 rounded-md bg-muted p-3 text-xs leading-5">
+                  <p className="font-medium">
+                    {review.name} · {review.id} · {review.version}
+                  </p>
+                  <PluginReviewSummary plugin={review} />
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">添加前可查看插件信息和权限。</p>
+              )}
             </div>
             {error ? (
               <p role="alert" className="break-words text-sm text-destructive">
@@ -336,7 +397,7 @@ export function ExtensionsPage() {
                 ) : (
                   <Plus className="size-4" />
                 )}
-                {busy ? "正在添加…" : "添加插件"}
+                {busy ? "处理中…" : review ? "信任并添加" : "查看插件"}
               </Button>
             </div>
           </form>
@@ -354,11 +415,11 @@ export function ExtensionsPage() {
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>插件配置</DialogTitle>
-            <DialogDescription>{editing?.displayName || editing?.id}</DialogDescription>
+            <DialogDescription>{editing?.name || editing?.id}</DialogDescription>
           </DialogHeader>
-          {editing ? (
+          {editing?.moduleId ? (
             <SettingsSlot
-              extensionId={editing.id}
+              extensionId={editing.moduleId}
               render={({ renderView }) => <div className="flex h-[65vh] min-h-0 flex-col">{renderView()}</div>}
               fallback={
                 editing.configSchema ? (
@@ -369,7 +430,7 @@ export function ExtensionsPage() {
                       try {
                         const config = schemaValues(editing.configSchema!, draft);
                         void run(
-                          () => configureExtension(editing.id, { config }),
+                          () => configure(editing.id, { config }),
                           () => setEditing(null),
                         );
                       } catch (caught) {

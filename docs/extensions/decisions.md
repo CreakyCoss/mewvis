@@ -27,7 +27,7 @@ const result = await ctx.host.decisions.evaluate(
 
 ## 判断插件内部
 
-`apps/extensions/decisions` 实现并提供此能力。它复用当前会话模型，使用宿主已有的模型配置和凭据。
+`apps/plugins/builtins/decisions` 实现并提供此能力。它复用当前会话模型，使用宿主已有的模型配置和凭据。
 
 处理顺序：
 
@@ -62,7 +62,7 @@ const result = await ctx.host.decisions.evaluate(
 ```sh
 pnpm --filter @mewvis/extension-decisions check
 pnpm --filter @mewvis/extension-decisions test
-pnpm --filter @mewvis/extension-host test
+pnpm --filter @mewvis/plugin-host test
 pnpm --filter @mewvis/agent-runtime test:extensions
 pnpm --filter @mewvis/server test:extensions
 ```

@@ -1,6 +1,6 @@
 # 口袋文明
 
-口袋文明位于 `apps/applications/builtins/pocket-civilization`，使用应用自有页面呈现固定斜俯视的分层小岛。居民、局部雨云、花朵、手账、法则卷轴和可编辑手册独立于场景底图，支持缩放、暂停演出、查看居民和翻阅事件。
+口袋文明位于 `apps/plugins/builtins/pocket-civilization`，使用应用自有页面呈现固定斜俯视的分层小岛。居民、局部雨云、花朵、手账、法则卷轴和可编辑手册独立于场景底图，支持缩放、暂停演出、查看居民和翻阅事件。
 
 ## 游玩流程
 
@@ -62,7 +62,7 @@ pnpm --filter @mewvis/pocket-civilization check
 pnpm --filter @mewvis/pocket-civilization test
 pnpm --filter @mewvis/pocket-civilization test:runtime
 pnpm --filter @mewvis/pocket-civilization build
-pnpm --filter @mewvis/builtin-applications build
+pnpm --filter @mewvis/builtin-plugins build
 pnpm --filter @mewvis/pocket-civilization preview:packed
 pnpm --filter @mewvis/pocket-civilization preview:packed -- --review-fixture
 ```

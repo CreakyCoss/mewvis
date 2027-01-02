@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
+  access,
   cp,
   mkdir,
   mkdtemp,
@@ -25,6 +26,21 @@ const config = JSON.parse(
   await readFile(join(root, "apps/product.config.json"), "utf8"),
 );
 
+test("registered built-ins use the standard application config without a duplicate package manifest", async () => {
+  const applicationsRoot = join(root, "apps/plugins");
+  const { plugins: applications } = JSON.parse(
+    await readFile(join(applicationsRoot, "registry.json"), "utf8"),
+  );
+  for (const name of applications) {
+    const directory = join(applicationsRoot, "builtins", name);
+    await access(join(directory, config.files.pluginConfig));
+    const pkg = JSON.parse(
+      await readFile(join(directory, "package.json"), "utf8"),
+    );
+    assert.equal(Object.hasOwn(pkg, config.namespace), false, name);
+  }
+});
+
 async function fixture(t) {
   const directory = await mkdtemp(join(tmpdir(), "product-config-test-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -34,6 +50,8 @@ async function fixture(t) {
     "apps/client/package.json",
     "apps/server/package.json",
     "apps/agent-runtime/package.json",
+    "apps/plugins/builtins/docs-reader/package.json",
+    "apps/plugins/builtins/session-ledger/package.json",
     "apps/client/index.html",
     "apps/desktop/src-tauri/tauri.conf.json",
     "apps/desktop/src-tauri/Cargo.toml",
@@ -85,9 +103,9 @@ test("the root release version synchronizes all application manifests without ch
     Promise.all(outputs.map((file) => readFile(join(directory, file), "utf8")));
   const before = await snapshots();
   const independent = [
-    "packages/app/sdk/package.json",
-    "apps/applications/builtins/docs-reader/package.json",
-    "apps/extensions/session-ledger/package.json",
+    "packages/plugin/sdk/package.json",
+    "apps/plugins/builtins/docs-reader/package.json",
+    "apps/plugins/builtins/session-ledger/package.json",
   ];
   const independentBefore = await Promise.all(independent.map(readJson));
   await writeVersion("1.3.0-rc.2+build.7");
@@ -188,7 +206,7 @@ test("one product configuration reaches runtime, desktop, HTML and package contr
   assert.equal(shared.APP_DATA_DIR_NAME, ".harbor-data");
   assert.equal(shared.productDataName("-txn-"), ".harbor-data-txn-");
   assert.equal(shared.envName("SERVER_PORT"), "HARBOR_SERVER_PORT");
-  assert.equal(shared.PRODUCT_KEYS.applicationManifest, "harbor");
+  assert.equal(shared.PRODUCT_KEYS.pluginManifest, "harbor");
   assert.equal(
     shared.PRODUCT_KEYS.applicationReactGlobal,
     "harborApplicationReact",
@@ -198,7 +216,7 @@ test("one product configuration reaches runtime, desktop, HTML and package contr
   await mkdir(dirname(dependency), { recursive: true });
   await symlink(join(directory, "packages/product-config"), dependency);
   const facadeFile = join(directory, "chat-ui.mjs");
-  await cp(join(root, "packages/app/sdk/chat/react.js"), facadeFile);
+  await cp(join(root, "packages/plugin/sdk/chat/react.js"), facadeFile);
   const chat = Object.freeze({});
   globalThis[shared.PRODUCT_KEYS.applicationChatGlobal] = { Chat: chat };
   try {
@@ -227,16 +245,19 @@ test("one product configuration reaches runtime, desktop, HTML and package contr
   );
   assert.ok(rust.includes('"HARBOR_SERVER_RESOURCES"'));
   const application = await readJson(
-    "apps/applications/builtins/docs-reader/package.json",
+    "apps/plugins/builtins/docs-reader/package.json",
   );
-  assert.ok(application.harbor);
+  // Standard applications generate the product-specific manifest at pack time.
+  assert.equal(application.harbor, undefined);
   assert.equal(application.mewvis, undefined);
   assert.equal(application.name, "@mewvis/docs-reader");
+  const pluginPath = "apps/plugins/builtins/session-ledger/package.json";
+  assert.equal((await readJson(pluginPath)).harbor, undefined);
   const extension = await readJson(
-    "packages/extension/sdk/manifest.schema.json",
+    "packages/plugin/sdk/manifest.schema.json",
   );
-  assert.ok(extension.properties["harbor.extension"]);
-  assert.ok(extension.required.includes("harbor.extension"));
+  assert.ok(extension.properties.contributes);
+  assert.ok(extension.required.includes("contributes"));
   const request = await readJson(
     "apps/agent-runtime/protocol/v1/schema/request.schema.json",
   );
@@ -256,16 +277,12 @@ test("one product configuration reaches runtime, desktop, HTML and package contr
   await writeConfig(config);
   sync();
   sync("--check");
-  assert.ok(
-    (await readJson("apps/applications/builtins/docs-reader/package.json"))[
-      config.namespace
-    ],
+  assert.deepEqual(
+    await readJson("apps/plugins/builtins/docs-reader/package.json"),
+    application,
   );
-  assert.equal(
-    (await readJson("apps/applications/builtins/docs-reader/package.json"))
-      .harbor,
-    undefined,
-  );
+  const plugin = await readJson(pluginPath);
+  assert.equal(plugin.mewvis, undefined);
 });
 
 test("checking stale outputs is read-only, and invalid directory names are rejected", async (t) => {

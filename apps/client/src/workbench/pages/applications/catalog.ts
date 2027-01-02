@@ -1,4 +1,4 @@
-import type { ApplicationUiApplication } from "@/api/applications";
+import type { Plugin } from "@/api/plugins";
 import type { ProjectImages, ProjectSummary } from "@/api/applications/projects";
 
 export const projectKey = (id: string) => `project:${id}`;
@@ -11,11 +11,11 @@ export interface CatalogItem extends ProjectImages {
   description: string;
   version?: string;
   error?: string;
-  application?: ApplicationUiApplication;
+  application?: Plugin;
   project?: ProjectSummary;
 }
 
-export const applicationItem = (app: ApplicationUiApplication, images?: ProjectImages): CatalogItem => ({
+export const applicationItem = (app: Plugin, images?: ProjectImages): CatalogItem => ({
   id: app.id,
   name: app.name,
   description: app.description,
@@ -26,14 +26,21 @@ export const applicationItem = (app: ApplicationUiApplication, images?: ProjectI
   cover: app.cover ? images?.cover : undefined,
 });
 
-export const projectItem = (project: ProjectSummary, images?: ProjectImages): CatalogItem => ({
+export const projectItem = (project: ProjectSummary, images?: ProjectImages, installed?: Plugin): CatalogItem => ({
   id: projectKey(project.id),
   name: project.name,
   description: project.description,
   project,
   icon: project.icon ? images?.icon : undefined,
   cover: project.cover ? images?.cover : undefined,
-  version: project.savedVersionId ? String(project.version) : undefined,
+  application: installed,
+  version: installed
+    ? installed.hasPage && installed.enabled && !installed.error
+      ? installed.version
+      : undefined
+    : project.savedVersionId && !project.manifest?.publishable
+      ? String(project.version)
+      : undefined,
   error: project.error,
 });
 

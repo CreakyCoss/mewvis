@@ -55,6 +55,9 @@ try {
         await visible(controls);
         await hidden(sidebar);
         await visible(frameLocator());
+        const reader = page.frameLocator('iframe[title$="应用界面"]');
+        await visible(reader.locator('.chapter-link[data-page="README.md"][aria-current="page"]'));
+        await visible(reader.locator(".prose h1").first());
         near((await frameLocator().boundingBox()).x, 0);
         near((await frameLocator().boundingBox()).y, contentTop);
         near((await frameLocator().boundingBox()).width, 1280);

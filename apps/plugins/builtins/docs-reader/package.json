@@ -1,0 +1,24 @@
+{
+  "name": "@mewvis/docs-reader",
+  "version": "0.1.0",
+  "description": "离线文档、搜索与阅读。",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node ../../scripts/docs/book.mjs && mewvis-plugin dev",
+    "check": "node ../../scripts/docs/book.mjs && mewvis-plugin check",
+    "build": "node ../../scripts/docs/book.mjs && mewvis-plugin build"
+  },
+  "dependencies": {
+    "@mewvis/plugin-sdk": "workspace:*",
+    "@mewvis/product-config": "workspace:*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@mewvis/plugin-dev": "workspace:*",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6"
+  }
+}

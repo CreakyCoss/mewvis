@@ -21,19 +21,19 @@ import { createServer } from "node:http";
 import { once } from "node:events";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { ApplicationHost } from "../../dist/modules/applications/host.js";
+import { PluginProcess } from "../../dist/modules/plugins/process.js";
 import { AgentRuntimeSupervisor } from "../../dist/modules/agent/runtime/supervisor.js";
 import { runtimeConfig } from "../../dist/config/runtime.js";
-import { createApplicationDataClient } from "../../../../packages/app/sdk/data/index.js";
+import { createApplicationDataClient } from "../../../../packages/plugin/sdk/data/index.js";
 import { ApplicationFiles } from "../../dist/modules/files/application-files.js";
 import {
   applicationProtectedPaths,
   hostProtectedPaths,
 } from "../../dist/modules/files/util.js";
 import { ApplicationData } from "../../dist/modules/applications/data.js";
-import { applicationDirectory } from "../../dist/modules/applications/packages.js";
+import { applicationDirectory } from "../../dist/modules/plugins/registry.js";
 import { EventHub } from "../../dist/infrastructure/events/event-hub.js";
-import { createApplicationFileClient } from "../../../../packages/app/sdk/files/index.js";
+import { createApplicationFileClient } from "../../../../packages/plugin/sdk/files/index.js";
 import { startHttpServer } from "../../dist/transport/http/server.js";
 import { CommandRegistry } from "../../dist/transport/commands/registry.js";
 import { setup, token, waitFor } from "../support/helpers.mjs";
@@ -57,7 +57,7 @@ async function fixture(t) {
   );
   const packages = {
     path: join(root, "apps"),
-    projects: new Map(),
+    instances: new Map(),
     async authorize(id, permission) {
       const app = registered.get(id);
       if (
@@ -164,9 +164,6 @@ test(
     );
     const require = createRequire(join(runtimeRoot, "package.json"));
     const { build } = require("esbuild");
-    const { dshBundleCompatibilityPlugin } = await import(
-      pathToFileURL(require.resolve("@mewvis/app-dev/dsh"))
-    );
     const entries = JSON.parse(
       await readFile(join(runtimeRoot, "build-entries.json"), "utf8"),
     );
@@ -178,7 +175,7 @@ test(
     );
     await copyFile(
       new URL(
-        "../../../../packages/app/host/dist/service.mjs",
+        "../../../../packages/plugin/runtime/dist/service.mjs",
         import.meta.url,
       ),
       join(runtimeDirectory, "app-host/service.mjs"),
@@ -188,7 +185,7 @@ test(
       platform: "node",
       format: "esm",
       target: "node22",
-      plugins: [dshBundleCompatibilityPlugin],
+
       banner: {
         js: "import {createRequire as __testRequire} from 'node:module'; const require = __testRequire(import.meta.url);",
       },
@@ -221,10 +218,10 @@ test(
       });
     const api = await import(pathToFileURL(join(runtimeDirectory, "tools.js")));
     const { fixture: film } =
-      await import("../../../applications/builtins/film-workshop/test/fixture.mjs");
+      await import("../../../plugins/builtins/film-workshop/test/fixture.mjs");
     const packageSource = fileURLToPath(
       new URL(
-        "../../../applications/builtins/film-workshop/dist/mewvis/",
+        "../../../plugins/builtins/film-workshop/dist/mewvis/",
         import.meta.url,
       ),
     );
@@ -236,12 +233,10 @@ test(
     Object.assign(f.registered.get("a"), {
       path: packageRoot,
       entry: join(packageRoot, "index.js"),
-      runtimeKind: "mewvis",
       name: "Film",
       version: "1.0.0",
       description: "",
       source: "builtin",
-      permissionStatus: "declared",
     });
     f.registered.get("a").permissions.push("chat");
     f.registered.get("b").enabled = false;
@@ -251,7 +246,7 @@ test(
       dataDir: join(f.root, "server-data"),
     });
     const supervisor = new AgentRuntimeSupervisor(config);
-    const host = new ApplicationHost(
+    const host = new PluginProcess(
       config,
       f.packages,
       f.data,
@@ -578,26 +573,10 @@ test(
       ),
       /未连接应用宿主/,
     );
-    await host.invoke("toolPolicy.set", {
-      applicationId: "a",
-      policy: { allowedToolNames: [] },
-    });
     assert.deepEqual(
       (await host.invoke("runtimeResources", { applicationId: "a" })).tools,
-      [],
+      declarations.tools,
     );
-    await assert.rejects(
-      tool.execute("disabled", {
-        contextId: source.id,
-        chatId: source.chatId,
-        purpose: "speech",
-      }),
-      /已禁用/,
-    );
-    await host.invoke("toolPolicy.set", {
-      applicationId: "a",
-      policy: { allowedToolNames: declarations.tools.map((tool) => tool.name) },
-    });
     f.registered.get("a").permissions = [];
     await assert.rejects(
       tool.execute("revoked", {
@@ -943,14 +922,14 @@ test("inline previews enforce the same access gate and lifecycle without opening
   assert.equal((await f.files.describePreview(dialog.id)).kind, "text");
 });
 
-test("native ApplicationHost tools use the same file SDK and path gate through reverse RPC", async (t) => {
+test("native PluginProcess tools use the same file SDK and path gate through reverse RPC", async (t) => {
   const { spawn } = await import("node:child_process");
   const { createInterface } = await import("node:readline");
   const { fileURLToPath } = await import("node:url");
   const f = await fixture(t);
   const pkg = join(f.root, "native-package");
   await mkdir(pkg);
-  const sdk = new URL("../../../../packages/app/sdk/index.js", import.meta.url)
+  const sdk = new URL("../../../../packages/plugin/sdk/index.js", import.meta.url)
     .href;
   const entry = join(pkg, "index.js");
   await writeFile(
@@ -980,7 +959,7 @@ test("native ApplicationHost tools use the same file SDK and path gate through r
     [
       fileURLToPath(
         new URL(
-          "../../../../packages/app/host/dist/service.mjs",
+          "../../../../packages/plugin/runtime/dist/service.mjs",
           import.meta.url,
         ),
       ),
@@ -1051,7 +1030,6 @@ test("native ApplicationHost tools use the same file SDK and path gate through r
         description: "",
         entry,
         packageRoot: pkg,
-        permissionStatus: "declared",
         permissions: ["workspace-files"],
         fileConnection: f.connections.get("a"),
       },

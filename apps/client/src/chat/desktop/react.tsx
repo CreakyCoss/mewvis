@@ -1,6 +1,6 @@
 import { DocumentRenderer } from "../react/messages/knowledge";
 import { CitationDocument } from "@/knowledge/citation-document";
-import { StatusSlot } from "@mewvis/extension-host/ui/slots/status";
+import { StatusSlot } from "@mewvis/plugin-host/ui/slots/status";
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { useOptionalChatSession } from "../react/provider";
 import { ChatEnvironment } from "../react";
@@ -8,7 +8,7 @@ import { sessionKey, type ChatSession, type KnowledgeCitation } from "../core";
 import type { ChatInputFile } from "../react";
 import type { DesktopChatService, DesktopSessionInput, DesktopRecordView, ReadOnlyChatHistory } from "./service";
 import { useDesktopApprovals } from "./approvals";
-import { createApplicationFileClient } from "@mewvis/app-sdk/files";
+import { createApplicationFileClient } from "@mewvis/plugin-sdk/files";
 import { createBackendApplicationFileTransport } from "@/api/applications/files";
 import { platform } from "@/platform";
 

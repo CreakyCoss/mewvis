@@ -20,7 +20,7 @@ Mewvis SDK 插件 → Mewvis SDK 映射器 ─────────┤
 
 ## 目录与入口
 
-`packages/extension/host/index.d.ts` 定义原生清单与领域组合，`index.js` 提供 `definePlugin`。领域契约与实现共置，不从 SDK 导出内部类型。完整目录和原生编写方式见[宿主原生插件系统](../extensions/native-host.md)。
+`packages/plugin/host/index.d.ts` 定义原生清单与领域组合，`index.js` 提供 `definePlugin`。领域契约与实现共置，不从 SDK 导出内部类型。完整目录和原生编写方式见[宿主原生插件系统](../extensions/native-host.md)。
 
 - `host/agent/`：工具、技能、命令、状态、事件、中间件契约及原生适配接口；`registration/` 负责通用注册、调用与校验。
 - `host/ui/`：宿主插槽协议、React 插槽、视图绑定、隔离 iframe、通信与视图租约。
@@ -30,7 +30,7 @@ Mewvis SDK 插件 → Mewvis SDK 映射器 ─────────┤
 - `sdk/`：外部插件作者协议，与宿主内部协议分别维护。
 - `dev/`：源包构建；原生包直接打包，SDK 包注入 Mewvis 映射器，产物统一为原生包。
 
-原生包使用 `mewvis.plugin`、`schemaVersion: 1`、`protocolVersion: 1`；SDK 源包使用 `mewvis.extension`、`schemaVersion: 2`、`apiVersion: 1`。宿主加载只处理原生包，不猜测插件格式，也不提供旧清单兼容分支。SDK 定义在隔离执行环境内经入口包装器转成原生定义，构建工具不执行插件代码。
+`plugin.config.ts` 的 `contributes` 使用 `schemaVersion: 2`、`apiVersion: 1`。构建工具将宿主模块转换为 `mewvis.contributes`，使用 `schemaVersion: 1`、`protocolVersion: 1`。
 
 ## UI 消费点
 
@@ -46,13 +46,13 @@ Client 装配 PluginUIProvider（注入目录和传输）
                      独立的隔离视图实例
 ```
 
-插槽实现集中于 `packages/extension/host/ui/slots`，视图执行位于 `ui/views`。客户端的目录订阅与传输位于 `apps/client/src/api/extensions.ts`，Provider 在 `apps/client/src/workbench/index.tsx` 装配；页面不导入 SDK，也不依赖插件管理页。
+插槽实现集中于 `packages/plugin/host/ui/slots`，视图执行位于 `ui/views`。客户端的目录订阅与传输位于 `apps/client/src/api/extensions.ts`，Provider 在 `apps/client/src/workbench/index.tsx` 装配；页面不导入 SDK，也不依赖插件管理页。
 
 `host/ui/protocol/contracts.js` 是内部插槽定义源，`host` 的 generate/check:ui 独立生成和检查内部声明与 Schema。SDK 保留自己的插槽定义与生成流程，映射器转换声明；不同版本不能通过类型别名静默混用。
 
 当前支持设置、侧栏、状态、操作与弹窗插槽，完整清单见[插件包开发与管理](../extensions/development.md#ui-模块与会话插槽)。`session.sidebar` 提供标题、图标和视图引用；`session.composer-status` 展示运行活动；`session.status` 为静态结构化文本。页面可以不挂载插槽，也可以在 render 中返回 null。Slot 不接收页面提供的 contributions，不管理整个页面布局，不自动选择具体面板。发布贡献不等于执行视图；只有实际调用并渲染 renderView，才加载插件。
 
-聊天页面使用普通 `ChatPanels`/`ChatPanel`，一个面板一次声明图标、标题和内容。原生文件、版本面板之后放置一个 SidebarSlot。选择、展开和 portal 由页面组件负责，Slot 将插件贡献交给 render。运行链路由 `apps/extensions/session-ledger` 插件提供，通过会话顶部操作打开弹窗，运行列表、详情和临时摘要在弹窗内切换，不占用侧边栏。
+聊天页面使用普通 `ChatPanels`/`ChatPanel`，一个面板一次声明图标、标题和内容。原生文件、版本面板之后放置一个 SidebarSlot。选择、展开和 portal 由页面组件负责，Slot 将插件贡献交给 render。运行链路由 `apps/plugins/builtins/session-ledger` 插件提供，通过会话顶部操作打开弹窗，运行列表、详情和临时摘要在弹窗内切换，不占用侧边栏。
 
 工作区、会话或视图引用改变时旧实例卸载；关闭、切换、停用或配置变化撤销租约并取消请求。同一贡献在不同布局中具有独立视图实例。页面未使用的插槽不执行插件代码。
 

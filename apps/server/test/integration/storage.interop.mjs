@@ -190,41 +190,38 @@ test("Node and Rust share the original lifetime lock and release it on process d
   leaseDataDirectory(root)();
 });
 
-test("original app namespace, settings.yaml and storage.sqlite stay usable after switching and legacy layout follows the existing helper", async (t) => {
+test("plugin package and existing application data share the canonical namespace", async (t) => {
   const root = await temporary(t),
     app = "@fixture/shared",
     apps = join(root, "apps"),
-    oldPackage = join(apps, "packages", "old");
-  const oldData = join(apps, "data", Buffer.from(app).toString("hex"));
-  await fs.mkdir(oldPackage, { recursive: true });
-  await fs.mkdir(oldData, { recursive: true });
+    namespace = join(apps, "@fixture", "shared"),
+    packagePath = join(root, "source");
+  await fs.mkdir(namespace, { recursive: true });
+  await fs.mkdir(packagePath, { recursive: true });
   await fs.writeFile(
-    join(oldPackage, "package.json"),
+    join(packagePath, "package.json"),
     JSON.stringify({
       name: app,
       version: "1.0.0",
       type: "module",
       mewvis: {
-        app: { version: 1, entry: "index.js" },
+        app: { version: 1, entry: "./index.js" },
+        defaultEnabled: true,
         permissions: ["application-data", "application-workspaces"],
       },
     }),
   );
   await fs.writeFile(
-    join(oldPackage, "index.js"),
+    join(packagePath, "index.js"),
     'export default {name:"fixture",apply(){}}',
   );
   await fs.writeFile(
-    join(apps, "registry.json"),
-    JSON.stringify({ schemaVersion: 1, enabled: { [app]: true } }),
-  );
-  await fs.writeFile(
-    join(apps, "settings.yaml"),
+    join(namespace, "settings.yaml"),
     "fixture-shared:\n  keep: true\n",
   );
   rust(
     "exec",
-    join(oldData, "storage.sqlite"),
+    join(namespace, "storage.sqlite"),
     "CREATE TABLE application_kv(key TEXT PRIMARY KEY NOT NULL,value TEXT NOT NULL);INSERT INTO application_kv VALUES('from-rust','{\"keep\":true}');PRAGMA user_version=1;",
   );
   const server = await startServer({
@@ -233,12 +230,13 @@ test("original app namespace, settings.yaml and storage.sqlite stay usable after
     runtime: {
       dataDir: root,
       cliPath: actualRuntime,
-      bundledApplicationsPath: join(root, "empty-bundled"),
+      bundledPluginsPath: join(root, "empty-bundled"),
     },
   });
   try {
-    const call = api(server),
-      list = await call("list_applications");
+    const call = api(server);
+    await call("install_plugin", { input: { sourcePath: packagePath,review:(await call("inspect_plugin",{input:{sourcePath:packagePath}})).review } });
+    const list = await call("list_plugins", { input: {} });
     assert.equal(list[0].id, app);
     const connection = await call("connect_application_data", {
       applicationId: app,
@@ -256,7 +254,6 @@ test("original app namespace, settings.yaml and storage.sqlite stay usable after
       key: "from-node",
       value: { updated: true },
     });
-    const namespace = join(apps, "@fixture", "shared");
     assert.match(
       await fs.readFile(join(namespace, "settings.yaml"), "utf8"),
       /keep: true/,

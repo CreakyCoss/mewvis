@@ -1,0 +1,12 @@
+{
+  "extends": "@mewvis/plugin-dev/tsconfig.json",
+  "include": ["main", "core", "plugin.config.ts"],
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["main/*"],
+      "@story/project": ["core/project/index.ts"],
+      "@story/project/*": ["core/project/*"]
+    }
+  }
+}

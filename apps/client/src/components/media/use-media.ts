@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { ApplicationFilePreview, FilePreviewMediaControls, FilePreviewMediaState } from "@mewvis/app-sdk/files";
-import { renderFilePreview } from "@mewvis/app-sdk/files/view";
+import type { ApplicationFilePreview, FilePreviewMediaControls, FilePreviewMediaState } from "@mewvis/plugin-sdk/files";
+import { renderFilePreview } from "@mewvis/plugin-sdk/files/view";
 import { useMediaRuntime } from "./runtime";
 import { errorText } from "./util";
 import type { MediaContentProps } from "./types";

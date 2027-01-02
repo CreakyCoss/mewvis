@@ -85,7 +85,11 @@ type AgentClientChatOutputHandlers = {
 export type AgentClientChatInput = ChatParams & AgentClientChatOutputHandlers;
 
 /** The desktop host resolves the session owner's application into wire resources. */
-export type AgentClientAgentInput = AgentRunParams & { applicationId?: string };
+export type AgentClientAgentInput = AgentRunParams & {
+  applicationId?: string;
+  pluginRefs?: import("@mewvis/chat-contracts").PluginReferenceTarget[];
+  chatId?: string | null;
+};
 
 /** Desktop task submission result; this is an app contract, not a partial wire TaskResult. */
 export type AgentClientAgentTask = {

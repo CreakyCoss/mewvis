@@ -1,6 +1,6 @@
 import { isJsonValue } from "@earendil-works/chord";
-import { withFileLock, writeFileAtomic } from "@deepseek-ai/dsh-atomic-write";
-import type { JsonObject } from "@mewvis/extension-host";
+import { withFileLock, writeFileAtomic } from "@mewvis/plugin-host/storage";
+import type { JsonObject } from "@mewvis/plugin-host/native";
 import { mkdir, readFile, realpath } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { randomUUID } from "node:crypto";

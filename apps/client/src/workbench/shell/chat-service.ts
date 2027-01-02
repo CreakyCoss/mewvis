@@ -2,10 +2,10 @@ import { getLlmModelOptions } from "@/api/llm";
 import { deleteChat } from "@/api/chat";
 import { createDesktopChatService } from "@/chat/desktop";
 import type { DesktopSessionInput } from "@/chat/desktop";
-import { listApplications, type ApplicationPermission } from "@/api/applications";
+import { getApplicationRuntime, type ApplicationPermission } from "@/api/applications";
 import { createApplicationChatHost } from "@/chat/desktop/application";
 import { listApplicationTools } from "@/api/applications/tools";
-import { createApplicationDataClient, ApplicationDataError } from "@mewvis/app-sdk/data";
+import { createApplicationDataClient, ApplicationDataError } from "@mewvis/plugin-sdk/data";
 import { createBackendApplicationDataTransport } from "@/api/applications/data";
 
 // Owned by the application. Resolvers return scene configuration; the service owns sessions.
@@ -35,9 +35,8 @@ async function resolveApplicationChatWorkspace(
 }
 
 async function requireApplication(applicationId: string) {
-  const applications = await listApplications();
-  const application = applications.find((application) => application.id === applicationId && application.enabled);
-  if (!application || application.permissionStatus !== "declared" || !application.permissions.includes("chat"))
+  const application = await getApplicationRuntime(applicationId);
+  if (!application || !application.permissions.includes("chat"))
     throw new Error("应用未启用或未获授权使用聊天");
   return application;
 }

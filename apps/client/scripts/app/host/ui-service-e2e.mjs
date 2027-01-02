@@ -5,17 +5,28 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline";
-import { load as loadYaml } from "js-yaml";
 
 const root = process.cwd();
 const servicePath = resolve(
   root,
   process.argv.includes("--bundled")
     ? "../agent-runtime/dist/app-host/service.mjs"
-    : "../../packages/app/host/dist/service.mjs",
+    : "../../packages/plugin/runtime/dist/service.mjs",
 );
-const fixtureRoot = resolve(root, "../../packages/app/host/fixtures/dsh-portable-application");
 const tempDir = mkdtempSync(join(tmpdir(), "mewvis-app-ui-service-"));
+const fixtureRoot = mkdtempSync(join(tempDir,"plugin-"));
+writeFileSync(join(fixtureRoot,"package.json"),JSON.stringify({
+  name:"@mewvis/fixture-page", type:"module",
+  mewvis:{app:{version:1,entry:"./index.js"},permissions:[],ui:{version:1,kind:"sandbox",entry:"./app-ui.js",style:"./app-ui.css",title:"Portable UI Fixture"}},
+}));
+writeFileSync(join(fixtureRoot,"index.js"),`export default {name:"fixture",inject:["tools"],apply(ctx) {
+  ctx.tools.register({name:"fixture_echo",risk:"low",description:"Echo",parameters:{type:"object"},
+    execute:({prefix="prefix",message})=>prefix+":"+message,
+    output:{schema:{type:"string"},render:(_,text)=>[{type:"text",text}]}
+  });
+}};`);
+writeFileSync(join(fixtureRoot,"app-ui.js"),"window.mewvisApplication.executeTool('fixture_echo')");
+writeFileSync(join(fixtureRoot,"app-ui.css"),"main { max-width: 32rem }");
 const child = spawn(process.execPath, [servicePath], {
   cwd: root,
   stdio: ["pipe", "pipe", "pipe"],
@@ -60,9 +71,9 @@ try {
     settingsPath: join(tempDir, "settings.yaml"),
     applications: [
       {
-        kind: "dsh",
-        id: "@mewvis/fixture-dsh-portable-application",
-        name: "Portable DSH fixture",
+        kind: "mewvis",
+        id: "@mewvis/fixture-page",
+        name: "Portable fixture",
         icon: "./assets/icon.svg",
         cover: "./assets/cover.svg",
         version: "0.0.0",
@@ -70,9 +81,7 @@ try {
         source: "installed",
         entry: pathToFileURL(resolve(fixtureRoot, "index.js")).href,
         packageRoot: fixtureRoot,
-        patchPath: resolve(fixtureRoot, "cordis.patch.yml"),
         permissions: [],
-        permissionStatus: "dsh-unsupported",
       },
     ],
   };
@@ -83,92 +92,35 @@ try {
   assert.equal(configured.applications[0].cover, "./assets/cover.svg");
   assert.deepEqual(
     configured.applications[0].tools.map((tool) => tool.name),
-    ["mewvis_dsh_echo"],
+    ["fixture_echo"],
   );
   assert.deepEqual(configured.applications[0].ui, {
     kind: "sandbox",
     title: "Portable UI Fixture",
   });
   assert.equal(configured.applications[0].uiError, null);
-  assert.deepEqual(configured.applications[0].compatibility, [{ adapter: "dsh" }]);
   assert.deepEqual(configured.applications[0].permissions, []);
-  assert.equal(configured.applications[0].permissionStatus, "dsh-unsupported");
   assert.equal("packageRoot" in configured.applications[0], false, "UI 目录不得泄露本地应用路径。");
 
   const catalog = await request("catalog");
   assert.deepEqual(catalog, configured);
 
   const document = await request("uiDocument", {
-    applicationId: "@mewvis/fixture-dsh-portable-application",
+    applicationId: "@mewvis/fixture-page",
   });
   assert.match(document.script, /window\.mewvisApplication\.executeTool/);
   assert.match(document.style, /max-width:\s*32rem/);
   assert.equal("entry" in configured.applications[0].ui, false, "UI 目录不得泄露沙箱入口路径。");
 
   const executed = await request("execute", {
-    applicationId: "@mewvis/fixture-dsh-portable-application",
-    toolName: "mewvis_dsh_echo",
+    applicationId: "@mewvis/fixture-page",
+    toolName: "fixture_echo",
     arguments: { message: "hello", prefix: "ui" },
   });
   assert.equal(executed.value, "ui:hello");
   assert.deepEqual(executed.content, [{ type: "text", text: "ui:hello" }]);
 
-  const owner = "@mewvis/fixture-dsh-portable-application";
-  const settingsFile = join(configuration.settingsPath, "@mewvis", "fixture-dsh-portable-application", "settings.yaml");
-  assert.equal(await request("toolPolicy.get", { applicationId: owner }), null);
-  const beforePolicy = loadYaml(readFileSync(settingsFile, "utf8"));
-  await request("toolPolicy.set", { applicationId: owner, policy: { allowedToolNames: [] } });
-  assert.deepEqual(await request("toolPolicy.get", { applicationId: owner }), { allowedToolNames: [] });
-  const deniedDoc = loadYaml(readFileSync(settingsFile, "utf8"));
-  assert.deepEqual(deniedDoc["mewvis-fixture-portable"], beforePolicy["mewvis-fixture-portable"]);
-  assert.deepEqual(deniedDoc.$mewvisHost.tools, { allowedToolNames: [] });
-  await assert.rejects(
-    request("execute", {
-      applicationId: owner,
-      toolName: "mewvis_dsh_echo",
-      arguments: { message: "blocked", prefix: "must-not-save" },
-    }),
-    /用户已禁用工具/,
-  );
-  await request("configure", configuration);
-  assert.deepEqual(
-    await request("toolPolicy.get", { applicationId: owner }),
-    { allowedToolNames: [] },
-    "host restart retains revocation",
-  );
-  await assert.rejects(
-    request("execute", { applicationId: owner, toolName: "mewvis_dsh_echo", arguments: { message: "still blocked" } }),
-    /用户已禁用工具/,
-  );
-  await request("toolPolicy.set", { applicationId: owner, policy: { allowedToolNames: ["mewvis_dsh_echo", "read"] } });
-  await Promise.all([
-    request("execute", {
-      applicationId: owner,
-      toolName: "mewvis_dsh_echo",
-      arguments: { message: "ok", prefix: "after-policy" },
-    }),
-    request("toolPolicy.set", { applicationId: owner, policy: { allowedToolNames: ["mewvis_dsh_echo"] } }),
-  ]);
-  const updatedDoc = loadYaml(readFileSync(settingsFile, "utf8"));
-  assert.equal(updatedDoc["mewvis-fixture-portable"].prefix, "after-policy");
-  assert.deepEqual(
-    updatedDoc.$mewvisHost.tools.allowedToolNames,
-    ["mewvis_dsh_echo"],
-    "business writes preserve user grants",
-  );
-  await assert.rejects(
-    request("toolPolicy.set", { applicationId: owner, policy: { allowedToolNames: "all" } }),
-    /配置无效/,
-  );
-  await assert.rejects(request("toolPolicy.get", { applicationId: "another-application" }), /未启用或不存在/);
-  const validSettings = readFileSync(settingsFile, "utf8");
-  writeFileSync(settingsFile, "$mewvisHost:\n  tools:\n    allowedToolNames: all\n");
-  await assert.rejects(
-    request("execute", { applicationId: owner, toolName: "mewvis_dsh_echo", arguments: { message: "fail closed" } }),
-    /配置无效/,
-  );
-  writeFileSync(settingsFile, validSettings);
-
+  const owner = "@mewvis/fixture-page";
   const badRiskRoot = join(tempDir, "bad-risk-application");
   cpSync(fixtureRoot, badRiskRoot, { recursive: true });
   writeFileSync(
@@ -187,7 +139,6 @@ try {
     id: "bad-risk",
     packageRoot: badRiskRoot,
     entry: pathToFileURL(join(badRiskRoot, "index.js")).href,
-    patchPath: null,
   };
   for (const candidates of [
     [badRisk, configuration.applications[0]],
@@ -205,7 +156,7 @@ try {
       (
         await request("execute", {
           applicationId: owner,
-          toolName: "mewvis_dsh_echo",
+          toolName: "fixture_echo",
           arguments: { message: "after-bad-risk" },
         })
       ).value,
@@ -225,15 +176,14 @@ try {
     settingsPath: join(tempDir, "legacy-settings.yaml"),
     applications: [
       {
-        kind: "dsh",
-        id: "@mewvis/fixture-dsh-portable-application",
+        kind: "mewvis",
+        id: "@mewvis/fixture-page",
         name: "Legacy host UI fixture",
         version: "0.0.0",
         description: "Legacy host renderer fixture",
         source: "installed",
         entry: pathToFileURL(resolve(fixtureRoot, "index.js")).href,
         packageRoot: legacyFixtureRoot,
-        patchPath: resolve(legacyFixtureRoot, "cordis.patch.yml"),
       },
     ],
   });
@@ -246,31 +196,28 @@ try {
   const invalidManifestPath = join(invalidFixtureRoot, "package.json");
   const invalidManifest = JSON.parse(readFileSync(invalidManifestPath, "utf8"));
   invalidManifest.mewvis.ui.entry = "../outside.js";
-  invalidManifest.dsh.client = { platform: "web" };
   writeFileSync(invalidManifestPath, `${JSON.stringify(invalidManifest, null, 2)}\n`);
 
   const invalidConfigured = await request("configure", {
     settingsPath: join(tempDir, "invalid-settings.yaml"),
     applications: [
       {
-        kind: "dsh",
-        id: "@mewvis/fixture-dsh-portable-application",
+        kind: "mewvis",
+        id: "@mewvis/fixture-page",
         name: "Invalid UI fixture",
         version: "0.0.0",
         description: "Invalid Application UI service fixture",
         source: "installed",
         entry: pathToFileURL(resolve(fixtureRoot, "index.js")).href,
         packageRoot: invalidFixtureRoot,
-        patchPath: resolve(invalidFixtureRoot, "cordis.patch.yml"),
       },
     ],
   });
-  assert.equal(invalidConfigured.applications[0].error, null, "无效 UI 不应阻止 DSH 服务端应用加载。");
+  assert.equal(invalidConfigured.applications[0].error, null, "无效 UI 不应阻止 服务端应用加载。");
   assert.equal(invalidConfigured.applications[0].ui, null);
   assert.match(invalidConfigured.applications[0].uiError, /必须是以 \.\/ 开头的包内相对路径/);
-  assert.deepEqual(invalidConfigured.applications[0].compatibility, [{ adapter: "dsh", clientPlatform: "web" }]);
   await assert.rejects(
-    request("uiDocument", { applicationId: "@mewvis/fixture-dsh-portable-application" }),
+    request("uiDocument", { applicationId: "@mewvis/fixture-page" }),
     /UI 声明无效/,
   );
 
@@ -342,7 +289,6 @@ try {
         ...configuration.applications[0],
         entry: pathToFileURL(join(largeRoot, "index.js")).href,
         packageRoot: largeRoot,
-        patchPath: join(largeRoot, "cordis.patch.yml"),
       },
     ],
   });

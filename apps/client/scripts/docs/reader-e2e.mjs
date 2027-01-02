@@ -6,8 +6,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
 import { Script } from "node:vm";
-import { packApplication } from "@mewvis/app-dev/tooling";
-import { repositoryRoot } from "../../../applications/scripts/docs/book.mjs";
+import { packApplication } from "@mewvis/plugin-dev/tooling";
+import { repositoryRoot } from "../../../plugins/scripts/docs/book.mjs";
 
 const desktop = join(repositoryRoot, "apps/client");
 const temporary = await mkdtemp(join(tmpdir(), "mewvis-docs-reader-"));
@@ -15,12 +15,20 @@ let child;
 let output;
 const pending = new Map();
 try {
-  const source = join(desktop, "../applications/builtins/docs-reader");
-  const { outputRoot, manifest } = await packApplication({
-    source,
-    outDir: join(temporary, "application"),
-    quiet: true,
-  });
+  const bundled = process.argv.includes("--bundled");
+  const packageRoot = join(desktop, "../agent-runtime/dist/apps/docs-reader");
+  const { outputRoot, manifest } = bundled
+    ? { outputRoot: packageRoot, manifest: JSON.parse(await readFile(join(packageRoot, "package.json"), "utf8")) }
+    : await packApplication({
+        source: join(desktop, "../plugins/builtins/docs-reader"),
+        outDir: join(temporary, "application"),
+        quiet: true,
+      });
+  assert.equal(manifest.name, "@mewvis/docs-reader");
+  assert.equal(manifest.mewvis.displayName, "文档中心");
+  assert.equal(manifest.mewvis.icon, "./assets/icon.svg");
+  assert.equal(manifest.mewvis.cover, "./assets/cover.svg");
+  assert.equal(manifest.mewvis.services, undefined);
   assert.equal(manifest.mewvis.defaultEnabled, true);
   assert.deepEqual(manifest.mewvis.permissions, ["open-external"]);
   const bundledSource = await readFile(join(outputRoot, "index.js"), "utf8");
@@ -30,9 +38,7 @@ try {
     [
       join(
         desktop,
-        process.argv.includes("--bundled")
-          ? "../agent-runtime/dist/app-host/service.mjs"
-          : "../../packages/app/host/dist/service.mjs",
+        bundled ? "../agent-runtime/dist/app-host/service.mjs" : "../../packages/plugin/runtime/dist/service.mjs",
       ),
     ],
     {
@@ -99,7 +105,10 @@ try {
   assert.equal(configured.applications[0].error, null);
   assert.equal(configured.applications[0].uiError, null);
   assert.equal(Object.hasOwn(configured.applications[0].ui, "layout"), false);
-  assert.equal(configured.applications[0].tools.length, 3);
+  assert.deepEqual(
+    configured.applications[0].tools.map(({ name, risk }) => [name, risk]),
+    ["mewvis_docs_catalog", "mewvis_docs_read", "mewvis_docs_search"].map((name) => [name, "low"]),
+  );
   const tool = async (toolName, args = {}) =>
     (await rpc("execute", { applicationId: manifest.name, toolName, arguments: args })).value;
   const catalog = await tool("mewvis_docs_catalog");
@@ -110,10 +119,10 @@ try {
   assert.equal((await tool("mewvis_docs_search", { query: "zzzz不存在zzzz" })).total, 0);
   await assert.rejects(tool("mewvis_docs_read", { id: "../../package.json" }), /不存在/);
   await assert.rejects(tool("mewvis_docs_search", { query: "a".repeat(201) }));
-  assert.deepEqual(
-    await tool("mewvis_docs_read", { id: "README.md", path: "/etc/passwd" }),
-    document,
-    "额外路径不能改变读取目标",
+  assert.rejects(
+    tool("mewvis_docs_read", { id: "README.md", path: "/etc/passwd" }),
+    /additional properties/,
+    "拒绝未声明的路径参数",
   );
   const ui = await rpc("uiDocument", { applicationId: manifest.name });
   new Script(ui.script, { filename: manifest.mewvis.ui.entry });

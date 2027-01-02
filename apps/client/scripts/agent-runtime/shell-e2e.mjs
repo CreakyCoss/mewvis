@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { build } from "esbuild";
-import { dshBundleCompatibilityPlugin } from "@mewvis/app-dev/dsh";
 import fs from "node:fs";
 import childProcess from "node:child_process";
 import { EventEmitter } from "node:events";
@@ -22,7 +21,7 @@ const bundleOptions = {
   bundle: true,
   platform: "node",
   format: "esm",
-  plugins: [dshBundleCompatibilityPlugin],
+
   banner: {
     js: "import { createRequire as __createRequire } from 'node:module'; const require = __createRequire(import.meta.url);",
   },
