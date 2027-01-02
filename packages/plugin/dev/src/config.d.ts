@@ -14,6 +14,7 @@ export type ApplicationPermission =
   | "process"
   | "chat"
   | "chat-knowledge"
+  | "appearance.read"
   | "embedded-views";
 export type PluginCategory = "application" | "extension" | "service";
 export interface ServiceDependency {
@@ -37,6 +38,8 @@ export interface PluginConfig {
     immersive?: boolean;
   };
   entry?: string;
+  /** Build snapshot tools for the distribution's trusted provider. Grants are host-owned. */
+  projectBuilds?: { read: string; package: string };
   services?: string;
   references?: string;
   tools?: string;

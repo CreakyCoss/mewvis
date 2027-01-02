@@ -30,8 +30,8 @@ export class PluginRuntime {
       id,
     );
   }
-  private async resolve(id: unknown) {
-    const plugin = await this.registry.authorize(id);
+  private async resolve(id: unknown, permission?: string) {
+    const plugin = await this.registry.authorize(id, permission);
     if (this.closed)
       throw new ServiceError(503, "SERVER_CLOSING", "服务正在关闭");
     if (plugin.source !== "installed") return this.builtin;
@@ -41,6 +41,10 @@ export class PluginRuntime {
       this.installed.set(plugin.id, worker);
     }
     return worker;
+  }
+  async executeAgentTool(call: JsonObject, workspacePath: string) {
+    const worker = await this.resolve(call.applicationId, "chat");
+    return worker.executeAgentTool(call, workspacePath);
   }
   async invoke(method: string, params: JsonObject) {
     if (method.startsWith("plugin."))

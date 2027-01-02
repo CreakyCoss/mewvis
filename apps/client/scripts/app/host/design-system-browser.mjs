@@ -51,7 +51,7 @@ try {
 const file = (path) => readFile(new URL(path, root), "utf8");
 const manifest = JSON.parse(await file("package.json"));
 const { permissions, ui } = manifest.mewvis;
-assert.deepEqual(permissions, []);
+assert.deepEqual(permissions, ["appearance.read"]);
 assert.equal(ui.layout, "fullscreen");
 assert.equal(ui.immersive, true);
 // No chat stylesheet or transport: this is the same standalone bundle as the catalog entry.

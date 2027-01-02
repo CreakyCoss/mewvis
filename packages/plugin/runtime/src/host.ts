@@ -94,7 +94,10 @@ export class ApplicationHost {
     }
     return {
       id,
-      tools: this.toolSchemas().filter((tool) => names.tools.has(tool.name)),
+      // Scope belongs to the host. Only the public tool schema travels to the Agent.
+      tools: this.toolSchemas()
+        .filter((tool) => names.tools.has(tool.name))
+        .map(({ scope: _scope, ...schema }) => schema),
       skills,
     };
   }

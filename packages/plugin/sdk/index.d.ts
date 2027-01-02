@@ -12,12 +12,15 @@ export type MaybePromise<T> = T | Promise<T>;
 export type MewvisDisposable = () => MaybePromise<void>;
 
 export type MewvisToolRisk = RiskLevel;
+export type MewvisToolScope = "workspace" | "global";
 
 export type MewvisToolDefinition = Readonly<{
   name: string;
   description: string;
   /** Maximum risk of this tool's operations; approval still follows the selected host permission mode. */
   risk: MewvisToolRisk;
+  /** Agent calls require the current application's workspaceId unless explicitly global. */
+  scope?: MewvisToolScope;
   parameters: Record<string, unknown>;
   execute(arguments_: unknown): MaybePromise<unknown>;
   [key: string]: unknown;

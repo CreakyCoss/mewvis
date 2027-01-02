@@ -4,12 +4,20 @@ import {
   getApplicationFileClient,
   type ApplicationFileTransport,
 } from "@mewvis/plugin-sdk/files";
-import type { ApplicationBrowserHost } from "@mewvis/plugin-sdk/browser";
+import { appearance, type ApplicationBrowserHost } from "@mewvis/plugin-sdk/browser";
 import type { ApplicationDataTransport } from "@mewvis/plugin-sdk/data";
 import {
   getApplicationViewClient,
   mountApplicationView,
 } from "@mewvis/plugin-sdk/views";
+
+const initialMode: "light" | "dark" | undefined = appearance.get()?.theme;
+const stopAppearance = appearance.subscribe(({ applied, systemMode }) => {
+  const preset: string | undefined = applied?.preset;
+  const mode: "light" | "dark" | undefined = systemMode ?? initialMode;
+  void [preset, mode];
+});
+stopAppearance();
 
 const transport: ApplicationDataTransport = {
   version: 1,

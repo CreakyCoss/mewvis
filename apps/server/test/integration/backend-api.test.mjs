@@ -483,7 +483,7 @@ test("real Node application host forwards SDK storage and tools, policies, UI an
       type: "module",
       mewvis: {
         app: { version: 1, entry: "index.js" },
-        permissions: ["application-data"],
+        permissions: ["application-data", "application-workspaces", "chat"],
         ui: { version: 1, kind: "sandbox", entry: "./ui.js" },
       },
     }),
@@ -500,6 +500,15 @@ test("real Node application host forwards SDK storage and tools, policies, UI an
   const catalog = await apps.host.invoke("catalog",{applicationId:"fixture"});
   assert.equal(catalog.applications.length, 1);
   assert.equal(catalog.applications[0].error, null, JSON.stringify(catalog));
+  // An installed tool without a scope defaults to workspace for Agent calls.
+  // The same tool remains callable directly by the owning page.
+  await assert.rejects(
+    apps.host.executeAgentTool(
+      { applicationId: "fixture", toolName: "fixture_tool", arguments: {}, scope: "global" },
+      root,
+    ),
+    /当前应用会话/,
+  );
   assert.equal(
     (
       await apps.host.invoke("execute", {

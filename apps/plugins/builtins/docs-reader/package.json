@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node ../../scripts/docs/book.mjs && mewvis-plugin dev",
     "check": "node ../../scripts/docs/book.mjs && mewvis-plugin check",
-    "build": "node ../../scripts/docs/book.mjs && mewvis-plugin build"
+    "build": "node ../../scripts/build.mjs --single"
   },
   "dependencies": {
     "@mewvis/plugin-sdk": "workspace:*",

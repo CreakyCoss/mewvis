@@ -1,4 +1,4 @@
-import type { MewvisToolRisk } from "@mewvis/plugin-sdk";
+import type { MewvisToolRisk, MewvisToolScope } from "@mewvis/plugin-sdk";
 
 export type RuntimeApplication = Readonly<{
   id: string;
@@ -11,6 +11,7 @@ export type ApplicationToolSchema = Readonly<{
   name: string;
   description: string;
   risk?: MewvisToolRisk;
+  scope?: MewvisToolScope;
   parameters: unknown;
 }>;
 

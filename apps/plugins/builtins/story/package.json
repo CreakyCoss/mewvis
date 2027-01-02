@@ -7,7 +7,7 @@
   "scripts": {
     "generate:skills": "node scripts/generate-skills.mjs",
     "dev": "pnpm generate:skills && pnpm check:registry && mewvis-plugin dev",
-    "build": "pnpm generate:skills && pnpm check:registry && mewvis-plugin build",
+    "build": "node ../../scripts/build.mjs --single",
     "check": "pnpm generate:skills && pnpm check:registry && mewvis-plugin check",
     "test": "pnpm build && node --test test/*.test.mjs && node test/core-e2e.mjs && node test/contract-e2e.mjs && node test/commit-tool-e2e.mjs && node test/tavern-agent-protocol-e2e.mjs && node test/boundary.mjs && node test/binding.mjs",
     "check:registry": "node scripts/check-registry.mjs"

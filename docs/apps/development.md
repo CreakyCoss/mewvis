@@ -148,6 +148,9 @@ const result = await getApplicationHost().executeTool<TextInspection>(
 
 调用返回 `{ value, content, meta }`。类型参数描述调用者预期，运行时仍由宿主检查输入、输出和工具归属。
 `getHost()` 返回安全的应用元数据和主题，`openExternal()` 请求宿主打开外部链接。
+
+页面可从 `@mewvis/plugin-sdk/browser` 导入 `appearance`。通过 `appearance.get()` 获取当前模式与公共主题变量，宿主尚未就绪时返回 `null`。`appearance.subscribe(listener)` 在就绪时提供当前快照，随后推送变化，返回取消订阅函数。声明 `appearance.read` 的内置页面还可以读取已应用的明暗配置 `applied` 和系统模式 `systemMode`。独立开发、项目实例和安装包应使用 `theme`、`themeTokens`。页面不能通过这个接口更改宿主外观。
+
 工具通过 SDK `defineTool` 声明输入 parameters、输出 schema/render 和 execute；工具链自动生成 Cordis 注册入口。
 默认示例使用 Node crypto，实际计算字符数、UTF-8 字节数和 SHA-256，并提供空文本错误演示。
 
@@ -229,6 +232,8 @@ export default [
 ### 应用内部工具
 
 「应用库 → 详情与权限」只读展示权限、Agent 访问范围、对外能力与应用内部工具。内部工具供应用使用，默认不对其他应用或工作区对话提供。工具须声明 `risk`，仍受任务审批、`agentAccess` 与沙箱约束。宿主保留旧版在应用设置中保存的工具限制，空名单仍会禁止所有工具。
+
+Agent 调用内部工具时，`scope` 默认是 `"workspace"`。工具参数应包含 `workspaceId`，宿主会校验它属于当前应用，且目录与当前会话一致。无需工作区的工具可以显式声明 `scope: "global"`，例如查阅内置组件说明。作用域从当前进程注册的工具中读取，调用参数无法更改它。两种作用域都需要通过会话工具名单和风险审批。应用页面直接调用工具仍按页面的授权和参数校验执行。
 
 ### 声明对外能力
 

@@ -6,6 +6,7 @@ import { STORY_AUTHORING_SKILL } from "./definition.js";
 const { definitions: storySkillDefinitions, resources: storySkillResources } =
   STORY_AUTHORING_SKILL;
 const skillResource = defineTool({
+  scope: "global",
   risk: "low",
   name: productId("_story_skill_resource"),
   description: "读取内置故事技能引用的参考资料或检查脚本。",
@@ -38,6 +39,7 @@ const skillResource = defineTool({
   },
 });
 const storySkill = defineTool({
+  scope: "global",
   risk: "low",
   name: productId("_story_skill"),
   description:

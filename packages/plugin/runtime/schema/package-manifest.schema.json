@@ -36,6 +36,7 @@
           "process",
           "chat",
           "chat-knowledge",
+          "appearance.read",
           "embedded-views"
         ]
       },
@@ -43,6 +44,15 @@
     },
     "category": {
       "enum": ["application", "extension", "service"]
+    },
+    "projectBuilds": {
+      "type": "object",
+      "required": ["read", "package"],
+      "properties": {
+        "read": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "package": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+      },
+      "additionalProperties": false
     },
     "contributions": {
       "type": "array",

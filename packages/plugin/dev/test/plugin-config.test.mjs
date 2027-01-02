@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { categoryOf, validateConfig } from "../src/project-contract.mjs";
+import {
+  categoryOf,
+  packageManifest,
+  validateConfig,
+} from "../src/project-contract.mjs";
 
 const config = (fields) => ({
   displayName: "插件",
@@ -48,4 +52,34 @@ test("service dependencies require explicit, non-overlapping methods", () => {
     assert.throws(() =>
       validateConfig({ ...page, requires: [{ ...ref, ...value }] }),
     );
+});
+
+test("a project build declaration names two tools and cannot assign its own grant", () => {
+  const projectBuilds = { read: "read_build", package: "make_package" };
+  const provider = config({ entry: "./plugin/index.ts", projectBuilds });
+  assert.doesNotThrow(() => validateConfig(provider));
+  assert.deepEqual(packageManifest(provider).projectBuilds, projectBuilds);
+  assert.throws(
+    () => validateConfig(config({ app: {}, projectBuilds })),
+    /entry/,
+  );
+  for (const patch of [
+    { read: "" },
+    { package: "read_build" },
+    { package: "../builder" },
+    { instanceNamespace: "@example/" },
+  ]) {
+    assert.throws(
+      () =>
+        validateConfig({
+          ...provider,
+          projectBuilds: { ...projectBuilds, ...patch },
+        }),
+      /projectBuilds/,
+    );
+  }
+  assert.throws(
+    () => validateConfig({ ...provider, pluginGrants: [] }),
+    /未知应用配置/,
+  );
 });

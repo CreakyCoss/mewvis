@@ -82,7 +82,7 @@ test("revoked or failed tool grants block examples even when the media purpose r
   state.resources.tools = [];
   assert.match(
     mediaExampleUnavailableReason(state, mediaExamples[0]),
-    /应用管理/,
+    /无法使用 generate_media.*工具声明和已有权限限制/,
   );
   state.resources.errors = { tools: "offline" };
   assert.match(

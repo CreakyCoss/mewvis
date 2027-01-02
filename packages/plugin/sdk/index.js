@@ -158,6 +158,8 @@ export const provideStorageReaders = (context, create) => {
 export const defineTool = (tool) => {
   if (!isRiskLevel(tool?.risk))
     throw new Error("工具必须声明 risk：low、medium 或 high");
+  if (tool.scope !== undefined && !["workspace", "global"].includes(tool.scope))
+    throw new Error("工具 scope 必须为 workspace 或 global");
   return tool;
 };
 

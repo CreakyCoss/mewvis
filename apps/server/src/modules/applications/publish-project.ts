@@ -3,7 +3,7 @@ import { join, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import type { PluginRuntime } from "../plugins/runtime.js";
 import type { PluginRegistry } from "../plugins/registry.js";
-import { systemBindings } from "../plugins/system.js";
+import { projectProvider } from "./project-provider.js";
 import { descriptor } from "../plugins/manifest.js";
 import {
   invalid,
@@ -24,18 +24,9 @@ export async function projectPackage(
 ) {
   onlyKeys(input, publish ? ["workspaceId", "review"] : ["workspaceId"]);
   const workspaceId = nonempty(input.workspaceId, "workspaceId");
-  const owner = await registry.authorize(systemBindings.projectEditor.id);
-  if (owner.source !== "bundled") invalid("项目编辑器不可用");
-  const run = async (toolName: string, args: JsonObject = {}) =>
-    (
-      await runtime.invoke("execute", {
-        applicationId: owner.id,
-        toolName,
-        arguments: { workspaceId, ...args },
-      })
-    ).value;
-  const { buildId, sourceHash, files } = await run("app_project_package");
-  const { artifact } = await run("app_project_read_build", { mode: "saved" });
+  const provider = await projectProvider(registry, runtime, workspaceId);
+  const { buildId, sourceHash, files } = await provider.package();
+  const { artifact } = await provider.read("saved");
   if (
     !artifact ||
     artifact.projectId !== workspaceId ||

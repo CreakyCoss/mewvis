@@ -8,7 +8,7 @@ import { defaultAppearance } from "design-system/lib/appearance";
 import { resolvePreview } from "../main/appearance.ts";
 import { branches, colors, corners, foundations, icons, lengths, pages, shadows, typography } from "../main/catalog.ts";
 
-test("the lab is a registered, enabled, fullscreen sandbox with no permissions or host tools", async () => {
+test("the lab is a registered, enabled, fullscreen sandbox with read-only appearance access and no host tools", async () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const registry = JSON.parse(await readFile(new URL("../../../registry.json", import.meta.url), "utf8"));
   assert.equal(registry.plugins.filter((name) => name === "design-system-lab").length, 1);
@@ -17,7 +17,7 @@ test("the lab is a registered, enabled, fullscreen sandbox with no permissions o
   const config = manifest[PRODUCT_KEYS.pluginManifest];
   assert.equal(config.displayName, "设计系统");
   assert.equal(config.defaultEnabled, true);
-  assert.deepEqual(config.permissions, []);
+  assert.deepEqual(config.permissions, ["appearance.read"]);
   assert.equal(config.ui.kind, "sandbox");
   assert.equal(config.ui.layout, "fullscreen");
   assert.equal(config.ui.immersive, true);
@@ -126,7 +126,8 @@ test("the bundled host provides exact editable inputs for both modes, including 
   const host = {
     theme: "dark",
     themeTokens: { "--primary": "#afafaf", "--ring": "#afafaf" },
-    appearance: { applied, systemMode: "light" },
+    applied,
+    systemMode: "light",
   };
   const preview = resolvePreview(host, null);
   assert.deepEqual(preview.settings, applied);
@@ -137,5 +138,5 @@ test("the bundled host provides exact editable inputs for both modes, including 
   assert.equal(preview.light.tokens["--ring"], undefined);
   const trial = resolvePreview(host, defaultAppearance);
   assert.equal(trial.dark.tokens["--primary"], "#a8a4ff");
-  assert.deepEqual(host.appearance.applied, applied);
+  assert.deepEqual(host.applied, applied);
 });

@@ -10,7 +10,7 @@
     "check": "pnpm prepare:runtime && mewvis-plugin check && pnpm check:cat-packing && pnpm check:gravity-playground",
     "check:cat-packing": "tsc -p mini-apps/cat-packing/source/tsconfig.json",
     "check:gravity-playground": "tsc -p mini-apps/gravity-playground/source/tsconfig.json",
-    "build": "pnpm prepare:runtime && mewvis-plugin build",
+    "build": "node ../../scripts/build.mjs --single",
     "test": "pnpm --filter @mewvis/plugin-runtime build && pnpm build && node --test test/*.test.mjs"
   },
   "dependencies": {

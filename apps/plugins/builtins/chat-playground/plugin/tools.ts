@@ -4,6 +4,7 @@ import { defineTool } from "@mewvis/plugin-sdk";
 import type { TextInspection } from "../main/contracts";
 
 const inspectText = defineTool({
+  scope: "global",
   risk: "low",
   name: "chat_playground_inspect_text",
   description: "在宿主 Node 环境分析文本，返回字符数、UTF-8 字节数和 SHA-256。",
@@ -43,6 +44,7 @@ const inspectText = defineTool({
 });
 
 const echo = defineTool({
+  scope: "global",
   risk: "low",
   name: "chat_playground_echo",
   description: "回显一段测试文本及其字符数，用于检查应用工具调用。无文件、网络或模型调用。",

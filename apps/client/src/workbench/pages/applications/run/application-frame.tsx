@@ -18,7 +18,7 @@ import {
 } from "@/api/applications";
 import { Alert, AlertDescription, AlertTitle } from "design-system/components/ui/alert";
 import { useWorkspaceHeader, useWorkspaceViewport } from "@/workbench/shell/layout/workspace";
-import { isBundledDesignLab, readApplicationTheme, sandboxDocument } from "./sandbox-document";
+import { canReadAppearance, readApplicationTheme, sandboxDocument } from "./sandbox-document";
 import { createFileRequestQueue } from "./file-request-queue";
 import { useAppearanceStore } from "@/workbench/appearance/store";
 export { sandboxDocument } from "./sandbox-document";
@@ -65,7 +65,7 @@ export const ApplicationFrame = ({
   const [isFrameReady, setIsFrameReady] = useState(false);
   const embeddedViews = application.permissions.includes("embedded-views");
   const filePreviewsEnabled = application.permissions.includes("workspace-files");
-  const shareAppearance = isBundledDesignLab(application);
+  const shareAppearance = canReadAppearance(application);
   const source = useMemo(
     () =>
       uiDocument

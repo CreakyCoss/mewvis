@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { getApplicationHost } from "@mewvis/plugin-sdk/browser";
-import { productId } from "@mewvis/product-config";
+import { appearance as hostAppearance, getApplicationHost } from "@mewvis/plugin-sdk/browser";
 import { AppearanceScope } from "design-system/components/appearance-scope";
 import { normalizeAppearance, sameAppearance, type AppearanceSettings } from "design-system/lib/appearance";
 import { useNotebookPreview } from "design-system/preview";
@@ -20,26 +19,9 @@ import { PageTitle } from "./Showcase";
 import { Patterns } from "./patterns/Patterns";
 import "./styles.css";
 
-const readHost = () => getApplicationHost().getHost();
-
-function useHostTheme() {
-  const [host, setHost] = useState(readHost);
-  useEffect(() => {
-    // Development hosts can mutate the same info object in place.
-    const update = () => {
-      const info = readHost();
-      setHost(info && { ...info });
-    };
-    const events = [productId(":ready"), productId(":theme")];
-    events.forEach((event) => window.addEventListener(event, update));
-    update();
-    return () => events.forEach((event) => window.removeEventListener(event, update));
-  }, []);
-  return host;
-}
-
 export default function App() {
-  const host = useHostTheme();
+  const [host, setHost] = useState(hostAppearance.get);
+  useEffect(() => hostAppearance.subscribe(setHost), []);
   const navigation = useLabNavigation();
   const { page, main } = navigation;
   const [draft, setDraft] = useState<AppearanceSettings | null>(null);
@@ -47,13 +29,13 @@ export default function App() {
   const wide = useMedia("(min-width: 1120px)");
   const model = useNotebookPreview("library");
   useEffect(() => {
-    const saved = host?.appearance?.applied;
+    const saved = host?.applied;
     if (draft && saved && sameAppearance(draft, normalizeAppearance(saved))) setDraft(null);
   }, [draft, host]);
   const preview = useMemo(() => resolvePreview(host, draft), [host, draft]);
   const pair = useSamples(preview);
   const scheme = preview.settings.scheme;
-  const mode = scheme === "system" ? (host?.appearance?.systemMode ?? host?.theme ?? "light") : scheme;
+  const mode = scheme === "system" ? (host?.systemMode ?? host?.theme ?? "light") : scheme;
   const appearance = preview[mode];
   const editor = {
     settings: preview.settings,
@@ -127,7 +109,7 @@ export default function App() {
             pattern={navigation.pattern}
             navigation={navigation}
             settings={preview.settings}
-            systemMode={host?.appearance?.systemMode ?? host?.theme ?? "light"}
+            systemMode={host?.systemMode ?? host?.theme ?? "light"}
           />
         );
     }
@@ -138,7 +120,7 @@ export default function App() {
       <CopyFeedback appearance={appearance}>
         <div
           className="lab-root"
-          data-window-controls={host?.viewport ? "" : undefined}
+          data-window-controls={getApplicationHost().getHost()?.viewport ? "" : undefined}
           data-mixed-theme={host?.theme && host.theme !== mode ? "" : undefined}
         >
           <AppearanceScope appearance={appearance} className="lab-rail">
@@ -146,7 +128,7 @@ export default function App() {
             <PreviewTools
               {...editor}
               pair={pair}
-              hasSystemMode={Boolean(host?.appearance)}
+              hasSystemMode={Boolean(host?.systemMode)}
               wide={wide}
               editing={editing}
               setEditing={setEditing}

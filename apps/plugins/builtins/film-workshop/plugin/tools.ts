@@ -3,6 +3,7 @@ import { deliveryReport, validateProject } from "../main/model";
 
 export default [
   defineTool({
+    scope: "global",
     name: "film_check_delivery",
     description:
       "检查影视项目的当前分集制作计划，核验数据与素材引用，列出缺少的剧本、分镜、提示词及台词角色。不会生成媒体或修改项目。",

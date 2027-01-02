@@ -1,4 +1,4 @@
-import { APP_DISPLAY_NAME, PRODUCT_KEYS } from "@mewvis/product-config";
+import { APP_DISPLAY_NAME, PRODUCT_KEYS, productId } from "@mewvis/product-config";
 export { createApplicationServiceClient } from "./services.js";
 /** Browser entry: the authenticated sandbox supplies the actual transport. */
 export function getApplicationHost() {
@@ -9,6 +9,36 @@ export function getApplicationHost() {
     );
   return host;
 }
+
+function readAppearance() {
+  const host = getApplicationHost().getHost();
+  if (!host) return null;
+  const { theme, themeTokens, appearance } = host;
+  return {
+    theme,
+    themeTokens,
+    ...(appearance && {
+      applied: appearance.applied,
+      systemMode: appearance.systemMode,
+    }),
+  };
+}
+
+export const appearance = Object.freeze({
+  get: readAppearance,
+  subscribe(listener) {
+    const update = () => {
+      const snapshot = readAppearance();
+      if (snapshot) listener(snapshot);
+    };
+    const events = [productId(":ready"), productId(":theme")];
+    update();
+    for (const event of events) window.addEventListener(event, update);
+    return () => {
+      for (const event of events) window.removeEventListener(event, update);
+    };
+  },
+});
 
 export async function writeClipboardText(text) {
   if (typeof text !== "string") throw new Error("复制内容必须是文本");

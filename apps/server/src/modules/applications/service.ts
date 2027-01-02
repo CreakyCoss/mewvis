@@ -16,7 +16,6 @@ import { projectPackage } from "./publish-project.js";
 import { activateProject } from "./project-runtime.js";
 import { ApplicationData } from "./data.js";
 import { PluginRuntime } from "../plugins/runtime.js";
-import { systemProvider } from "../plugins/system.js";
 import { ChatReferences } from "../plugin-services/chat-references.js";
 import { DeclaredServices } from "../plugin-services/declared-services.js";
 import { PluginServices } from "../plugin-services/service.js";
@@ -25,7 +24,6 @@ import { ApplicationMedia } from "../media/service.js";
 
 import {
   invalid,
-  object,
   nonempty,
   ServiceError,
   type JsonObject,
@@ -107,21 +105,9 @@ export class Applications {
       this.declaredServices,
       this.packages.serial,
     );
-    supervisor.setApplicationToolHandler(async (call, workspacePath) => {
-      const plugin = await this.packages.authorize(call.applicationId, "chat");
-      if (
-        plugin.source === "bundled" &&
-        systemProvider(plugin.id)?.workspaceRequired(
-          nonempty(call.toolName, "toolName"),
-        )
-      )
-        await this.data.requireWorkspace(
-          plugin.id,
-          object(call.arguments).workspaceId,
-          workspacePath,
-        );
-      return this.host.invoke("execute", call);
-    });
+    supervisor.setApplicationToolHandler((call, workspacePath) =>
+      this.host.executeAgentTool(call, workspacePath),
+    );
   }
   async close() {
     this.chatReferences.close();

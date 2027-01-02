@@ -63,6 +63,40 @@ test("a saved project publishes reviewed native services and references, keeps d
     folder: { kind: "empty", path: dir },
   });
   const workspaceId = project.id;
+  const applicationId = "@mewvis/application-projects";
+  const session = await services.applications.session(applicationId, dir);
+  assert.ok(
+    session.resources.items[0].tools.every((tool) => !("scope" in tool)),
+  );
+  const execute = (toolName, args, workspacePath = dir) =>
+    server.supervisor.executeApplicationTool(
+      {
+        taskId: "project-tools",
+        workspacePath,
+        applicationId,
+        command: { params: { resources: { applications: session.resources } } },
+      },
+      // The caller cannot turn a workspace tool into a global one.
+      {
+        taskId: "project-tools",
+        applicationId,
+        toolName,
+        arguments: args,
+        scope: "global",
+      },
+    );
+  const reference = await execute("app_project_reference", {
+    topic: "sdk",
+    query: "",
+  });
+  assert.ok(reference.value.modules.length);
+  const current = await execute("app_project_read_project", { workspaceId });
+  assert.equal(current.value.project.id, workspaceId);
+  await assert.rejects(
+    execute("app_project_read_project", { workspaceId }, root),
+    /当前应用会话/,
+  );
+  await assert.rejects(execute("app_project_read_project", {}), /当前应用会话/);
   const write = async (path, content) => {
     ({ project } = await run("write_file", {
       workspaceId,
@@ -107,6 +141,31 @@ test("a saved project publishes reviewed native services and references, keeps d
       ");",
   );
   await save();
+  const { artifact } = await run("read_build", { workspaceId, mode: "saved" });
+  const activate = (approval) =>
+    invoke("activate_application_project", {
+      workspaceId,
+      mode: "saved",
+      buildId: artifact.id,
+      sourceHash: artifact.sourceHash,
+      approval,
+    });
+  const { approval } = await activate();
+  assert.ok(approval);
+  const { application } = await activate(approval);
+  const runtime = () =>
+    invoke("get_application_runtime", { applicationId: application.id });
+  assert.equal((await runtime()).source, "instance");
+  await invoke("configure_plugin", { id: applicationId, enabled: false });
+  await assert.rejects(runtime(), { code: "NOT_FOUND" });
+  await assert.rejects(activate(), { code: "PERMISSION_DENIED" });
+  await assert.rejects(
+    execute("app_project_reference", { topic: "sdk", query: "" }),
+    { code: "PERMISSION_DENIED" },
+  );
+  await invoke("configure_plugin", { id: applicationId, enabled: true });
+  await assert.rejects(runtime(), { code: "NOT_FOUND" });
+  assert.equal((await activate()).application.id, application.id);
   const list = async () =>
     (await commands.invoke("list_plugin_references", {})).filter(
       (item) => item.label === "笔记",

@@ -23,6 +23,7 @@ const PERMISSIONS = new Set([
   "process",
   "chat",
   "chat-knowledge",
+  "appearance.read",
   "embedded-views",
 ]);
 
@@ -92,6 +93,7 @@ export function validateConfig(config) {
     "tools",
     "skills",
     "services",
+    "projectBuilds",
     "references",
     "requires",
     "optional",
@@ -129,6 +131,19 @@ export function validateConfig(config) {
   }
   if (config.entry && (config.tools || config.skills))
     throw new Error("entry 和 tools/skills 只能选择一种注册方式");
+  if (config.projectBuilds !== undefined) {
+    const tools = config.projectBuilds;
+    if (
+      !config.entry ||
+      !tools ||
+      Object.keys(tools).length !== 2 ||
+      [tools.read, tools.package].some(
+        (tool) => typeof tool !== "string" || !/^[a-z][a-z0-9_]*$/.test(tool),
+      ) ||
+      tools.read === tools.package
+    )
+      throw new Error("projectBuilds 需要 entry 和独立的 read、package 工具");
+  }
   if (config.references && !config.services)
     throw new Error("references 需要声明 services");
   if (config.services && !config.entry)
@@ -234,6 +249,7 @@ export function packageManifest(config, uiEntry) {
       ...Object.keys(config.contributes?.modules ?? {}),
     ],
     ...(config.requires && { requires: config.requires }),
+    ...(config.projectBuilds && { projectBuilds: config.projectBuilds }),
     ...(config.optional && { optional: config.optional }),
     ...(config.app?.icon === undefined ? {} : { icon: config.app?.icon }),
     ...(config.app?.cover === undefined ? {} : { cover: config.app?.cover }),

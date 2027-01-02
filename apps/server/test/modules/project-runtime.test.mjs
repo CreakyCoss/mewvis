@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { systemBindings } from "../../dist/modules/plugins/system.js";
-const projectServiceId = systemBindings.projectEditor.id;
+import { projectProviderId } from "../../dist/modules/plugins/system.js";
+const projectServiceId = projectProviderId();
 import { randomUUID } from "node:crypto";
 import { PluginRegistry } from "../../dist/modules/plugins/registry.js";
 import { activateProject } from "../../dist/modules/applications/project-runtime.js";
@@ -17,6 +17,10 @@ async function setup(t) {
     source: "bundled",
     enabled: true,
     permissions: [],
+    projectBuilds: {
+      read: "read_custom_snapshot",
+      package: "pack_custom_snapshot",
+    },
   };
   const packages = new PluginRegistry(join(root, "apps"));
   const lookup = packages.get.bind(packages);
@@ -47,7 +51,7 @@ async function setup(t) {
       }
       assert.equal(command, "execute");
       assert.equal(request.applicationId, projectServiceId);
-      assert.equal(request.toolName, "app_project_read_build");
+      assert.equal(request.toolName, "read_custom_snapshot");
       assert.equal(request.arguments.workspaceId, workspaceId);
       assert.equal(request.arguments.metadataOnly, true);
       return {
@@ -122,6 +126,7 @@ test("权限与 Agent 访问范围变更分别复核，撤销旧会话，不信�
   await packages.authorize(application.id, "chat");
   manifest.permissions.reverse();
   assert.ok((await activate()).application);
+  assert.deepEqual(revoked, [application.id]);
   manifest.agentAccess = { filesystem: { read: [{ base: "workspace" }] } };
   const access = await activate(changed);
   assert.ok(access.approval && access.approval !== changed.approval);
@@ -139,4 +144,42 @@ test("权限与 Agent 访问范围变更分别复核，撤销旧会话，不信�
   };
   await assert.rejects(activate({ mode: "saved" }), /沙箱未就绪/);
   assert.equal(packages.instances.size, 1);
+});
+
+test("沙箱只采纳页面字段，拒绝伪造提供者、路径和无效权限", async (t) => {
+  const { activate, manifest, provider, packages, snapshots } = await setup(t);
+  Object.assign(manifest, {
+    id: provider.id,
+    entry: "fake.js",
+    tools: ["fake"],
+    source: "bundled",
+  });
+  const { application } = await activate(await activate());
+  assert.equal(application.source, "instance");
+  assert.equal(application.entry, undefined);
+  assert.deepEqual(application.tools, []);
+  const publish = () => assert.fail("不允许发布无效实例");
+  for (const [owner, key] of [
+    [provider, "../untrusted"],
+    [{ ...provider, id: "@example/untrusted" }, "preview"],
+    [{ ...provider, source: "installed" }, "preview"],
+    [{ ...provider, enabled: false }, "preview"],
+  ]) {
+    await assert.rejects(
+      packages.instances.activate(owner, key, manifest, publish, publish),
+      /无效的插件实例/,
+    );
+  }
+  for (const change of [
+    { permissions: ["unknown"] },
+    { permissions: ["chat", "chat"] },
+    { permissions: [], agentAccess: { invalid: true } },
+    { permissions: [], agentAccess: null, headless: true },
+  ]) {
+    Object.assign(manifest, change);
+    await assert.rejects(activate(), /沙箱实例声明无效/);
+  }
+  assert.equal(snapshots.length, 1);
+  delete provider.projectBuilds;
+  await assert.rejects(activate(), /项目服务不可用/);
 });

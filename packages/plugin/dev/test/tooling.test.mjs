@@ -58,6 +58,18 @@ after(async () => {
   if (temporary) await rm(temporary, { recursive: true, force: true });
 });
 
+test("ordinary validation and packaging never import distribution build hooks", async () => {
+  const file = join(source, "plugin", "build.mjs");
+  await writeFile(file, 'throw new Error("untrusted build script ran");', { flag: "wx" });
+  try {
+    await validateApplication(source);
+    const { outputRoot } = await packApplication({ source, quiet: true });
+    await assert.rejects(readFile(join(outputRoot, "plugin/build.mjs")), { code: "ENOENT" });
+  } finally {
+    await rm(file);
+  }
+});
+
 for (const [template, permissions] of [
   ["data", ["application-data"]],
   ["chat", ["chat", "application-workspaces"]],
@@ -165,6 +177,7 @@ test("React scaffold checks and builds outside the Mewvis repository", async () 
   assert.doesNotMatch(ui, /不要自行编造字符数/);
   const result = await registered[0].execute({ text: "Mewvis 👋" });
   assert.equal(registered[0].risk, "low");
+  assert.equal(registered[0].scope, "global");
   assert.equal(
     result.sha256,
     createHash("sha256").update("Mewvis 👋").digest("hex"),

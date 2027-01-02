@@ -11,6 +11,7 @@ export type ApplicationPermission =
   | "process"
   | "chat"
   | "chat-knowledge"
+  | "appearance.read"
   | "embedded-views";
 
 export type ApplicationUiTool = {

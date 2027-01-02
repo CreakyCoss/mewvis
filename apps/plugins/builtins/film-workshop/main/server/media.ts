@@ -9,6 +9,7 @@ export function createMediaRequestTool(
   context: Pick<MewvisApplicationContext, "storage" | "files">,
 ) {
   return defineTool({
+    scope: "global",
     name: "film_prepare_media",
     description:
       "在生成图片、视频或配音前登记影视工坊任务，锁定项目、本集镜头和用途，返回生成指令与输出目录。按钮和普通对话都必须使用；实际生成由 generate_media 执行，应用自动回填结果。先查询当前模型支持的用途；目标或必需信息不明确时先调用 ask_user。重复登记同一轮、同一镜头与用途会返回同一个任务。",

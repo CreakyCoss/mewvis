@@ -180,6 +180,7 @@ export class ApplicationData {
     }
   }
   async requireWorkspace(owner: string, id: unknown, path: string) {
+    await this.packages.authorize(owner, "application-workspaces");
     const record = (await this.records(owner)).find(
       (r) => r.id === id && r.path === path,
     );

@@ -166,7 +166,7 @@ export class PluginRegistry {
       return instance.plugin;
     }
     if (reservedNamespace(key))
-      throw new ServiceError(404, "NOT_FOUND", "项目尚未运行");
+      throw new ServiceError(404, "NOT_FOUND", "插件实例尚未运行");
     const record = this.registrations().find((item) => item.id === key);
     if (!record) throw new ServiceError(404, "NOT_FOUND", "插件不存在");
     return this.describe(record);
@@ -191,7 +191,7 @@ export class PluginRegistry {
     patch: Parameters<typeof this.records.configure>[1],
   ) {
     const p = await this.get(id);
-    if (this.instances.get(id)) invalid("项目运行状态由应用编辑器管理");
+    if (this.instances.get(id)) invalid("临时实例的运行状态由提供者管理");
     if (patch.enabled && p.error) invalid(p.error);
     const record = await this.records.configure(id, patch);
     return this.describe(record);

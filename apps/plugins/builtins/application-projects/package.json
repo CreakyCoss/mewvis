@@ -7,7 +7,7 @@
   "scripts": {
     "prepare:runtime": "node scripts/runtime.mjs",
     "check": "pnpm prepare:runtime && mewvis-plugin check",
-    "build": "pnpm prepare:runtime && mewvis-plugin build",
+    "build": "node ../../scripts/build.mjs --single",
     "test": "pnpm build && node --test test/*.test.mjs"
   },
   "dependencies": {

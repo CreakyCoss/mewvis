@@ -38,6 +38,7 @@ const snapshot = async (path: string) => {
 };
 
 const storyTypes = defineTool({
+  scope: "global",
   risk: "low",
   name: productId("_story_types"),
   description: "列出可创建的故事项目类型。",

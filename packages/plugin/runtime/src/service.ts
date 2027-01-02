@@ -120,15 +120,20 @@ const disposeHost = async () => {
 // These sandbox-only registrations do not provide executable host modules.
 const instanceCatalog = (input: Record<string, unknown>) => {
   const instances = input.instances ?? [];
-  if (
-    !Array.isArray(instances) ||
-    instances.some((p) => p.source !== "instance" || p.tools.length)
-  )
-    throw new Error("沙箱实例声明无效。");
-  applications = Object.freeze([
-    ...applications.filter((app) => app.source !== "instance"),
-    ...instances,
-  ]);
+  if (!Array.isArray(instances)) throw new Error("沙箱实例列表无效。");
+  const installed = applications.filter((app) => app.source !== "instance");
+  const ids = new Set(installed.map((app) => app.id));
+  for (const instance of instances) {
+    if (
+      instance?.source !== "instance" ||
+      typeof instance.id !== "string" || !instance.id || ids.has(instance.id) ||
+      instance.entry !== undefined ||
+      instance.ui?.kind !== "sandbox" ||
+      !Array.isArray(instance.tools) || instance.tools.length
+    ) throw new Error("沙箱实例声明无效。");
+    ids.add(instance.id);
+  }
+  applications = Object.freeze([...installed, ...instances]);
   return { ok: true };
 };
 

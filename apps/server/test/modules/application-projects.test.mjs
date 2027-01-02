@@ -17,7 +17,7 @@ test("local application projects can only use the host's bundled service", async
   const bundled = join(root, "builtins");
   const installed = join(root, "data");
   const packages = new PluginRegistry(installed, bundled);
-  const fixture = async (path, name) => {
+  const fixture = async (path, name, extra = {}) => {
     await mkdir(path, { recursive: true });
     await writeFile(
       join(path, "package.json"),
@@ -29,6 +29,7 @@ test("local application projects can only use the host's bundled service", async
           app: { version: 1, entry: "./index.js" },
           permissions: [],
           defaultEnabled: true,
+          ...extra,
         },
       }),
     );
@@ -37,11 +38,24 @@ test("local application projects can only use the host's bundled service", async
   };
   const source = await fixture(join(root, "source"), id);
   await assert.rejects(packages.install(source, true), /宿主保留/);
+  const alias = await fixture(join(root, "alias"), "@mewvis-project/live-test");
+  await assert.rejects(packages.inspect(alias), /宿主保留/);
+  const projectBuilds = { read: "read_snapshot", package: "pack_snapshot" };
+  const fake = await fixture(join(root, "forged"), "@example/forged", {
+    projectBuilds,
+  });
+  await assert.rejects(packages.inspect(fake), /系统授权/);
+  await fixture(join(bundled, "untrusted"), "@example/untrusted", {
+    projectBuilds,
+  });
+  assert.match((await packages.get("@example/untrusted")).error, /系统授权/);
+  await rm(join(bundled, "untrusted"), { recursive: true });
 
   // An already installed package cannot shadow the project service after an upgrade.
   await fixture(join(applicationDirectory(installed, id), "package"), id);
   assert.equal((await packages.list()).length, 0);
-  await fixture(join(bundled, "application-projects"), id);
+  await fixture(join(bundled, "application-projects"), id, { projectBuilds });
+  assert.deepEqual((await packages.get(id)).projectBuilds, projectBuilds);
   assert.equal((await packages.get(id)).source, "bundled");
   assert.equal((await packages.get(id)).enabled, true);
   const regular = "@example/ordinary";

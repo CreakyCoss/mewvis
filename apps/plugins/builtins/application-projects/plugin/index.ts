@@ -2,6 +2,7 @@ import {
   defineApplication,
   defineTool,
   type MewvisToolRisk,
+  type MewvisToolScope,
 } from "@mewvis/plugin-sdk";
 import { createProjectService } from "../main/server/projects.js";
 import { authoringSkill, lookupReference } from "../main/server/authoring.js";
@@ -35,12 +36,14 @@ export default defineApplication({
       properties: Record<string, unknown>,
       required: string[],
       execute: (args: Record<string, any>) => Promise<unknown>,
+      scope: MewvisToolScope = "workspace",
     ) {
       ctx.tools.register(
         defineTool({
           name,
           description,
           risk,
+          scope,
           parameters: {
             type: "object",
             properties,
@@ -193,6 +196,7 @@ export default defineApplication({
       },
       ["topic", "query"],
       async ({ topic, query }) => lookupReference(topic, query),
+      "global",
     );
     register(
       "app_project_search",

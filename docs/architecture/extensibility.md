@@ -22,7 +22,9 @@ Mewvis 只有一种插件工程。插件通过 `plugin.config.ts` 声明自己�
 
 工作台点击「更新预览」和开发助手请求编译，都会调用 `app_project_build`。前者经过[项目 API](../../apps/client/src/api/applications/projects.ts)，后者受[开发工具名单](../../apps/plugins/builtins/application-projects/main/contracts.ts)和当前会话工作区约束。保存正式版本只在工作台提供。已保存项目的激活仍需[项目服务校验构建](../../apps/server/src/modules/applications/project-runtime.ts)。
 
-[系统绑定](../../apps/server/src/modules/plugins/system.ts)指定受信任的项目编辑器和实例命名空间。[实例表](../../apps/server/src/modules/plugins/instances.ts)记录每个沙箱的所有者，停用提供者会撤销它的实例。草稿和普通页面只运行浏览器代码。带有后台入口或跨插件依赖的项目先保存版本，再由用户确认发布。宿主从已保存快照生成本地安装包，核对内容摘要，按包名注册，更新时保留原数据目录。`workspaceId` 仅用于关联来源，不能从清单自行指定。
+[服务端发行配置](../../apps/server/src/config/plugin-grants.ts)为受信任的内置提供者保留实例命名空间，并指定唯一的项目构建提供者。[插件配置](../../apps/plugins/builtins/application-projects/plugin.config.ts)用 `projectBuilds.read` 和 `projectBuilds.package` 指定读取构建和打包的工具。宿主校验来源、启用状态和发行授权。普通安装包无法自行获得这些能力，也不能占用保留的实例身份。
+
+[实例表](../../apps/server/src/modules/plugins/instances.ts)记录每个沙箱的所有者，停用提供者会撤销它的实例。草稿和普通页面只运行浏览器代码。带有后台入口或跨插件依赖的项目先保存版本，再由用户确认发布。宿主从已保存快照生成本地安装包，核对内容摘要，按包名注册，更新时保留原数据目录。`workspaceId` 仅用于关联来源，不能从清单自行指定。
 
 **当前限制**　开发工具和已保存项目的构建读取仍由同一个包提供。停用项目服务会影响依赖它的已有项目。若要独立关闭编辑功能，需先分开构建读取和源码编辑，并验证草稿损坏或编辑工具关闭时仍能启动已保存版本。预览和正式运行继续使用各自的存储与会话。
 
@@ -47,6 +49,8 @@ Mewvis 只有一种插件工程。插件通过 `plugin.config.ts` 声明自己�
 `packages/plugin/` 下的 `sdk` 和 `dev` 提供开发接口和工具链。`contracts` 定义协议，`host` 管理注册和能力调用，`runtime` 运行插件自带的 Node 入口，`adapters` 连接宿主已有的执行环境。
 
 内置插件统一放在 `apps/plugins/builtins/`，按目录名登记到 [registry.json](../../apps/plugins/registry.json)。项目的 `main/` 保留业务实现，`plugin/` 负责入口、工具与服务注册。独立页面和宿主 UI 扩展可以共存。详见[工程规范](../apps/development.md)。
+
+[内置构建器](../../apps/plugins/scripts/build.mjs)对单个插件和整包构建使用相同的流程。只有源码登记表中的目录可提供 `plugin/build.mjs`。可选的 `prepare()` 在校验和编译前准备资源。应用工坊和应用项目生成运行环境，文档中心生成离线文档，故事工坊生成技能并检查注册，调试台生成子视图。可选的 `buildNative(modulesRoot)` 在打包贡献模块时写入原生资源。普通工程的 CLI 打包、应用内预览、安装、检查和运行均不会自动加载该脚本。
 
 ## 插件目录与数据归属
 
@@ -82,7 +86,7 @@ Mewvis 只有一种插件工程。插件通过 `plugin.config.ts` 声明自己�
 
 #### 内置插件的原生程序
 
-[内置构建脚本](../../apps/plugins/scripts/build.mjs)只为源码登记表中的原生工作区插件加载可选的 `plugin/build.mjs`，在打包暂存目录中执行 `buildNative(modulesRoot)`。用户项目、安装、检查与运行时清单都不能触发该构建步骤。程序随 `modules/workspace.mjs` 一起分发，运行时通过 `process` 权限和宿主的工作区进程接口执行，沿用超时、输出限制和停用取消机制。
+[Git 构建脚本](../../apps/plugins/builtins/git/plugin/build.mjs)通过 `buildNative(modulesRoot)` 编译当前目标平台的引擎并附带依赖许可。程序随 `modules/workspace.mjs` 一起分发，运行时通过 `process` 权限和宿主的工作区进程接口执行，沿用超时、输出限制和停用取消机制。
 
 [Git 构建脚本](../../apps/plugins/builtins/git/plugin/build.mjs)按 `NODE_RUNTIME_TARGET` 选择平台，用 Cargo 和锁定依赖编译 `mewvis-git`，Windows 使用 `mewvis-git.exe`。程序内嵌 libgit2。已安装的桌面与 Web 宿主均无需系统 Git、Rust 或 Cargo。缺少程序时直接报告包不完整。`pnpm --filter @mewvis/git build` 可以单独构建完整内置包，`pnpm --filter @mewvis/git test` 在无系统 Git 的环境中验证引擎。
 

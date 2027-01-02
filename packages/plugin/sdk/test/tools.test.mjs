@@ -20,6 +20,13 @@ test("tool definitions require an explicit valid risk declaration", () => {
     assert.equal(defineTool({ name: "fixture", risk }).risk, risk);
 });
 
+test("agent tool scope must be explicitly global or workspace when specified", () => {
+  for (const scope of ["workspace", "global"])
+    assert.equal(defineTool({ risk: "low", scope }).scope, scope);
+  for (const scope of [null, false, "all", "Global", {}])
+    assert.throws(() => defineTool({ risk: "low", scope }), /scope/);
+});
+
 test("tool catalog uses the authenticated chat transport with no workspace or writable grants", async () => {
   const calls = [];
   let enabled = true;

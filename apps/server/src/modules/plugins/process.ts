@@ -23,13 +23,15 @@ import {
 } from "../../shared/validation.js";
 import { PluginRegistry } from "./registry.js";
 import { ApplicationData } from "../applications/data.js";
+import type { MewvisToolScope } from "@mewvis/plugin-sdk";
 export class PluginProcess {
   private child?: ChildProcessWithoutNullStreams;
   private lifecycle?: ProcessLifecycle;
   private generation = 0;
   private quarantined = false;
   private connection = "";
-  private readLifetime?: AbortController;
+  private workerLifetime?: AbortController;
+  private readonly toolScopes = new Map<string, Map<string, MewvisToolScope>>();
   private starting?: Promise<void>;
   private pending = new Map<
     string,
@@ -199,8 +201,9 @@ export class PluginProcess {
     }
   }
   private fail(error: Error) {
-    this.readLifetime?.abort();
-    this.readLifetime = undefined;
+    this.workerLifetime?.abort();
+    this.workerLifetime = undefined;
+    this.toolScopes.clear();
     for (const p of this.pending.values()) {
       clearTimeout(p.timer);
       p.reject(error);
@@ -347,15 +350,26 @@ export class PluginProcess {
             "APPLICATION_HOST_CHANGED",
             "应用宿主配置已更改",
           );
-        await this.rpc("configure", {
+        const catalog = await this.rpc("configure", {
           settingsPath: this.packages.path,
           applications: configured,
           instances: this.packageId
             ? []
             : [...this.packages.instances.values()],
         });
-        if (this.child === child && generation === this.generation)
-          this.readLifetime = new AbortController();
+        if (this.child === child && generation === this.generation) {
+          // Bind policy to the same worker that registered and executes the tools.
+          for (const app of catalog.applications) {
+            const scopes = new Map<string, MewvisToolScope>();
+            for (const tool of app.tools)
+              scopes.set(
+                tool.name,
+                tool.scope === "global" ? "global" : "workspace",
+              );
+            this.toolScopes.set(app.id, scopes);
+          }
+          this.workerLifetime = new AbortController();
+        }
       } catch (e) {
         await this.stop();
         throw e;
@@ -365,6 +379,24 @@ export class PluginProcess {
     });
     return this.starting;
   }
+  async executeAgentTool(call: JsonObject, workspacePath: string) {
+    await this.ensure();
+    const lifetime = this.workerLifetime;
+    const id = nonempty(call.applicationId, "applicationId");
+    const scope = this.toolScopes
+      .get(id)
+      ?.get(nonempty(call.toolName, "toolName"));
+    if (!lifetime || !scope)
+      throw new ServiceError(403, "PERMISSION_DENIED", "应用工具未注册");
+    if (scope === "workspace")
+      await this.data.requireWorkspace(
+        id,
+        object(call.arguments).workspaceId,
+        workspacePath,
+      );
+    lifetime.signal.throwIfAborted();
+    return this.rpc("execute", call);
+  }
   async invoke(method: string, params?: unknown) {
     if (method.startsWith("plugin."))
       throw new ServiceError(403, "PERMISSION_DENIED", "服务需要单独绑定");
@@ -373,7 +405,7 @@ export class PluginProcess {
   }
   async openPluginRead(binding: ReadBinding, timeoutMs: number) {
     await this.ensure();
-    const lifetime = this.readLifetime;
+    const lifetime = this.workerLifetime;
     if (
       !lifetime ||
       lifetime.signal.aborted ||

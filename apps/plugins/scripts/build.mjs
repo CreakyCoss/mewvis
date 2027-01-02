@@ -1,13 +1,10 @@
 import { PRODUCT_KEYS } from "@mewvis/product-config";
+import { lstatSync } from "node:fs";
 import { writeFile, mkdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { existsSync } from "node:fs";
 import { packApplication } from "@mewvis/plugin-dev/tooling";
 import { loadRegistrations } from "../../scripts/registrations.mjs";
-import { buildBook } from "./docs/book.mjs";
-import { prepareRuntime as prepareProjectRuntime } from "../builtins/application-projects/scripts/runtime.mjs";
-import { prepareRuntime } from "../builtins/app-workshop/scripts/runtime.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const outputRoot = join(root, "dist");
@@ -17,20 +14,35 @@ const builtinApplications = await loadRegistrations(
   "plugins",
   applicationsRoot,
 );
-// The only sources eligible to run a native build are entries in this distribution's registry.
-const pack = (application, outDir) =>
-  packApplication({
+// Only this distribution's registered sources may supply build hooks.
+async function buildHooks(sourceRoot) {
+  const directory = join(sourceRoot, "plugin");
+  const folder = lstatSync(directory, { throwIfNoEntry: false });
+  if (!folder) return {};
+  if (!folder.isDirectory())
+    throw new Error(`插件入口必须是普通目录：${directory}`);
+  const script = join(directory, "build.mjs");
+  const file = lstatSync(script, { throwIfNoEntry: false });
+  if (!file) return {};
+  if (!file.isFile()) throw new Error(`构建入口必须是普通文件：${script}`);
+  const hooks = await import(pathToFileURL(script).href);
+  for (const name of ["prepare", "buildNative"]) {
+    if (name in hooks && typeof hooks[name] !== "function")
+      throw new Error(`${script} 的 ${name} 必须是函数`);
+  }
+  return hooks;
+}
+
+async function pack(application, outDir) {
+  const { prepare, buildNative } = await buildHooks(application.sourceRoot);
+  await prepare?.();
+  return packApplication({
     source: application.sourceRoot,
     outDir,
     quiet: Boolean(outDir),
-    bundleNative: async (modulesRoot) => {
-      const script = join(application.sourceRoot, "plugin/build.mjs");
-      if (existsSync(script)) {
-        const { buildNative } = await import(pathToFileURL(script).href);
-        await buildNative(modulesRoot);
-      }
-    },
+    bundleNative: buildNative,
   });
+}
 
 if (process.argv.includes("--single")) {
   const current = builtinApplications.find(
@@ -43,10 +55,6 @@ if (process.argv.includes("--single")) {
 }
 
 async function buildAll() {
-  await buildBook();
-  await prepareRuntime();
-  await prepareProjectRuntime();
-
   await rm(outputRoot, { recursive: true, force: true });
   await mkdir(outputRoot, { recursive: true });
 

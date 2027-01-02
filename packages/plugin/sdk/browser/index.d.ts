@@ -31,7 +31,7 @@ export interface ApplicationHostInfo {
   theme: "light" | "dark";
   /** Resolved design-system CSS tokens, also applied to the sandbox root by the host. */
   themeTokens?: Readonly<Record<string, string>>;
-  /** Only the bundled design system receives the applied settings and system mode. */
+  /** Available to trusted bundled pages with appearance.read. */
   appearance?: {
     applied: ApplicationAppearanceSettings;
     systemMode: "light" | "dark";
@@ -44,6 +44,17 @@ export interface ApplicationHostInfo {
     parameters: Record<string, unknown>;
   }[];
 }
+/** Public theme plus the applied settings when appearance.read is granted. */
+export type ApplicationAppearance = Readonly<
+  Pick<ApplicationHostInfo, "theme" | "themeTokens"> &
+    Partial<NonNullable<ApplicationHostInfo["appearance"]>>
+>;
+export declare const appearance: {
+  /** Null until the sandbox has received its host information. */
+  get(): ApplicationAppearance | null;
+  /** Sends the current snapshot when ready, then changes. Returns an unsubscribe function. */
+  subscribe(listener: (snapshot: ApplicationAppearance) => void): () => void;
+};
 export interface ApplicationToolResult<T = unknown> {
   value: T;
   content: unknown[];

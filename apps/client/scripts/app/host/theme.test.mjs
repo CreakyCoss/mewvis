@@ -24,7 +24,7 @@ const result = await build({
     },
   ],
 });
-const { isBundledDesignLab, sandboxDocument, readApplicationTheme } = await import(
+const { canReadAppearance, sandboxDocument, readApplicationTheme } = await import(
   `data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`
 );
 
@@ -172,11 +172,12 @@ test("embedded view runtime and blob frames are available only on explicit opt-i
   assert.doesNotMatch(enabled, /allow-same-origin/);
 });
 
-test("only the bundled design system gets applied preferences for both modes", () => {
-  const app = { id: "@mewvis/design-system-lab", source: "bundled" };
-  assert.ok(isBundledDesignLab(app));
-  assert.equal(isBundledDesignLab({ ...app, id: "@other/design-system-lab" }), false);
-  assert.equal(isBundledDesignLab({ ...app, source: "installed" }), false);
+test("both modes require the appearance grant and a trusted source, independent of the plugin name", () => {
+  const app = { id: "@example/palette", source: "bundled", permissions: ["appearance.read"] };
+  assert.ok(canReadAppearance(app));
+  assert.equal(canReadAppearance({ ...app, id: "@mewvis/design-system-lab", permissions: [] }), false);
+  assert.equal(canReadAppearance({ ...app, source: "installed" }), false);
+  assert.equal(canReadAppearance({ ...app, source: "instance" }), false);
 });
 
 test("applied theme updates do not expose settings navigation or drafts", () => {
@@ -189,4 +190,6 @@ test("applied theme updates do not expose settings navigation or drafts", () => 
   app.send({ type: "host:theme", theme: "dark", appearance });
   assert.equal(api.getHost().appearance, appearance);
   assert.equal("preview" in api.getHost().appearance, false);
+  app.send({ type: "host:theme", theme: "light" });
+  assert.equal(api.getHost().appearance, undefined);
 });

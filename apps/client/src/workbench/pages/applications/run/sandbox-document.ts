@@ -4,9 +4,9 @@ import themeTokensCss from "design-system/tokens.css?raw";
 import { applicationViewIdentity, createApplicationViewHost } from "@mewvis/plugin-sdk/views/runtime";
 import { createApplicationServiceClient } from "@mewvis/plugin-sdk/browser";
 
-// Only the bundled design system sees the applied settings for both modes.
-export function isBundledDesignLab(app: ApplicationUiApplication) {
-  return app.id === "@mewvis/design-system-lab" && app.source === "bundled";
+// Project previews and installed packages only receive the public theme.
+export function canReadAppearance(app: Pick<ApplicationUiApplication, "source" | "permissions">) {
+  return app.source === "bundled" && app.permissions.includes("appearance.read");
 }
 
 // Export only public design-system tokens to applications.
@@ -174,7 +174,7 @@ const BRIDGE_SOURCE = String.raw`
     }
     if (message.type === "host:theme") {
       if (host) host = Object.freeze({ ...host, theme: message.theme, themeTokens: message.themeTokens,
-        ...(message.appearance ? { appearance: message.appearance } : {}) });
+        appearance: message.appearance });
       applyTheme(message.theme, message.themeTokens);
       dispatchEvent(new CustomEvent("${PRODUCT_NAMESPACE}:theme", { detail: message.theme }));
       return;

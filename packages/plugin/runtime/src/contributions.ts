@@ -21,6 +21,8 @@ type Output = {
 const prepare = (tool: MewvisToolDefinition) => {
   if (tool.risk !== undefined && !isRiskLevel(tool.risk))
     throw new Error("工具 risk 声明无效：" + tool.name);
+  if (tool.scope !== undefined && !["workspace", "global"].includes(tool.scope))
+    throw new Error("工具 scope 声明无效：" + tool.name);
   const ajv = new Ajv({ strict: false, addUsedSchema: false });
   const input = ajv.compile(tool.parameters);
   const output = tool.output as Output | undefined;
@@ -30,6 +32,7 @@ const prepare = (tool: MewvisToolDefinition) => {
     description: tool.description,
     parameters: tool.parameters,
     ...(tool.risk && { risk: tool.risk }),
+    ...(tool.scope && { scope: tool.scope }),
   };
   return {
     schema,

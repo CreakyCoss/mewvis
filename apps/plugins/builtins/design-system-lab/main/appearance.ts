@@ -1,4 +1,4 @@
-import type { ApplicationHostInfo } from "@mewvis/plugin-sdk/browser";
+import type { ApplicationAppearance } from "@mewvis/plugin-sdk/browser";
 import {
   appearanceDensities,
   appearancePresets,
@@ -10,7 +10,7 @@ import {
   type AppearanceSettings,
 } from "design-system/lib/appearance";
 
-type Host = Pick<ApplicationHostInfo, "theme" | "themeTokens" | "appearance"> | null;
+type Host = ApplicationAppearance | null;
 export type Preset = AppearanceSettings["preset"];
 export const presets = Object.keys(appearancePresets) as Preset[];
 
@@ -19,10 +19,10 @@ function pixels(raw?: string) {
   return parseFloat(raw) * (raw.endsWith("rem") ? 16 : 1);
 }
 
-// Older hosts only send resolved tokens for the current mode. Recover the
+// Hosts without appearance.read only send tokens for the current mode. Recover the
 // editable inputs we recognize when the applied settings are unavailable.
 function editableHost(host: Host): AppearanceSettings {
-  if (host?.appearance) return normalizeAppearance(host.appearance.applied);
+  if (host?.applied) return normalizeAppearance(host.applied);
   if (!host?.themeTokens) return defaultAppearance;
   const tokens = host.themeTokens;
   const primary = tokens["--primary"]

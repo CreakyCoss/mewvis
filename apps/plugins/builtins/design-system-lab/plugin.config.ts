@@ -3,7 +3,7 @@ import { defineConfig } from "@mewvis/plugin-dev";
 export default defineConfig({
   displayName: "设计系统",
   defaultEnabled: true,
-  permissions: [],
+  permissions: ["appearance.read"],
   app: {
     icon: "./assets/icon.svg",
     cover: "./assets/cover.svg",

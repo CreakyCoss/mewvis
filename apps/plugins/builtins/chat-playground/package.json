@@ -16,7 +16,7 @@
     "test:media": "node --test test/*.test.mjs",
     "prepare:view": "node scripts/build-view.mjs",
     "dev": "pnpm prepare:view && mewvis-plugin dev",
-    "build": "pnpm prepare:view && mewvis-plugin build",
+    "build": "node ../../scripts/build.mjs --single",
     "check": "pnpm prepare:view && mewvis-plugin check"
   },
   "devDependencies": {

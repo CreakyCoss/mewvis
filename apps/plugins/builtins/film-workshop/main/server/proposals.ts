@@ -12,6 +12,7 @@ export function createProposalTool(
   context: Pick<MewvisApplicationContext, "storage" | "files">,
 ) {
   return defineTool({
+    scope: "global",
     name: "film_propose_changes",
     description:
       "向影视工坊提交剧本、角色／场景／道具和分镜的结构化建议，等待用户预览并按项采用。不会直接修改项目。使用本轮 runtimeInstruction 中的 contextId、chatId；修改已有实体时传 id，仅填写需要修改的字段；新增素材以 key 供镜头的 sceneId、characterIds、speakerId 引用，也可引用已有素材 ID。素材最多 150 项、镜头最多 200 项。不支持删除、改顺序、修改媒体或跨分集操作。",

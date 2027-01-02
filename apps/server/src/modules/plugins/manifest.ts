@@ -5,6 +5,7 @@ import {
   productId,
 } from "@mewvis/product-config";
 
+import { projectBuildTools } from "./system.js";
 import { pluginDescriptorSchema } from "@mewvis/plugin-contracts";
 import {
   validateReferences,
@@ -24,7 +25,7 @@ import {
   validateServices,
   type ApplicationService,
 } from "@mewvis/plugin-sdk/services";
-const permissions = [
+export const pluginPermissions = [
   "network",
   "application-data",
   "application-workspaces",
@@ -33,6 +34,7 @@ const permissions = [
   "process",
   "chat",
   "chat-knowledge",
+  "appearance.read",
   "embedded-views",
 ];
 export type Plugin = Record<string, any> & {
@@ -42,6 +44,7 @@ export type Plugin = Record<string, any> & {
   enabled: boolean;
   permissions: string[];
   services?: unknown;
+  projectBuilds?: { read: string; package: string };
   references?: readonly PluginReference[];
 };
 export async function readPackage(input: string) {
@@ -98,7 +101,7 @@ export async function describePackage(
   const list = mewvis.permissions;
   if (
     new Set(list).size !== list.length ||
-    list.some((p: unknown) => !permissions.includes(String(p)))
+    list.some((p: unknown) => !pluginPermissions.includes(String(p)))
   )
     invalid(productId(".permissions 无效或重复"));
   async function file(value: string) {
@@ -114,6 +117,12 @@ export async function describePackage(
   const entry = mewvis.app
     ? await file(nonempty(mewvis.app.entry, productId(".app.entry")))
     : undefined;
+  const projectBuilds = projectBuildTools(
+    id,
+    registration?.source ?? "installed",
+    mewvis.projectBuilds,
+  );
+  if (projectBuilds && !entry) invalid("项目构建服务需要运行入口");
   const extension = mewvis.contributes
     ? parseExtensionPackage(path, manifest)
     : undefined;
@@ -164,6 +173,7 @@ export async function describePackage(
     path,
     entry,
     workspaceEntry,
+    projectBuilds,
     category:
       mewvis.category ??
       (mewvis.ui ? "application" : extension ? "extension" : "service"),
@@ -198,8 +208,14 @@ export async function describePackage(
   };
 }
 export function inspection(plugin: Plugin) {
-  const { services, entry, workspaceEntry, dataDirectory, ...metadata } =
-    plugin;
+  const {
+    services,
+    entry,
+    workspaceEntry,
+    dataDirectory,
+    projectBuilds,
+    ...metadata
+  } = plugin;
   if (services && (!entry || !plugin.permissions.includes("application-data")))
     invalid("发布只读服务需要 Node 入口和 application-data 权限");
   return {
@@ -208,8 +224,14 @@ export function inspection(plugin: Plugin) {
   };
 }
 export function descriptor(application: Plugin) {
-  const { services, entry, workspaceEntry, dataDirectory, ...value } =
-    application;
+  const {
+    services,
+    entry,
+    workspaceEntry,
+    dataDirectory,
+    projectBuilds,
+    ...value
+  } = application;
   const available = declarations(application);
   return {
     ...value,

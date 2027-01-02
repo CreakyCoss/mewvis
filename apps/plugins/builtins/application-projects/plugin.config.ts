@@ -13,5 +13,9 @@ export default defineConfig({
     process: { execute: false },
   },
   entry: "./plugin/index.ts",
+  projectBuilds: {
+    read: "app_project_read_build",
+    package: "app_project_package",
+  },
   category: "service",
 });

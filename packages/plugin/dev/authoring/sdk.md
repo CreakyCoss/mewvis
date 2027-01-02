@@ -14,6 +14,11 @@
 - 应用工作区通过 `data` 的 `workspaces` 管理，需要 `application-workspaces`。对话通过 `@mewvis/plugin-sdk/chat` 接入，需要 `chat`，React 页面可组合 `chat/react`。只在明确操作后创建会话，重新打开时恢复已有会话，切换时释放旧订阅。
 - 拒绝授权、取消和调用失败都要给出可恢复的状态。保留未提交的输入，避免重复写入或无限重试。不要把密钥、令牌或完整私有数据写入页面源码、日志或错误提示。
 
+## 页面外观与内部工具
+
+- 从 `@mewvis/plugin-sdk/browser` 导入 `appearance`，通过 `get()` 读取当前模式和公开变量，通过 `subscribe(listener)` 跟随变化，卸载时取消订阅。仅声明 `appearance.read` 的内置页面可以读取两套已应用配置。普通页面直接使用主题变量即可。
+- `defineTool` 注册的内部工具默认按工作区限制 Agent 调用。参数需携带当前应用的 `workspaceId`。无需工作区的工具显式声明 `scope: "global"`。作用域不增加工具权限或对外可见性。
+
 ## 工作区引用
 
 在 `plugin.config.ts` 设置 `references: "./plugin/references.ts"`，通过 `@mewvis/plugin-sdk/references` 的 `defineReferences` 导出数组。每个入口用稳定的 `id`，用 `label` 定义斜杠后的名称，用 `services` 指定本插件面向 `host-chat` 的方法名。只提供跨应用服务时可以省略 `references`。
