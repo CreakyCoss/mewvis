@@ -21,25 +21,30 @@ export function adaptMewvisPackage(packageJson) {
     };
   if (source.modules.ui)
     modules.ui = {
+      ...(source.modules.ui.workspace && {
+        workspace: structuredClone(source.modules.ui.workspace),
+      }),
+      ...(source.modules.ui.native && { native: true }),
       ...(source.modules.ui.entry && { entry: source.modules.ui.entry }),
       // Current SDK and host UI payloads share a serializable shape. The host
       // validates its own schema after translation, so new slot types need no switch here.
       contributions: structuredClone(source.modules.ui.contributions),
     };
-  const { contributes: _external, ...metadata } =
-    packageJson;
+  const { contributes: _external, ...metadata } = packageJson;
   return {
     ...metadata,
-    [PRODUCT_KEYS.pluginManifest]: { contributes: {
-      id: source.id,
-      ...(source.displayName && { displayName: source.displayName }),
-      schemaVersion: 1,
-      protocolVersion: 1,
-      modules,
-      ...(source.host && { host: structuredClone(source.host) }),
-      ...(source.configuration && {
-        configuration: structuredClone(source.configuration),
-      }),
-    } },
+    [PRODUCT_KEYS.pluginManifest]: {
+      contributes: {
+        id: source.id,
+        ...(source.displayName && { displayName: source.displayName }),
+        schemaVersion: 1,
+        protocolVersion: 1,
+        modules,
+        ...(source.host && { host: structuredClone(source.host) }),
+        ...(source.configuration && {
+          configuration: structuredClone(source.configuration),
+        }),
+      },
+    },
   };
 }

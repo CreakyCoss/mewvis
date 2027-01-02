@@ -142,6 +142,8 @@ export default defineUIExtension({
 | `plugin.dialog` / `session.dialog` | `dialog` | 标题、尺寸和视图引用 | 应用根部按需打开 |
 | `session.status` | `text` | 文本、可选 tone | 已适配，页面尚未挂载 |
 
+可安装插件的视图使用 `ui.entry` 和隔离的 iframe。`ui.native` 仅供随宿主编译的[内置侧栏](../architecture/extensibility.md#会话原生侧栏)使用，外部包声明该字段会被拒绝。内置侧栏可通过 `ui.workspace.actions` 配合 `plugin/workspace.ts` 提供私有操作，通过 `ui.workspace.fileDecorations` 配合 `plugin/ui.tsx` 返回文件标记。操作和标记均随插件停用。
+
 作者代码可通过共享定义创建贡献，避免重复输入插槽 key/type：
 
 ```ts
@@ -173,7 +175,7 @@ const contribution = defineUIContribution(uiSlotDefinitions.sessionSidebar, {
 
 安装并不保证展示：页面决定是否挂载 `SidebarSlot`、`TextSlot` 或通用 `ExtensionSlot`，以及 render 是否返回内容。Slot 按类型提供可靠参数，页面控制布局；同一贡献可以在多处以不同样式显示。宿主通过 `useExtensionSlotStatus` 查看挂载数量，插件 iframe 当前没有这个诊断接口。侧栏贡献需要 UI `entry`，其作者接口仍使用 `defineUIExtension`。页面渲染示例见[SDK 页面挂载](sdk.md#定义与页面挂载)。
 
-每个声明面板在打开时创建独立 UI 实例，`ctx.contributionId` 标识贡献，`ctx.viewId` 标识清单引用的具体视图，`ctx.config` 是只读配置快照。宿主提供样式变量，插件负责面板内容；切换或关闭面板会销毁 iframe 与数据租约。进程或页面直接销毁时不保证清理回调完成，不要依赖它持久化数据。
+每个沙箱面板在打开时创建独立 UI 实例，`ctx.contributionId` 标识贡献，`ctx.viewId` 标识清单引用的具体视图，`ctx.config` 是只读配置快照。宿主提供样式变量，插件负责面板内容；切换或关闭面板会销毁 iframe 与数据租约。进程或页面直接销毁时不保证清理回调完成，不要依赖它持久化数据。
 
 UI 在 `sandbox="allow-scripts"` 的独立源 iframe 中执行，通过 MessageChannel 请求服务，不能直接访问宿主 DOM、认证信息或通用命令接口。当前仅支持不超过 1 MiB 的自包含浏览器 ESM，没有静态资源目录或任意网络请求接口；Node 内置依赖会在构建时被拒绝。这是 UI 隔离，不是 Agent Worker 的 OS 进程沙箱；只安装信任的可执行插件。
 
@@ -190,7 +192,7 @@ UI 在 `sandbox="allow-scripts"` 的独立源 iframe 中执行，通过 MessageC
 ## 桌面使用
 
 1. 正常启动桌面开发项目或构建桌面包；构建链会同时构建内置插件。
-2. 打开左侧导航「应用」下方的「插件」，可以直接看到「角色协作」、「智能判断」和「会话链路」，无需手动添加。内置插件支持启停和 schema 配置，不支持移除；其他插件通过「添加插件」选择已构建的包目录登记。
+2. 打开左侧导航「应用」下方的「插件」，可以直接看到「角色协作」「智能判断」「会话链路」和「Git 版本管理」。内置插件可以启停，提供配置声明的插件可以调整设置。内置插件不能移除。其他插件通过「添加插件」选择已构建的包目录登记。
 3. 插件的启停和配置统一在插件管理页完成。提供 UI 贡献的插件会在已挂载的插槽中展示，例如会话顶部的「运行链路」。
 
 插件页和应用页共用 `list_plugins` 和同一个目录状态。`package.json` 的 `name` 是管理操作的唯一标识。`contributes.id` 只标识命令和视图所属模块。插件的分类用于展示和筛选，已启用且提供独立页面的插件会出现在应用库中。一个包可同时提供页面、命令和界面插槽，所有模块随包一起启停。

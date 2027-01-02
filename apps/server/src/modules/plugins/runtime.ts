@@ -1,3 +1,4 @@
+import { PRODUCT_KEYS } from "@mewvis/product-config";
 import type { ReadBinding } from "@mewvis/plugin-contracts";
 import { ServiceError, type JsonObject } from "../../shared/validation.js";
 import { PluginProcess } from "./process.js";
@@ -75,9 +76,12 @@ export class PluginRuntime {
       await worker.close();
       this.installed.delete(id);
     } else if (
-      this.registry
-        .registrations()
-        .some((record) => record.id === id && record.source === "bundled")
+      this.registry.registrations().some((record) => {
+        if (record.id !== id || record.source !== "bundled") return false;
+        // Only a page or a Node entry is loaded into the shared worker.
+        const manifest = record.packageJson?.[PRODUCT_KEYS.pluginManifest];
+        return !manifest || manifest.app || manifest.ui;
+      })
     ) {
       await this.builtin.stop();
     }

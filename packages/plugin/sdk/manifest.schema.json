@@ -129,9 +129,29 @@
                   "items": {
                     "$ref": "urn:mewvis:ui-contribution"
                   }
+                },
+                "native": {
+                  "const": true
+                },
+                "workspace": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "minProperties": 1,
+                  "properties": {
+                    "actions": {
+                      "const": true
+                    },
+                    "fileDecorations": {
+                      "const": true
+                    }
+                  }
                 }
               },
               "allOf": [
+                {
+                  "if": { "required": ["workspace"] },
+                  "then": { "required": ["native"] }
+                },
                 {
                   "if": {
                     "properties": {
@@ -147,9 +167,40 @@
                     }
                   },
                   "then": {
-                    "required": [
-                      "entry"
+                    "oneOf": [
+                      {
+                        "required": [
+                          "entry"
+                        ]
+                      },
+                      {
+                        "required": [
+                          "native"
+                        ]
+                      }
                     ]
+                  }
+                },
+                {
+                  "if": {
+                    "required": [
+                      "native"
+                    ]
+                  },
+                  "then": {
+                    "properties": {
+                      "contributions": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "const": "sidebar"
+                            }
+                          }
+                        }
+                      }
+                    }
                   }
                 }
               ]

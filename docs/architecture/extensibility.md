@@ -6,7 +6,7 @@ Mewvis 只有一种插件工程。插件通过 `plugin.config.ts` 声明自己�
 
 ## 如何选择入口
 
-先看谁拥有数据、谁发起调用，以及代码需要在哪个环境执行。两种体系都能提供工具和技能，单凭这两项无法判断归属。
+先看谁拥有业务规则、谁发起调用，以及代码需要在哪个环境执行。宿主负责发现和启停插件、校验调用身份与工作区范围、管理进程和挂载界面。插件负责业务行为和数据。只有其他调用方也需要的能力才需要单独声明为对外服务。
 
 | 需求 | 当前入口 | 已有示例 |
 | --- | --- | --- |
@@ -18,11 +18,13 @@ Mewvis 只有一种插件工程。插件通过 `plugin.config.ts` 声明自己�
 
 ### 无头应用的调用路径
 
-[应用项目服务](../../apps/plugins/builtins/application-projects/plugin.config.ts)省略 `app`，工具链只打包宿主入口。插件运行时 加载已启用的应用时，分别处理宿主模块和页面声明。[Cordis](../../packages/plugin/runtime/src/cordis-host.ts)负责宿主模块的依赖注入和释放。是否出现在启动器由工作台决定，当前[应用目录](../../apps/client/src/workbench/pages/applications/catalog-store.ts)单独过滤了项目服务的 ID。
+[应用项目服务](../../apps/plugins/builtins/application-projects/plugin.config.ts)省略 `app`，只提供后台功能。[Cordis](../../packages/plugin/runtime/src/cordis-host.ts)负责插件进程内的依赖注入和释放。跨进程调用由宿主核对身份、请求和返回值。工作台通过[共享目录](../../apps/client/src/workbench/plugin-catalog.ts)判断是否展示页面。无页面的服务仍能出现在插件管理中。
 
 工作台点击「更新预览」和开发助手请求编译，都会调用 `app_project_build`。前者经过[项目 API](../../apps/client/src/api/applications/projects.ts)，后者受[开发工具名单](../../apps/plugins/builtins/application-projects/main/contracts.ts)和当前会话工作区约束。保存正式版本只在工作台提供。已保存项目的激活仍需[项目服务校验构建](../../apps/server/src/modules/applications/project-runtime.ts)。
 
 [系统绑定](../../apps/server/src/modules/plugins/system.ts)指定受信任的项目编辑器和实例命名空间。[实例表](../../apps/server/src/modules/plugins/instances.ts)记录每个沙箱的所有者，停用提供者会撤销它的实例。草稿和普通页面只运行浏览器代码。带有后台入口或跨插件依赖的项目先保存版本，再由用户确认发布。宿主从已保存快照生成本地安装包，核对内容摘要，按包名注册，更新时保留原数据目录。`workspaceId` 仅用于关联来源，不能从清单自行指定。
+
+**当前限制**　开发工具和已保存项目的构建读取仍由同一个包提供。停用项目服务会影响依赖它的已有项目。若要独立关闭编辑功能，需先分开构建读取和源码编辑，并验证草稿损坏或编辑工具关闭时仍能启动已保存版本。预览和正式运行继续使用各自的存储与会话。
 
 ## 当前应用命名
 
@@ -45,6 +47,15 @@ Mewvis 只有一种插件工程。插件通过 `plugin.config.ts` 声明自己�
 `packages/plugin/` 下的 `sdk` 和 `dev` 提供开发接口和工具链。`contracts` 定义协议，`host` 管理注册和能力调用，`runtime` 运行插件自带的 Node 入口，`adapters` 连接宿主已有的执行环境。
 
 内置插件统一放在 `apps/plugins/builtins/`，按目录名登记到 [registry.json](../../apps/plugins/registry.json)。项目的 `main/` 保留业务实现，`plugin/` 负责入口、工具与服务注册。独立页面和宿主 UI 扩展可以共存。详见[工程规范](../apps/development.md)。
+
+## 插件目录与数据归属
+
+[插件注册表](../../apps/server/src/modules/plugins/registry.ts)合并随宿主发布的包和本地安装记录。`package.json` 的 `name` 标识包，`contributes.id` 标识贡献模块。安装、配置、启停和数据目录使用包名。`plugins.json` 保存本地登记与偏好。
+
+[应用页](../../apps/client/src/workbench/pages/applications/index.tsx)和[插件管理页](../../apps/client/src/workbench/pages/extensions/index.tsx)共用 `list_plugins`。应用库展示已启用、加载正常且有页面的插件。已发布的本地项目通过 `workspaceId` 与项目卡片关联，避免出现两个启动入口。
+
+统一插件工程时采用一次性切换。保留包名、项目与工作区标识、已保存版本和业务数据。首页固定项、排序、插件配置、启停覆盖和权限偏好不随旧格式迁移。运行时只读取新格式。回退到旧版本时，需配套使用切换前的应用、项目与工作区备份。
+
 ## 接入边界
 
 独立页面来自 `app`，宿主界面插槽和 Agent 模块来自 `contributes.modules`。工具、技能与服务可以和它们共用同一包。具体示例见[插件开发](../extensions/development.md)。
@@ -54,6 +65,32 @@ Mewvis 只有一种插件工程。插件通过 `plugin.config.ts` 声明自己�
 插件可通过 `host.required` 和 `host.optional` 请求宿主已有的方法。当前[插件可提供的服务名单](../../packages/plugin/host/services/contracts.js)仅包含 `decisions.evaluate`。该机制与应用宿主内部的 Cordis 服务注册分别运行，默认没有跨应用的通用调用入口。
 
 插件以包为单位安装和启停。服务、命令和会话在各自的调用边界内单独校验参数、来源和范围。
+
+### 会话原生侧栏
+
+[Git 版本管理](../../apps/plugins/builtins/git/plugin.config.ts)默认启用，提供会话「版本」侧栏和文件树变更标记。插件在 `contributes.modules.ui` 下声明 `native: true`、`workspace.actions`、`workspace.fileDecorations` 以及 `session.sidebar` 视图，并声明 `workspace-files` 和 `process` 权限。
+
+| 位置 | 职责 |
+| --- | --- |
+| [编译时登记](../../apps/client/scripts/app/native-plugins.mjs) | 按内置插件登记表读取静态配置，汇总 `plugin/ui.tsx` 和可选的 `main/styles.css`。运行时清单无法指定前端导入路径 |
+| [工作台](../../apps/client/src/workbench/native-sidebars.tsx) | 将启用的内置包及局部视图 ID 与编译结果匹配，注入当前工作区的调用与文件变化订阅。普通插件沿用沙箱和租约 |
+| [工作区操作入口](../../apps/server/src/modules/plugins/workspace.ts) | 通过 `invoke_workspace_plugin_action` 校验内置来源、启用状态、权限和工作区路径。按插件串行调用已打包的处理函数。停用时取消任务并拒绝后续调用 |
+| [插件界面](../../apps/plugins/builtins/git/plugin/ui.tsx) | 组合[版本面板](../../apps/plugins/builtins/git/main/components/VersionPanel.tsx)、[历史面板](../../apps/plugins/builtins/git/main/components/HistoryPanel.tsx)和[文件标记](../../apps/plugins/builtins/git/main/decorations.ts) |
+| [插件私有操作](../../apps/plugins/builtins/git/plugin/workspace.ts) | 声明可调用的方法，[服务入口](../../apps/plugins/builtins/git/main/server/service.ts)通过绝对路径启动插件自己的 [Rust 引擎](../../apps/plugins/builtins/git/main/engine/src/main.rs)，由 libgit2 负责仓库操作。操作不登记为 Agent 工具或跨插件服务 |
+
+工作区的私有操作只面向内置信任代码，在 Server 进程内运行。普通安装包和用户项目无法声明原生入口。需要共享数据时应另行声明对外服务。停用后，工作台卸载插件视图、移除文件标记并释放订阅，原先打开的「版本」面板回到「文件」。
+
+#### 内置插件的原生程序
+
+[内置构建脚本](../../apps/plugins/scripts/build.mjs)只为源码登记表中的原生工作区插件加载可选的 `plugin/build.mjs`，在打包暂存目录中执行 `buildNative(modulesRoot)`。用户项目、安装、检查与运行时清单都不能触发该构建步骤。程序随 `modules/workspace.mjs` 一起分发，运行时通过 `process` 权限和宿主的工作区进程接口执行，沿用超时、输出限制和停用取消机制。
+
+[Git 构建脚本](../../apps/plugins/builtins/git/plugin/build.mjs)按 `NODE_RUNTIME_TARGET` 选择平台，用 Cargo 和锁定依赖编译 `mewvis-git`，Windows 使用 `mewvis-git.exe`。程序内嵌 libgit2。已安装的桌面与 Web 宿主均无需系统 Git、Rust 或 Cargo。缺少程序时直接报告包不完整。`pnpm --filter @mewvis/git build` 可以单独构建完整内置包，`pnpm --filter @mewvis/git test` 在无系统 Git 的环境中验证引擎。
+
+#### Git 数据位置
+
+- 普通仓库在工作区根目录的 `.git/` 保存对象、引用、暂存区和仓库配置。链接工作树的 `.git` 可能是指向实际 Git 目录的文件，插件遵循 Git 自己的解析规则。工作区根目录没有仓库时不会沿用父目录的仓库。
+- 默认工作区为 `~/.mewvis/default-workspace/`。自选工作区使用所选目录。插件沿用现有仓库，未提交内容留在工作区，本次调整无需迁移。插件启停偏好保存在数据目录的 `plugins.json`。版本历史不写入 `workspace.db` 或插件数据目录。
+- 查看状态不会初始化仓库、改写索引或补写 `.gitignore`。用户显式选择初始化时才创建仓库并补充本地数据忽略规则。部分提交和撤销只针对所选文件。确认恢复历史文件只覆盖工作树中的目标文件，保留当前 HEAD 和暂存区。
 
 ## 统一扩展协议与只读服务
 
@@ -103,7 +140,7 @@ requires: [{ service: "rss.articles", major: 1, methods: ["search"] }]
 
 聊天工具使用[单独的 Runtime 回传协议](../runtime/protocol.md#会话只读服务工具)。普通对话得不到阅读器的抓取、增删和导入工具。使用示例见[在工作区对话中查阅订阅](../apps/builtins/rss-reader.md#在工作区对话中查阅订阅)。
 
-### 验证入口
+## 验证入口
 
 在仓库根目录执行以下命令。
 
@@ -111,4 +148,7 @@ requires: [{ service: "rss.articles", major: 1, methods: ["search"] }]
 - `pnpm --filter @mewvis/server test` 包含[跨进程测试](../../apps/server/test/integration/plugin-services.test.mjs)，覆盖页面连接、撤权、替换、停用和子进程重启。
 - `pnpm --filter @mewvis/server test:rss` 构建 Runtime 和内置应用，使用本地模拟模型测试真实 Pi 对话、审批、文章引用、工具白名单和授权隔离。`pnpm --filter @mewvis/rss-reader test` 覆盖缓存兼容性和查询结果。
 - `pnpm --filter client test:app-host:services:browser` 使用临时目录、真实 Server、应用宿主及沙箱测试页面。默认运行 Chromium 和 WebKit。需要可用的 Playwright 及对应浏览器，可以通过 `MEWVIS_PLAYWRIGHT_MODULE` 指定 Playwright 模块入口。
+- `pnpm --filter client test:app-host:git:browser` 通过真实 Server 和临时仓库[验证 Git 侧栏](../../apps/client/scripts/app/host/git-sidebar-browser.mjs)。浏览器配置同上。设置 `MEWVIS_GIT_SAMPLES=3` 可重复测量按钮出现、首次显示状态和文件刷新耗时。
+- Git 回归应覆盖部分提交、分支限制、历史恢复、撤销确认、切换工作区时的迟到响应、停用后的焦点和局部重试。打开面板和一次文件刷新各请求一次状态，共用一个工作区监听。文件事件沿用宿主的 8 秒合并窗口。[真实仓库测试](../../apps/server/test/integration/git-plugin.e2e.mjs)覆盖只读状态、保留其他暂存文件、停用拒绝调用以及二进制文件恢复。
+- [视图来源测试](../../apps/server/test/modules/extension-views.test.mjs)验证外部包复制原生视图标识也不能取得原生绑定。[服务连接测试](../../apps/server/test/integration/plugin-services.test.mjs)验证启停纯界面插件时其他内置服务的已有连接保持可用。
 - `pnpm test:extensions` 覆盖现有插件路径。

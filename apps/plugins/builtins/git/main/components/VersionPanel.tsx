@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDownIcon,
   FileDiffIcon,
@@ -21,7 +21,13 @@ import {
 } from "design-system/components/ui/alert-dialog";
 import { Button } from "design-system/components/ui/button";
 import { Checkbox } from "design-system/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "design-system/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "design-system/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,23 +45,16 @@ import { Input } from "design-system/components/ui/input";
 import { ScrollArea } from "design-system/components/ui/scroll-area";
 import { Textarea } from "design-system/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "design-system/components/ui/toggle-group";
-import {
-  createWorkspaceVersion,
-  createWorkspaceVersionBranch,
-  discardWorkspaceVersionFileChanges,
-  getWorkspaceVersionControlStatus,
-  getWorkspaceVersionFileDiff,
-  initializeWorkspaceVersionControl,
-  switchWorkspaceVersionBranch,
-  type WorkspaceVersionControlStatus,
-  type WorkspaceVersionFileDiff,
-  type WorkspaceVersionFileStatus,
-} from "@/api/workspace-files";
-import { subscribeWorkspaceFileChanges } from "../../workspace-files";
-import { WorkspaceVersionHistory } from "./history";
+import type {
+  WorkspaceVersionControlClient,
+  WorkspaceVersionControlStatus,
+  WorkspaceVersionFileDiff,
+  WorkspaceVersionFileStatus,
+} from "../contracts";
+import { WorkspaceVersionHistory } from "./HistoryPanel";
 
 type WorkspaceVersionControlProps = {
-  workspacePath: string;
+  client: WorkspaceVersionControlClient;
 };
 
 type WorkspaceVersionTool = "version" | "history";
@@ -75,12 +74,13 @@ const fileStatusLabel: Record<WorkspaceVersionFileStatus["status"], string> = {
   untracked: "未跟踪",
 };
 
-export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionControlProps) => {
+export const WorkspaceVersionControl = ({ client }: WorkspaceVersionControlProps) => {
   const [activeTool, setActiveTool] = useState<WorkspaceVersionTool>("version");
   const [status, setStatus] = useState<WorkspaceVersionControlStatus | null>(null);
   const [selectedFilePath, setSelectedFilePath] = useState("");
   const [fileDiff, setFileDiff] = useState<WorkspaceVersionFileDiff | null>(null);
-  const [selectedCommitPaths, setSelectedCommitPaths] = useState<string[]>([]);
+  // null follows all changes until the user explicitly narrows the selection.
+  const [selectedCommitPaths, setSelectedCommitPaths] = useState<string[] | null>(null);
   const [versionMessage, setVersionMessage] = useState("");
   const [newBranchName, setNewBranchName] = useState("");
   const [discardingPath, setDiscardingPath] = useState("");
@@ -94,52 +94,59 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
   const [error, setError] = useState("");
 
   const changedPaths = useMemo(() => status?.files.map((file) => file.path) ?? [], [status?.files]);
-  const selectedCommitPathSet = useMemo(() => new Set(selectedCommitPaths), [selectedCommitPaths]);
+  const selectedCommitPathSet = useMemo(
+    () => new Set(selectedCommitPaths ?? changedPaths),
+    [selectedCommitPaths, changedPaths],
+  );
   const selectedPaths = changedPaths.filter((path) => selectedCommitPathSet.has(path));
   const allSelected = changedPaths.length > 0 && selectedPaths.length === changedPaths.length;
   const currentBranch = status?.branches.find((branch) => branch.isCurrent)?.name ?? status?.currentRef ?? "";
 
-  const applyStatus = useCallback((nextStatus: WorkspaceVersionControlStatus) => {
+  const revision = useRef(0);
+  const applyStatus = useCallback((nextStatus: WorkspaceVersionControlStatus, refresh = false) => {
+    revision.current++;
+    setIsLoading(false);
     setStatus(nextStatus);
-    setSelectedCommitPaths(nextStatus.files.map((file) => file.path));
-    setSelectedFilePath((current) => (nextStatus.files.some((file) => file.path === current) ? current : ""));
-    setFileDiff((current) => (nextStatus.files.some((file) => file.path === current?.path) ? current : null));
+    const paths = new Set(nextStatus.files.map((file) => file.path));
+    setSelectedCommitPaths((current) =>
+      refresh && paths.size && current ? current.filter((path) => paths.has(path)) : null,
+    );
+    setSelectedFilePath((current) => (paths.has(current) ? current : ""));
   }, []);
 
   const loadStatus = useCallback(async () => {
+    const request = ++revision.current;
     setIsLoading(true);
     setError("");
     try {
-      applyStatus(await getWorkspaceVersionControlStatus(workspacePath));
+      const next = await client.status();
+      if (request === revision.current) applyStatus(next, true);
     } catch (caught) {
+      if (request !== revision.current) return;
+      setIsLoading(false);
       setStatus(null);
       setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setIsLoading(false);
     }
-  }, [applyStatus, workspacePath]);
+  }, [applyStatus, client]);
 
   useEffect(() => {
-    setActiveTool("version");
-    setStatus(null);
-    setSelectedFilePath("");
-    setFileDiff(null);
-    setVersionMessage("");
-    setError("");
-    void loadStatus();
-
-    return subscribeWorkspaceFileChanges((changedWorkspacePath) => {
-      if (changedWorkspacePath === workspacePath) {
-        void loadStatus();
-      }
+    // StrictMode can immediately dispose the initial mount in development.
+    const mounted = revision.current;
+    queueMicrotask(() => {
+      if (mounted === revision.current) void loadStatus();
     });
-  }, [loadStatus, workspacePath]);
+    const stop = client.subscribe(loadStatus);
+    return () => {
+      revision.current++;
+      stop();
+    };
+  }, [loadStatus, client]);
 
   const initializeVersionControl = async () => {
     setIsInitializing(true);
     setError("");
     try {
-      applyStatus(await initializeWorkspaceVersionControl(workspacePath));
+      applyStatus(await client.initialize());
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -147,19 +154,27 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
     }
   };
 
-  const selectDiff = async (path: string) => {
-    setSelectedFilePath(path);
+  useEffect(() => {
+    if (!selectedFilePath) return;
+    let current = true;
     setFileDiff(null);
     setIsDiffLoading(true);
     setError("");
-    try {
-      setFileDiff(await getWorkspaceVersionFileDiff(workspacePath, path));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
-    } finally {
-      setIsDiffLoading(false);
-    }
-  };
+    void client
+      .diff(selectedFilePath)
+      .then((diff) => {
+        if (current) setFileDiff(diff);
+      })
+      .catch((caught) => {
+        if (current) setError(caught instanceof Error ? caught.message : String(caught));
+      })
+      .finally(() => {
+        if (current) setIsDiffLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [client, selectedFilePath]);
 
   const discardFile = async () => {
     if (!pendingDiscardFile) {
@@ -169,7 +184,7 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
     setDiscardingPath(pendingDiscardFile.path);
     setError("");
     try {
-      applyStatus(await discardWorkspaceVersionFileChanges(workspacePath, pendingDiscardFile.path));
+      applyStatus(await client.discard(pendingDiscardFile.path));
       setPendingDiscardFile(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -187,7 +202,7 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
     setIsCommitting(true);
     setError("");
     try {
-      const result = await createWorkspaceVersion(workspacePath, message, selectedPaths);
+      const result = await client.commit(message, selectedPaths);
       applyStatus(result.status);
       setVersionMessage("");
     } catch (caught) {
@@ -205,7 +220,7 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
     setSwitchingBranch(branchName);
     setError("");
     try {
-      applyStatus(await switchWorkspaceVersionBranch(workspacePath, branchName));
+      applyStatus(await client.switchBranch(branchName));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -222,7 +237,7 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
     setIsCreatingBranch(true);
     setError("");
     try {
-      applyStatus(await createWorkspaceVersionBranch(workspacePath, branchName));
+      applyStatus(await client.createBranch(branchName));
       setNewBranchName("");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
@@ -258,7 +273,11 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="z-[100] w-80">
         <DropdownMenuLabel>版本管理</DropdownMenuLabel>
-        {!status?.isEnabled ? (
+        {!status ? (
+          <DropdownMenuItem disabled={isLoading} onSelect={() => void loadStatus()}>
+            刷新版本状态
+          </DropdownMenuItem>
+        ) : !status.isEnabled ? (
           <>
             <DropdownMenuItem disabled>当前工作区尚未初始化版本仓库</DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -392,7 +411,14 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
               <GitBranchIcon className="size-4" />
               <span>版本控制</span>
             </div>
-            <Button type="button" size="icon-xs" variant="ghost" disabled={isLoading} onClick={() => void loadStatus()}>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              title="刷新版本状态"
+              disabled={isLoading}
+              onClick={() => void loadStatus()}
+            >
               <RefreshCwIcon className={`size-3 ${isLoading ? "animate-spin motion-reduce:animate-none" : ""}`} />
             </Button>
           </div>
@@ -401,7 +427,7 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
             <div className="rounded-lg bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">{error}</div>
           ) : null}
 
-          {!status?.isEnabled ? (
+          {!status ? null : !status.isEnabled ? (
             <div className="app-empty-state rounded-xl px-4 py-8 text-sm text-muted-foreground">
               未初始化版本仓库，请在顶部版本菜单中初始化。
             </div>
@@ -412,7 +438,7 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
                   <Checkbox
                     checked={allSelected ? true : selectedPaths.length > 0 ? "indeterminate" : false}
                     disabled={changedPaths.length === 0}
-                    onCheckedChange={(checked) => setSelectedCommitPaths(checked ? changedPaths : [])}
+                    onCheckedChange={(checked) => setSelectedCommitPaths(checked ? null : [])}
                   />
                   <FileDiffIcon className="size-3.5 text-muted-foreground" />
                   <span className="min-w-0 flex-1 font-medium">变更文件</span>
@@ -428,15 +454,15 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
                       onCheckedChange={(checked) =>
                         setSelectedCommitPaths((current) =>
                           checked
-                            ? [...new Set([...current, file.path])]
-                            : current.filter((path) => path !== file.path),
+                            ? [...new Set([...(current ?? changedPaths), file.path])]
+                            : (current ?? changedPaths).filter((path) => path !== file.path),
                         )
                       }
                     />
                     <button
                       type="button"
                       className="min-w-0 flex-1 truncate text-left text-xs hover:text-primary"
-                      onClick={() => void selectDiff(file.path)}
+                      onClick={() => setSelectedFilePath(file.path)}
                     >
                       {file.path}
                     </button>
@@ -490,7 +516,17 @@ export const WorkspaceVersionControl = ({ workspacePath }: WorkspaceVersionContr
         </section>
       </ScrollArea>
       <div className={activeTool === "history" ? "min-h-0 flex-1" : "hidden"}>
-        <WorkspaceVersionHistory workspacePath={workspacePath} />
+        {error && !status ? (
+          <div role="alert" className="m-3 text-xs text-destructive">
+            {error}
+          </div>
+        ) : null}
+        <WorkspaceVersionHistory
+          active={activeTool === "history"}
+          client={client}
+          versionStatus={status}
+          refresh={loadStatus}
+        />
       </div>
 
       <Dialog

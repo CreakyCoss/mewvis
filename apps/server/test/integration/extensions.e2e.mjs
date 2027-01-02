@@ -234,7 +234,7 @@ test(
       return result.value;
     };
     const records = await call("list_plugins");
-    assert.equal(records.length, 15);
+    assert.equal(records.length, 16);
     assert.equal(new Set(records.map((item) => item.id)).size, records.length);
     assert.equal(
       records.filter((item) => item.category === "application").length,
@@ -254,7 +254,29 @@ test(
         "@mewvis/extension-collaboration",
         "@mewvis/extension-decisions",
         "@mewvis/extension-session-ledger",
+        "@mewvis/git",
       ],
+    );
+    const git = records.find((item) => item.id === "@mewvis/git");
+    assert.equal(git.hasPage, false);
+    assert.deepEqual(git.modules, ["ui"]);
+    assert.deepEqual(git.permissions, ["workspace-files", "process"]);
+    const sidebars = (await call("list_extension_ui_contributions")).filter(
+      (item) => item.nativePackageId === git.id,
+    );
+    assert.equal(sidebars.length, 1);
+    assert.equal(sidebars[0].slot, "session.sidebar");
+    assert.equal(sidebars[0].id, "version");
+    assert.equal(sidebars[0].fileDecorations, true);
+    assert.equal(
+      (
+        await raw("open_extension_view", {
+          id: git.moduleId,
+          contributionId: "version",
+          viewId: "version",
+        })
+      ).status,
+      403,
     );
     const reader = records.find((item) => item.id === "@mewvis/rss-reader");
     assert.ok(reader.services.length > 0);

@@ -266,3 +266,84 @@ test("text contributions are discoverable without a JS entry and cannot open exe
   await commands.configure_plugin({ id: "test.text", enabled: false });
   assert.deepEqual(await commands.list_extension_ui_contributions({}), []);
 });
+
+test("native sidebars belong to the distribution even when an installed package copies the IDs", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "mewvis-native-sidebar-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const pkg = join(root, "external");
+  await mkdir(pkg);
+  const commands = new Plugins(
+    new PluginRegistry(join(root, "data", "apps")),
+  ).commands();
+  const panel = {
+    type: "sidebar",
+    slot: "session.sidebar",
+    id: "version",
+    title: "版本",
+    icon: "git-branch",
+    view: { id: "version" },
+  };
+  const inspect = async (ui) => {
+    await writeFile(
+      join(pkg, "package.json"),
+      JSON.stringify({
+        name: "@mewvis/git",
+        version: "1.0.0",
+        type: "module",
+        bundled: true,
+        mewvis: {
+          permissions: [],
+          contributes: {
+            schemaVersion: 1,
+            protocolVersion: 1,
+            id: "mewvis.git",
+            modules: { ui },
+          },
+        },
+      }),
+    );
+    return commands.inspect_plugin({ sourcePath: pkg });
+  };
+  await writeFile(join(pkg, "ui.js"), "throw new Error('never execute')");
+  await assert.rejects(
+    inspect({ native: true, contributions: [panel] }),
+    /原生视图/,
+  );
+  await assert.rejects(
+    inspect({
+      entry: "./ui.js",
+      workspace: { actions: true },
+      contributions: [panel],
+    }),
+    /清单无效/,
+  );
+  await assert.rejects(
+    inspect({ native: true, entry: "./ui.js", contributions: [panel] }),
+    /清单无效/,
+  );
+  await assert.rejects(
+    inspect({
+      entry: "./ui.js",
+      contributions: [{ ...panel, nativePackageId: "@mewvis/git" }],
+    }),
+    /清单无效/,
+  );
+  // Even without a bundled copy to collide with, a sandbox cannot acquire a native binding.
+  const { review } = await inspect({
+    entry: "./ui.js",
+    contributions: [panel],
+  });
+  await commands.install_plugin({ sourcePath: pkg, review });
+  const [sandbox] = await commands.list_extension_ui_contributions({});
+  assert.equal(sandbox.extensionId, "mewvis.git");
+  assert.equal(sandbox.nativePackageId, undefined);
+  const lease = await commands.open_extension_view({
+    id: sandbox.extensionId,
+    contributionId: panel.id,
+    viewId: panel.id,
+    workspacePath: root,
+    chatId: "test",
+  });
+  assert.match(lease.source, /never execute/);
+  await commands.close_extension_view({ token: lease.token });
+});

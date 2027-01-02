@@ -6,8 +6,7 @@ const WORKSPACE_FILE_CHANGE_DELAY = 8_000;
 
 type WorkspaceFileChangeListener = (workspacePath: string) => void;
 
-// 文件变化只负责广播，不在这里维护 revision 或 Git 状态。
-// 文件列表、版本状态等消费者收到事件后，各自刷新所需的数据。
+// 只广播文件变化，文件列表和插件按需刷新。
 const listeners = new Set<WorkspaceFileChangeListener>();
 
 export const subscribeWorkspaceFileChanges = (listener: WorkspaceFileChangeListener) => {

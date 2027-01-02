@@ -22,7 +22,6 @@ export function registerCommands(services: Services) {
   registerModule(commands, services.files.commands());
   registerModule(commands, services.plugins.commands());
   registerModule(commands, services.chats.commands());
-  registerModule(commands, services.versionControl.commands());
   registerModule(commands, services.skills.commands(), ["get_skills"]);
   registerModule(commands, services.sandbox.commands(), [
     "get_agent_runtime_sandbox_status",

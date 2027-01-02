@@ -35,5 +35,6 @@ test("all builtin plugin identities and capabilities resolve without loading the
   const slots = (id) => packages.find((p) => p.extensionId === id).contributions.map((c) => c.slot);
   assert.ok(slots("mewvis.collaboration").includes("session.composer-status"));
   assert.ok(slots("mewvis.decisions").includes("plugin.settings"));
+  assert.deepEqual(slots("mewvis.git"), ["session.sidebar"]);
   assert.ok(slots("mewvis.session-ledger").includes("session.header-actions"));
 });

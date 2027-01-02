@@ -123,9 +123,16 @@ export class ExtensionViews {
                 record.moduleId!,
                 records,
               );
+              if (ui.native && record.source !== "bundled") return [];
               return ui.contributions.map((panel) => ({
                 ...panel,
                 extensionId: record.moduleId!,
+                ...(ui.native && {
+                  nativePackageId: record.id,
+                  ...(ui.workspace?.fileDecorations && {
+                    fileDecorations: true as const,
+                  }),
+                }),
                 revision: `${fingerprint}:${this.revision}`,
               }));
             } catch {

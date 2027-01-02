@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ChevronRightIcon,
   FileTextIcon,
@@ -35,15 +35,13 @@ import { ScrollArea } from "design-system/components/ui/scroll-area";
 import { Textarea } from "design-system/components/ui/textarea";
 import {
   deleteWorkspaceFile,
-  getWorkspaceVersionControlStatus,
   readWorkspaceFile,
   type WorkspaceFile,
   type WorkspaceFileEntry,
-  type WorkspaceVersionControlStatus,
-  type WorkspaceVersionFileStatusKind,
   writeWorkspaceFile,
 } from "@/api/workspace-files";
-import { subscribeWorkspaceFileChanges, useWorkspaceFileStore } from "../workspace-files";
+import { useWorkspaceFileDecorations } from "@mewvis/plugin-host/ui/react";
+import { useWorkspaceFileStore } from "../workspace-files";
 
 type WorkspaceFilesProps = {
   workspacePath: string;
@@ -90,29 +88,8 @@ const getWorkspaceFileParentPaths = (path: string) => {
   return segments.slice(0, -1).map((_, index) => segments.slice(0, index + 1).join("/"));
 };
 
-const versionStatusLabels: Record<WorkspaceVersionFileStatusKind, string> = {
-  added: "新增",
-  modified: "修改",
-  deleted: "删除",
-  renamed: "重命名",
-  typechange: "类型",
-  conflicted: "冲突",
-  untracked: "未跟踪",
-};
-
-const versionStatusClasses: Record<WorkspaceVersionFileStatusKind, string> = {
-  added: "bg-success/10 text-success ring-success/20",
-  modified: "bg-warning/10 text-warning ring-warning/20",
-  deleted: "bg-destructive/10 text-destructive ring-destructive/20",
-  renamed: "bg-info/10 text-info ring-info/20",
-  typechange: "bg-primary/10 text-primary ring-primary/20",
-  conflicted: "bg-destructive/10 text-destructive ring-destructive/20",
-  untracked: "bg-muted text-muted-foreground ring-border",
-};
-
 export const WorkspaceFiles = ({ workspacePath }: WorkspaceFilesProps) => {
   const fileStore = useWorkspaceFileStore();
-  const [versionStatus, setVersionStatus] = useState<WorkspaceVersionControlStatus | null>(null);
   const [activeFile, setActiveFile] = useState<WorkspaceFile | null>(null);
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState("");
@@ -130,33 +107,14 @@ export const WorkspaceFiles = ({ workspacePath }: WorkspaceFilesProps) => {
     () => (fileStore.workspacePath === workspacePath ? fileStore.files.filter((file) => !file.isDirectory).length : 0),
     [fileStore.files, fileStore.workspacePath, workspacePath],
   );
-  const versionStatusByPath = useMemo(
-    () => new Map((versionStatus?.files ?? []).map((file) => [file.path, file])),
-    [versionStatus?.files],
-  );
-
-  const loadVersionStatus = useCallback(async () => {
-    try {
-      setVersionStatus(await getWorkspaceVersionControlStatus(workspacePath));
-    } catch {
-      setVersionStatus(null);
-    }
-  }, [workspacePath]);
+  const decorations = useWorkspaceFileDecorations(workspacePath, fileStore.files);
 
   useEffect(() => {
-    setVersionStatus(null);
     setActiveFile(null);
     setExpandedPaths(new Set());
     setIsEditorOpen(false);
     setError("");
-    void loadVersionStatus();
-
-    return subscribeWorkspaceFileChanges((changedWorkspacePath) => {
-      if (changedWorkspacePath === workspacePath) {
-        void loadVersionStatus();
-      }
-    });
-  }, [loadVersionStatus, workspacePath]);
+  }, [workspacePath]);
 
   useEffect(() => {
     if (fileStore.workspacePath !== workspacePath) {
@@ -210,7 +168,7 @@ export const WorkspaceFiles = ({ workspacePath }: WorkspaceFilesProps) => {
       setActiveFile(savedFile);
       setFilePath(savedFile.path);
       setFileContent(savedFile.content);
-      await Promise.all([fileStore.refreshFiles(), loadVersionStatus()]);
+      await fileStore.refreshFiles();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -231,7 +189,7 @@ export const WorkspaceFiles = ({ workspacePath }: WorkspaceFilesProps) => {
       setFilePath("");
       setFileContent("");
       setIsEditorOpen(false);
-      await Promise.all([fileStore.refreshFiles(), loadVersionStatus()]);
+      await fileStore.refreshFiles();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -279,8 +237,6 @@ export const WorkspaceFiles = ({ workspacePath }: WorkspaceFilesProps) => {
       );
     }
 
-    const fileStatus = versionStatusByPath.get(node.path);
-
     return (
       <button
         key={node.path}
@@ -291,14 +247,15 @@ export const WorkspaceFiles = ({ workspacePath }: WorkspaceFilesProps) => {
       >
         <FileTextIcon className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 truncate">{node.name}</span>
-        {fileStatus ? (
+        {decorations.get(node.path)?.map((item) => (
           <span
-            className={`shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium ring-1 ${versionStatusClasses[fileStatus.status]}`}
-            title={fileStatus.previousPath ? `${fileStatus.previousPath} → ${fileStatus.path}` : undefined}
+            key={item.source}
+            className={`shrink-0 rounded-sm px-1.5 py-0.5 text-xs font-medium ring-1 ${item.className ?? ""}`}
+            title={item.title}
           >
-            {versionStatusLabels[fileStatus.status]}
+            {item.label}
           </span>
-        ) : null}
+        ))}
       </button>
     );
   };
@@ -320,7 +277,7 @@ export const WorkspaceFiles = ({ workspacePath }: WorkspaceFilesProps) => {
               size="icon"
               variant="ghost"
               title="刷新文件"
-              onClick={() => void Promise.all([fileStore.refreshFiles(), loadVersionStatus()])}
+              onClick={() => void fileStore.refreshFiles()}
             >
               <RefreshCwIcon
                 className={`size-4 ${fileStore.isLoading ? "animate-spin motion-reduce:animate-none" : ""}`}

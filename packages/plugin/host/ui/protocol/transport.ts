@@ -2,6 +2,9 @@ import type { UIContribution } from "../index.js";
 import type { ExtensionHostSupport } from "../../services/contracts.js";
 export type ExtensionUIContribution = UIContribution & {
   extensionId: string;
+  /** Set by the server only for bundled native views. Never read from a contribution. */
+  nativePackageId?: string;
+  fileDecorations?: true;
   revision: string;
 };
 export interface ExtensionViewInput {

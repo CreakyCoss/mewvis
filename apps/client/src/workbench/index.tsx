@@ -7,6 +7,7 @@ import { StartupGate } from "@/workbench/shell/startup";
 import { AppRoutes } from "@/workbench/routes";
 import { DialogSlot } from "@mewvis/plugin-host/ui/slots/dialog";
 import { PluginUIProvider } from "@mewvis/plugin-host/ui/react";
+import { nativeSidebars } from "./native-sidebars";
 import { extensionUICatalog } from "./plugin-catalog";
 import { extensionViewTransport } from "@/api/extensions";
 
@@ -15,7 +16,12 @@ const executionSource = createChatExecutionSource(chatService);
 export const Workbench = () => (
   <SystemFeedback>
     <StartupGate>
-      <PluginUIProvider source={extensionUICatalog} transport={extensionViewTransport} execution={executionSource}>
+      <PluginUIProvider
+        nativeSidebars={nativeSidebars}
+        source={extensionUICatalog}
+        transport={extensionViewTransport}
+        execution={executionSource}
+      >
         <DialogSlot />
         <AppChatIntegration>
           <HashRouter>

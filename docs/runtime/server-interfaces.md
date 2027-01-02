@@ -11,7 +11,7 @@ Node Server 提供桌面与 Web 共用的业务接口，使用 `POST /api/comman
 | 工作区登记       | 默认工作区、创建、编辑、移除登记                                |
 | 数据库维护       | 初始化、状态、配置库重建、工作区库重建                          |
 | 工作区文件       | 列表、读取、可选读取、写入、批量事务、删除、监听、取消监听      |
-| Git 版本控制     | 状态、初始化、差异、提交、分支、历史、文件读取、撤销与恢复      |
+| 原生工作区操作   | `invoke_workspace_plugin_action` 调用已启用内置插件的私有操作 |
 | 聊天记录         | 列表、读取、保存、未读标记、删除                                |
 | 技能             | 列表与分组、保存、市场搜索、GitHub/ZIP 安装、移除               |
 | 知识库           | 连接配置、会话凭据、本地托管服务的启动、停止与重启      |
@@ -38,7 +38,9 @@ Node Server 提供桌面与 Web 共用的业务接口，使用 `POST /api/comman
 
 聊天使用 `.mewvis/chats/<id>/` 的 `meta.json`、`messages.json`、`options.json`；既有聊天的 `workspaceId` 和 `origin` 不能改写，损坏记录不会因读取而被覆盖。故事登记与酒馆存档的读写由故事应用负责。
 
-Git 使用系统命令行，以独立参数传递路径并禁用 hooks、外部 diff/textconv。工作区根目录必须有自己的仓库，不借用上级仓库。恢复历史版本更新索引和工作树，保持当前 HEAD，供后续创建新提交；切换分支要求当前没有未提交改动。
+`invoke_workspace_plugin_action` 接收 `input.pluginId`、`workspacePath`、`action` 和可选的 `args`。Server 加载受信任的内置包，只执行插件导出的方法。宿主界面不能传入入口路径或直接要求运行任意命令。
+
+[Git 插件](../architecture/extensibility.md#会话原生侧栏)使用随包分发的 Rust 程序和内嵌 libgit2。插件通过绝对路径启动程序，在工作区目录通过标准输入传入单次 JSON 请求，不查找系统 `git`。工作区根目录必须有自己的仓库。历史文件恢复只更新所选文件的工作树内容，保留暂存区和 HEAD。切换分支要求先处理当前变更。
 
 ## 知识库
 

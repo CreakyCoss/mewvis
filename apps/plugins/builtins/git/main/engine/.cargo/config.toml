@@ -1,0 +1,3 @@
+# Ship the MSVC runtime with this executable so desktop users do not need a separate redistributable.
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "target-feature=+crt-static"]

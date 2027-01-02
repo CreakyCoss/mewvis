@@ -17,7 +17,7 @@ import { Applications } from "../modules/applications/service.js";
 import { WorkspaceFiles } from "../modules/files/service.js";
 import { Chats } from "../modules/chats/service.js";
 import { Skills } from "../modules/skills/service.js";
-import { VersionControl } from "../modules/version-control/service.js";
+import { WorkspacePluginActions } from "../modules/plugins/workspace.js";
 import { Databases } from "../modules/database-admin/service.js";
 import { ManagedKnowledge } from "../modules/knowledge/managed.js";
 import { WorkspaceService } from "../modules/workspaces/service.js";
@@ -39,6 +39,7 @@ export class ServerServices {
   private readonly dialogs: SystemDialogs;
   private readonly files: WorkspaceFiles;
   private readonly applications: Applications;
+  private readonly workspaceActions: WorkspacePluginActions;
   private database?: ConfigDatabase;
   private managedKnowledge?: ManagedKnowledge;
   private releaseLease?: () => void;
@@ -54,6 +55,7 @@ export class ServerServices {
       join(config.dataDir, "apps"),
       config.bundledPluginsPath,
     );
+    this.workspaceActions = new WorkspacePluginActions(registry, config.appDataDirName);
     this.applications = new Applications(
       config,
       this.supervisor,
@@ -149,10 +151,10 @@ export class ServerServices {
           changed: () => this.supervisor.events.publish("plugins_changed", {}),
         },
         (id, enabled) => this.applications.pluginChanged(id, enabled),
+        this.workspaceActions,
       ),
       files: this.files,
       chats,
-      versionControl: new VersionControl(config.appDataDirName),
       skills: new Skills(database, config.dataDir, config.bundledSkillsPath),
       sandbox: new Sandbox(config),
       databases: new Databases(database),
@@ -164,6 +166,7 @@ export class ServerServices {
   async shutdown() {
     this.files.close();
     const results = await Promise.allSettled([
+      this.workspaceActions.close(),
       this.dialogs.close(),
       this.managedKnowledge?.close(),
       this.applications.close(),

@@ -117,6 +117,14 @@ export async function describePackage(
   const extension = mewvis.contributes
     ? parseExtensionPackage(path, manifest)
     : undefined;
+  if (extension?.modules.ui?.native && registration?.source !== "bundled")
+    invalid("只有随宿主发布的插件可以声明原生视图");
+  const actions = extension?.modules.ui?.workspace?.actions;
+  if (actions && !list.includes("workspace-files"))
+    invalid("原生工作区操作需要声明 workspace-files");
+  const workspaceEntry = actions
+    ? await file("modules/workspace.mjs")
+    : undefined;
   const modules = new Set<string>(mewvis.contributions ?? []);
   if (mewvis.ui) modules.add("app");
   if (mewvis.services?.length) modules.add("services");
@@ -155,6 +163,7 @@ export async function describePackage(
     defaultEnabled: mewvis.defaultEnabled ?? true,
     path,
     entry,
+    workspaceEntry,
     category:
       mewvis.category ??
       (mewvis.ui ? "application" : extension ? "extension" : "service"),
@@ -189,7 +198,8 @@ export async function describePackage(
   };
 }
 export function inspection(plugin: Plugin) {
-  const { services, entry, dataDirectory, ...metadata } = plugin;
+  const { services, entry, workspaceEntry, dataDirectory, ...metadata } =
+    plugin;
   if (services && (!entry || !plugin.permissions.includes("application-data")))
     invalid("发布只读服务需要 Node 入口和 application-data 权限");
   return {
@@ -198,7 +208,8 @@ export function inspection(plugin: Plugin) {
   };
 }
 export function descriptor(application: Plugin) {
-  const { services, entry, dataDirectory, ...value } = application;
+  const { services, entry, workspaceEntry, dataDirectory, ...value } =
+    application;
   const available = declarations(application);
   return {
     ...value,

@@ -1,0 +1,28 @@
+{
+  "name": "@mewvis/git",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "在会话侧栏查看工作区变更、提交和切换分支、浏览历史并恢复文件。",
+  "scripts": {
+    "build": "node ../../scripts/build.mjs --single",
+    "test": "cd main/engine && cargo test --release --locked",
+    "validate": "mewvis-plugin check",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mewvis/plugin-sdk": "workspace:*",
+    "@mewvis/product-config": "workspace:*",
+    "design-system": "workspace:*",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "lucide-react": "^0.500.0"
+  },
+  "devDependencies": {
+    "@mewvis/plugin-dev": "workspace:*",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.1.8",
+    "@types/react-dom": "^19.1.6",
+    "typescript": "~5.8.3"
+  }
+}

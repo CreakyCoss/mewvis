@@ -7,10 +7,6 @@
   "defaultWorkspaceDirName": "default-workspace",
   "storageKeyPrefix": "mewvis",
   "envPrefix": "MEWVIS",
-  "versionControl": {
-    "authorName": "Mewvis",
-    "authorEmail": "mewvis@local"
-  },
   "agentRuntimePackageName": "@mewvis/agent-runtime",
   "bundleIdentifier": "com.mewvis.desktop",
   "description": "Mewvis Desktop Client",

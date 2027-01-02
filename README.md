@@ -69,9 +69,10 @@ Mewvis 已准备好模型连接、聊天和数据保存等常用功能，让你�
 
 - Node.js **22.19 或更高版本**
 - pnpm **8.15.9**
-- Git
+- Git 用于克隆源码和互操作测试。已安装的应用自带本地版本管理引擎。
+- 构建内置插件需要 Rust、Cargo 和 C 编译工具，桌面与 Web 共用。
 - Linux：安装原生依赖需要 Python、C/C++ 编译工具和 make
-- 桌面端：另需 Rust 和 Tauri 2 的平台依赖，见 [桌面开发与构建](https://creakycoss.github.io/mewvis/guide/desktop.html)
+- 桌面端还需 Tauri 2 的平台依赖，见 [桌面开发与构建](https://creakycoss.github.io/mewvis/guide/desktop.html)
 
 ### 2. 获取源码与安装依赖
 

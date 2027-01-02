@@ -2,7 +2,11 @@ import type { UIContribution } from "./protocol/contracts.js";
 
 /** UI module: typed contributions and scoped browser views. */
 export interface UIModuleManifest {
-  /** Required when a contribution references a browser view. */
+  /** Compiled session sidebars only. The host rejects this on installed packages. */
+  native?: true;
+  /** Optional features of a compiled, bundled workspace view. */
+  workspace?: { actions?: true; fileDecorations?: true };
+  /** Required for sandboxed browser views. */
   entry?: string;
   contributions: UIContribution[];
 }

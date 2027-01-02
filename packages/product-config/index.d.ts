@@ -8,10 +8,6 @@ export declare const PRODUCT_CONFIG: {
   readonly "defaultWorkspaceDirName": "default-workspace";
   readonly "storageKeyPrefix": "mewvis";
   readonly "envPrefix": "MEWVIS";
-  readonly "versionControl": {
-  readonly "authorName": "Mewvis";
-  readonly "authorEmail": "mewvis@local";
-};
   readonly "agentRuntimePackageName": "@mewvis/agent-runtime";
   readonly "bundleIdentifier": "com.mewvis.desktop";
   readonly "description": "Mewvis Desktop Client";

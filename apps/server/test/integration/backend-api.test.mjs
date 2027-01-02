@@ -87,6 +87,7 @@ test("every supported historical backend command has a Node command", async (t) 
     "configure_plugin",
     "remove_plugin",
     "get_application_runtime",
+    "invoke_workspace_plugin_action",
   ])
     assert.ok(commands.includes(name), name);
   for (const name of [
@@ -97,6 +98,7 @@ test("every supported historical backend command has a Node command", async (t) 
   ])
     assert.ok(!commands.includes(name), name);
   const retired = [
+    ...names.filter((name) => name.includes("workspace_version")),
     "list_applications",
     "list_application_ui",
     "inspect_application",
@@ -210,69 +212,6 @@ test("file transactions protect revision, traversal and original data; chats pre
   await s.call("set_chat_unread", { chatId: chat.id, isUnread: true });
   assert.equal((await s.call("load_chat", { chatId: chat.id })).isUnread, true);
   assert.equal((await s.call("delete_chat", { chatId: chat.id })).length, 0);
-});
-test("Git interfaces commit selected files, inspect history, branch, discard and restore without moving HEAD", async (t) => {
-  const s = await setup(t);
-  assert.equal(
-    (await s.call("get_workspace_version_control_status", {})).isEnabled,
-    false,
-  );
-  await s.call("initialize_workspace_version_control", {});
-  await fs.writeFile(join(s.root, ".gitignore"), "data/\n");
-  await fs.writeFile(join(s.root, "chapter.txt"), "one\n");
-  const first = await s.call("create_workspace_version", { message: "first" });
-  assert.ok(first.version.id);
-  await fs.writeFile(join(s.root, "chapter.txt"), "two\n");
-  assert.equal(
-    (
-      await s.call("get_workspace_version_file_diff", {
-        relativePath: "chapter.txt",
-      })
-    ).beforeContent,
-    "one\n",
-  );
-  const second = await s.call("create_workspace_version", {
-    message: "second",
-    relativePaths: ["chapter.txt"],
-  });
-  assert.equal((await s.call("list_workspace_versions", {})).length, 2);
-  assert.equal(
-    (
-      await s.call("list_workspace_version_files", {
-        versionId: second.version.id,
-      })
-    )[0].path,
-    "chapter.txt",
-  );
-  assert.equal(
-    (
-      await s.call("get_workspace_version_commit_file_diff", {
-        versionId: second.version.id,
-        relativePath: "chapter.txt",
-      })
-    ).afterContent,
-    "two\n",
-  );
-  assert.equal(
-    (
-      await s.call("read_workspace_version_file", {
-        versionId: first.version.id,
-        relativePath: "chapter.txt",
-      })
-    ).content,
-    "one\n",
-  );
-  await s.call("create_workspace_version_branch", { branchName: "draft" });
-  await fs.writeFile(join(s.root, "chapter.txt"), "bad\n");
-  await s.call("discard_workspace_version_file_changes", {
-    relativePath: "chapter.txt",
-  });
-  assert.equal(await fs.readFile(join(s.root, "chapter.txt"), "utf8"), "two\n");
-  const restored = await s.call("restore_workspace_version", {
-    versionId: first.version.id,
-  });
-  assert.equal(restored.head, second.version.id);
-  assert.equal(await fs.readFile(join(s.root, "chapter.txt"), "utf8"), "one\n");
 });
 test("database rebuild preserves matching records, keeps backups and exposes status", async (t) => {
   const s = await setup(t);

@@ -171,6 +171,11 @@ export function parseExtensionPackage(
       modules.ui.contributions.length
   )
     throw new Error("插件 UI 贡献 ID 重复");
+  if (
+    modules.ui?.native &&
+    modules.ui.contributions.some((panel) => panel.id !== panel.view.id)
+  )
+    throw new Error("原生侧栏贡献与视图必须使用相同的局部 ID");
   for (const action of modules.ui?.contributions.filter(
     (item) => item.type === "action",
   ) ?? []) {
@@ -241,7 +246,7 @@ export function readPluginSettings(path) {
 }
 
 // The package name owns settings. A contribution ID only namespaces commands and views.
-function metadata(path) {
+function metadata(path, bundled = false) {
   const { root, packageJson } = readPluginMetadata(path);
   const plugin = packageJson[PRODUCT_KEYS.pluginManifest];
   const id = packageJson.name;
@@ -252,6 +257,8 @@ function metadata(path) {
     (!plugin.app && !plugin.ui && !plugin.contributes)
   )
     throw new Error(`插件清单无效：${root}`);
+  if (!bundled && plugin.contributes?.modules?.ui?.native)
+    throw new Error("只有随宿主发布的插件可以声明原生视图");
   const moduleId = plugin.contributes?.id;
   return { path: root, id, ...(moduleId && { moduleId }), packageJson };
 }
@@ -285,7 +292,7 @@ function bundledRecords(bundledPath) {
     if (error.code !== "ENOENT") throw error;
   }
   return names.map((name) => {
-    const record = metadata(resolve(bundledPath, name));
+    const record = metadata(resolve(bundledPath, name), true);
     return {
       ...record,
       enabled:

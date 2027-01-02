@@ -119,6 +119,50 @@ test("a provider crash rejects in-flight work and a new child cannot deliver to 
   assert.deepEqual(await control.connect(host).call(request()), item);
 });
 
+test("toggling a bundled native sidebar preserves live connections to other builtins", async (t) => {
+  const { root, commands, board } = await fixture(t);
+  const dir = join(root, "apps", "native");
+  await fs.mkdir(dir);
+  const id = "@test/native";
+  await fs.writeFile(
+    join(dir, "package.json"),
+    JSON.stringify({
+      name: id,
+      type: "module",
+      version: "1.0.0",
+      mewvis: {
+        permissions: [],
+        defaultEnabled: true,
+        contributes: {
+          id: "test.native",
+          schemaVersion: 1,
+          protocolVersion: 1,
+          modules: {
+            ui: {
+              native: true,
+              contributions: [
+                {
+                  id: "version",
+                  view: { id: "version" },
+                  slot: "session.sidebar",
+                  type: "sidebar",
+                  icon: "git-branch",
+                  title: "Test",
+                },
+              ],
+            },
+          },
+        },
+      },
+    }),
+  );
+  assert.deepEqual(await board.call(request()), item);
+  for (const enabled of [false, true]) {
+    await commands.invoke("configure_plugin", { input: { id, enabled } });
+    assert.deepEqual(await board.call(request()), item);
+  }
+});
+
 test("disabling a provider aborts work, leaves another app available and prevents grant resurrection", async (t) => {
   const { commands, control, reads, board, mode, marker } = await fixture(t);
   await mode("wait");

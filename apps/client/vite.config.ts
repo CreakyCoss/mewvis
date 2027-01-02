@@ -1,4 +1,5 @@
 import { defineConfig, type UserConfig } from "vite";
+import { nativePluginUI } from "./scripts/app/native-plugins.mjs";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { buildSync } from "esbuild";
@@ -11,6 +12,7 @@ export function createClientConfig(platformModule: string, outDir: string): User
   return {
     root: clientRoot,
     plugins: [
+      nativePluginUI(),
       react(),
       tailwindcss(),
       {

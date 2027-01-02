@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ChevronRightIcon,
   GitBranchIcon,
@@ -7,8 +7,25 @@ import {
   RefreshCwIcon,
   RotateCcwIcon,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "design-system/components/ui/alert-dialog";
 import { Button } from "design-system/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "design-system/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "design-system/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,21 +35,19 @@ import {
   DropdownMenuTrigger,
 } from "design-system/components/ui/dropdown-menu";
 import { ScrollArea } from "design-system/components/ui/scroll-area";
-import {
-  getWorkspaceVersionCommitFileDiff,
-  getWorkspaceVersionControlStatus,
-  listWorkspaceVersionFiles,
-  listWorkspaceVersions,
-  type WorkspaceVersion,
-  type WorkspaceVersionControlStatus,
-  type WorkspaceVersionFileDiff,
-  type WorkspaceVersionFileEntry,
-  writeWorkspaceFile,
-} from "@/api/workspace-files";
-import { subscribeWorkspaceFileChanges } from "../../workspace-files";
+import type {
+  WorkspaceVersion,
+  WorkspaceVersionControlClient,
+  WorkspaceVersionControlStatus,
+  WorkspaceVersionFileDiff,
+  WorkspaceVersionFileEntry,
+} from "../contracts";
 
 type WorkspaceVersionHistoryProps = {
-  workspacePath: string;
+  client: WorkspaceVersionControlClient;
+  active: boolean;
+  versionStatus: WorkspaceVersionControlStatus | null;
+  refresh: () => Promise<void>;
 };
 
 const formatTime = (timestamp: number) =>
@@ -44,8 +59,7 @@ const formatTime = (timestamp: number) =>
     minute: "2-digit",
   }).format(timestamp);
 
-export const WorkspaceVersionHistory = ({ workspacePath }: WorkspaceVersionHistoryProps) => {
-  const [versionStatus, setVersionStatus] = useState<WorkspaceVersionControlStatus | null>(null);
+export const WorkspaceVersionHistory = ({ client, active, versionStatus, refresh }: WorkspaceVersionHistoryProps) => {
   const [branchName, setBranchName] = useState("");
   const [versions, setVersions] = useState<WorkspaceVersion[]>([]);
   const [selectedVersion, setSelectedVersion] = useState<WorkspaceVersion | null>(null);
@@ -59,56 +73,33 @@ export const WorkspaceVersionHistory = ({ workspacePath }: WorkspaceVersionHisto
   const currentBranch =
     versionStatus?.branches.find((branch) => branch.isCurrent)?.name ?? versionStatus?.currentRef ?? "";
 
-  const loadVersionControl = useCallback(
-    async (requestedBranch?: string) => {
-      setIsLoading(true);
-      setError("");
-      try {
-        const nextStatus = await getWorkspaceVersionControlStatus(workspacePath);
-        setVersionStatus(nextStatus);
-        if (!nextStatus.isEnabled) {
-          setBranchName("");
-          setVersions([]);
-          return;
-        }
-
-        const defaultBranch =
-          nextStatus.branches.find((branch) => branch.isCurrent)?.name ?? nextStatus.currentRef ?? "";
-        const nextBranch = requestedBranch || defaultBranch;
-        setBranchName(nextBranch);
-        setVersions(await listWorkspaceVersions(workspacePath, nextBranch || undefined));
-      } catch (caught) {
-        setVersionStatus(null);
+  useEffect(() => {
+    if (!active || !versionStatus?.isEnabled) return;
+    let current = true;
+    setIsLoading(true);
+    setError("");
+    void client
+      .versions(branchName || currentBranch || undefined)
+      .then((items) => {
+        if (current) setVersions(items);
+      })
+      .catch((caught) => {
+        if (!current) return;
         setVersions([]);
         setError(caught instanceof Error ? caught.message : String(caught));
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [workspacePath],
-  );
+      })
+      .finally(() => {
+        if (current) setIsLoading(false);
+      });
+    return () => {
+      current = false;
+    };
+  }, [active, branchName, client, currentBranch, versionStatus]);
 
-  useEffect(() => {
-    setVersionStatus(null);
-    setBranchName("");
-    setSelectedVersion(null);
-    setVersionFiles([]);
-    setSelectedFile(null);
-    setFileDiff(null);
-    void loadVersionControl();
-  }, [loadVersionControl]);
-
-  useEffect(
-    () =>
-      subscribeWorkspaceFileChanges((changedWorkspacePath) => {
-        if (changedWorkspacePath === workspacePath) {
-          void loadVersionControl(branchName || undefined);
-        }
-      }),
-    [branchName, loadVersionControl, workspacePath],
-  );
-
+  // A later file selection must never restore the previous request's content.
+  const detailRevision = useRef(0);
   const selectVersion = async (version: WorkspaceVersion) => {
+    const request = ++detailRevision.current;
     setSelectedVersion(version);
     setVersionFiles([]);
     setSelectedFile(null);
@@ -116,11 +107,12 @@ export const WorkspaceVersionHistory = ({ workspacePath }: WorkspaceVersionHisto
     setIsDetailLoading(true);
     setError("");
     try {
-      setVersionFiles(await listWorkspaceVersionFiles(workspacePath, version.id));
+      const files = await client.files(version.id);
+      if (request === detailRevision.current) setVersionFiles(files);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      if (request === detailRevision.current) setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
-      setIsDetailLoading(false);
+      if (request === detailRevision.current) setIsDetailLoading(false);
     }
   };
 
@@ -129,30 +121,31 @@ export const WorkspaceVersionHistory = ({ workspacePath }: WorkspaceVersionHisto
       return;
     }
 
+    const request = ++detailRevision.current;
     setSelectedFile(file);
     setFileDiff(null);
     setIsDetailLoading(true);
     setError("");
     try {
-      setFileDiff(await getWorkspaceVersionCommitFileDiff(workspacePath, selectedVersion.id, file.path));
+      const diff = await client.commitDiff(selectedVersion.id, file.path);
+      if (request === detailRevision.current) setFileDiff(diff);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : String(caught));
+      if (request === detailRevision.current) setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
-      setIsDetailLoading(false);
+      if (request === detailRevision.current) setIsDetailLoading(false);
     }
   };
 
   const restoreFile = async () => {
-    if (!selectedFile || !fileDiff) {
+    if (!selectedVersion || !selectedFile || fileDiff?.path !== selectedFile.path) {
       return;
     }
 
     setRestoringPath(selectedFile.path);
     setError("");
     try {
-      const content = selectedFile.status === "deleted" ? fileDiff.beforeContent : fileDiff.afterContent;
-      await writeWorkspaceFile(workspacePath, selectedFile.path, content);
-      await loadVersionControl(branchName);
+      await client.restoreFile(selectedVersion.id, selectedFile.path);
+      await refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));
     } finally {
@@ -189,7 +182,7 @@ export const WorkspaceVersionHistory = ({ workspacePath }: WorkspaceVersionHisto
                     value={branchName || currentBranch}
                     onValueChange={(value) => {
                       setSelectedVersion(null);
-                      void loadVersionControl(value);
+                      setBranchName(value);
                     }}
                   >
                     {versionStatus?.branches.map((branch) => (
@@ -210,7 +203,7 @@ export const WorkspaceVersionHistory = ({ workspacePath }: WorkspaceVersionHisto
               variant="ghost"
               title="刷新提交历史"
               disabled={isLoading}
-              onClick={() => void loadVersionControl(branchName)}
+              onClick={() => void refresh()}
             >
               <RefreshCwIcon className={`size-3 ${isLoading ? "animate-spin motion-reduce:animate-none" : ""}`} />
             </Button>
@@ -260,6 +253,7 @@ export const WorkspaceVersionHistory = ({ workspacePath }: WorkspaceVersionHisto
         open={Boolean(selectedVersion)}
         onOpenChange={(open) => {
           if (!open) {
+            detailRevision.current++;
             setSelectedVersion(null);
             setSelectedFile(null);
             setFileDiff(null);
@@ -299,20 +293,31 @@ export const WorkspaceVersionHistory = ({ workspacePath }: WorkspaceVersionHisto
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">
                   {selectedFile?.path || "选择文件查看变更"}
                 </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  disabled={!fileDiff || Boolean(restoringPath)}
-                  onClick={() => void restoreFile()}
-                >
-                  {restoringPath ? (
-                    <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" />
-                  ) : (
-                    <RotateCcwIcon className="size-4" />
-                  )}
-                  恢复文件
-                </Button>
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button type="button" size="sm" variant="outline" disabled={!fileDiff || Boolean(restoringPath)}>
+                      {restoringPath ? (
+                        <LoaderCircleIcon className="size-4 animate-spin motion-reduce:animate-none" />
+                      ) : (
+                        <RotateCcwIcon className="size-4" />
+                      )}
+                      恢复文件
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>恢复文件？</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        将用{selectedFile?.status === "deleted" ? "删除前的内容" : "所选版本"}覆盖工作区中的
+                        {selectedFile?.path}，当前未提交的修改会丢失。暂存区会保留原样。
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>取消</AlertDialogCancel>
+                      <AlertDialogAction onClick={() => void restoreFile()}>确认恢复</AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
               <ScrollArea className="min-h-0 flex-1">
                 <pre className="min-h-full overflow-x-auto p-4 font-mono text-xs leading-5 whitespace-pre">

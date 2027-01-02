@@ -348,6 +348,7 @@ export const packApplication = async ({
   target = PRODUCT_KEYS.pluginManifest,
   outDir,
   quiet = false,
+  bundleNative,
 }) => {
   if (target !== PRODUCT_KEYS.pluginManifest)
     throw new Error("不支持的打包目标");
@@ -401,6 +402,9 @@ export const packApplication = async ({
         if (item.entry)
           item.entry = "./modules/" + item.entry.replace(/^\.\//, "");
       }
+      // Only trusted distribution builds supply this callback. A project or manifest cannot install a build hook.
+      if (contribution.modules.ui?.workspace?.actions && bundleNative)
+        await bundleNative(modulesRoot);
       await rm(join(modulesRoot, "package.json"));
       manifest[PRODUCT_KEYS.pluginManifest].contributes = contribution;
     }

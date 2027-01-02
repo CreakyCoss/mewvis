@@ -192,10 +192,6 @@ test("one product configuration reaches runtime, desktop, HTML and package contr
       runtimeOrigin: "https://runtime.harbor.example",
     },
     assets: { brandMark: "/assets/harbor.png" },
-    versionControl: {
-      authorName: "Harbor Author",
-      authorEmail: "author@harbor.example",
-    },
   };
   await writeConfig(changed);
   sync();
@@ -224,10 +220,6 @@ test("one product configuration reaches runtime, desktop, HTML and package contr
   } finally {
     delete globalThis[shared.PRODUCT_KEYS.applicationChatGlobal];
   }
-  assert.equal(
-    shared.PRODUCT_CONFIG.versionControl.authorEmail,
-    changed.versionControl.authorEmail,
-  );
   assert.ok(Object.isFrozen(shared.PRODUCT_CONFIG.assets));
   const desktop = await readJson("apps/desktop/src-tauri/tauri.conf.json");
   assert.equal(desktop.identifier, changed.bundleIdentifier);

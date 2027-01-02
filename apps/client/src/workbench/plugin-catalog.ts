@@ -79,12 +79,22 @@ export const usePluginCatalogStore = create<Catalog>((set) => {
 // The workbench keeps one subscription for slots and management, even while switching pages.
 export const extensionUICatalog: ExtensionUICatalogSource = {
   list: listExtensionUIContributions,
-  subscribe: (changed) =>
-    subscribePluginChanges(() => {
+  subscribe: async (changed) => {
+    // A local management write can finish before WebKit delivers its event stream.
+    // Use the same committed snapshots for the management page and the mounted slots.
+    const stop = await subscribePluginChanges(() => {
       const catalog = usePluginCatalogStore.getState();
       if (catalog.loaded || catalog.isLoading || catalog.error) void catalog.invalidate();
-      changed();
-    }),
+      else changed();
+    });
+    const unsubscribe = usePluginCatalogStore.subscribe((next, previous) => {
+      if (next.items !== previous.items || (next.error && !previous.error)) changed();
+    });
+    return () => {
+      unsubscribe();
+      stop();
+    };
+  },
 };
 
 export function usePluginCatalog() {

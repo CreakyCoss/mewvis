@@ -1,4 +1,14 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { createPortal } from "react-dom";
 import { PanelLeftIcon, PanelRightIcon } from "lucide-react";
 
@@ -6,6 +16,9 @@ type PanelState = {
   contentRoot: HTMLDivElement | null;
   isActive(value: string): boolean;
   open(value: string): void;
+  defaultValue: string;
+  defaultButton: RefObject<HTMLButtonElement | null>;
+  release(value: string, focused: boolean): void;
 };
 const PanelContext = createContext<PanelState | null>(null);
 
@@ -22,16 +35,27 @@ export function ChatPanels({
   const [selectedValue, setSelectedValue] = useState(defaultValue);
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [contentRoot, setContentRoot] = useState<HTMLDivElement | null>(null);
+  const defaultButton = useRef<HTMLButtonElement>(null);
+  const release = useCallback(
+    (value: string, focused: boolean) => {
+      setSelectedValue((current) => (current === value ? defaultValue : current));
+      if (focused) defaultButton.current?.focus();
+    },
+    [defaultValue],
+  );
   const state = useMemo<PanelState>(
     () => ({
       contentRoot,
+      defaultValue,
+      defaultButton,
+      release,
       isActive: (value) => isOpen && selectedValue === value,
       open: (value) => {
         setSelectedValue(value);
         setIsOpen(true);
       },
     }),
-    [contentRoot, isOpen, selectedValue],
+    [contentRoot, defaultValue, isOpen, selectedValue, release],
   );
   return (
     <PanelContext.Provider value={state}>
@@ -72,11 +96,21 @@ export function ChatPanel({
 }) {
   const state = useContext(PanelContext);
   if (!state) throw new Error("ChatPanels is required");
-  const { contentRoot, isActive, open } = state;
+  const { contentRoot, isActive, open, defaultValue, defaultButton, release } = state;
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (value === defaultValue) return;
+    return () => {
+      const focused = document.activeElement;
+      release(value, focused === button.current || !!panel.current?.contains(focused));
+    };
+  }, [defaultValue, release, value]);
   const active = isActive(value);
   return (
     <>
       <button
+        ref={value === defaultValue ? defaultButton : button}
         type="button"
         className="flex size-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted/70 hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/20 focus-visible:outline-none data-[active=true]:bg-primary data-[active=true]:text-primary-foreground"
         title={title}
@@ -90,6 +124,7 @@ export function ChatPanel({
       {active && contentRoot
         ? createPortal(
             <aside
+              ref={panel}
               aria-label={title}
               className="flex w-[clamp(280px,22vw,360px)] min-w-0 shrink-0 overflow-hidden border-l border-border/70 bg-surface/70 text-foreground backdrop-blur-xl max-[1099px]:absolute max-[1099px]:inset-y-0 max-[1099px]:right-10 max-[1099px]:z-30 max-[1099px]:w-[min(360px,calc(100%_-_3.5rem))] max-[1099px]:bg-surface/95 max-[1099px]:shadow-[var(--shadow-floating)]"
             >

@@ -73,9 +73,10 @@ mewvis/
 
 - Node.js **22.19 或以上**。
 - pnpm **8.15.9**。
-- Git。
+- Git 用于获取源码和互操作测试。安装好的 Mewvis 自带本地版本管理引擎。
+- 编译内置插件需要 Rust、Cargo 和 C 编译工具，适用于桌面和 Web 构建。
 - Linux：安装原生依赖还需 Python、C/C++ 编译工具和 make。
-- 桌面端：另需 Rust 和 Tauri 2 的平台依赖，参考[桌面开发](desktop.md)。
+- 桌面端还需 Tauri 2 的平台依赖，参考[桌面开发](desktop.md)。
 
 首次实践建议使用本机 Web 入口。在终端执行：
 

@@ -8,6 +8,7 @@
       "types": "./index.d.ts",
       "default": "./index.js"
     },
+    "./workspace": { "types": "./workspace.d.ts" },
     "./chat": {
       "types": "./chat/index.d.ts",
       "default": "./chat/index.js"
@@ -78,6 +79,7 @@
   "files": [
     "index.js",
     "index.d.ts",
+    "workspace.d.ts",
     "chat",
     "browser",
     "data",

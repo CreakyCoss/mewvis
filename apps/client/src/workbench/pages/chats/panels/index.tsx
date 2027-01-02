@@ -1,10 +1,12 @@
-import { FolderIcon, GitBranchIcon } from "lucide-react";
+import { ErrorBoundary } from "design-system/components/error-boundary";
+import { FolderIcon } from "lucide-react";
 import { uiSlotDefinitions } from "@mewvis/plugin-host/ui";
-import { SidebarSlot } from "@mewvis/plugin-host/ui/slots/sidebar";
+import { SidebarSlot, type SidebarSlotItem } from "@mewvis/plugin-host/ui/slots/sidebar";
 import { UIIcon } from "@mewvis/plugin-host/ui/slots/icons";
 import { ChatPanels, ChatPanel } from "./layout";
 import { WorkspaceFiles } from "./files";
-import { WorkspaceVersionControl } from "./version-control";
+
+const PanelView = ({ renderView }: Pick<SidebarSlotItem, "renderView">) => renderView();
 
 type ChatPanelTarget = { workspacePath: string; chatId: string };
 export function WorkspaceChatPanels(target: ChatPanelTarget) {
@@ -12,9 +14,6 @@ export function WorkspaceChatPanels(target: ChatPanelTarget) {
     <ChatPanels defaultValue="files">
       <ChatPanel icon={<FolderIcon className="size-4" />} value="files" title="文件">
         <WorkspaceFiles workspacePath={target.workspacePath} />
-      </ChatPanel>
-      <ChatPanel icon={<GitBranchIcon className="size-4" />} value="version" title="版本">
-        <WorkspaceVersionControl workspacePath={target.workspacePath} />
       </ChatPanel>
 
       <SidebarSlot
@@ -27,7 +26,9 @@ export function WorkspaceChatPanels(target: ChatPanelTarget) {
         )}
         render={({ key, title, icon, renderView }) => (
           <ChatPanel value={key} title={title} icon={<UIIcon name={icon} className="size-4" />}>
-            {renderView}
+            <ErrorBoundary resetKey={JSON.stringify([target.workspacePath, target.chatId])}>
+              <PanelView renderView={renderView} />
+            </ErrorBoundary>
           </ChatPanel>
         )}
       />

@@ -34,6 +34,15 @@ export const resolveContributions = async (root, declaration) => {
     },
   });
   const sources = {};
+  if (pkg.manifest.modules.ui?.workspace?.actions) {
+    if (!declaration.permissions?.includes("workspace-files"))
+      throw new Error("原生工作区操作需要声明 workspace-files");
+    sources.workspace = await projectFile(
+      root,
+      "./plugin/workspace.ts",
+      "ui.workspace.actions",
+    );
+  }
   for (const [kind, module] of Object.entries(pkg.manifest.modules)) {
     if (module.entry)
       sources[kind] = await projectFile(
@@ -59,6 +68,16 @@ export async function buildExtensionPackage(
   // Custom output must be absent. Replace dist/plugin only after building succeeds.
   const staging = await mkdtemp(join(tmpdir(), productId("-extension-build-")));
   try {
+    if (sources.workspace) {
+      await build({
+        entryPoints: [sources.workspace],
+        outfile: join(staging, "workspace.mjs"),
+        bundle: true,
+        platform: "node",
+        format: "esm",
+        target: "node22",
+      });
+    }
     for (const [kind, declaration] of Object.entries(pkg.manifest.modules)) {
       if (!declaration.entry) continue;
       const browser = kind === "ui";

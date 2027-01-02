@@ -1,4 +1,5 @@
 import { PluginError } from "@mewvis/plugin-host/services/error";
+import type { WorkspacePluginActions } from "./workspace.js";
 import type { PluginRegistry } from "./registry.js";
 import { descriptor } from "./manifest.js";
 import {
@@ -24,6 +25,7 @@ export class Plugins {
       id: string,
       enabled: boolean,
     ) => Promise<void>,
+    private readonly workspace?: WorkspacePluginActions,
   ) {
     this.views = new ExtensionViews(
       {
@@ -38,6 +40,7 @@ export class Plugins {
   private async changed(id: string, enabled?: boolean) {
     this.views.invalidate();
     try {
+      if (enabled === false) await this.workspace?.revoke(id);
       if (enabled !== undefined) await this.onChanged?.(id, enabled);
     } finally {
       this.services?.changed();
@@ -62,6 +65,11 @@ export class Plugins {
       };
     return {
       ...this.views.commands(guarded),
+      ...(this.workspace && {
+        invoke_workspace_plugin_action: guarded((input) =>
+          this.workspace!.invoke(input),
+        ),
+      }),
 
       list_plugins: guarded(async (input) => {
         onlyKeys(input, []);

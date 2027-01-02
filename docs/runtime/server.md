@@ -1,13 +1,13 @@
 # Node 后端服务
 
-桌面和 Web 共用 Node 业务后端，提供 Agent、模型与智能体配置、工作区、文件、聊天、Git、技能、知识库、应用、插件和数据库维护接口。前端共用命令传输层：桌面与浏览器均连接 Node，Tauri 负责桌面交互和 Node 主进程管理。故事与酒馆业务由故事应用负责，协作流程由角色协作插件管理。完整范围与宿主交互适配见 [Server 业务接口](server-interfaces.md)。
+桌面和 Web 共用 Node 业务后端，提供 Agent、模型与智能体配置、工作区、文件、聊天、技能、知识库、应用、插件和数据库维护接口。前端共用命令传输层：桌面与浏览器均连接 Node，Tauri 负责桌面交互和 Node 主进程管理。故事与酒馆业务由故事应用负责，协作流程由角色协作插件管理。完整范围与宿主交互适配见 [Server 业务接口](server-interfaces.md)。
 
 ```text
 Web 静态页面 / HTTP 命令 / SSE 事件
         ↓
 CommandRegistry              按名称分发全部后端命令
         ├─ AgentRuntimeHost → AgentRuntimeSupervisor → stdio Runtime
-        ├─ 业务 Service → Repository / 文件系统 / Git / SQLite
+        ├─ 业务 Service → Repository / 文件系统 / SQLite
         └─ Applications → Node ApplicationHost（按需托管的子进程）
 ```
 
@@ -29,13 +29,12 @@ apps/server/
 │   │   ├── agent/             Agent 宿主、沙箱、runtime 进程管理
 │   │   ├── applications/      应用运行、项目、SDK 数据与 ApplicationHost
 │   │   ├── settings/          模型、智能体与系统配置库
-│   │   ├── plugins/           插件登记、目录、安装、配置与启停
+│   │   ├── plugins/           插件登记、安装、启停与原生工作区操作
 │   │   ├── workspaces/        工作区登记与默认工作区保护
 │   │   ├── knowledge/         知识库服务连接设置与托管进程管理
 │   │   ├── files/             工作区文件与监听
 │   │   ├── chats/             聊天存档
 │   │   ├── skills/            技能安装与分组
-│   │   ├── version-control/   Git 操作
 │   │   └── database-admin/    数据库维护接口
 │   ├── storage/               跨模块共用的原数据存储
 │   │   ├── config/            config.db 连接、schema、升级和默认记录
@@ -69,7 +68,7 @@ apps/server/
 
 ## 启动
 
-需要 Node 22.13.0 或更高版本，版本控制接口另需系统 `git`；配置库存储使用内置 `node:sqlite`。macOS/Windows 文件锁使用预编译扩展；Linux 使用 `fs-ext` 的 `flock`，安装时需要 Python、C/C++ 编译工具和 make。缺少锁模块时启动会明确失败，不降级为无锁运行。版本要求对应 [Node SQLite 文档](https://nodejs.org/download/release/v22.13.1/docs/api/sqlite.html)。
+需要 Node 22.13.0 或更高版本，内置 Git 插件自带本地版本管理引擎。配置库存储使用内置 `node:sqlite`。macOS/Windows 文件锁使用预编译扩展；Linux 使用 `fs-ext` 的 `flock`，安装时需要 Python、C/C++ 编译工具和 make。缺少锁模块时启动会明确失败，不降级为无锁运行。版本要求对应 [Node SQLite 文档](https://nodejs.org/download/release/v22.13.1/docs/api/sqlite.html)。
 
 在仓库根目录执行：
 
@@ -313,6 +312,6 @@ pnpm test:server:runtime
 pnpm test:server:interop
 ```
 
-`test:server` 核对保留的历史命令与退役接口，使用真实 Git 临时仓库、真实 Node ApplicationHost、临时数据库及本地托管知识库服务 验证业务行为。沙箱安装使用控制程序 fixture，不在测试中安装用户沙箱；技能 ZIP 安装使用离线包，公开市场下载不作为离线测试依赖。基础进程测试使用真实子进程 fixture 验证排队、取消、追问、审批、崩溃、错误输出、心跳、空闲回收、关闭清理、HTTP 与 SSE，并使用临时 SQLite 验证配置接口、持久化、回滚、锁冲突和 schema 边界。`test:server:runtime` 使用现有 Runtime 构建和 mock profile，通过 HTTP 验证 Agent、协作、聊天、会话读取、摘要、释放与删除；不消耗模型额度。缺少 Runtime 构建时测试失败并提示构建，不静默跳过。
+`test:server` 核对保留的历史命令与退役接口，使用真实 Node ApplicationHost、临时数据库及本地托管知识库服务验证业务行为。`pnpm --filter @mewvis/server test:extensions` 使用临时仓库验证内置 Git 插件。测试会清空 `PATH` 运行版本操作，再用系统 Git 交叉验证生成的仓库。沙箱安装使用控制程序 fixture，不在测试中安装用户沙箱；技能 ZIP 安装使用离线包，公开市场下载不作为离线测试依赖。基础进程测试使用真实子进程 fixture 验证排队、取消、追问、审批、崩溃、错误输出、心跳、空闲回收、关闭清理、HTTP 与 SSE，并使用临时 SQLite 验证配置接口、持久化、回滚、锁冲突和 schema 边界。`test:server:runtime` 使用现有 Runtime 构建和 mock profile，通过 HTTP 验证 Agent、协作、聊天、会话读取、摘要、释放与删除；不消耗模型额度。缺少 Runtime 构建时测试失败并提示构建，不静默跳过。
 
 `test:server:interop` 需要 Rust 工具链，会编译 `test/support/legacy-rust` 中冻结的旧版 schema 和迁移快照到测试辅助程序。测试在临时目录中验证 Rust → Node HTTP → Rust 的配置读写、原文件锁互斥及崩溃释放，以及原应用目录和旧版目录升级。辅助程序仅用于测试，启动 Node Server 不需要 Rust 服务或 Rust 编译器。常规测试核对保留配置表定义、v3–v25 历史库升级和回滚，以及 v26 废弃旧角色而不迁移、v27 移除模型启用字段并保留所有已添加模型、v31 移除旧知识库并保留服务连接设置、v32 新增用户偏好表。冻结的 Rust 程序仍按 v25 初始化历史库，升级后用 SQL 核验保留配置。
